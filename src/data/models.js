@@ -58,6 +58,16 @@ export const MODELS = {
   kribbelbein: { file: 'koenigin_kribbelbein.glb', height: 4.6,
     anims: { ...ENEMY_ANIMS, roar: ['roar', 'Roar', 'attack', 'Attack'], jump: ['jump', 'Jump', 'attack', 'Attack'] } },
 
+  // --- Dorfgebäude (aus blender/build_village.py, 1 Einheit = 1 m, daher feste Skalierung) ---
+  house_smithy: { file: 'house_smithy.glb', scale: 1 },
+  house_witch:  { file: 'house_witch.glb',  scale: 1 },
+  house_tavern: { file: 'house_tavern.glb', scale: 1 },
+  house_elder:  { file: 'house_elder.glb',  scale: 1 },
+  house_barn:   { file: 'house_barn.glb',   scale: 1 },
+  house_home_a: { file: 'house_home_a.glb', scale: 1 },
+  house_home_b: { file: 'house_home_b.glb', scale: 1 },
+  fountain:     { file: 'fountain.glb',     scale: 1 },
+
   // --- Truhen (eigene Datei pro Sorte, sonst die gemeinsame „truhe.glb“) ---
   chest:        { file: 'truhe.glb',        height: 1.0 },
   chest_wood:   { file: 'truhe_holz.glb',   height: 1.0 },

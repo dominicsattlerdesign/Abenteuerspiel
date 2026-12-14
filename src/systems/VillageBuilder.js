@@ -3,6 +3,8 @@ import { ToonMaterial } from './Materials.js';
 import { VILLAGE } from '../data/areas.js';
 import { PALETTE } from '../data/palette.js';
 import { buildCharacter } from '../entities/PlayerModel.js';
+import { Models } from './Models.js';
+import { addOutline } from './Materials.js';
 
 const lam = (c, extra) => new ToonMaterial({ color: c, flatShading: true, ...extra });
 
@@ -45,23 +47,37 @@ export function buildVillage(world) {
     return g;
   };
   const V = VILLAGE;
-  for (const b of V.buildings) house(b);
+  const ROT = { s: 0, e: Math.PI / 2, w: -Math.PI / 2 };
+  const buildings = [];
+  for (const b of V.buildings) {
+    const m = placeModel(world, b.model, b.x, b.z, ROT[b.door]);
+    buildings.push({ def: b, object: m ? m.object : house(b), marks: m ? m.marks : {}, mats: m ? m.mats : [] });
+  }
 
   // --- Brunnen in der Mitte ---
   const f = V.fountain;
-  const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 0.7, 16), lam(0xc8c0d8));
-  basin.position.set(f.x, 0.35, f.z);
-  const water = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.95, 0.1, 16), lam(0x6fc8ff, { emissive: 0x2a6a9a, emissiveIntensity: 0.4 }));
-  water.position.set(f.x, 0.65, f.z);
-  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.6, 8), lam(0xc8c0d8));
-  pillar.position.set(f.x, 1.2, f.z);
-  const top = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 6), lam(0x8fd8ff, { emissive: 0x3a8aca, emissiveIntensity: 0.5 }));
-  top.position.set(f.x, 2.1, f.z);
-  root.add(basin, water, pillar, top);
-  basin.castShadow = pillar.castShadow = true;
-  world.obstacles.push({ x: f.x, z: f.z, r: 2.4 });
+  let water, fountainMarks = {};
+  const fm = placeModel(world, 'fountain', f.x, f.z, 0);
+  if (fm) {
+    fountainMarks = fm.marks;
+  } else {
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 0.7, 16), lam(0xc8c0d8));
+    basin.position.set(f.x, 0.35, f.z);
+    water = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.95, 0.1, 16), lam(0x6fc8ff, { emissive: 0x2a6a9a, emissiveIntensity: 0.4 }));
+    water.position.set(f.x, 0.65, f.z);
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.6, 8), lam(0xc8c0d8));
+    pillar.position.set(f.x, 1.2, f.z);
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 6), lam(0x8fd8ff, { emissive: 0x3a8aca, emissiveIntensity: 0.5 }));
+    top.position.set(f.x, 2.1, f.z);
+    root.add(basin, water, pillar, top);
+    basin.castShadow = pillar.castShadow = true;
+    world.obstacles.push({ x: f.x, z: f.z, r: 2.4 });
 
-  // --- Schmiede-Amboss & Hexenkessel ---
+  }
+  // --- Schmiede-Amboss & Hexenkessel (nur, wenn die Gebäude Platzhalter sind) ---
+  const byId = Object.fromEntries(buildings.map((b) => [b.def.id, b]));
+  let brew, cauldron;
+  if (!Models.has('house_smithy')) {
   const anvil = new THREE.Group();
   const ab = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.5), lam(0x5a5f6a));
   ab.position.y = 0.75;
@@ -72,15 +88,22 @@ export function buildVillage(world) {
   root.add(anvil);
   world.obstacles.push({ x: anvil.position.x, z: anvil.position.z, r: 0.6 });
 
-  const cauldron = new THREE.Group();
+  }
+  if (!Models.has('house_witch')) {
+  cauldron = new THREE.Group();
   const pot = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 8, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65), lam(0x2b2b36));
   pot.position.y = 0.75;
-  const brew = new THREE.Mesh(new THREE.CircleGeometry(0.62, 16), lam(0x7dff6a, { emissive: 0x3aa02a, emissiveIntensity: 0.8 }));
+  brew = new THREE.Mesh(new THREE.CircleGeometry(0.62, 16), lam(0x7dff6a, { emissive: 0x3aa02a, emissiveIntensity: 0.8 }));
   brew.rotation.x = -Math.PI / 2; brew.position.y = 1.1;
   cauldron.add(pot, brew);
   cauldron.position.set(V.witch.x + 1.6, 0, V.witch.z - 0.5);
   root.add(cauldron);
   world.obstacles.push({ x: cauldron.position.x, z: cauldron.position.z, r: 0.8 });
+  } else {
+    // Brühe im Blender-Kessel (Material „glowGrassLight“) pulsiert
+    const mat = byId.witch.mats.find((m) => /^glowGrassLight/.test(m.name));
+    brew = { material: mat || new THREE.MeshBasicMaterial() };
+  }
 
   // --- Bewohner ---
   const npc = (id, name, icon, look, colors, pos, extra) => {
@@ -108,5 +131,49 @@ export function buildVillage(world) {
   npc('elder', 'Oma Linde', '👵', { hat: 'wreath', weapon: 'staff', orb: 0xffe58a, longHair: true },
     { skin: 0xf5c49c, hair: 0xf4f4f8, cloth: 0x3f8f5a }, V.elder);
 
-  return { npcs, water, brew, cauldron };
+  return { npcs, water, brew, cauldron, buildings, fountainMarks };
+}
+
+/**
+ * Blender-Modell ins Dorf stellen (falls vorhanden).
+ * Liest die Markierungen aus der Datei:
+ *   col_…      → Kollisions-Rechteck (wird mit Kreisen gefüllt)
+ *   fx_…, door → Positionen für Rauch, Licht, Funken, Türen (Weltkoordinaten)
+ */
+export function placeModel(world, key, x, z, rotY) {
+  const m = Models.create(key);
+  if (!m) return null;
+  const holder = new THREE.Group();
+  holder.name = key;
+  holder.add(m.object);
+  holder.position.set(x, 0, z);
+  holder.rotation.y = rotY;
+  world.root.add(holder);
+  holder.updateMatrixWorld(true);
+  const marks = {}, cols = [];
+  m.object.traverse((n) => {
+    if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; return; }
+    const base = (n.name || '').replace(/_?\d+$/, '');
+    if (base.startsWith('col_')) cols.push(n);
+    else if (/^(fx_|door)/.test(base)) (marks[base] ||= []).push(n);
+  });
+  addOutline(m.object, { width: 0.04 });
+  // Kollision: Rechteck -> Reihe aus Kreisen entlang der längeren Seite
+  const v = new THREE.Vector3();
+  for (const c of cols) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      c.localToWorld(v.set(a, 0, b));
+      x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z);
+    }
+    const w = x1 - x0, d = z1 - z0, r = Math.min(w, d) / 2;
+    const n = Math.max(1, Math.round(Math.max(w, d) / (r * 1.2)));
+    for (let i = 0; i < n; i++) {
+      const k = n === 1 ? 0.5 : i / (n - 1);
+      const cx = w >= d ? x0 + r + k * (w - 2 * r) : (x0 + x1) / 2;
+      const cz = w >= d ? (z0 + z1) / 2 : z0 + r + k * (d - 2 * r);
+      world.obstacles.push({ x: cx, z: cz, r: r * 1.02 });
+    }
+  }
+  return { object: holder, marks, mats: m.mats, model: m };
 }

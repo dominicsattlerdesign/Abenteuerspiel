@@ -593,7 +593,7 @@ export class Game {
       }
     }
     v.brew.material.emissiveIntensity = 0.6 + Math.sin(this.time * 4) * 0.3;
-    v.water.position.y = 0.65 + Math.sin(this.time * 2) * 0.02;
+    if (v.water) v.water.position.y = 0.65 + Math.sin(this.time * 2) * 0.02;
   }
 
   // =====================================================================

@@ -40,6 +40,7 @@ export const PALETTE = {
   // --- Akzente ---
   gold:        0xf7c548, // Gold, Laternen, Funkeln
   glow:        0xffc86e, // leuchtende Fenster und Laternen
+  ember:       0xff7a3a, // Glut in Esse und Feuerstellen
   pink:        0xff7fae, // Blüten, Stoffe
   cream:       0xfff6e6, // „Weiß“ (nie reines Weiß)
   ink:         0x2b1d36, // „Schwarz“: Konturen, Augen (dunkles Lila)

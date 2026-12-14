@@ -33,19 +33,20 @@ export const AREAS = {
  * Hohe Häuser stehen im Norden, Westen und Osten, damit sie die Figur nicht verdecken.
  *
  * buildings: x/z = Mitte, door = Richtung der Haustür ('s' Süden/zur Kamera, 'e' Osten, 'w' Westen),
- *            w/d = Breite/Tiefe in Metern, wall/roof = Palettenfarben
+ *            w/d = Breite/Tiefe in Metern (Welt-x/-z), doorU = Tür seitlich versetzt,
+ *            model = Blender-Datei (models.js), wall/roof = Palettenfarben für den Platzhalter
  */
 export const VILLAGE = {
   plaza: { x: 0, z: 0, r: 8.5 },         // gepflasterter Dorfplatz
   fountain: { x: 0, z: 0 },
   buildings: [
-    { id: 'smithy', kind: 'smithy', name: 'Schmiede', x: -16, z: -2, door: 'e', w: 6.5, d: 5.5, wall: 'stone', roof: 'roofRed' },
-    { id: 'witch', kind: 'witch', name: 'Hexenhütte', x: 16, z: -3, door: 'w', w: 5.5, d: 5, wall: 'plasterPink', roof: 'roofPurple' },
-    { id: 'tavern', kind: 'tavern', name: 'Taverne „Zum Fröhlichen Pilz“', x: -11, z: -16, door: 's', w: 7.5, d: 6, wall: 'plaster', roof: 'roofOrange' },
-    { id: 'elder', kind: 'elder', name: 'Haus von Oma Linde', x: 11, z: -16.5, door: 's', w: 7, d: 6, wall: 'plaster', roof: 'roofGreen' },
-    { id: 'barn', kind: 'barn', name: 'Lagerhaus', x: 18.5, z: 8.5, door: 'w', w: 7, d: 6, wall: 'wood', roof: 'roofRed' },
-    { id: 'home1', kind: 'home', name: 'Wohnhaus', x: -18.5, z: 9, door: 'e', w: 5.5, d: 5, wall: 'plaster', roof: 'roofBlue' },
-    { id: 'home2', kind: 'home', name: 'Wohnhaus', x: 23, z: -13, door: 'w', w: 5, d: 4.5, wall: 'plasterPink', roof: 'roofOrange' },
+    { id: 'smithy', model: 'house_smithy', kind: 'smithy', name: 'Schmiede', x: -16, z: -2, doorU: -0.9, door: 'e', w: 5, d: 6, wall: 'stone', roof: 'roofRed' },
+    { id: 'witch', model: 'house_witch', kind: 'witch', name: 'Hexenhütte', x: 16, z: -3, doorU: -0.6, door: 'w', w: 4.5, d: 5, wall: 'plasterPink', roof: 'roofPurple' },
+    { id: 'tavern', model: 'house_tavern', kind: 'tavern', name: 'Taverne „Zum Fröhlichen Pilz“', x: -11, z: -16, door: 's', w: 8, d: 6, wall: 'plaster', roof: 'roofOrange' },
+    { id: 'elder', model: 'house_elder', kind: 'elder', name: 'Haus von Oma Linde', x: 11, z: -16.5, doorU: 0.4, door: 's', w: 7, d: 6, wall: 'plaster', roof: 'roofGreen' },
+    { id: 'barn', model: 'house_barn', kind: 'barn', name: 'Lagerhaus', x: 18.5, z: 8.5, door: 'w', w: 6, d: 7, wall: 'wood', roof: 'roofRed' },
+    { id: 'home1', model: 'house_home_a', kind: 'home', name: 'Wohnhaus', x: -18.5, z: 9, doorU: -0.8, door: 'e', w: 5, d: 5.5, wall: 'plaster', roof: 'roofBlue' },
+    { id: 'home2', model: 'house_home_b', kind: 'home', name: 'Wohnhaus', x: 23, z: -13, doorU: -0.8, door: 'w', w: 4.5, d: 5, wall: 'plasterPink', roof: 'roofOrange' },
   ],
   // Bach im Süden (von West nach Ost) mit Holzbrücke; dahinter Felder
   stream: { z: 17, amp: 1.4, freq: 0.17, width: 2.6, bridgeX: 0 },
@@ -62,7 +63,9 @@ export const VILLAGE = {
 export function doorOf(b, extra = 0) {
   const off = (b.door === 'e' || b.door === 'w' ? b.w : b.d) / 2 + extra;
   const dir = { s: [0, 1], e: [1, 0], w: [-1, 0] }[b.door];
-  return { x: b.x + dir[0] * off, z: b.z + dir[1] * off };
+  const side = { s: [1, 0], e: [0, -1], w: [0, 1] }[b.door]; // lokale +X-Richtung der Hausfront
+  const u = b.doorU || 0;
+  return { x: b.x + dir[0] * off + side[0] * u, z: b.z + dir[1] * off + side[1] * u };
 }
 
 /** Bach-Mittellinie: z an der Stelle x */

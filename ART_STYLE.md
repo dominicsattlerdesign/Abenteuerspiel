@@ -54,3 +54,21 @@ die Dörfer aus Kingdom Hearts und A Short Hike.
 - **Vorschau:** Vor dem Export ein Vorschau-Rendering aus der Spielperspektive (schräg von oben)
   anschauen. Fragen dazu: Passt die Silhouette? Passen die Farben zur Palette? Fühlt es sich gemütlich an?
 - **Export:** glTF Binary (`.glb`) nach `/assets/models/`.
+
+## Blender-Baukasten (Gebäude)
+
+Die Dorfgebäude entstehen per Skript – nicht von Hand – damit alle Häuser dieselben Regeln einhalten:
+
+```
+python blender/build_village.py vorschau.png     # (bpy-Modul) oder: blender -b -P blender/build_village.py -- vorschau.png
+```
+
+- `blender/kit.py` – Baukasten: Wände (Fachwerk, Stein, Bretter, Putz), Satteldach mit Ziegelreihen,
+  Türen (Türblatt als eigenes Objekt „door“, Drehpunkt am Scharnier), Fenster mit Läden und Blumenkasten,
+  Kamine, Laternen, Fässer, Kisten, Blumenbeete.
+- `blender/build_village.py` – setzt daraus Schmiede, Hexenhütte, Taverne, Oma Lindes Haus (Uhrturm),
+  Lagerhaus, zwei Wohnhäuser und den Brunnen zusammen, exportiert nach `assets/models/` und rendert
+  eine Vorschau (Sonne von links vorne, Himmelslicht bläulich) zum Prüfen gegen diese Regeln.
+- Markierungen im Modell (Empties), die das Spiel liest:
+  `col_…` Kollisions-Rechteck · `door_spot` Stelle vor der Tür · `fx_smoke` Kaminrauch ·
+  `fx_light` Laternenlicht · `fx_sparks`/`fx_forge` Funken und Glut · `fx_steam` Kesseldampf · `fx_water` Brunnen.
