@@ -327,3 +327,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .pr-boss { position: absolute; right: -14px; top: -10px; font-size: 20px; }
 .pr-dot { position: absolute; top: 0; transform: translateX(-50%); font-size: 22px; transition: left .3s; filter: drop-shadow(0 0 4px #fff); }
 #hud.hidden-hud .hud-progress { display: none; }
+
+/* --- Phase 8: Endboss --- */
+.boss-bar { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); width: min(640px, 60vw); display: none; text-align: center; }
+.boss-bar.show { display: block; }
+.bb-name { font-size: 22px; font-weight: 900; color: #ffd8f4; text-shadow: 0 2px 0 #0008, 0 0 12px #b784ff; margin-bottom: 4px; }
+.bb-name small { font-size: 16px; color: #fff; }
+.bb-track { position: relative; height: 22px; background: #1b1430dd; border: 3px solid #ffd23a; border-radius: 12px; overflow: hidden; }
+.bb-fill, .bb-lag { position: absolute; left: 0; top: 0; bottom: 0; }
+.bb-lag { background: #fff; opacity: .6; }
+.bb-fill { background: linear-gradient(90deg, #b784ff, #ff7ad8); transition: width .1s; }
+.bb-pip { position: absolute; top: 0; bottom: 0; width: 3px; background: #ffd23a; }
+.boss-bar.roar .bb-track { border-color: #fff; box-shadow: 0 0 20px #ff7ad8; }
+#hud.hidden-hud .boss-bar { display: none; }
+#hud.boss-fight .hud-quest, #hud.boss-fight .hud-progress { display: none !important; }

@@ -40,6 +40,8 @@ export class Hud {
       <div class="hud-player"></div>
       <div class="hud-area"></div>
       <div class="hud-quest"></div>
+      <div class="boss-bar"><div class="bb-name"></div><div class="bb-track"><div class="bb-lag"></div><div class="bb-fill"></div>
+        <div class="bb-pip" style="left:66%"></div><div class="bb-pip" style="left:33%"></div></div></div>
       <div class="hud-progress"><div class="pr-track"></div><div class="pr-dot">🧭</div></div>
       <div class="hud-counter">🍄 <span class="defeated">0</span> besiegt</div>
       <div class="hud-gold">🪙 <span class="gold">0</span></div>
@@ -70,7 +72,7 @@ export class Hud {
       hpBar: q('.bar-health'), player: q('.hud-player'),
       gold: q('.gold'), prompt: q('.prompt'), bagBtn: q('.hud-bagbtn'),
       banner: q('.banner'), xpFill: q('.xp-fill'), xpText: q('.xp-text'), points: q('.hud-points'), toast: q('.toast'), faint: q('.faint'), defeated: q('.defeated'),
-      area: q('.hud-area'), progress: q('.hud-progress'), prDot: q('.pr-dot'), prTrack: q('.pr-track'), quest: q('.hud-quest'), fade: q('.fade'), labels: q('.world-labels'),
+      area: q('.hud-area'), boss: q('.boss-bar'), bossName: q('.bb-name'), bossFill: q('.bb-fill'), bossLag: q('.bb-lag'), progress: q('.hud-progress'), prDot: q('.pr-dot'), prTrack: q('.pr-track'), quest: q('.hud-quest'), fade: q('.fade'), labels: q('.world-labels'),
     };
     this.frames = 0; this.fpsTime = 0; this.toastTime = 0; this.lag = 1;
     this.device = 'keyboard';
@@ -140,6 +142,20 @@ export class Hud {
       }).join('') + '<div class="pr-boss">🕷️</div>';
     }
     this.el.prDot.style.left = `${t * 100}%`;
+  }
+
+  /** Große Lebensleiste des Endbosses oben (null = ausblenden) */
+  setBoss(boss) {
+    this.el.boss.classList.toggle('show', !!boss);
+    this.root.classList.toggle('boss-fight', !!boss); // Aufgabe & Fortschritt ausblenden
+    if (!boss) return;
+    const f = Math.max(0, boss.health / boss.maxHealth);
+    this.el.bossFill.style.width = `${f * 100}%`;
+    this._bossLag = this._bossLag > f ? Math.max(f, this._bossLag - 0.004) : f;
+    this.el.bossLag.style.width = `${this._bossLag * 100}%`;
+    const html = `👑 ${boss.name} <small>· Phase ${boss.phase}/3</small>`;
+    if (this._bossHtml !== html) { this._bossHtml = html; this.el.bossName.innerHTML = html; }
+    this.el.boss.classList.toggle('roar', boss.invulnerable > 0);
   }
 
   /** Aktuelle Aufgabe (Quest) oben rechts */

@@ -25,7 +25,9 @@ import { Portal } from '../entities/Portal.js';
 import { Chest } from '../entities/Chest.js';
 import { shopStock as makeShopStock } from '../systems/Items.js';
 import { SaveGame } from '../systems/SaveGame.js';
-import { buildForest, forestChestSpots } from '../systems/ForestBuilder.js';
+import { buildForest, forestChestSpots, setGate } from '../systems/ForestBuilder.js';
+import { BOSS } from '../data/boss.js';
+import { generateItem } from '../systems/Items.js';
 import { FOREST, WAYPOINTS, zoneAt, forestPathX } from '../data/forest.js';
 import { TIERS } from '../data/enemies.js';
 import { MenuScreen } from '../ui/MenuScreen.js';
@@ -67,6 +69,7 @@ export class Game {
     this.audio = new Audio();
     this.loot = new Loot(this.scene, this, hudRoot);
     this.enemies.onDefeat = (e) => this._enemyDefeated(e);
+    this.enemies.onBossEvent = (ev) => this._bossEvent(ev);
     const closeMenu = () => { this.state = 'play'; this.hud.root.classList.remove('hidden-hud'); };
     this.inventoryScreen = new InventoryScreen(hudRoot, this.input, this.hud, {
       onChange: () => this._equipmentChanged(),
@@ -258,6 +261,7 @@ export class Game {
   /** Gegner besiegt: Beute, Erfahrung, vielleicht Level-Up */
   _enemyDefeated(e) {
     this.audio.play('poof');
+    if (e.isBoss) { this._bossDefeated(e); return; }
     this.loot.enemyDrop(e.position, e.level, e.tierId);
     const p = this.player;
     const xp = Math.round(e.def.xp * (1 + LEVELS.enemyXpPerLevel * (e.level - 1)) * TIERS[e.tierId].xp);
@@ -328,6 +332,7 @@ export class Game {
         this.effects.number(p.position, `+${ev.amount}`, heal ? 'heal' : 'mana');
       } else if (ev.type === 'noMana') this.hud.toast('Nicht genug Mana! 💧');
       else if (ev.type === 'noPotion') this.hud.toast(ev.kind === 'health' ? 'Keine Lebenstränke mehr!' : 'Keine Manatränke mehr!');
+      else if (ev.type === 'sticky') this.effects.number(p.position, '🕸️ Klebrig!', 'info');
       else if (ev.type === 'full') this.hud.toast(ev.kind === 'health' ? 'Leben ist schon voll ❤️' : 'Mana ist schon voll 💧');
     }
     p.events.length = 0;
@@ -404,6 +409,9 @@ export class Game {
     this.enemies.world = this.world;
     this.portals = []; this.interactables = []; this.village = null; this.forest = null;
     this.hud.setProgress(null);
+    this.hud.setBoss(null);
+    this.bossFight = null;
+    this.rig.zoomTarget = 1;
     const A = AREAS[areaId], root = this.world.root;
 
     if (areaId === 'village') {
@@ -442,8 +450,9 @@ export class Game {
       }
       // Spinnennetz-Tor zur Boss-Arena
       const gate = this.forest.gate;
-      this.interactables.push({ pos: gate.pos, range: 3.5, label: '🕸️ Spinnennetz-Tor', gate: true,
-        action: () => this.hud.toast('Das Netz ist noch zu fest … Königin Kribbelbein wartet dahinter! (kommt in Phase 8)') });
+      this.gateIt = { pos: gate.pos, range: 3.5, label: '🕸️ Spinnennetz-Tor', gate: true, action: () => this._gateMenu() };
+      this.interactables.push(this.gateIt);
+      this.bossFight = { state: 'closed', boss: null };
     }
     this.zone = null;
     this._placePlayer(arrive);
@@ -519,6 +528,7 @@ export class Game {
     let html = '';
     if (!q.talkedToElder) html = '📜 <b>Aufgabe:</b> Sprich mit Oma Linde im Dorf';
     else if (!q.bossDefeated) html = '📜 <b>Aufgabe:</b> Besiege Königin Kribbelbein am Ende des Funkelwalds 🕷️';
+    else if (!q.rewardClaimed) html = '🏆 <b>Geschafft!</b> Hol dir deine Belohnung bei Oma Linde 👵';
     else html = '🏆 <b>Geschafft!</b> Der Funkelwald ist gerettet!';
     this.hud.setQuest(html);
   }
@@ -544,6 +554,16 @@ export class Game {
       }
     }
     const v = this.village;
+    // Nach dem Sieg: Feuerwerk über dem Dorf
+    if (this.quest.bossDefeated && this.state === 'play') {
+      this._fw = (this._fw ?? 1) - dt;
+      if (this._fw <= 0) {
+        this._fw = 0.8 + Math.random() * 1.6;
+        const cols = [[0xff6fa8, 0xffd84d], [0x6fc8ff, 0xffffff], [0xb784ff, 0x7dff8a], [0xff9a2a, 0xffe14d]][Math.floor(Math.random() * 4)];
+        this.effects.puff(new THREE.Vector3(pp.x + (Math.random() - 0.5) * 18, 7 + Math.random() * 3, pp.z - 4 - Math.random() * 8), cols);
+        this.audio.play('firework');
+      }
+    }
     v.brew.material.emissiveIntensity = 0.6 + Math.sin(this.time * 4) * 0.3;
     v.water.position.y = 0.65 + Math.sin(this.time * 2) * 0.02;
   }
@@ -578,6 +598,7 @@ export class Game {
       this._refreshLabels();
     }
     for (const w of this.forest.waypoints) if (w.active) w.rune.rotation.y += 0.02, w.rune.position.y = 2.85 + Math.sin(this.time * 2) * 0.1;
+    this._updateBossFight();
     // Fortschritt: vom Start (z=4) bis zur Arena
     const t = (4 - p.position.z) / (4 - FOREST.arena.z);
     this.hud.setProgress(Math.max(0, Math.min(1, t)));
@@ -608,6 +629,139 @@ export class Game {
     options.push({ label: '↩️ Hierbleiben', action: () => this.menu.close() });
     this._showMenu({ icon: '🌀', title: 'Wohin möchtest du reisen?',
       text: inVillage ? 'Aktivierte Wegsteine im Funkelwald:' : 'Der Wegstein summt leise …', options });
+  }
+
+  // =====================================================================
+  //  Endboss: Königin Kribbelbein (Phase 8)
+  // =====================================================================
+
+  /** Am Spinnennetz-Tor: bereit für den Kampf? */
+  _gateMenu() {
+    const again = this.quest.bossDefeated;
+    this._showMenu({
+      icon: '🕷️', title: 'Kribbelbeins Reich',
+      text: again
+        ? 'Die Königin ist zurück und will eine Revanche! Noch einmal kämpfen? (wieder mit toller Beute)'
+        : `Hinter dem Netz wartet <b>Königin Kribbelbein</b>.<br>Rote Flächen am Boden zeigen ihre Angriffe – raus da oder ${this.hud.btn('dodge')} Rolle!<br>
+           <small>Tipp: Nimm genug Tränke mit. Empfohlen ab Level ${BOSS.level}, du bist Level ${this.player.level}.</small>`,
+      focus: 0,
+      options: [
+        { label: '⚔️ Netz zerreißen – los geht’s!', action: () => { this.menu.close(); this._openGate(); } },
+        { label: '↩️ Noch nicht', action: () => this.menu.close() },
+      ],
+    });
+  }
+
+  _openGate() {
+    const f = this.forest, bf = this.bossFight;
+    setGate(this.world, f.gate, true);
+    this.interactables.splice(this.interactables.indexOf(this.gateIt), 1);
+    this._refreshLabels();
+    bf.state = 'open';
+    this.effects.puff(f.gate.pos, [0xffffff, 0xe8dcff]);
+    this.audio.play('chest');
+    this.hud.toast('Das Netz reißt! Geh in die Arena …');
+  }
+
+  _updateBossFight() {
+    const bf = this.bossFight, f = this.forest;
+    if (!bf) return;
+    const p = this.player;
+    const inArena = p.position.distanceTo(f.arenaCenter) < FOREST.arena.radius - 2;
+    if (bf.state === 'open' && inArena) {
+      // Kampf beginnt: Tor schließt sich hinter der Figur, die Königin seilt sich ab
+      bf.state = 'fighting';
+      setGate(this.world, f.gate, false);
+      f.gate.web.material.color.setHex(0xff9ad0);
+      const level = Math.max(BOSS.level, p.level);
+      bf.boss = this.enemies.spawnBoss(f.arenaCenter, level);
+      this.rig.zoomTarget = 1.3;
+      this.hud.showBanner('👑 Königin Kribbelbein', 'Weiche den roten Flächen aus!', 3);
+      this.input.rumble(0.5, 400);
+    }
+    if (bf.state === 'fighting') this.hud.setBoss(bf.boss);
+  }
+
+  /** Ereignisse des Bosses: Sound, Wackeln, Banner */
+  _bossEvent(ev) {
+    const bf = this.bossFight;
+    if (!bf || bf.state !== 'fighting') {
+      if (ev.type === 'land') this.audio.play('thump');
+      return;
+    }
+    switch (ev.type) {
+      case 'roar': this.audio.play('roar'); this.shake = 0.5; this.input.rumble(0.8, 500); break;
+      case 'land': this.audio.play('thump'); if (ev.big) { this.shake = 0.45; this.input.rumble(1, 300); } break;
+      case 'telegraph': if (ev.attack === 'web') this.audio.play('web'); break;
+      case 'sweep': this.effects.ring(ev.at, BOSS.sweep.range, 0xff9ad0); this.audio.play('hit'); break;
+      case 'rain':
+        for (const at of ev.at) { this.effects.rain(at, ev.radius, 0xffffff); this.effects.ring(at, ev.radius, 0xe8dcff); }
+        this.audio.play('thump'); this.shake = 0.2;
+        break;
+      case 'summon': this.hud.toast('Spinnchen, zu Hilfe! 🕷️'); break;
+      case 'phase': {
+        const txt = { 2: ['Phase 2!', 'Kribbelbein ist sauer und ruft ihre Spinnchen!'], 3: ['Phase 3!', 'Jetzt wird sie richtig wütend – Netzregen!'] }[ev.phase];
+        this.hud.showBanner(`😠 ${txt[0]}`, txt[1], 2.6);
+        this.audio.play('roar'); this.shake = 0.6; this.input.rumble(1, 600);
+        break;
+      }
+    }
+  }
+
+  /** Sieg! */
+  _bossDefeated(boss) {
+    const p = this.player, bf = this.bossFight, f = this.forest;
+    const first = !this.quest.bossDefeated;
+    bf.state = 'won';
+    this.hud.setBoss(null);
+    this.rig.zoomTarget = 1;
+    // Übrige Spinnchen verpuffen mit (werden im nächsten Frame normal entfernt)
+    for (const m of boss.minions.alive) m.dead = true;
+    // Riesiges Konfetti
+    const at = boss.position.clone();
+    this.effects.levelUp(at);
+    for (let i = 0; i < 6; i++) {
+      setTimeout(() => this.effects.puff(new THREE.Vector3(at.x + (Math.random() - 0.5) * 8, 3 + Math.random() * 4, at.z + (Math.random() - 0.5) * 8),
+        [0xff6fa8, 0xffd84d, 0x6fc8ff, 0xb784ff, 0x7dff8a]), i * 250);
+    }
+    this.audio.play('victory');
+    this.input.rumble(1, 800);
+    this.shake = 0.5;
+    // Garantierte Beute + XP
+    this.loot.bossDrop(at, boss.level, BOSS.loot);
+    this.effects.number(at, `+${BOSS.xp} XP`, 'xp');
+    if (p.gainXp(BOSS.xp) > 0) this._levelUp();
+    // Aufgabe erfüllt, Tor auf, Heimweg-Portal in der Mitte
+    this.quest.bossDefeated = true;
+    setGate(this.world, f.gate, true);
+    this._addPortal({ x: f.arenaCenter.x, z: f.arenaCenter.z - 5 }, 0xffd23a, '🏡 Heimreise', 'Reisen: Dorf Sonnental',
+      () => this.travel('village', AREAS.village.arrive));
+    this._refreshLabels();
+    setTimeout(() => this.hud.showBanner('🏆 Gewonnen! 🏆',
+      first ? 'Kribbelbein gibt auf und krabbelt weit, weit weg. Der Funkelwald ist gerettet!' : 'Revanche gewonnen! Wieder tolle Beute!', 5), 900);
+    this._save(false);
+  }
+
+  /** Oma Linde bedankt sich und gibt eine Belohnung */
+  _elderReward() {
+    const p = this.player, R = BOSS.reward;
+    this._showMenu({
+      icon: '👵', title: 'Oma Linde',
+      text: `„${p.name}, du hast es geschafft! Königin Kribbelbein ist weg und alle Tiere im Funkelwald sind wieder fröhlich.
+        Das ganze Dorf feiert dich! Hier, das ist für dich:“<br><b>🪙 ${R.gold} Gold</b> und <b style="color:#ff9a2a">ein legendärer Helm</b>`,
+      options: [{ label: '🎉 Danke, Oma Linde!', action: () => {
+        this.quest.rewardClaimed = true;
+        p.inventory.gold += R.gold;
+        const helm = generateItem({ level: Math.max(p.level, BOSS.level), rarity: 'legendary', slot: 'helm', classId: null });
+        if (!p.inventory.add(helm)) this.loot.dropItem(helm, p.position);
+        this.menu.close();
+        this.effects.levelUp(p.position);
+        this.audio.play('victory');
+        this.hud.showBanner('🎁 Belohnung!', `+${R.gold} 🪙 · ${helm.name}`, 3);
+        this._refreshLabels();
+        this._save(false);
+      } }],
+    });
   }
 
   // =====================================================================
@@ -692,6 +846,7 @@ export class Game {
   /** Oma Linde: Einführung (mehrere Seiten) und die große Aufgabe */
   _talkElder() {
     if (!this.quest.talkedToElder) { this._tutorial(0); return; }
+    if (this.quest.bossDefeated && !this.quest.rewardClaimed) { this._elderReward(); return; }
     this._showMenu({
       icon: '👵', title: 'Oma Linde',
       text: this.quest.bossDefeated

@@ -7,6 +7,8 @@ export class CameraRig {
     this.camera = new THREE.PerspectiveCamera(CAMERA.fov, innerWidth / innerHeight, 0.5, 200);
     this.offset = new THREE.Vector3(CAMERA.offset.x, CAMERA.offset.y, CAMERA.offset.z);
     this.focus = new THREE.Vector3();
+    this.zoom = 1;        // >1 = weiter weg (z. B. im Bosskampf)
+    this.zoomTarget = 1;
   }
   snapTo(target) {
     this.focus.copy(target);
@@ -14,10 +16,11 @@ export class CameraRig {
   }
   update(dt, target) {
     this.focus.lerp(target, 1 - Math.exp(-CAMERA.followLerp * dt));
+    this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 2);
     this._apply();
   }
   _apply() {
-    this.camera.position.copy(this.focus).add(this.offset);
+    this.camera.position.copy(this.focus).addScaledVector(this.offset, this.zoom);
     this.camera.lookAt(this.focus.x, this.focus.y + 0.8, this.focus.z);
   }
   resize() {

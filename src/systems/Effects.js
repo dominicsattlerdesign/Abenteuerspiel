@@ -74,12 +74,12 @@ export class Effects {
   puff(at, colors = PUFF_COLORS) {
     for (let i = 0; i < 46; i++) {
       const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 4;
-      this._emit(at.x, 0.6 + Math.random() * 0.5, at.z, {
+      this._emit(at.x, (at.y > 1 ? at.y : 0.6) + Math.random() * 0.5, at.z, {
         life: 0.6 + Math.random() * 0.6, vx: Math.cos(a) * s, vy: 2 + Math.random() * 4, vz: Math.sin(a) * s,
         size: 0.35 + Math.random() * 0.45, color: colors[i % colors.length], drag: 3, grav: -4 });
     }
     // Weiche weiße "Rauch"-Wölkchen
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < (at.y > 1 ? 0 : 10); i++) { // (Feuerwerk in der Luft: kein Rauch)
       this._emit(at.x + (Math.random() - 0.5), 0.5, at.z + (Math.random() - 0.5), {
         life: 0.7, vx: 0, vy: 1.2, vz: 0, size: 1.4, color: 0x6a6a7a, drag: 1 });
     }

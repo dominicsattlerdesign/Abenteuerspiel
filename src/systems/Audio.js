@@ -71,6 +71,23 @@ export class Audio {
       case 'unlock': // neue Fähigkeit
         [784, 988, 1175, 1568].forEach((f, i) => this._tone(f, t + i * 0.09, 0.4, { type: 'sine', vol: 0.3 }));
         break;
+      case 'roar': // Königin brüllt (tief, rutschend – eher lustig als gruselig)
+        this._tone(180, t, 0.7, { type: 'sawtooth', vol: 0.18, slide: 0.45 });
+        this._tone(240, t + 0.05, 0.6, { type: 'square', vol: 0.08, slide: 0.5 });
+        break;
+      case 'thump': // schwere Landung
+        this._tone(90, t, 0.35, { type: 'sine', vol: 0.45, slide: 0.4 });
+        break;
+      case 'web': // Netzschuss
+        this._tone(900, t, 0.15, { type: 'triangle', vol: 0.12, slide: 0.4 });
+        break;
+      case 'victory': // große Siegesfanfare
+        [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this._tone(f, t + i * 0.15, 0.45, { type: 'triangle', vol: 0.35 }));
+        [262, 330, 392, 523].forEach((f) => this._tone(f, t + 1.05, 1.2, { type: 'sine', vol: 0.2 }));
+        break;
+      case 'firework':
+        this._tone(300 + Math.random() * 600, t, 0.3, { type: 'sine', vol: 0.12, slide: 2.5 });
+        break;
       case 'click':
         this._tone(880, t, 0.05, { type: 'triangle', vol: 0.15 });
         break;

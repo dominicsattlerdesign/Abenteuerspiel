@@ -197,3 +197,12 @@ export function forestChestSpots(world) {
   }
   return spots;
 }
+
+/** Spinnennetz-Tor öffnen oder schließen (Hindernisse und Netz ein/aus) */
+export function setGate(world, gate, open) {
+  if (gate.open === open) return;
+  gate.open = open;
+  gate.web.visible = !open;
+  if (open) world.obstacles = world.obstacles.filter((o) => !gate.obstacles.includes(o));
+  else world.obstacles.push(...gate.obstacles);
+}

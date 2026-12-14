@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { Enemy } from '../entities/Enemy.js';
+import { Boss } from '../entities/Boss.js';
 import { ENEMIES, ACTIVE_RANGE } from '../data/enemies.js';
 import { FOREST, forestPathX } from '../data/forest.js';
 
 const SHOT_GEO = new THREE.IcosahedronGeometry(1, 1);
 const SHOT_MAT = new THREE.MeshBasicMaterial({ color: 0xfffbe8 });
+const WEB_MAT = new THREE.MeshBasicMaterial({ color: 0xe8dcff });
 
 /** Gewichtete Zufallsauswahl aus { name: gewicht } */
 function pickWeighted(mix) {
@@ -84,7 +86,8 @@ export class EnemyManager {
   nearest(pos, range) {
     let best = null, bestD = range;
     for (const e of this.enemies) {
-      const d = e.position.distanceTo(pos);
+      // Große Gegner (Boss) zählen ab ihrem Rand, nicht ab der Mitte
+      const d = e.position.distanceTo(pos) - (e.heavy ? e.radius - 0.6 : 0);
       if (d < bestD) { best = e; bestD = d; }
     }
     return best;
@@ -97,6 +100,10 @@ export class EnemyManager {
    */
   damage(e, def, owner, fromPos, quiet = false) {
     if (e.dead) return;
+    if (e.invulnerable > 0) { // Boss beim Brüllen: kein Schaden
+      if (Math.random() < 0.15) this.effects.number(e.position, '🛡️', 'info');
+      return;
+    }
     const st = owner.stats;
     const crit = Math.random() < st.critChance;
     let dmg = (def.damage[0] + Math.random() * (def.damage[1] - def.damage[0])) * st.damageMult;
@@ -164,6 +171,13 @@ export class EnemyManager {
       for (let j = i + 1; j < active.length; j++) {
         const a = active[i], b = active[j];
         if (a.state === 'action' || b.state === 'action') continue;
+        if (a.heavy || b.heavy) { // vom Boss werden kleine Gegner einfach weggeschoben
+          const big = a.heavy ? a : b, small = a.heavy ? b : a;
+          const dx = small.position.x - big.position.x, dz = small.position.z - big.position.z;
+          const d = Math.hypot(dx, dz), min = big.radius + small.radius;
+          if (d < min && d > 0.001) { small.position.x = big.position.x + dx / d * min; small.position.z = big.position.z + dz / d * min; }
+          continue;
+        }
         const dx = b.position.x - a.position.x, dz = b.position.z - a.position.z;
         const d = Math.hypot(dx, dz), min = a.radius + b.radius;
         if (d < min && d > 0.001) {
@@ -183,26 +197,47 @@ export class EnemyManager {
       e.dispose();
       this.enemies.splice(i, 1);
       const g = e.group;
-      g.alive.splice(g.alive.indexOf(e), 1);
+      if (g) g.alive.splice(g.alive.indexOf(e), 1);
       this.defeated++;
     }
     // Hinweis: Besiegte Gegner kommen erst beim nächsten Betreten des Walds wieder.
   }
 
-  /** Ereignisse der Gegner: Pusteball abschießen, Sprung-Landung */
+  /** Endboss in der Arena erscheinen lassen */
+  spawnBoss(center, level) {
+    const boss = new Boss(this.scene, center, level);
+    this.enemies.push(boss);
+    return boss;
+  }
+
+  /** Ereignisse der Gegner: Geschosse, Sprung-Landung, Spinnchen rufen; Boss-Ereignisse gehen ans Spiel */
   _enemyEvent(ev) {
     if (ev.type === 'shot') {
-      const mesh = new THREE.Mesh(SHOT_GEO, SHOT_MAT);
-      mesh.scale.setScalar(0.3);
+      const web = ev.kind === 'web';
+      const mesh = new THREE.Mesh(SHOT_GEO, web ? WEB_MAT : SHOT_MAT);
+      const def = web ? ev : ENEMIES.pusteblume.shot;
+      mesh.scale.setScalar(web ? 0.42 : 0.3);
       mesh.position.copy(ev.from);
       this.scene.add(mesh);
-      const def = ENEMIES.pusteblume.shot;
-      this.shots.push({ mesh, dir: ev.dir, damage: ev.damage, travelled: 0, speed: def.speed, range: def.range, radius: def.radius, t: 0 });
+      this.shots.push({ mesh, dir: ev.dir, damage: ev.damage, travelled: 0, speed: def.speed, range: def.range,
+        radius: def.radius, slow: ev.slow || 0, t: 0 });
     } else if (ev.type === 'land') {
       this.effects.ring(ev.at, ev.radius, 0xd8c8ff);
       this.effects.puff(ev.at, [0xd9c8a0, 0xffffff, 0xb8a888]);
-      this.landed = true; // für Kamerawackeln
+      if (ev.big) { this.effects.ring(ev.at, ev.radius * 1.4, 0xffffff); this.effects.puff(ev.at, [0xb784ff, 0xffffff]); }
+      this.landed = ev.big ? 'big' : true; // für Kamerawackeln
+    } else if (ev.type === 'summon') {
+      const boss = this.enemies.find((e) => e.isBoss);
+      for (const at of ev.at) {
+        this.effects.puff(at, [0xd8c8ff, 0xffffff, 0x8a6bd8]);
+        const e = new Enemy(this.scene, ENEMIES.spinnchen, at.x, at.z, { level: ev.level, tier: 'normal' });
+        e.group = boss ? boss.minions : null;
+        e.group?.alive.push(e);
+        e.alert();
+        this.enemies.push(e);
+      }
     }
+    if (this.onBossEvent && ['phase', 'roar', 'telegraph', 'sweep', 'rain', 'summon', 'land'].includes(ev.type)) this.onBossEvent(ev);
   }
 
   /** Pusteball-Geschosse: fliegen langsam geradeaus, man kann gut ausweichen */
@@ -218,7 +253,10 @@ export class EnemyManager {
       if (Math.random() < 0.5) this.effects.trail(s.mesh.position, 0xffffff);
       const p = player.position;
       const hit = !player.fainted && !player.isDodging && Math.hypot(p.x - s.mesh.position.x, p.z - s.mesh.position.z) < s.radius + 0.45;
-      if (hit) onPlayerHit(s.damage, null);
+      if (hit) {
+        onPlayerHit(s.damage, null);
+        if (s.slow) player.applySlow(s.slow); // Netz klebt: kurz langsamer
+      }
       if (hit || s.travelled > s.range) {
         this.effects.puff(s.mesh.position, [0xffffff, 0xfdfcf0]);
         this.scene.remove(s.mesh);

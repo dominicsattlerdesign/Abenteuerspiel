@@ -293,6 +293,7 @@ export class Player {
     if (this.fainted) return;
     this.target = target;
     this._updateBuffs(dt);
+    this.slowTimer = Math.max(0, (this.slowTimer || 0) - dt);
     const st = this.stats;
     this.invulnerable = Math.max(0, this.invulnerable - dt);
     this.mana = Math.min(st.maxMana, this.mana + st.manaRegen * dt);
@@ -359,7 +360,8 @@ export class Player {
     } else {
       P.body.rotation.x = 0;
       const speedBuff = this.buffs.speed ? this.buffs.speed.value : 1;
-      const speed = st.moveSpeed * speedBuff * (this.action ? 0.45 : 1);
+      const sticky = this.slowTimer > 0 ? 0.5 : 1; // Spinnennetz: halb so schnell
+      const speed = st.moveSpeed * speedBuff * sticky * (this.action ? 0.45 : 1);
       this.position.addScaledVector(mv, speed * dt);
       if (targetAngle !== null) this.facing = lerpAngle(this.facing, targetAngle, Math.min(1, PLAYER.turnSpeed * dt));
       if (moving) this.walkTime += dt * 10 * mv.length() * speedBuff;
@@ -480,13 +482,20 @@ export class Player {
     return amount;
   }
 
+  /** Spinnennetz klebt an der Figur: für `time` Sekunden langsamer */
+  applySlow(time) {
+    if (this.fainted || this.isDodging) return;
+    if (!(this.slowTimer > 0)) this.events.push({ type: 'sticky' });
+    this.slowTimer = Math.max(this.slowTimer || 0, time);
+  }
+
   /** Nach der Ohnmacht am Startpunkt aufwachen */
   wakeUp() {
     this.fainted = false;
     this.health = this.maxHealth;
     this.mana = this.maxMana;
     this.position.copy(this.spawn);
-    this.action = null; this.dodgeTimer = 0; this.dash = null; this.buffs = {};
+    this.action = null; this.dodgeTimer = 0; this.dash = null; this.buffs = {}; this.slowTimer = 0;
     this.invulnerable = 1.5;
     this.mesh.rotation.z = 0;
     this.parts.body.visible = true;

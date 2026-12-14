@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RARITIES, ENEMY_DROPS, CHEST_TYPES, INVENTORY } from '../data/items.js';
-import { randomLoot, rollRarity } from './Items.js';
+import { randomLoot, rollRarity, generateItem } from './Items.js';
 import { Chest } from '../entities/Chest.js';
 
 const COIN_GEO = new THREE.CylinderGeometry(0.16, 0.16, 0.05, 10);
@@ -126,6 +126,20 @@ export class Loot {
       const rarity = rollRarity(T.minRarity, i === 0 ? T.legendaryChance : null);
       this._spawn('item', at, { item: randomLoot(level, rarity, p.classId) });
     }
+  }
+
+  /** Garantierte Boss-Beute: viel Gold, Legendäres, Seltenes, Tränke */
+  bossDrop(at, level, L) {
+    const p = this.game.player;
+    const gold = L.gold[0] + Math.floor(Math.random() * (L.gold[1] - L.gold[0]));
+    for (let i = 0; i < 5; i++) this._spawn('gold', at, { amount: Math.round(gold / 5) });
+    for (let i = 0; i < L.legendary; i++) { // Legendäres immer passend zur eigenen Klasse
+      const slot = ['weapon', 'weapon', 'helm', 'body', 'gloves', 'boots'][Math.floor(Math.random() * 6)];
+      this._spawn('item', at, { item: generateItem({ level: level + 1, rarity: 'legendary', slot, classId: slot === 'weapon' ? p.classId : null }) });
+    }
+    for (let i = 0; i < L.rare; i++) this._spawn('item', at, { item: randomLoot(level + 1, 'rare', p.classId) });
+    for (let i = 0; i < L.magic; i++) this._spawn('item', at, { item: randomLoot(level, 'magic', p.classId) });
+    for (let i = 0; i < L.potions; i++) this._spawn('potion', at, { potion: i % 2 ? 'mana' : 'health' });
   }
 
   /** Gegenstand bewusst fallen lassen (Wegwerfen im Inventar) */

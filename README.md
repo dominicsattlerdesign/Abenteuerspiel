@@ -70,7 +70,7 @@ je weiter man kommt, desto stärker die Gegner. Oben in der Mitte zeigt eine Lei
 | 🍄 Pilzhain | 3–4 | + Pusteblumen | Leuchtpilze, bläulich |
 | 🌹 Dornendickicht | 5–6 | + Stachelchen | Dornenranken mit Rosen, lila |
 | 🕸️ Spinnenweg | 7–8 | Spinnchen & Co. | Spinnweben, dämmrig |
-| 🕷️ Kribbelbeins Reich | – | Boss-Arena (Phase 8), noch hinter einem Spinnennetz-Tor | |
+| 🕷️ Kribbelbeins Reich | 9+ | Endboss Königin Kribbelbein, hinter einem Spinnennetz-Tor | Steinkreis, Riesennetze |
 
 **Gegnerarten** – jeder Angriff wird vorher deutlich angekündigt:
 
@@ -89,6 +89,27 @@ eine Wächter-Gruppe mit Elite-Gegner.
 **Wegsteine 🗿** am Anfang jeder Zone: Vorbeilaufen aktiviert sie (wird gespeichert). Danach kann man
 vom Dorf-Portal oder von jedem Wegstein direkt dorthin reisen.
 Beim Betreten wird der Wald neu aufgebaut (Gegner und Truhen sind wieder da).
+
+## Endboss: Königin Kribbelbein (Phase 8)
+
+Am Ende des Funkelwalds: mit RT/F am Spinnennetz-Tor bestätigen, dann in die Arena laufen.
+Das Tor schließt sich, die Königin seilt sich von oben ab. Oben erscheint ihre Lebensleiste.
+**Jeder Angriff wird vorher am Boden angezeigt** (rote/weiße Flächen) – raus da oder Ausweichrolle!
+
+| Angriff | Ankündigung | ab Phase |
+|---------|-------------|----------|
+| Beinhieb | roter Fächer vor ihr, sie hebt die Vorderbeine | 1 |
+| Sprung | roter Zielkreis unter dir, sie duckt sich | 1 (Phase 3: + Netzkugeln ringsum) |
+| Netzschuss | weiße Streifen; 3 / 5 / 7 Netzkugeln – Treffer macht kurz „klebrig“ (langsam) | 1 |
+| Spinnchen rufen | sie bäumt sich auf, Spinnchen erscheinen am Rand | 2 |
+| Netzregen | mehrere rote Kreise füllen sich, einer immer unter dir | 3 |
+
+- **Phasen** bei 66 % und 33 % Leben: Sie brüllt (kurz unverwundbar), wird schneller und grimmiger.
+- Sie lässt sich nicht betäuben oder festhalten.
+- **Sieg:** Konfetti, Siegesfanfare, garantierte Beute (1 legendär für deine Klasse, 2 selten, 1 magisch,
+  viel Gold, Tränke) und ein Heimreise-Portal. Bei Oma Linde gibt es dann 300 Gold und einen
+  legendären Helm, und im Dorf gibt es ab jetzt Feuerwerk. Revanche ist jederzeit möglich (wieder mit Beute).
+- Ohnmacht im Kampf: wie immer im Dorf aufwachen; der Kampf beginnt beim nächsten Mal von vorn.
 
 ## Steuerung (Stand Phase 6)
 
@@ -119,7 +140,7 @@ Der rechte Stick hat bewusst keine Funktion.
 ```
 assets/models/   .glb-Modelle aus Blender (kommen in Phase 9, bis dahin Platzhalter)
 src/core/        Spielschleife, Eingabe, Kamera
-src/entities/    Spielfigur (+ Modell), Gegner, Tierfreund, Truhe, Portal
+src/entities/    Spielfigur (+ Modell), Gegner, Endboss, Tierfreund, Truhe, Portal
 src/systems/     Welt, Gegner, Fähigkeiten, Geschosse, Fähigkeits-Objekte, Effekte, Sound, Gegenstände, Inventar, Beute,
                  Dorf-Aufbau (VillageBuilder), Wald-Aufbau (ForestBuilder), Speichern (SaveGame)
 src/ui/          HUD, Charaktererstellung, Inventar, Skilltree, Schmied/Lagertruhe (ShopScreen),
@@ -154,6 +175,7 @@ src/data/        Alle anpassbaren Spielwerte
 | Länge/Breite des Walds, Boss-Arena, Deko-Dichte | `src/data/forest.js` → `FOREST` |
 | Verlauf des Waldwegs                       | `src/data/forest.js` → `forestPathX` |
 | Beute von starken/Elite-Gegnern            | `src/data/items.js` → `ENEMY_DROPS.tiers` |
+| Endboss: Leben, Schaden, Phasen, Angriffe, Beute, Belohnung | `src/data/boss.js` → `BOSS` |
 | Kamerawinkel/-abstand                      | `src/data/config.js` → `CAMERA`      |
 | Bäume, Gras, Blumen, Licht je Gebiet       | `src/data/areas.js` → `AREAS`        |
 | Wo im Dorf Häuser, Bewohner, Truhe stehen  | `src/data/areas.js` → `VILLAGE`      |
@@ -172,5 +194,5 @@ src/data/        Alle anpassbaren Spielwerte
 - [x] Phase 5: XP, Level-Up, Skilltree (+ 5 neue Fähigkeiten pro Klasse, Sound-Effekte)
 - [x] Phase 6: Dorf, Shops, Speichern
 - [x] Phase 7: Level „Funkelwald" (4 Zonen, 5 Gegnerarten, 3 Gegnerstufen, Wegsteine)
-- [ ] Phase 8: Endboss Königin Kribbelbein
+- [x] Phase 8: Endboss Königin Kribbelbein (3 Phasen, 5 angekündigte Angriffe, Sieg & Belohnung)
 - [ ] Phase 9: Blender-Modelle, Sound, Feinschliff
