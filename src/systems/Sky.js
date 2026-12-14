@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ToonMaterial } from './Materials.js';
 import { PALETTE } from '../data/palette.js';
 
@@ -43,15 +44,15 @@ export class Sky {
     this.clouds = [];
     const b = area.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2, span = Math.max(b.maxX - b.minX, b.maxZ - b.minZ);
     for (let i = 0; i < clouds; i++) {
-      const g = new THREE.Group();
-      const n = 4 + Math.floor(Math.random() * 4);
+      // Eine Wolke = ein Mesh (Kugeln zusammengefügt, spart Draw-Calls)
+      const n = 4 + Math.floor(Math.random() * 4), parts = [];
       for (let k = 0; k < n; k++) {
-        const m = new THREE.Mesh(puff, cloudMat);
         const s = 2.2 + Math.random() * 2.2;
-        m.scale.set(s * 1.3, s * 0.75, s);
-        m.position.set((k - n / 2) * 2.4 + Math.random(), Math.random() * 1.2, (Math.random() - 0.5) * 2.5);
-        g.add(m);
+        parts.push(puff.clone().scale(s * 1.3, s * 0.75, s)
+          .translate((k - n / 2) * 2.4 + Math.random(), Math.random() * 1.2, (Math.random() - 0.5) * 2.5));
       }
+      const g = new THREE.Mesh(mergeGeometries(parts), cloudMat);
+      parts.forEach((q) => q.dispose());
       const a = (i / clouds) * Math.PI * 2;
       const r = span * 0.5 + 25 + Math.random() * 40;
       g.position.set(cx + Math.cos(a) * r, 28 + Math.random() * 18, cz + Math.sin(a) * r);

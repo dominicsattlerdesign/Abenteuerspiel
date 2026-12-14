@@ -359,7 +359,11 @@ export class VillageLife {
         stick.position.set(0, -0.28, 0.35); stick.rotation.x = -0.9;
         const brush = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.35, 6), toon(P.gold));
         brush.position.set(0, -0.74, 0.94); brush.rotation.x = -0.9;
-        g.add(stick, brush);
+        // Grundhaltung fast senkrecht: mit nach vorn gestrecktem Arm (Arbeits-Animation) fegt er über den Boden
+        const tilt = new THREE.Group();
+        tilt.rotation.x = parts.custom ? -1.2 : 0;
+        tilt.add(stick, brush);
+        g.add(tilt);
       });
       const s = def.scale || 1;
       parts.group.scale.setScalar(s);

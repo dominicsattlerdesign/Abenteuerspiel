@@ -3,6 +3,7 @@ import { ToonMaterial, addOutline } from './Materials.js';
 import { PALETTE } from '../data/palette.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODELS, MODEL_SETTINGS } from '../data/models.js';
 
 /**
@@ -221,6 +222,7 @@ export const Models = {
       });
     }
 
+    if (L.cfg.merge) mergeSkinned(inner, mats);
     const anim = L.clips.length ? new Animator(inner, L.clips, L.cfg.anims) : null;
     if (anim) anim.play('idle');
     const find = (name) => {
@@ -234,3 +236,76 @@ export const Models = {
     return { key, object, anim, mats, fit: L.fit, height: L.height, find, outline };
   },
 };
+
+/**
+ * Unbewegliche Teile eines Modells (Haus, Innenraum) zu EINEM Mesh zusammenfassen:
+ * Materialfarbe → Vertex-Farbe. Aus ~15 Teilen (+ Kontur) werden 1–2 Draw-Calls.
+ * Bleiben getrennt: leuchtende (glow…) und durchsichtige Materialien, Skelett-Meshes
+ * und alles unter beweglichen Objekten (Tür, Schild …, siehe `keep`).
+ * @returns das neue Mesh (oder null, wenn es nichts zu verbinden gab)
+ */
+export function mergeStatic(root, keep = /^(door|sign)/, mats = null) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const geos = [], victims = [];
+  const M = new THREE.Matrix4();
+  root.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh || Array.isArray(o.material)) return;
+    const m = o.material;
+    if (m.transparent || /^glow/i.test(m.name || '') || !m.color || m.map) return;
+    for (let n = o; n && n !== root; n = n.parent) if (keep.test(n.name || '')) return;
+    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    g.applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld));
+    const n = g.attributes.position.count, col = new Float32Array(n * 3), c = m.color;
+    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geos.push(g);
+    victims.push(o);
+  });
+  if (geos.length < 2) return null;
+  const merged = mergeGeometries(geos);
+  geos.forEach((g) => g.dispose());
+  if (!merged) return null;
+  for (const o of victims) o.parent.remove(o);
+  const mat = new ToonMaterial({ name: 'merged', vertexColors: true });
+  mats?.push(mat);
+  const mesh = new THREE.Mesh(merged, mat);
+  mesh.name = 'merged';
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  // Position relativ zu root: Matrix ist schon eingerechnet
+  root.add(mesh);
+  return mesh;
+}
+
+/** Teile einer Skelett-Figur (ein Teil pro Farbe) zu EINEM SkinnedMesh mit Vertex-Farben verbinden */
+function mergeSkinned(inner, mats) {
+  const parts = [];
+  inner.traverse((o) => {
+    if (o.isSkinnedMesh && !Array.isArray(o.material) && !o.material.transparent && !/^glow/i.test(o.material.name || '')) parts.push(o);
+  });
+  const first = parts[0];
+  if (parts.length < 2 || parts.some((p) => p.skeleton.bones[0] !== first.skeleton.bones[0] || p.parent !== first.parent)) return;
+  const keepAttr = ['position', 'normal', 'skinIndex', 'skinWeight'];
+  const geos = parts.map((o) => {
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const k of Object.keys(g.attributes)) if (!keepAttr.includes(k)) g.deleteAttribute(k);
+    const n = g.attributes.position.count, col = new Float32Array(n * 3), c = o.material.color;
+    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return g;
+  });
+  const merged = mergeGeometries(geos);
+  geos.forEach((g) => g.dispose());
+  if (!merged) return;
+  const mat = new ToonMaterial({ name: 'merged', vertexColors: true });
+  const mesh = new THREE.SkinnedMesh(merged, mat);
+  mesh.name = first.name;
+  mesh.position.copy(first.position); mesh.quaternion.copy(first.quaternion); mesh.scale.copy(first.scale);
+  first.parent.add(mesh);
+  mesh.bind(first.skeleton, first.bindMatrix);
+  mesh.castShadow = true; mesh.frustumCulled = false;
+  for (const p of parts) p.parent.remove(p);
+  mats.push(mat);
+}

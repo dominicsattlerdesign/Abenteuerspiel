@@ -46,12 +46,12 @@ export const MODELS = {
 
   // --- Bewohner im Dorf ---
   // (aus blender/build_characters.py, im Spiel-Maßstab gebaut → scale 1)
-  smith: { file: 'schmied.glb',      scale: 1, anims: VILLAGER_ANIMS },
-  witch: { file: 'kraeuterhexe.glb', scale: 1, anims: VILLAGER_ANIMS },
-  elder: { file: 'oma_linde.glb',    scale: 1, anims: VILLAGER_ANIMS },
-  host:  { file: 'wirtin.glb',       scale: 1, anims: VILLAGER_ANIMS },
-  villager_m: { file: 'dorf_mann.glb', scale: 1, anims: VILLAGER_ANIMS },
-  villager_f: { file: 'dorf_frau.glb', scale: 1, anims: VILLAGER_ANIMS },
+  smith: { file: 'schmied.glb',      scale: 1, merge: true, anims: VILLAGER_ANIMS },
+  witch: { file: 'kraeuterhexe.glb', scale: 1, merge: true, anims: VILLAGER_ANIMS },
+  elder: { file: 'oma_linde.glb',    scale: 1, merge: true, anims: VILLAGER_ANIMS },
+  host:  { file: 'wirtin.glb',       scale: 1, merge: true, anims: VILLAGER_ANIMS },
+  villager_m: { file: 'dorf_mann.glb', scale: 1, merge: true, anims: VILLAGER_ANIMS },
+  villager_f: { file: 'dorf_frau.glb', scale: 1, merge: true, anims: VILLAGER_ANIMS },
 
   // --- Gegner (Name = Schlüssel aus src/data/enemies.js) ---
   grummelpilz:   { file: 'grummelpilz.glb',   height: 1.3, anims: ENEMY_ANIMS },

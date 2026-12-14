@@ -3,7 +3,7 @@ import { ToonMaterial } from './Materials.js';
 import { VILLAGE } from '../data/areas.js';
 import { PALETTE } from '../data/palette.js';
 import { buildCharacter, attachTool } from '../entities/PlayerModel.js';
-import { Models } from './Models.js';
+import { Models, mergeStatic } from './Models.js';
 import { addOutline } from './Materials.js';
 
 const lam = (c, extra) => new ToonMaterial({ color: c, flatShading: true, ...extra });
@@ -148,6 +148,7 @@ export function buildVillage(world) {
 export function placeModel(world, key, x, z, rotY) {
   const m = Models.create(key);
   if (!m) return null;
+  mergeStatic(m.object, undefined, m.mats);  // wenige Draw-Calls
   const holder = new THREE.Group();
   holder.name = key;
   holder.add(m.object);

@@ -43,13 +43,20 @@ Skilltree freigeschaltet. Welche Fähigkeit auf X/□, Y/△ und B/○ liegt, w�
 
 - **Neues Spiel** beginnt im Dorf. Beim nächsten Start erscheint ein Titelbildschirm mit
   „Weiterspielen“ (zeigt Name, Klasse und Level) und „Neues Spiel“.
-- **Oma Linde 👵** (gelbes ❗) erklärt in 7 Seiten alles – mit den Tastensymbolen deines Controllers –
-  und gibt dir die Aufgabe: *Besiege Königin Kribbelbein*. Die Aufgabe steht oben rechts.
-- **Schmied Bruno ⚒️**: kauft (Preis = Wert × 3,5) und verkauft Ausrüstung. Neue Ware nach jedem Ausflug in den Wald.
-  Verkauftes kann man zurückkaufen, bis die Ware wechselt.
-- **Kräuterhexe Hilde 🧪**: Lebens- und Manatränke (je 15 Gold) und der **Vergessenstrank** –
-  gibt alle Skillpunkte zurück (10 Gold pro verteiltem Punkt).
-- **Lagertruhe 📦**: 40 Felder; A/✕ verschiebt einen Gegenstand sofort zwischen Truhe und Rucksack.
+- **Häuser betreten:** An jeder Haustür erscheint „A/F: Betreten“. Die Tür geht auf, es wird kurz
+  dunkel, und du stehst im Haus (nähere Kamera, warmes Kerzen- und Kaminlicht). Hinaus geht es
+  durch die Tür unten oder mit „Hinausgehen“ – du stehst dann wieder vor genau dieser Tür.
+- **Oma Linde 👵** (gelbes ❗) wohnt im Haus mit dem Uhrturm. Sie erklärt in 7 Seiten alles – mit den
+  Tastensymbolen deines Controllers – und gibt dir die Aufgabe: *Besiege Königin Kribbelbein*.
+- **Schmied Bruno ⚒️** (in der Schmiede): kauft (Preis = Wert × 3,5) und verkauft Ausrüstung. Neue Ware nach
+  jedem Ausflug in den Wald. Verkauftes kann man zurückkaufen, bis die Ware wechselt.
+  Draußen am Amboss übt Geselle Kurt.
+- **Kräuterhexe Hilde 🧪** (in der Hexenhütte, mit Katze): Lebens- und Manatränke (je 15 Gold) und der
+  **Vergessenstrank** – gibt alle Skillpunkte zurück (10 Gold pro verteiltem Punkt).
+- **Taverne „Zum Fröhlichen Pilz“ 🍄**: Wirtin Rosi füllt mit einem Pilzkakao dein Leben auf,
+  die Gäste verraten Tipps für den Funkelwald.
+- **Lagertruhe 📦** (im Lagerhaus): 40 Felder; A/✕ verschiebt einen Gegenstand sofort zwischen Truhe und Rucksack.
+- **Geheimtipp:** In einem der Wohnhäuser steht eine versteckte Schatztruhe (einmal pro Spielstand).
 - **Portal** nördlich des Platzes führt in den Funkelwald, im Wald steht gleich daneben das Portal zurück.
 - **Eigenes Portal** (Steuerkreuz ▼ / T, oder im Pausenmenü): öffnet überall im Wald ein Portal ins Dorf.
   Im Dorf erscheint dann ein zweites Portal „Dein Portal“, das dich genau dorthin zurückbringt.
@@ -136,6 +143,42 @@ Das Tor schließt sich, die Königin seilt sich von oben ab. Oben erscheint ihre
   XP-Kurve etwas steiler (man kommt mit Level ≈ 10 statt 13 beim Boss an), und Monster werden pro
   Level etwas kräftiger.
 
+## Grafik & Blender-Baukasten
+
+Stil und Farben stehen in **`ART_STYLE.md`** (Palette: `src/data/palette.js`, später Nachmittag,
+weiche Toon-Schatten, dunkle Konturen, keine reinen Grau- oder Schwarztöne).
+
+- **Grafikstufen** (Pausenmenü → ⚙️ Optionen): 🐢 Niedrig, 🙂 Mittel, ✨ Hoch. Auf „Hoch“ kommen
+  Bloom, Kontaktschatten (AO), Kantenglättung und Punktlichter (Esse, Zauber) dazu. Läuft das Spiel
+  zu langsam, schaltet es automatisch eine Stufe herunter.
+- **Debug-Anzeige:** `?debug` an die Adresse hängen → FPS, Draw-Calls und Dreiecke unten rechts.
+- **Gelände:** Hügel um das Dorf, Bach mit Holzbrücke, Gras, das im Wind schwingt, Blumen, Felder.
+- **Dorfleben:** Bewohner laufen ihre Wege, winken und arbeiten; Hühner, Katze, Vögel (fliegen auf,
+  wenn man kommt), Schmetterlinge, Rauch aus den Kaminen, Wimpel und Wäsche im Wind.
+- **Effekte:** Gegner leuchten bei Treffern auf und federn nach (Squash & Stretch); Zauber leuchten
+  und werfen Licht; Beute zeigt einen Lichtstrahl in Seltenheitsfarbe; beim Laufen staubt es.
+
+Alle Modelle entstehen per Skript in Blender (Python, `bpy`) und landen als `.glb` in `assets/models/`:
+
+| Skript | Erzeugt |
+|--------|---------|
+| `blender/kit.py` | Baukasten: Palette-Materialien, Wände, Dächer, Fenster, Türen, Laternen … |
+| `blender/build_village.py` | Häuser (Schmiede, Hexenhütte, Taverne, Oma Lindes Haus, Lagerhaus, 2 Wohnhäuser), Brunnen |
+| `blender/build_props.py` | Marktstände, Laternen, Bänke, Zäune, Bäume, Büsche (`props.glb`) |
+| `blender/build_interiors.py` | 7 Innenräume (`interior_*.glb`, werden erst beim Betreten geladen) |
+| `blender/build_characters.py` | Bewohner mit Skelett und Animationen Idle/Walk/Wave/Work |
+
+Aufruf (Blender 4.x/5.x oder das Python-Modul `bpy`), optional mit Vorschaubild:
+
+```
+blender -b -P blender/build_village.py -- vorschau.png
+python blender/build_characters.py vorschau.png
+```
+
+Markierungen in den Modellen (Empties): `col_…` Kollision, `door_spot` Türpunkt, `fx_smoke/light/fire/steam/sparks`
+Effekte, `spot_<name>` Platz für Bewohner im Innenraum, `door_exit` Ausgang. Unbewegliche Teile werden im
+Spiel zu einem Mesh zusammengefasst (wenige Draw-Calls), Innenräume werden erst beim Betreten geladen.
+
 ## Steuerung
 
 | Aktion        | Xbox     | PlayStation | Tastatur/Maus      |
@@ -168,7 +211,10 @@ src/core/        Spielschleife, Eingabe, Kamera
 src/systems/     … außerdem Musik (Music), Optionen (Settings), Blender-Lader (Models)
 src/entities/    Spielfigur (+ Modell), Gegner, Endboss, Tierfreund, Truhe, Portal
 src/systems/     Welt, Gegner, Fähigkeiten, Geschosse, Fähigkeits-Objekte, Effekte, Sound, Gegenstände, Inventar, Beute,
-                 Dorf-Aufbau (VillageBuilder), Wald-Aufbau (ForestBuilder), Speichern (SaveGame)
+                 Dorf-Aufbau (VillageBuilder), Wald-Aufbau (ForestBuilder), Speichern (SaveGame),
+                 Gelände & Bach (Terrain), Gras & Blumen (Vegetation), Bäume (Trees), Himmel (Sky),
+                 Dorfleben (VillageLife), Innenräume (Interior), Nachbearbeitung (PostFX)
+blender/         Python-Skripte, die alle .glb-Modelle in Blender bauen
 src/ui/          HUD, Charaktererstellung, Inventar, Skilltree, Schmied/Lagertruhe (ShopScreen),
                  Dialoge/Pause/Titel (MenuScreen), Menü-Navigation (FocusNav), Stylesheet
 src/data/        Alle anpassbaren Spielwerte
@@ -205,6 +251,10 @@ src/data/        Alle anpassbaren Spielwerte
 | Kamerawinkel/-abstand                      | `src/data/config.js` → `CAMERA`      |
 | Bäume, Gras, Blumen, Licht je Gebiet       | `src/data/areas.js` → `AREAS`        |
 | Wo im Dorf Häuser, Bewohner, Truhe stehen  | `src/data/areas.js` → `VILLAGE`      |
+| Deko, Laufwege der Bewohner, Tiere im Dorf | `src/data/villageLife.js`            |
+| Bewohner in den Häusern, Tavernen-Tipps, Innenlicht | `src/data/interiors.js`     |
+| Farbpalette                                | `src/data/palette.js`                |
+| Grafikstufen                               | `src/data/settings.js` → `GRAPHICS`  |
 | Goldverlust bei Ohnmacht, Schwierigkeitsstufen | `src/data/settings.js` → `DIFFICULTY` |
 | Standard-Lautstärken, Vibration, Start-Schwierigkeit | `src/data/settings.js` → `DEFAULT_SETTINGS` |
 | Musikstücke (Tempo, Tonart, Akkorde, Melodie, Trommeln), Vögel | `src/data/music.js` → `MUSIC` |
@@ -225,3 +275,5 @@ src/data/        Alle anpassbaren Spielwerte
 - [x] Phase 7: Level „Funkelwald" (4 Zonen, 5 Gegnerarten, 3 Gegnerstufen, Wegsteine)
 - [x] Phase 8: Endboss Königin Kribbelbein (3 Phasen, 5 angekündigte Angriffe, Sieg & Belohnung)
 - [x] Phase 9: Blender-Modell-Lader, Musik, mehr Geräusche, Optionen & Schwierigkeit, Balancing
+- [x] Grafik-Überarbeitung: Art Direction, Toon-Licht & Post-Processing, Gelände mit Bach, Blender-Häuser,
+      lebendiges Dorf, begehbare Häuser, animierte Bewohner, Treffer-/Zauber-/Staubeffekte

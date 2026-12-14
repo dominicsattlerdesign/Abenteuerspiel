@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Models } from './Models.js';
+import { Models, mergeStatic } from './Models.js';
 import { addOutline, toon } from './Materials.js';
 import { scanMarks } from './VillageBuilder.js';
 import { buildCharacter } from '../entities/PlayerModel.js';
@@ -39,6 +39,7 @@ export class Interior {
     const m = Models.create(`interior_${this.kind}`);
     this.model = m;
     if (m) {
+      mergeStatic(m.object, undefined, m.mats);
       this.root.add(m.object);
       this.root.updateMatrixWorld(true);
       this.marks = scanMarks(this, m.object);
