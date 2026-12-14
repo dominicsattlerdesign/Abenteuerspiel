@@ -24,21 +24,20 @@ def smithy():
     plinth(b, W, D)
     walls(b, W, D, H, 0.35, 'stone', 'stone')
     gable_roof(b, W, D, 0.35 + H, 2.0, 'roofRed', wall='stone', gable_style='stone')
-    door(b, 'front', W, D, u=-0.9)
-    window(b, 'front', W, D, 1.6, 2.0, shutter='roofRed', flowers=('gold', 'leafWarm'))
-    window(b, 'left', W, D, 0, 2.0, shutter='roofRed', box=False)
-    lantern(b, 'front', W, D, 0.35, 2.75)
-    chimney(b, -1.6, 1.2, 0.35 + H + 0.6, 2.2)
-    # Unterstand rechts (+X): Pfosten + Pultdach
-    ax0, aw, ad = W / 2, 2.8, 4.0
-    for (px, py) in ((ax0 + aw - 0.15, -ad / 2 + 0.15), (ax0 + aw - 0.15, ad / 2 - 0.15)):
-        b.box('woodDark', 0.22, 0.22, 2.8, px, py, 1.4, bev=0.03)
-    b.box('woodDark', 0.2, ad, 0.2, ax0 + aw - 0.15, 0, 2.8, bev=0.03)
-    for r in range(6):
-        t = (r + 0.5) / 6
-        b.box('roofRed', aw / 6 + 0.1, ad + 0.6, 0.12, ax0 + t * aw + 0.1, 0, 3.35 - t * 0.75, ry=0.27, bev=0.03)
+    door(b, 'front', W, D, u=0.9)
+    window(b, 'front', W, D, -1.6, 2.0, shutter='roofRed', flowers=('gold', 'leafWarm'))
+    window(b, 'right', W, D, 0, 2.0, shutter='roofRed', box=False)
+    lantern(b, 'front', W, D, -0.35, 2.75)
+    chimney(b, 1.6, 1.2, 0.35 + H + 0.6, 2.2)
+    # Unterstand links (−X, im Spiel zur Kamera hin): Pfosten + Pultdach
+    ax0, aw, ad = -W / 2, 2.8, 4.0
+    # Offene Werkstatt (ohne Dach, damit man den Schmied von oben sieht): Holzplanken-Boden + niedriger Zaun
+    b.box('woodDark', aw + 0.2, ad, 0.08, ax0 - aw / 2 - 0.05, 0, 0.04, bev=0.02)
+    for py in (-ad / 2, ad / 2):
+        b.box('woodDark', 0.12, 0.12, 0.9, ax0 - aw, py, 0.45, bev=0.02)
+    b.box('wood', 0.08, ad, 0.1, ax0 - aw, 0, 0.75, bev=0.02)
     # Esse (Feuerstelle) mit Glut und Kaminhaube
-    ex, ey = ax0 + 1.0, 1.0
+    ex, ey = ax0 - 1.0, 1.0
     b.box('stone', 1.5, 1.3, 0.95, ex, ey, 0.48, bev=0.08)
     b.box('stoneDark', 1.2, 1.0, 0.1, ex, ey, 0.98, bev=0.02)
     for i in range(7):
@@ -49,26 +48,26 @@ def smithy():
     b.empty('fx_smoke', ex, ey + 0.1, 4.45)
     b.empty('fx_forge', ex, ey, 1.2, (0.3, 0.3, 0.3))
     # Blasebalg
-    b.box('woodDark', 0.7, 0.5, 0.12, ex + 0.95, ey - 0.1, 0.8, rz=0.3, bev=0.02)
-    b.box('wood', 0.6, 0.45, 0.18, ex + 0.95, ey - 0.1, 0.92, rz=0.3, bev=0.04)
+    b.box('woodDark', 0.7, 0.5, 0.12, ex - 0.95, ey - 0.1, 0.8, rz=-0.3, bev=0.02)
+    b.box('wood', 0.6, 0.45, 0.18, ex - 0.95, ey - 0.1, 0.92, rz=-0.3, bev=0.04)
     # Amboss auf Holzklotz
-    axx, axy = ax0 + 1.3, -1.0
+    axx, axy = ax0 - 1.3, -1.0
     b.cyl('woodDark', 0.38, 0.42, 0.55, 8, axx, axy, 0.28, bev=0.03)
     b.cyl('wood', 0.36, 0.36, 0.04, 8, axx, axy, 0.57)
     b.box('stoneDark', 0.32, 0.26, 0.28, axx, axy, 0.72, bev=0.03)
     b.box('stoneDark', 0.75, 0.34, 0.2, axx, axy, 0.95, bev=0.04)
-    b.cyl('stoneDark', 0.15, 0.02, 0.35, 6, axx + 0.52, axy, 0.97, ry=math.pi / 2)
+    b.cyl('stoneDark', 0.15, 0.02, 0.35, 6, axx - 0.52, axy, 0.97, ry=-math.pi / 2)
     b.empty('fx_sparks', axx, axy, 1.1, (0.3, 0.3, 0.3))
     # Wassertrog + Werkzeug an der Wand
-    b.box('wood', 1.2, 0.5, 0.5, ax0 + 2.2, -1.3, 0.25, bev=0.04)
-    b.box('water', 1.0, 0.36, 0.05, ax0 + 2.2, -1.3, 0.47, bev=0)
+    b.box('wood', 1.2, 0.5, 0.5, ax0 - 2.2, -1.3, 0.25, bev=0.04)
+    b.box('water', 1.0, 0.36, 0.05, ax0 - 2.2, -1.3, 0.47, bev=0)
     for i, mat in enumerate(('woodDark', 'woodDark', 'woodDark')):
-        b.box(mat, 0.06, 0.06, 0.9, ax0 + 0.15, -1.2 + i * 0.35, 1.7, rx=0.1, bev=0)
-        b.box('stoneDark', 0.1, 0.22, 0.12, ax0 + 0.18, -1.2 + i * 0.35, 2.1, bev=0.02)
-    barrel(b, -W / 2 - 0.5, -D / 2 + 0.6)
-    crate(b, -W / 2 - 0.5, -D / 2 + 1.5, rz=0.3)
+        b.box(mat, 0.06, 0.06, 0.9, ax0 - 0.15, -1.2 + i * 0.35, 1.7, rx=0.1, bev=0)
+        b.box('stoneDark', 0.1, 0.22, 0.12, ax0 - 0.18, -1.2 + i * 0.35, 2.1, bev=0.02)
+    barrel(b, W / 2 + 0.5, -D / 2 + 0.6)
+    crate(b, W / 2 + 0.5, -D / 2 + 1.5, rz=0.3)
     collider(b, 'col_main', 0, 0, W + 0.3, D + 0.3)
-    collider(b, 'col_forge', ax0 + 1.0, 1.0, 1.6, 1.5)
+    collider(b, 'col_forge', ax0 - 1.0, 1.0, 1.6, 1.5)
     collider(b, 'col_anvil', axx, axy, 0.9, 0.8)
     return b
 

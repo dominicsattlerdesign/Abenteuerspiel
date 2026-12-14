@@ -116,6 +116,38 @@ export const Models = {
   },
 
   has(key) { return !!loaded[key]; },
+
+  /**
+   * Ein einzelnes Teil (Objekt mit Namen) aus einer Sammeldatei kopieren, z. B. Models.part('props', 'bench').
+   * Geometrie und Materialien werden geteilt (spart Speicher) – nur für unbewegte Deko.
+   */
+  part(key, name) {
+    const L = loaded[key];
+    if (!L) return null;
+    let src = null;
+    L.scene.traverse((o) => { if (!src && o.name === name) src = o; });
+    if (!src) return null;
+    const copy = src.clone(true);
+    copy.position.set(0, 0, 0); copy.rotation.set(0, 0, 0); copy.scale.set(1, 1, 1);
+    copy.traverse((o) => { if (o.isMesh) o.userData.sharedGeometry = true; });
+    return copy;
+  },
+
+  /** Geometrien eines Teils, nach Material zusammengefasst (für InstancedMesh): [{ geometry, material }] */
+  partGeometries(key, name) {
+    const obj = this.part(key, name);
+    if (!obj) return null;
+    obj.updateMatrixWorld(true);
+    const byMat = new Map();
+    obj.traverse((o) => {
+      if (!o.isMesh) return;
+      const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      const m = o.material;
+      if (!byMat.has(m)) byMat.set(m, []);
+      byMat.get(m).push(g);
+    });
+    return [...byMat].map(([material, geos]) => ({ material, geos }));
+  },
   list() { return Object.keys(loaded); },
 
   /**

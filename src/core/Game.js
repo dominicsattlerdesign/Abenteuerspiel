@@ -28,6 +28,7 @@ import { AREAS, VILLAGE } from '../data/areas.js';
 import { Settings } from '../systems/Settings.js';
 import { RESPEC_GOLD_PER_POINT } from '../data/progression.js';
 import { buildVillage } from '../systems/VillageBuilder.js';
+import { VillageLife } from '../systems/VillageLife.js';
 import { Portal } from '../entities/Portal.js';
 import { Chest } from '../entities/Chest.js';
 import { shopStock as makeShopStock } from '../systems/Items.js';
@@ -428,6 +429,7 @@ export class Game {
   _buildArea(areaId, arrive) {
     this.companions.clear(); this.skillObjects.clear(); this.projectiles.clear();
     this.loot.clear(); this.enemies.clear();
+    this.villageLife?.dispose(); this.villageLife = null;
     this.world.dispose();
     this.world = new World(this.scene, areaId);
     this.enemies.world = this.world;
@@ -443,6 +445,7 @@ export class Game {
 
     if (areaId === 'village') {
       this.village = buildVillage(this.world);
+      this.villageLife = new VillageLife(this, this.world, this.village);
       // Bewohner: mit RT/F ansprechen
       for (const n of this.village.npcs) {
         this.interactables.push({ pos: n.position, range: 2.6, label: `Sprechen: ${n.name}`,
@@ -573,7 +576,15 @@ export class Game {
       body.scale.y = 1 + Math.sin(n.time * 2) * 0.015;
       n.parts.anim?.update(dt); // Blender-Animation (idle), falls vorhanden
       const dx = pp.x - n.position.x, dz = pp.z - n.position.z;
-      if (Math.hypot(dx, dz) < 7) {
+      // Schmied und Hexe arbeiten weiter und drehen sich erst um, wenn man ganz nah ist
+      const busy = (n.id === 'smith' || n.id === 'witch') && this.villageLife;
+      if (busy && n.workTarget && Math.hypot(dx, dz) >= 3.2) {
+        const want = Math.atan2(n.workTarget.x - n.position.x, n.workTarget.z - n.position.z);
+        let d = want - g.rotation.y;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        g.rotation.y += d * Math.min(1, dt * 5);
+      } else if (Math.hypot(dx, dz) < (busy ? 3.2 : 7)) {
         const want = Math.atan2(dx, dz);
         let d = want - g.rotation.y;
         while (d > Math.PI) d -= Math.PI * 2;
@@ -594,6 +605,7 @@ export class Game {
     }
     v.brew.material.emissiveIntensity = 0.6 + Math.sin(this.time * 4) * 0.3;
     if (v.water) v.water.position.y = 0.65 + Math.sin(this.time * 2) * 0.02;
+    this.villageLife?.update(dt, this.time, this.player);
   }
 
   // =====================================================================

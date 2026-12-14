@@ -296,8 +296,9 @@ export class Terrain {
 // -----------------------------------------------------------------------------
 //  Wasser-Shader: Strömung, heller Schaum am Ufer, Glitzerpunkte im Sonnenlicht
 // -----------------------------------------------------------------------------
-function waterMaterial() {
+export function waterMaterial(radial = false) {
   return new THREE.ShaderMaterial({
+    defines: radial ? { RADIAL: 1 } : {},
     fog: true,
     transparent: true,
     depthWrite: false,
@@ -333,7 +334,11 @@ function waterMaterial() {
         return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
       }
       void main() {
-        float edge = abs(vUv.y - 0.5) * 2.0;             // 0 Mitte .. 1 Ufer
+        #ifdef RADIAL
+          float edge = length(vUv - 0.5) * 2.0;          // Brunnen: rund
+        #else
+          float edge = abs(vUv.y - 0.5) * 2.0;           // Bach: 0 Mitte .. 1 Ufer
+        #endif
         vec2 flow = vec2(vWorld.x * 0.9 - uTime * 0.9, vWorld.z * 1.6);
         float n = vnoise(flow) * 0.6 + vnoise(flow * 2.3 + 7.0) * 0.4;
         vec3 col = mix(uDeep, uShallow, smoothstep(0.1, 0.95, edge) * 0.8 + n * 0.25);

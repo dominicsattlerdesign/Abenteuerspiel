@@ -5,6 +5,8 @@ import { FOREST, forestPathX, forestClearings, zoneAt } from '../data/forest.js'
 import { Sky } from './Sky.js';
 import { Terrain } from './Terrain.js';
 import { Vegetation, WIND } from './Vegetation.js';
+import { Trees } from './Trees.js';
+import { PALETTE } from '../data/palette.js';
 import { Settings } from './Settings.js';
 import { GRAPHICS } from '../data/settings.js';
 
@@ -50,8 +52,8 @@ export class World {
     }
     this.terrain = new Terrain(this);
     this.heightAt = (x, z) => this.terrain.heightAt(x, z);
-    this._buildTrees();
-    this._buildPines();
+    if (Trees.available()) this._buildModelTrees();
+    else { this._buildTrees(); this._buildPines(); }
     this.vegetation = new Vegetation(this, this.terrain, GRAPHICS[Settings.get('graphics')]?.decor ?? 1);
     this._buildFireflies();
   }
@@ -122,6 +124,33 @@ export class World {
   _nearReserved(x, z) { return (this.reserved || []).some((q) => Math.hypot(q.x - x, q.z - z) < q.r); }
 
   _addObstacle(x, z, r, inside) { if (inside) this.obstacles.push({ x, z, r }); }
+
+  /** Bäume aus den Blender-Varianten (instanziert, mit Raster-Ausblenden) */
+  _buildModelTrees() {
+    const T = this.trees = new Trees(this.root);
+    const village = this.areaId === 'village';
+    const leafs = [PALETTE.leaf, PALETTE.grass, 0x58a85a, 0x3f9a45, 0x6bb83f];
+    const colFor = (i, z) => this.clearings ? zoneAt(z).crowns[i % zoneAt(z).crowns.length] : leafs[i % leafs.length];
+    const leafVariants = village ? ['tree_round', 'tree_fruit', 'tree_round', 'tree_tall'] : ['tree_round', 'tree_tall', 'tree_round'];
+    const n = this.cfg.trees;
+    for (let i = 0; i < n; i++) {
+      const inside = i < n * 0.65;
+      const { x, z } = this._randomSpot(2, !inside);
+      const s = 0.85 + Math.random() * 0.7;
+      const v = leafVariants[i % leafVariants.length];
+      T.add(v, x, this.heightAt(x, z) - 0.05, z, s, Math.random() * 6, colFor(i, z), inside, 1.6 * s);
+      this._addObstacle(x, z, 0.4 * s, inside);
+    }
+    for (let i = 0; i < this.cfg.pines; i++) {
+      const inside = i < this.cfg.pines * 0.5;
+      const { x, z } = this._randomSpot(2, !inside);
+      const s = 0.9 + Math.random() * 0.8;
+      const pc = [0x2a6e4a, 0x23604a, 0x337a45][i % 3];
+      T.add('tree_pine', x, this.heightAt(x, z) - 0.05, z, s, Math.random() * 6, pc, inside, 1.3 * s);
+      this._addObstacle(x, z, 0.4 * s, inside);
+    }
+    T.build();
+  }
 
   _buildTrees() {
     // Laubbäume: Stamm + 2–3 übereinander liegende "Wolken"-Kronen
@@ -256,6 +285,7 @@ export class World {
    * damit man die Figur (und Gegner) immer sieht.
    */
   updateFading(dt, target) {
+    this.trees?.updateFading(dt, target);
     for (const f of this.fadeables) {
       const dz = f.z - target.z;            // Kamera steht auf der +Z-Seite
       const hides = dz > -1 && dz < 7 && Math.abs(f.x - target.x) < f.r + 0.6;

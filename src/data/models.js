@@ -67,6 +67,8 @@ export const MODELS = {
   house_home_a: { file: 'house_home_a.glb', scale: 1 },
   house_home_b: { file: 'house_home_b.glb', scale: 1 },
   fountain:     { file: 'fountain.glb',     scale: 1 },
+  // Requisiten + Bäume in einer Datei (blender/build_props.py); einzelne Teile per Models.part('props', name)
+  props:        { file: 'props.glb',        scale: 1 },
 
   // --- Truhen (eigene Datei pro Sorte, sonst die gemeinsame „truhe.glb“) ---
   chest:        { file: 'truhe.glb',        height: 1.0 },

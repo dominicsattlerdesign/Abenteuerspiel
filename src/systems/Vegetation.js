@@ -11,7 +11,7 @@ export const WIND = { value: 0 };
  * Wind: verbiegt die Spitzen (abhängig von der Höhe im Modell) sanft hin und her.
  * Jede Pflanze schwingt etwas versetzt (Phase aus ihrer Position).
  */
-function windMaterial(params, strength = 0.12) {
+export function windMaterial(params, strength = 0.12) {
   const m = new ToonMaterial(params);
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uWind = WIND;

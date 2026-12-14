@@ -40,7 +40,7 @@ export const VILLAGE = {
   plaza: { x: 0, z: 0, r: 8.5 },         // gepflasterter Dorfplatz
   fountain: { x: 0, z: 0 },
   buildings: [
-    { id: 'smithy', model: 'house_smithy', kind: 'smithy', name: 'Schmiede', x: -16, z: -2, doorU: -0.9, door: 'e', w: 5, d: 6, wall: 'stone', roof: 'roofRed' },
+    { id: 'smithy', model: 'house_smithy', kind: 'smithy', name: 'Schmiede', x: -16, z: -2, doorU: 0.9, door: 'e', w: 5, d: 6, wall: 'stone', roof: 'roofRed' },
     { id: 'witch', model: 'house_witch', kind: 'witch', name: 'Hexenhütte', x: 16, z: -3, doorU: -0.6, door: 'w', w: 4.5, d: 5, wall: 'plasterPink', roof: 'roofPurple' },
     { id: 'tavern', model: 'house_tavern', kind: 'tavern', name: 'Taverne „Zum Fröhlichen Pilz“', x: -11, z: -16, door: 's', w: 8, d: 6, wall: 'plaster', roof: 'roofOrange' },
     { id: 'elder', model: 'house_elder', kind: 'elder', name: 'Haus von Oma Linde', x: 11, z: -16.5, doorU: 0.4, door: 's', w: 7, d: 6, wall: 'plaster', roof: 'roofGreen' },
@@ -52,8 +52,8 @@ export const VILLAGE = {
   stream: { z: 17, amp: 1.4, freq: 0.17, width: 2.6, bridgeX: 0 },
   fields: { x: -12, z: 22.5, w: 14, d: 5 },
   // Bewohner (bis sie in ihre Häuser umziehen) und Lagertruhe
-  smith: { x: -11.5, z: -0.5 },
-  witch: { x: 11.8, z: -1.5 },
+  smith: { x: -13.9, z: 2.6 },      // arbeitet am Amboss im Unterstand der Schmiede
+  witch: { x: 12.0, z: -5.4 },      // rührt im Kessel vor ihrer Hütte
   elder: { x: 7.5, z: -11.5 },
   stash: { x: 13.5, z: 10.5 },
   townPortal: { x: 5, z: -9 },   // hier erscheint dein Portal zurück in den Wald

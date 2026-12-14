@@ -118,13 +118,22 @@ export function buildVillage(world) {
     npcs.push(n);
     return n;
   };
-  npc('smith', 'Schmied Bruno', '⚒️', { hat: null, weapon: 'sword', shield: false },
+  npc('smith', 'Schmied Bruno', '⚒️', { hat: null, weapon: null, shield: false },
     { skin: 0xd9a273, hair: 0x3b2516, cloth: 0x8a5a32 }, V.smith, (p) => {
       // Lederschürze + großer Bart
       const apron = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.1), lam(0x5a3a22));
       apron.position.set(0, 0.75, 0.36); p.body.add(apron);
       const beard = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), lam(0x3b2516));
       beard.position.set(0, 1.3, 0.25); beard.scale.set(1.2, 1, 0.7); p.body.add(beard);
+      // Schmiedehammer in der rechten Hand (Arm schwingt beim Arbeiten)
+      p.body.traverse((o) => { if (o.isMesh && Math.abs(o.position.x - 0.44) < 0.01 && Math.abs(o.position.y - 0.72) < 0.01) o.visible = false; });
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), lam(0xd9a273));
+      hand.position.set(0, -0.18, 0.1);
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 5), lam(PALETTE.wood));
+      handle.rotation.x = Math.PI / 2; handle.position.set(0, -0.18, 0.38);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.3), lam(PALETTE.stoneDark));
+      head.rotation.x = Math.PI / 2; head.position.set(0, -0.12, 0.66);
+      p.arm.add(hand, handle, head);
     });
   npc('witch', 'Kräuterhexe Hilde', '🧪', { hat: 'wizard', weapon: 'staff', orb: 0x7dff6a, longHair: true },
     { skin: 0xc8e8b0, hair: 0xff7ab8, cloth: 0x6a4bd8 }, V.witch);
@@ -150,14 +159,24 @@ export function placeModel(world, key, x, z, rotY) {
   holder.rotation.y = rotY;
   world.root.add(holder);
   holder.updateMatrixWorld(true);
+  const marks = scanMarks(world, m.object);
+  addOutline(m.object, { width: 0.04 });
+  return { object: holder, marks, mats: m.mats, model: m };
+}
+
+/**
+ * Markierungen eines platzierten Modells lesen (Objekt muss schon in der Welt hängen):
+ * col_… → Kollisionskreise in world.obstacles, fx_…/door…/bunting/rope → Liste von Objekten
+ */
+export function scanMarks(world, obj) {
+  obj.updateMatrixWorld(true);
   const marks = {}, cols = [];
-  m.object.traverse((n) => {
+  obj.traverse((n) => {
     if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; return; }
     const base = (n.name || '').replace(/_?\d+$/, '');
     if (base.startsWith('col_')) cols.push(n);
-    else if (/^(fx_|door)/.test(base)) (marks[base] ||= []).push(n);
+    else if (/^(fx_|door|bunting|rope)/.test(base)) (marks[base] ||= []).push(n);
   });
-  addOutline(m.object, { width: 0.04 });
   // Kollision: Rechteck -> Reihe aus Kreisen entlang der längeren Seite
   const v = new THREE.Vector3();
   for (const c of cols) {
@@ -175,5 +194,5 @@ export function placeModel(world, key, x, z, rotY) {
       world.obstacles.push({ x: cx, z: cz, r: r * 1.02 });
     }
   }
-  return { object: holder, marks, mats: m.mats, model: m };
+  return marks;
 }

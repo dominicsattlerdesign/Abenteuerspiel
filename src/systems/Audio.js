@@ -58,7 +58,7 @@ export class Audio {
     g.gain.setValueAtTime(0.0001, start);
     g.gain.exponentialRampToValueAtTime(vol, start + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-    o.connect(g); g.connect(this.sfxBus);
+    o.connect(g); g.connect(this._out || this.sfxBus);
     o.start(start); o.stop(start + dur + 0.02);
   }
 
@@ -77,15 +77,65 @@ export class Audio {
     g.gain.setValueAtTime(0.0001, start);
     g.gain.exponentialRampToValueAtTime(vol, start + dur * 0.3);
     g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-    s.connect(f); f.connect(g); g.connect(this.sfxBus);
+    s.connect(f); f.connect(g); g.connect(this._out || this.sfxBus);
     s.start(start); s.stop(start + dur + 0.02);
   }
 
-  play(name) {
+  /**
+   * Endloses, gefiltertes Rauschen (z. B. plätschernder Brunnen).
+   * Gibt { setGain(v), stop() } zurück; Lautstärke stellt das Spiel je nach Abstand ein.
+   */
+  loopNoise({ type = 'lowpass', freq = 1200, q = 0.7, gain = 0 } = {}) {
+    const c = this._ensure();
+    if (!c) return null;
+    const len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+    // „Plätschern“: Rauschen mit kleinen, zufälligen Lautstärke-Hüpfern
+    let amp = 0.5;
+    for (let i = 0; i < len; i++) {
+      if (i % 600 === 0) amp = 0.35 + Math.random() * 0.65;
+      d[i] = (Math.random() * 2 - 1) * amp;
+    }
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = b; src.loop = true;
+    f.type = type; f.frequency.value = freq; f.Q.value = q;
+    g.gain.value = gain;
+    src.connect(f); f.connect(g); g.connect(this.sfxBus);
+    src.start();
+    return {
+      setGain: (v) => g.gain.setTargetAtTime(v, c.currentTime, 0.25),
+      stop: () => { try { src.stop(); } catch (e) { /* schon gestoppt */ } g.disconnect(); },
+    };
+  }
+
+  /** Geräusch abspielen. `vol` < 1 = leiser (z. B. weit weg) */
+  play(name, vol = 1) {
     const c = this._ensure();
     if (!c || c.state !== 'running') return;
     const t = c.currentTime;
+    this._out = null;
+    if (vol < 0.999) {
+      this._out = c.createGain();
+      this._out.gain.value = Math.max(0, vol);
+      this._out.connect(this.sfxBus);
+      const out = this._out;
+      setTimeout(() => out.disconnect(), 3000);
+    }
     switch (name) {
+      case 'clank': // Hammer auf Amboss: hell, metallisch
+        this._tone(1250, t, 0.25, { type: 'square', vol: 0.06 });
+        this._tone(1870, t, 0.35, { type: 'sine', vol: 0.12 });
+        this._tone(2730, t, 0.2, { type: 'sine', vol: 0.06 });
+        break;
+      case 'flutter': // Vögel fliegen auf
+        for (let i = 0; i < 5; i++) this._noiseSweep(t + i * 0.05, 0.1, 1800, 900, 0.1);
+        break;
+      case 'cluck': // Huhn: „bok-bok“
+        this._tone(560, t, 0.07, { type: 'triangle', vol: 0.18, slide: 0.7 });
+        this._tone(620, t + 0.11, 0.1, { type: 'triangle', vol: 0.2, slide: 0.6 });
+        break;
+      case 'purr': // Katze schnurrt
+        for (let i = 0; i < 6; i++) this._tone(55, t + i * 0.09, 0.08, { type: 'sawtooth', vol: 0.05 });
+        break;
       case 'levelUp': // fröhliche Fanfare: C-E-G-C
         [523, 659, 784, 1047].forEach((f, i) => this._tone(f, t + i * 0.11, 0.35, { type: 'triangle', vol: 0.4 }));
         [1319, 1568].forEach((f, i) => this._tone(f, t + 0.5 + i * 0.08, 0.5, { type: 'sine', vol: 0.25 }));
