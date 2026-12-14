@@ -1,0 +1,1001 @@
+"""
+Menschlicher Grundkörper für alle Figuren (Spieler, Bewohner, später Rüstungen).
+
+Weg A: Der Körper kommt aus MPFB2 (MakeHuman für Blender, Grundnetz und
+Formziele sind CC0). Dieses Skript
+  1. erzeugt einen Menschen (Geschlecht, Alter, Muskeln … einstellbar),
+  2. stilisiert ihn: größerer Kopf (≈ 6 Kopflängen), kräftigere Hände und Füße,
+  3. reduziert ihn auf ein spieltaugliches Low-Poly-Netz (≈ 5 000 Dreiecke),
+  4. färbt Zonen ein: Haut, Hemd, Hose, Gürtel, Schuhe, Lippen,
+  5. setzt eigene Augen (mit Lid-Formziel „blink“ zum Blinzeln), Brauen und
+     Haar aus einzelnen Strähnen-Büscheln auf,
+  6. hängt alles an das Mixamo-Skelett (52 Knochen, Namen „mixamorig:…“),
+  7. animiert: Idle, Walk, Run, Attack_Sword, Attack_Bow, Attack_Staff, Cast,
+     Roll, Hit, Faint, Wave, Work, Cheer,
+  8. exportiert eine .glb und rendert auf Wunsch Ansichten zur Kontrolle.
+
+Benötigt die MPFB2-Quellen (nur als Werkzeug, nicht im Spiel enthalten):
+    git clone https://github.com/makehumancommunity/mpfb2
+    export MPFB_SRC=/pfad/zu/mpfb2/src
+
+Aufruf:
+    bl/bin/python blender/build_human.py [--render ordner] [--out datei.glb]
+"""
+import bpy, bmesh, math, os, sys, random
+from mathutils import Vector, Quaternion, Matrix
+from mathutils.bvhtree import BVHTree
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'assets', 'models')
+FPS = 25
+P = 'mixamorig:'
+
+# ---------------------------------------------------------------------------
+#  MPFB ohne Blender-Oberfläche starten
+# ---------------------------------------------------------------------------
+def boot_mpfb():
+    src = os.environ.get('MPFB_SRC')
+    if not src or not os.path.isdir(src):
+        sys.exit('MPFB_SRC zeigt nicht auf mpfb2/src (siehe Kopf dieser Datei)')
+    sys.path.insert(0, src)
+    home = os.path.join(os.path.dirname(src), '.mpfb_home')
+    os.makedirs(home, exist_ok=True)
+    bpy.utils.extension_path_user = lambda *a, **k: home
+    import mpfb
+    prefs = {'mpfb_shelf_label': 'MPFB', 'mpfb_user_data': '', 'mpfb_second_root': '',
+             'mh_user_data': '', 'mh_auto_user_data': False, 'mpfb_codechecks': False,
+             'mpfb_show_start_here': False}
+    mpfb.get_preference = lambda name: prefs.get(name)
+    mpfb.MPFB_CONTEXTUAL_INFORMATION = {'__package__': 'mpfb', '__package_short__': 'mpfb',
+                                        '__file__': mpfb.__file__}
+    from mpfb.services.humanservice import HumanService
+    from mpfb.entities.objectproperties import HumanObjectProperties
+    from mpfb.services.targetservice import TargetService
+    return HumanService, HumanObjectProperties, TargetService
+
+
+# ---------------------------------------------------------------------------
+#  Farben (Vorschau + Standard im Spiel; „skin“, „hair“, „cloth“ färbt das Spiel um)
+# ---------------------------------------------------------------------------
+def srgb(h):
+    def lin(c):
+        c /= 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    return (lin((h >> 16) & 255), lin((h >> 8) & 255), lin(h & 255), 1)
+
+
+COLORS = {
+    'skin': 0xf2c09a, 'lips': 0xe0a08a, 'cloth': 0xd9cfb4, 'pants': 0x6b5a45,
+    'belt': 0x5a3a22, 'buckle': 0xd0a850, 'shoes': 0x4a3424, 'hair': 0x7a4a26,
+    'eye_white': 0xfbf8f2, 'iris': 0x4f7fb8, 'pupil': 0x1c1a24,
+}
+
+
+def mat(name):
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = srgb(COLORS.get(name, 0xff00ff))
+    b.inputs['Roughness'].default_value = 0.85
+    return m
+
+
+# ---------------------------------------------------------------------------
+#  Körper
+# ---------------------------------------------------------------------------
+BODY_DEFAULT = dict(
+    gender=1.0, age=0.5, muscle=0.68, weight=0.55, height=0.5, proportions=0.6,
+    # Gesichtsformziele (MakeHuman-Namen, Wert 0..1)
+    face={'l-eye-scale-incr': 1.0, 'r-eye-scale-incr': 1.0,
+          'eye-left-opened-up': 1.0, 'eye-right-opened-up': 1.0,
+          'l-eye-height2-incr': 0.6, 'r-eye-height2-incr': 0.6,
+          'nose-scale-horiz-decr': 0.3, 'nose-scale-vert-decr': 0.35,
+          'nose-scale-depth-decr': 0.3, 'nose-point-up': 0.4, 'nose-flaring-decr': 0.6,
+          'mouth-scale-horiz-decr': 0.15, 'mouth-lowerlip-volume-decr': 0.8,
+          'mouth-upperlip-volume-decr': 0.8, 'mouth-lowerlip-height-decr': 0.4, 'mouth-corner-puller': 0.35,
+          'chin-prominent-decr': 0.2, 'head-round': 0.5,
+          'torso-vshape-incr': 0.5, 'measure-shoulder-dist-incr': 0.4, 'neck-scale-horiz-incr': 0.3},
+    head=1.5, hands=1.12, feet=1.12, legs=0.9, tris=5600,
+)
+
+
+def weights_of(obj):
+    """Liste je Vertex: {Gruppenname: Gewicht}"""
+    names = {g.index: g.name for g in obj.vertex_groups}
+    return [{names[g.group]: g.weight for g in v.groups} for v in obj.data.vertices]
+
+
+def side_names(side):
+    s = 'Left' if side > 0 else 'Right'
+    hand = [P + s + 'Hand'] + [P + s + 'Hand' + f + str(i) for f in
+                               ('Thumb', 'Index', 'Middle', 'Ring', 'Pinky') for i in (1, 2, 3, 4)]
+    foot = [P + s + 'Foot', P + s + 'ToeBase', P + s + 'Toe_End']
+    return s, hand, foot
+
+
+def make_body(HS, HOP, TS, o):
+    h = HS.create_human()
+    for k in ('gender', 'age', 'muscle', 'weight', 'height', 'proportions'):
+        HOP.set_value(k, o[k], entity_reference=h)
+    TS.reapply_macro_details(h)
+    for name, val in o['face'].items():
+        path = TS.target_full_path(name)
+        if path:
+            TS.load_target(h, path, weight=val, name=name)
+        else:
+            print('Formziel fehlt:', name)
+    TS.bake_targets(h)
+    # Blinzeln: Lid-Schließen aus den Ausdrucks-Formzielen als Vertex-Versatz merken
+    for name in ('eye-left-closure', 'eye-right-closure'):
+        TS.load_target(h, TS.target_full_path(name), weight=0.0, name=name)
+    keys = h.data.shape_keys
+    base = keys.reference_key.data
+    delta = [Vector()] * len(base)
+    for name in ('eye-left-closure', 'eye-right-closure'):
+        kd = keys.key_blocks[name].data
+        delta = [d + (kd[i].co - base[i].co) for i, d in enumerate(delta)]
+    h.shape_key_clear()
+    att = h.data.attributes.new('blink', 'FLOAT_VECTOR', 'POINT')
+    att.data.foreach_set('vector', [x for d in delta for x in d])
+    rig = HS.add_builtin_rig(h, 'mixamo')
+    rig.name = 'Mensch'
+    h.name = 'body'
+
+    # Augenmitten merken, dann Hilfsgeometrie (Augäpfel, Zähne, Wimpern …) löschen
+    W = weights_of(h)
+    eyes = []
+    for g in ('helper-l-eye', 'helper-r-eye'):
+        pts = [h.data.vertices[i].co.copy() for i, w in enumerate(W) if g in w]
+        c = sum(pts, Vector()) / len(pts)
+        r = max((p - c).length for p in pts)
+        eyes.append((c, r))
+    eyes.sort(key=lambda e: e[0].x)   # rechts (−X) zuerst
+    for m in list(h.modifiers):
+        if m.type == 'MASK':
+            h.modifiers.remove(m)
+    bm = bmesh.new(); bm.from_mesh(h.data)
+    dl = bm.verts.layers.deform.active
+    gi = h.vertex_groups['body'].index
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if gi not in v[dl]], context='VERTS')
+    bm.to_mesh(h.data); bm.free()
+    for g in list(h.vertex_groups):
+        if not g.name.startswith(P) and g.name not in ('lips', 'scalp', 'fingernails', 'toenails', 'ears'):
+            h.vertex_groups.remove(g)
+    return h, rig, eyes
+
+
+def move_bones(rig, fn, with_end=False):
+    """Alle Knochen-Enden neu setzen (aus den Originalwerten berechnet, Ketten getrennt,
+    damit verbundene Knochen nicht doppelt verschoben werden)."""
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = rig.data.edit_bones
+    new, conn = {}, {}
+    for b in eb:
+        for end in ('head', 'tail'):
+            v = getattr(b, end).copy()
+            new[(b.name, end)] = fn(b.name, v, end) if with_end else fn(b.name, v)
+        conn[b.name] = b.use_connect
+        b.use_connect = False
+    for b in eb:
+        b.head = new[(b.name, 'head')]
+        b.tail = new[(b.name, 'tail')]
+    for b in eb:
+        if conn[b.name] and b.parent and (b.parent.tail - b.head).length < 1e-4:
+            b.use_connect = True
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def stylize(h, rig, eyes, o):
+    """Kopf, Hände und Füße vergrößern (weich über die Knochengewichte)."""
+    bones = rig.data.bones
+
+    def tf(v, pivot, k):
+        return pivot + (v - pivot) * k
+
+    # Beine kürzen: Bein-Vertices zur Hüfte hin stauchen, alles andere absenken
+    legs = [P + s_ + b for s_ in ('Left', 'Right') for b in ('UpLeg', 'Leg', 'Foot', 'ToeBase', 'Toe_End')]
+    zh = bones[P + 'LeftUpLeg'].head_local.z
+    f = o['legs']
+    dz = zh * (1 - f)
+    W = weights_of(h)
+    for v, w in zip(h.data.vertices, W):
+        a = min(1.0, sum(w.get(n, 0) for n in legs))
+        z = v.co.z
+        v.co.z = z + a * ((zh + (z - zh) * f) - z) - dz
+    def leg_move(name, p_):
+        if name in legs:
+            return Vector((p_.x, p_.y, zh + (p_.z - zh) * f - dz))
+        return p_ - Vector((0, 0, dz))
+    move_bones(rig, leg_move)
+    eyes = [(c - Vector((0, 0, dz)), r) for c, r in eyes]
+    head_p = bones[P + 'Head'].head_local.copy()
+    regions = [([P + 'Head'], head_p, o['head'])]
+    for side in (1, -1):
+        s, hand, foot = side_names(side)
+        regions.append((hand, bones[P + s + 'Hand'].head_local.copy(), o['hands']))
+        fp = bones[P + s + 'Foot'].head_local.copy(); fp.z = 0.0
+        regions.append((foot, fp, o['feet']))
+
+    W = weights_of(h)
+    att = h.data.attributes['blink'].data
+    for v, w in zip(h.data.vertices, W):
+        d = Vector()
+        sc = 1.0
+        for names, pivot, k in regions:
+            a = min(1.0, sum(w.get(n, 0) for n in names))
+            if a:
+                d += (tf(v.co, pivot, k) - v.co) * a
+                sc += (k - 1) * a
+        v.co += d
+        att[v.index].vector = Vector(att[v.index].vector) * sc
+    # Knochen mitziehen
+    owner = {}
+    for names, pivot, k in regions:
+        for n in names:
+            owner[n] = (pivot, k)
+
+    def st_move(name, p_, end):
+        if name in owner and not (end == 'head' and name in (P + 'Head', P + 'LeftHand', P + 'RightHand')):
+            pivot, k = owner[name]
+            return tf(p_, pivot, k)
+        return p_
+    move_bones(rig, st_move, with_end=True)
+    # Füße stehen wieder auf dem Boden
+    zmin = min(v.co.z for v in h.data.vertices)
+    for v in h.data.vertices:
+        v.co.z -= zmin
+    move_bones(rig, lambda n, p_: p_ - Vector((0, 0, zmin)))
+    return [(tf(c, head_p, o['head']) - Vector((0, 0, zmin)), r * o['head']) for c, r in eyes]
+
+
+def decimate(h, tris, eyes=()):
+    """Low-Poly: Gesicht und Hände behalten mehr Dreiecke als Rumpf und Beine."""
+    W = weights_of(h)
+    # Vertices an Materialgrenzen (Hemd/Hose, Haaransatz, Lippen …) bleiben stehen
+    mats = {}
+    for p in h.data.polygons:
+        for i in p.vertices:
+            mats.setdefault(i, set()).add(p.material_index)
+    keep = h.vertex_groups.new(name='decimate')
+    for i, w in enumerate(W):
+        face = w.get(P + 'Head', 0)
+        hands = sum(v for k, v in w.items() if 'Hand' in k)
+        edge = len(mats.get(i, ())) > 1
+        a = 1.0 - min(1, face * 0.85 + hands * 0.5)
+        if edge and not face:
+            a = min(a, 0.35)
+        co = h.data.vertices[i].co
+        if any((co - c).length < r * 2.3 for c, r in eyes):   # Augenpartie bleibt fein
+            a = 0.0
+        keep.add([i], a, 'REPLACE')
+    now = sum(len(p.vertices) - 2 for p in h.data.polygons)
+    m = h.modifiers.new('dec', 'DECIMATE')
+    m.ratio = tris / now
+    m.use_symmetry = True; m.symmetry_axis = 'X'
+    m.use_collapse_triangulate = True
+    m.vertex_group = 'decimate'; m.vertex_group_factor = 1.0
+    bpy.context.view_layer.objects.active = h
+    bpy.ops.object.modifier_move_to_index(modifier='dec', index=0)
+    bpy.ops.object.modifier_apply(modifier='dec')
+    if h.vertex_groups.get('decimate'):
+        h.vertex_groups.remove(h.vertex_groups['decimate'])
+    for p in h.data.polygons:
+        p.use_smooth = True
+    return sum(len(p.vertices) - 2 for p in h.data.polygons)
+
+
+def blink_key(h, strength=1.0):
+    """Formziel „blink“ (Lider zu) aus dem gemerkten Versatz."""
+    att = h.data.attributes['blink']
+    h.shape_key_add(name='Basis')
+    k = h.shape_key_add(name='blink')
+    for i, v in enumerate(h.data.vertices):
+        k.data[i].co = v.co + Vector(att.data[i].vector) * strength
+    k.value = 0.0
+    h.data.attributes.remove(att)
+
+
+def paint_zones(h, rig):
+    """Materialzonen nach Knochen und Höhe: Haut, Hemd, Hose, Gürtel, Schuhe, Lippen."""
+    zh = zone_heights(rig)
+    waist, boot = zh['waist'], zh['boot']
+    names = ['skin', 'cloth', 'pants', 'belt', 'shoes', 'lips', 'hair']
+    h.data.materials.clear()
+    for n in names:
+        h.data.materials.append(mat(n))
+    W = weights_of(h)
+    vs = h.data.vertices
+    for p in h.data.polygons:
+        tot = {}
+        for i in p.vertices:
+            for k, v in W[i].items():
+                tot[k] = tot.get(k, 0) + v
+        z = p.center.z
+        bone_w = {k: v for k, v in tot.items() if k.startswith(P)}
+        dom = max(bone_w, key=bone_w.get)[len(P):] if bone_w else 'Hips'
+        n = len(p.vertices)
+        if tot.get('lips', 0) / n > 0.5:
+            z_mat = 'lips'
+        elif tot.get('scalp', 0) / n > 0.5:
+            z_mat = 'hair'
+        elif dom in ('Head', 'Neck') or 'Hand' in dom:
+            z_mat = 'skin'
+        elif 'Foot' in dom or 'Toe' in dom or z < boot:
+            z_mat = 'shoes'
+        elif z < waist:
+            z_mat = 'pants'
+        else:
+            z_mat = 'cloth'
+        p.material_index = names.index(z_mat)
+
+
+# ---------------------------------------------------------------------------
+#  Kleidungsbänder: Gürtel mit Schnalle und Tasche, Manschetten, Stiefelschäfte,
+#  Kragen. Sie verdecken die Zonengrenzen und geben der Silhouette Halt.
+# ---------------------------------------------------------------------------
+def part_bvh(body, names, W=None):
+    W = W or weights_of(body)
+    bm = bmesh.new(); bm.from_mesh(body.data)
+    keep = {i for i, w in enumerate(W) if sum(w.get(n, 0) for n in names) > 0.5}
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not all(v.index in keep for v in f.verts)], context='FACES')
+    return BVHTree.FromBMesh(bm)
+
+
+def band(bm, bvh, c, axis, width, offset=0.006, thick=0.012, segs=18, mat_index=0, fallback=0.05):
+    """Ring um die Körperoberfläche (Strahlen von außen zur Achse)."""
+    axis = axis.normalized()
+    u = axis.orthogonal().normalized(); v = axis.cross(u)
+    if abs(axis.z) > 0.7:                       # senkrecht: u zeigt nach vorne (−Y)
+        u = Vector((0, -1, 0)); u = (u - axis * u.dot(axis)).normalized(); v = axis.cross(u)
+    rings = []
+    for k in (-0.5, 0.5):
+        cc = c + axis * width * k
+        inner, outer = [], []
+        for j in range(segs):
+            a = 2 * math.pi * j / segs
+            d = u * math.cos(a) + v * math.sin(a)
+            hit = bvh.ray_cast(cc + d * 0.4, -d, 0.45)
+            p = hit[0] if hit[0] is not None else cc + d * fallback
+            p = p + d * offset
+            inner.append(bm.verts.new(p))
+            outer.append(bm.verts.new(p + d * thick))
+        rings.append((inner, outer))
+    (i0, o0), (i1, o1) = rings
+    faces = []
+    for j in range(segs):
+        n = (j + 1) % segs
+        faces += [bm.faces.new((o0[j], o0[n], o1[n], o1[j])),       # außen
+                  bm.faces.new((i1[j], i1[n], i0[n], i0[j])),       # innen
+                  bm.faces.new((i0[j], i0[n], o0[n], o0[j])),       # unten
+                  bm.faces.new((o1[j], o1[n], i1[n], i1[j]))]       # oben
+    for f in faces:
+        f.material_index = mat_index
+        f.smooth = True
+    return rings
+
+
+def box(bm, center, size, rot=None, mat_index=0, bevel=0.0):
+    r = bmesh.ops.create_cube(bm, size=1.0)
+    vs = r['verts']
+    for v in vs:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+        if rot:
+            v.co = rot @ v.co
+        v.co += center
+    faces = list({f for v in vs for f in v.link_faces})
+    if bevel:
+        edges = list({e for v in vs for e in v.link_edges})
+        bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=1, affect='EDGES')
+        faces = list({f for f in bm.faces if any(v in vs for v in f.verts)})
+    for f in bm.faces:
+        if f.material_index == 0 and any(v in vs for v in f.verts):
+            f.material_index = mat_index
+    return vs
+
+
+def skin_from_body(ob, body, rig, W=None):
+    """Gewichte jedes Vertex vom nächsten Körper-Vertex übernehmen."""
+    from mathutils.kdtree import KDTree
+    W = W or weights_of(body)
+    kd = KDTree(len(body.data.vertices))
+    for v in body.data.vertices:
+        kd.insert(v.co, v.index)
+    kd.balance()
+    ws = []
+    for v in ob.data.vertices:
+        _, i, _ = kd.find(v.co)
+        w = sorted(((k, a) for k, a in W[i].items() if k.startswith(P)), key=lambda x: -x[1])[:4]
+        t = sum(a for _, a in w) or 1
+        ws.append({k: a / t for k, a in w})
+    skin_to(ob, rig, ws)
+
+
+def zone_heights(rig):
+    b = rig.data.bones
+    return dict(waist=b[P + 'Spine'].head_local.z + 0.02,
+                boot=b[P + 'LeftFoot'].head_local.z + (b[P + 'LeftLeg'].head_local.z - b[P + 'LeftFoot'].head_local.z) * 0.38)
+
+
+def make_outfit(body, rig):
+    W = weights_of(body)
+    b = rig.data.bones
+    zh = zone_heights(rig)
+    names = ['belt', 'buckle', 'cloth', 'shoes']
+    bm = bmesh.new()
+    # Gürtel
+    hips = [P + 'Hips', P + 'Spine', P + 'LeftUpLeg', P + 'RightUpLeg']
+    ys = [v.co.y for v in body.data.vertices if abs(v.co.z - zh['waist']) < 0.02 and abs(v.co.x) < 0.2]
+    c = Vector((0, (min(ys) + max(ys)) / 2, zh['waist']))
+    band(bm, part_bvh(body, hips, W), c, Vector((0, 0, 1)), 0.05, offset=0.004, thick=0.012, segs=20, mat_index=0)
+    front = min(ys) - 0.012
+    box(bm, Vector((0, front - 0.006, zh['waist'])), (0.055, 0.012, 0.05), mat_index=1, bevel=0.006)
+    box(bm, Vector((0, front - 0.011, zh['waist'])), (0.03, 0.006, 0.026), mat_index=0)
+    rot = Matrix.Rotation(D(-30), 3, 'Z')
+    box(bm, Vector((-0.15, (min(ys) + max(ys)) / 2 - 0.035, zh['waist'] - 0.06)), (0.075, 0.045, 0.085),
+        rot=rot, mat_index=0, bevel=0.012)
+    # Manschetten am Handgelenk
+    for s_ in ('Left', 'Right'):
+        fa = b[P + s_ + 'ForeArm']
+        axis = fa.tail_local - fa.head_local
+        c = fa.tail_local - axis.normalized() * 0.03
+        band(bm, part_bvh(body, [P + s_ + 'ForeArm', P + s_ + 'Hand'], W), c, axis, 0.045,
+             offset=0.003, thick=0.01, segs=14, mat_index=2)
+    # Stiefelschäfte
+    for s_ in ('Left', 'Right'):
+        lg = b[P + s_ + 'Leg']
+        t = (zh['boot'] - lg.head_local.z) / (lg.tail_local.z - lg.head_local.z)
+        c = lg.head_local.lerp(lg.tail_local, t)
+        band(bm, part_bvh(body, [P + s_ + 'Leg', P + s_ + 'Foot'], W), c, Vector((0, 0.15, 1)), 0.05,
+             offset=0.004, thick=0.012, segs=16, mat_index=3)
+    # Kragen
+    nk = b[P + 'Neck']
+    c = nk.head_local + (nk.tail_local - nk.head_local) * 0.05
+    band(bm, part_bvh(body, [P + 'Neck', P + 'Spine2'], W), c, nk.tail_local - nk.head_local, 0.03,
+         offset=0.004, thick=0.012, segs=18, mat_index=2)
+    me = bpy.data.meshes.new('outfit')
+    bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new('outfit', me)
+    bpy.context.scene.collection.objects.link(ob)
+    for n in names:
+        me.materials.append(mat(n))
+    skin_from_body(ob, body, rig, W)
+    return ob
+
+
+# ---------------------------------------------------------------------------
+#  Gesicht: Augen (mit Lid zum Blinzeln), Brauen
+# ---------------------------------------------------------------------------
+def skin_to(obj, rig, weights):
+    """weights: Liste je Vertex von {Knochen: Gewicht}"""
+    for i, w in enumerate(weights):
+        for n, a in w.items():
+            g = obj.vertex_groups.get(n) or obj.vertex_groups.new(name=n)
+            g.add([i], a, 'REPLACE')
+    obj.parent = rig
+    md = obj.modifiers.new('rig', 'ARMATURE'); md.object = rig
+
+
+def make_eyes(rig, eyes, look):
+    """Augapfel als Kugel: Weiß, Iris, Pupille und Glanzpunkt in einem Netz.
+    Die Lider gehören zum Körper (Formziel „blink“ am Körper)."""
+    bm = bmesh.new()
+    fwd = Vector((0, -1, 0))
+    iris_a, pupil_a = math.radians(look.get('iris', 31)), math.radians(look.get('pupil', 15))
+    for c, r in eyes:
+        r *= look.get('eye_r', 0.96)
+        out = Vector((0.12 if c.x > 0 else -0.12, -1, 0.04)).normalized()   # leicht nach außen
+        q = fwd.rotation_difference(out)
+        new = bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=r)['verts']
+        for v in new:
+            v.co = c + q @ (Quaternion((1, 0, 0), math.pi / 2) @ v.co)     # Pol nach vorne
+        for f in {f for v in new for f in v.link_faces}:
+            ang = (f.calc_center_median() - c).angle(out)
+            f.material_index = 2 if ang < pupil_a else 1 if ang < iris_a else 0
+        gl = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r * 0.15)['verts']
+        gp = c + q @ (Vector((0.38, -0.9, 0.4)).normalized() * r * 1.0)
+        for v in gl:
+            v.co = gp + v.co * Vector((1, 0.4, 1))
+    me = bpy.data.meshes.new('eyes')
+    bm.to_mesh(me); bm.free()
+    for p in me.polygons:
+        p.use_smooth = True
+    ob = bpy.data.objects.new('eyes', me)
+    bpy.context.scene.collection.objects.link(ob)
+    for n in ('eye_white', 'iris', 'pupil'):
+        me.materials.append(mat(n))
+    skin_to(ob, rig, [{P + 'Head': 1.0}] * len(me.vertices))
+    return ob
+
+
+def surface(obj, names=(P + 'Head', P + 'Neck')):
+    """BVH der Kopfoberfläche (für Brauen und Haar)."""
+    W = weights_of(obj)
+    bm = bmesh.new(); bm.from_mesh(obj.data)
+    keep = {i for i, w in enumerate(W) if sum(w.get(n, 0) for n in names) > 0.3}
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.index not in keep], context='VERTS')
+    bm.normal_update()
+    return BVHTree.FromBMesh(bm), bm
+
+
+def tube(bm, pts, widths, normals, thick=0.45, ring=5, mat_index=0):
+    """Abgeflachte Röhre entlang pts; Querschnitt flach zur Oberfläche (normals)."""
+    rings = []
+    for i, p in enumerate(pts):
+        t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        n = normals[i]
+        s = t.cross(n).normalized()
+        n = s.cross(t).normalized()
+        w = widths[i]
+        if w < 1e-5:
+            rings.append([bm.verts.new(p)])
+            continue
+        rings.append([bm.verts.new(p + s * math.cos(a) * w + n * math.sin(a) * w * thick)
+                      for a in (2 * math.pi * k / ring for k in range(ring))])
+    faces = []
+    for a, b in zip(rings, rings[1:]):
+        if len(b) == 1:
+            for k in range(len(a)):
+                faces.append(bm.faces.new((a[k], a[(k + 1) % len(a)], b[0])))
+        else:
+            for k in range(len(a)):
+                faces.append(bm.faces.new((a[k], a[(k + 1) % len(a)], b[(k + 1) % len(b)], b[k])))
+    if len(rings[0]) > 1:
+        faces.append(bm.faces.new(list(reversed(rings[0]))))
+    for f in faces:
+        f.material_index = mat_index
+        f.smooth = True
+    return faces
+
+
+def make_brows(bvh, eyes, bm, look):
+    for c, r in eyes:
+        sx = 1 if c.x > 0 else -1
+        pts, nrm, wid = [], [], []
+        n = 7
+        for i in range(n):
+            t = i / (n - 1)                       # innen → außen
+            x = c.x + sx * (-0.55 + 1.75 * t) * r
+            z = c.z + r * (1.55 + 0.35 * math.sin(t * math.pi) - 0.25 * t) + look.get('brow_lift', 0) * r
+            hit = bvh.ray_cast(Vector((x, c.y - 0.3, z)), Vector((0, 1, 0)))
+            if hit[0] is None:
+                continue
+            pts.append(hit[0] + hit[1] * 0.004)
+            nrm.append(hit[1])
+            wid.append(r * 0.34 * (1.0 - 0.55 * t))
+        wid[-1] = 0
+        tube(bm, pts, wid, nrm, thick=0.5, ring=4)
+
+
+# ---------------------------------------------------------------------------
+#  Haar aus Strähnen-Büscheln
+# ---------------------------------------------------------------------------
+HAIR_STYLES = {
+    # Länge der Büschel (m), Scheitel-Seite, Pony, Länge hinten
+    'kurz':   dict(n=30, length=0.12, width=0.046, fringe=0.05, back=0.11, lift=0.012, seed=3),
+    'wuschel': dict(n=40, length=0.12, width=0.036, fringe=0.09, back=0.11, lift=0.020, seed=7, curl=0.5),
+    'lang':   dict(n=44, length=0.16, width=0.036, fringe=0.08, back=0.34, lift=0.012, seed=5, side=0.03),
+    'zopf':   dict(n=38, length=0.14, width=0.034, fringe=0.06, back=0.16, lift=0.010, seed=9, braid=True),
+}
+
+
+def make_hair(rig, bvh, head_bm, style, scalp_index):
+    s = HAIR_STYLES[style]
+    rnd = random.Random(s['seed'])
+    bones = rig.data.bones
+    hb = bones[P + 'Head']
+    top = max((v.co for v in head_bm.verts), key=lambda c: c.z)
+    crown = top + Vector((0, 0.05, -0.01))           # Wirbel etwas hinten
+    dl = head_bm.verts.layers.deform.active
+    # Wurzeln: Punkte der Kopfhaut (MakeHuman-Gruppe „scalp“)
+    cand = [v for v in head_bm.verts if v[dl].get(scalp_index, 0) > 0.5]
+    roots = []
+    rnd.shuffle(cand)
+    for v in cand:
+        if all((v.co - r).length > s['width'] * 1.15 for r in roots):
+            roots.append(v.co.copy())
+        if len(roots) >= s['n']:
+            break
+    bm = bmesh.new()
+    for root in roots:
+        d = root - crown
+        d.z = 0
+        if d.length < 1e-4:
+            d = Vector((0, 1, 0))
+        d.normalize()
+        front = root.y < crown.y - 0.06
+        L = s['length']
+        if front:                                     # Pony: nach vorne, zur Seite gekämmt
+            d = (Vector((0.6, -1, 0)) + d * 0.3).normalized()
+            L = s['fringe'] + 0.03
+        elif root.y > crown.y - 0.01:                 # hinten: länger nach unten
+            L = s['back']
+        L *= 0.85 + rnd.random() * 0.3
+        steps = 9
+        p = root.copy()
+        pts, nrm, wid = [], [], []
+        for i in range(steps):
+            t = i / (steps - 1)
+            loc, n, _, _ = bvh.find_nearest(p)
+            if loc is None:
+                break
+            off = s['lift'] * (0.6 + 0.8 * t) + 0.004
+            below = p.z < hb.head_local.z + 0.02
+            q = loc + n * off if not below else p
+            pts.append(q); nrm.append(n if not below else (p - Vector((0, 0.02, p.z))).normalized())
+            wid.append(s['width'] * (1 - t) ** 0.6 * (0.85 + rnd.random() * 0.3))
+            # weiter: tangential und etwas nach unten (Schwerkraft)
+            tang = d - n * d.dot(n)
+            grav = Vector((0, 0, -1)) - n * (-n.z)
+            d = (tang.normalized() * (1 - 0.35 * t) + grav * (0.25 + 0.6 * t)).normalized()
+            if s.get('curl'):
+                d = Quaternion(n, (rnd.random() - 0.5) * s['curl']) @ d
+            p = q + d * (L / steps)
+        if len(pts) > 2:
+            wid[-1] = 0
+            tube(bm, pts, wid, nrm, thick=0.5, ring=6)
+    me = bpy.data.meshes.new('hair')
+    bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new('hair', me)
+    bpy.context.scene.collection.objects.link(ob)
+    me.materials.append(mat('hair'))
+    skin_to(ob, rig, [{P + 'Head': 1.0}] * len(me.vertices))
+    return ob
+
+
+# ---------------------------------------------------------------------------
+#  Animationen
+#  Drehungen in WELT-Achsen (Figur schaut nach −Y):
+#    X+  Gliedmaßen nach hinten / Rumpf nach vorne beugen
+#    Y+  linker Arm (bei +X) nach unten,  Y−  rechter Arm nach unten
+#    Z+  um die Hochachse nach links drehen
+# ---------------------------------------------------------------------------
+D = math.radians
+
+
+def wq(pb, rx=0, ry=0, rz=0):
+    inv = pb.bone.matrix_local.to_3x3().inverted()
+    q = Quaternion()
+    for axis, a in (((1, 0, 0), rx), ((0, 1, 0), ry), ((0, 0, 1), rz)):
+        if a:
+            q = Quaternion(inv @ Vector(axis), D(a)) @ q
+    return q
+
+
+# Grundhaltung: Arme aus der A-Pose locker nach unten, Ellbogen fast gestreckt
+REST = {
+    'LeftArm': (0, 30, 0), 'RightArm': (0, -30, 0),
+    'LeftForeArm': (35, 0, 0), 'RightForeArm': (35, 0, 0),
+    'LeftHand': (0, 0, 0), 'RightHand': (0, 0, 0),
+}
+
+
+def mirror(d):
+    """{'Arm': (rx,ry,rz)} → links + gespiegelt rechts"""
+    out = {}
+    for k, (x, y, z) in d.items():
+        out['Left' + k] = (x, y, z)
+        out['Right' + k] = (x, -y, -z)
+    return out
+
+
+def add(*ds):
+    out = {}
+    for d in ds:
+        for k, v in d.items():
+            if k == 'loc' or k.endswith('@'):
+                out[k] = v
+                continue
+            a = out.get(k, (0, 0, 0))
+            out[k] = (a[0] + v[0], a[1] + v[1], a[2] + v[2])
+    return out
+
+
+def key(rig, frame, pose):
+    """pose: {Knochen: (rx, ry, rz)} Drehung relativ zum Elternknochen (Welt-Achsen)
+    oder {Knochen@: (x, y, z)} Zielrichtung des Knochens in Weltkoordinaten
+    (Figur schaut nach −Y, ihre linke Seite ist +X)."""
+    pose = add(REST, pose)
+    delta = {}                                   # Welt-Drehung je Knochen gegenüber Ruhelage
+    bones = sorted(rig.pose.bones, key=lambda b: len(b.parent_recursive))
+    for pb in bones:
+        n = pb.name[len(P):]
+        Dp = delta.get(pb.parent.name, Quaternion()) if pb.parent else Quaternion()
+        R = pb.bone.matrix_local.to_quaternion()
+        if n + '@' in pose:
+            rest_dir = (pb.bone.tail_local - pb.bone.head_local).normalized()
+            now = Dp @ rest_dir
+            D = now.rotation_difference(Vector(pose[n + '@']).normalized()) @ Dp
+            A = Dp.inverted() @ D
+        else:
+            A = R @ wq(pb, *pose.get(n, (0, 0, 0))) @ R.inverted()
+            D = Dp @ A
+        delta[pb.name] = D
+        pb.rotation_mode = 'QUATERNION'
+        pb.rotation_quaternion = R.inverted() @ A @ R
+        pb.keyframe_insert('rotation_quaternion', frame=frame)
+        if n == 'Hips':
+            loc = Vector(pose.get('loc', (0, 0, 0)))
+            pb.location = pb.bone.matrix_local.to_3x3().inverted() @ loc
+            pb.keyframe_insert('location', frame=frame)
+
+
+def action(rig, name, frames, cyclic=True):
+    act = bpy.data.actions.new(name)
+    act.use_fake_user = True
+    rig.animation_data_create()
+    rig.animation_data.action = act
+    for f, pose in frames:
+        key(rig, f, pose)
+    track = rig.animation_data.nla_tracks.new()
+    track.name = name
+    track.strips.new(name, int(frames[0][0]), act)
+    rig.animation_data.action = None
+
+
+def cycle(n, fn, steps=8):
+    """Schleife über n Bilder; fn(phase 0..1) → Pose. Letztes Bild = erstes."""
+    fr = [(round(n * i / steps), fn(i / steps)) for i in range(steps)]
+    fr.append((n, fn(0)))
+    return fr
+
+
+def animate(rig):
+    s, c, pi = math.sin, math.cos, math.pi
+
+    def idle(t):
+        b = s(t * 2 * pi)
+        return {'Spine1': (-1.5 * b, 0, 0), 'Spine2': (-1 * b, 0, 0), 'Neck': (1.5 * b, 0, 0),
+                'Head': (0, 0, 2 * s(t * 2 * pi + 1)),
+                **mirror({'Arm': (0, -2 * b, 0), 'ForeArm': (-4 - 2 * b, 0, 0)}),
+                'loc': (0, 0, -0.004 * (1 - b))}
+    action(rig, 'Idle', cycle(50, idle))
+
+    def walk(t, amp=1.0, run=False):
+        a = s(t * 2 * pi)
+        kl = max(0, s(t * 2 * pi + pi * 0.5)) ** 1.2
+        kr = max(0, s(t * 2 * pi + pi * 1.5)) ** 1.2
+        lean = 12 if run else 3
+        elbow = -65 if run else -18
+        return {
+            'Hips': (0, 0, 6 * a * amp), 'Spine': (lean * 0.5, 0, 0), 'Spine1': (lean * 0.5, 0, -8 * a * amp),
+            'Spine2': (0, 0, -4 * a * amp), 'Neck': (-lean * 0.6, 0, 3 * a),
+            'LeftUpLeg': (-28 * a * amp - (8 if run else 0), 0, 0), 'RightUpLeg': (28 * a * amp - (8 if run else 0), 0, 0),
+            'LeftLeg': (55 * kl * amp + (10 if run else 4), 0, 0), 'RightLeg': (55 * kr * amp + (10 if run else 4), 0, 0),
+            'LeftFoot': (-12 * a * amp, 0, 0), 'RightFoot': (12 * a * amp, 0, 0),
+            'LeftArm': (26 * a * amp, 0, 0), 'RightArm': (-26 * a * amp, 0, 0),
+            'LeftForeArm': (elbow - 10 * max(0, -a), 0, 0), 'RightForeArm': (elbow - 10 * max(0, a), 0, 0),
+            'loc': (0, 0, (0.035 if run else 0.018) * (abs(c(t * 2 * pi)) - 0.6) - (0.06 if run else 0.0)),
+        }
+    action(rig, 'Walk', cycle(26, walk))
+    action(rig, 'Run', cycle(16, lambda t: walk(t, 1.35, True)))
+
+    # Schwerthieb: über die rechte Schulter ausholen, schräg nach vorne unten schlagen
+    # (rechte Seite = −X; Richtungen in Weltkoordinaten)
+    ready = {'RightArm@': (-0.35, -0.35, -0.85), 'RightForeArm@': (-0.05, -1, -0.35), 'Spine1': (0, 0, 6)}
+    wind = {'RightArm@': (-0.55, 0.25, 0.8), 'RightForeArm@': (0.25, 0.6, 0.75),
+            'Spine1': (-6, 0, 30), 'Spine2': (0, 0, 10), 'LeftArm@': (0.5, -0.7, -0.4), 'LeftForeArm@': (0.1, -1, 0.1),
+            'LeftUpLeg': (-10, 0, 0), 'RightUpLeg': (8, 0, 0)}
+    hit = {'RightArm@': (0.1, -1, -0.25), 'RightForeArm@': (0.45, -1, -0.55),
+           'Spine1': (14, 0, -32), 'Spine2': (6, 0, -12), 'LeftArm@': (0.6, 0.3, -0.8), 'LeftForeArm@': (0.3, -0.3, -1),
+           'LeftUpLeg': (-22, 0, 0), 'LeftLeg': (20, 0, 0), 'RightUpLeg': (14, 0, 0), 'loc': (0, 0, -0.04)}
+    action(rig, 'Attack_Sword', [(0, ready), (6, wind), (9, hit), (13, hit), (20, ready)], cyclic=False)
+
+    # Bogen: linke Schulter zum Ziel, linker Arm gestreckt, rechte Hand zieht zur Wange
+    aim = {'LeftArm@': (0.12, -1, 0.08), 'LeftForeArm@': (0.08, -1, 0.1), 'Spine1': (0, 0, -22),
+           'Neck': (0, 0, 14), 'Head': (0, 0, 8), 'LeftUpLeg': (-8, 0, 0), 'RightUpLeg': (8, 0, 0)}
+    nock = add(aim, {'RightArm@': (-0.2, -1, 0.0), 'RightForeArm@': (0.3, -1, 0.1)})
+    draw = add(aim, {'RightArm@': (-0.85, 0.5, 0.15), 'RightForeArm@': (0.75, -0.65, 0.15)})
+    loose = add(aim, {'RightArm@': (-0.75, 0.6, 0.3), 'RightForeArm@': (-0.5, 0.6, 0.5)})
+    action(rig, 'Attack_Bow', [(0, {}), (5, nock), (12, draw), (15, loose), (24, {})], cyclic=False)
+
+    # Stab: mit beiden Händen hochreißen und nach vorne stoßen
+    raise_ = {'RightArm@': (-0.25, -0.45, 1), 'RightForeArm@': (0.25, -0.5, 1), 'LeftArm@': (0.3, -0.6, 0.6),
+              'LeftForeArm@': (-0.2, -0.6, 0.8), 'Spine1': (-10, 0, 0), 'Spine2': (-5, 0, 0)}
+    slam = {'RightArm@': (-0.2, -1, -0.15), 'RightForeArm@': (0.1, -1, -0.3), 'LeftArm@': (0.25, -1, -0.35),
+            'LeftForeArm@': (-0.1, -1, -0.15), 'Spine1': (16, 0, 0), 'Spine2': (8, 0, 0),
+            'LeftUpLeg': (-25, 0, 0), 'LeftLeg': (22, 0, 0), 'RightUpLeg': (12, 0, 0), 'loc': (0, 0, -0.05)}
+    action(rig, 'Attack_Staff', [(0, {}), (7, raise_), (11, slam), (15, slam), (22, {})], cyclic=False)
+
+    # Zauber: Hände vor der Brust sammeln, dann nach vorne öffnen
+    def both(arm, fore, extra=None):
+        d = {'LeftArm@': arm, 'LeftForeArm@': fore,
+             'RightArm@': (-arm[0], arm[1], arm[2]), 'RightForeArm@': (-fore[0], fore[1], fore[2])}
+        return {**d, **(extra or {})}
+    gather = both((0.35, -0.45, -0.8), (-0.6, -0.75, 0.25), {'Spine1': (-6, 0, 0)})
+    push = both((0.28, -1, 0.05), (0.12, -1, 0.12), {'LeftHand': (-40, 0, 0), 'RightHand': (-40, 0, 0),
+                                                  'Spine1': (10, 0, 0), 'Spine2': (4, 0, 0), 'loc': (0, 0, -0.02)})
+    action(rig, 'Cast', [(0, {}), (7, gather), (11, push), (16, push), (24, {})], cyclic=False)
+
+    # Rolle vorwärts (auf der Stelle; das Spiel bewegt die Figur)
+    tuck = {'Spine': (30, 0, 0), 'Spine1': (25, 0, 0), 'Spine2': (15, 0, 0), 'Neck': (30, 0, 0),
+            **mirror({'UpLeg': (-120, 0, 0), 'Leg': (140, 0, 0), 'Arm': (-60, -20, 0), 'ForeArm': (80, 0, 0)})}
+    roll = []
+    for i in range(9):
+        t = i / 8
+        tk = s(t * pi) ** 0.5
+        pose = {k: tuple(x * tk for x in v) for k, v in tuck.items()}
+        pose['Hips'] = (360 * t, 0, 0)
+        pose['loc'] = (0, 0, -0.28 * tk)
+        roll.append((round(16 * t), pose))
+    action(rig, 'Roll', roll, cyclic=False)
+
+    hitp = {'Spine1': (-14, 0, 6), 'Spine2': (-8, 0, 0), 'Head': (-12, 0, 0),
+            **mirror({'Arm': (-20, -25, 0), 'ForeArm': (-30, 0, 0)}), 'loc': (0, 0.04, -0.02)}
+    action(rig, 'Hit', [(0, {}), (3, hitp), (12, {})], cyclic=False)
+
+    # Ohnmacht: in die Knie, nach hinten umkippen, liegen bleiben
+    knees = {**mirror({'UpLeg': (-50, 0, 6), 'Leg': (85, 0, 0), 'Arm': (-10, -10, 0)}), 'Spine1': (14, 0, 0),
+             'Head': (20, 0, 0), 'loc': (0, 0, -0.32)}
+    lie = {'Hips': (-88, 0, 0), **mirror({'UpLeg': (-8, 0, 4), 'Leg': (10, 0, 0), 'Arm': (-10, -50, 0),
+                                          'ForeArm': (-20, 0, 0)}),
+           'Head': (0, 0, 25), 'loc': (0, 0.5, -0.78)}
+    action(rig, 'Faint', [(0, {}), (10, knees), (20, add(lie, {'Hips': (10, 0, 0), 'loc': (0, -0.2, 0.3)})),
+                          (26, lie), (40, lie)], cyclic=False)
+
+    def wave(t):
+        w = s(t * 2 * pi * 2)
+        return {'RightArm@': (-0.9, -0.15, 0.55), 'RightForeArm@': (-0.25 + 0.35 * w, -0.15, 1),
+                'Spine1': (0, 0, -4), 'Head': (6, 0, -8 + 3 * w)}
+    action(rig, 'Wave', cycle(30, wave))
+
+    def work(t):
+        k = (0.5 - 0.5 * c(t * 2 * pi)) ** 1.6       # 0 = unten (Schlag), 1 = oben
+        up, dn = Vector((-0.3, -0.35, 0.9)), Vector((-0.3, -0.6, -0.75))
+        fu, fd = Vector((0.0, 0.4, 1)), Vector((-0.1, -1, -0.3))
+        return {'RightArm@': tuple(dn.lerp(up, k)), 'RightForeArm@': tuple(fd.lerp(fu, k)),
+                'Spine1': (14 - 18 * k, 0, 0), 'Spine2': (6 - 6 * k, 0, 0),
+                'LeftArm@': (0.3, -0.6, -0.7), 'LeftForeArm@': (-0.2, -1, -0.1)}
+    action(rig, 'Work', cycle(28, work))
+
+    def cheer(t):
+        j = abs(s(t * 2 * pi))
+        return {'LeftArm@': (0.55, -0.1, 1), 'LeftForeArm@': (0.25 + 0.2 * j, -0.1, 1),
+                'RightArm@': (-0.55, -0.1, 1), 'RightForeArm@': (-0.25 - 0.2 * j, -0.1, 1),
+                'Spine1': (-8, 0, 0), 'Head': (-12, 0, 0), 'loc': (0, 0, 0.06 * j)}
+    action(rig, 'Cheer', cycle(24, cheer))
+
+
+# ---------------------------------------------------------------------------
+#  Zusammenbau, Export, Vorschau
+# ---------------------------------------------------------------------------
+def build(o=None, hair='kurz', look=None):
+    o = {**BODY_DEFAULT, **(o or {})}
+    look = look or {}
+    HS, HOP, TS = boot_mpfb()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.render.fps = FPS
+    body, rig, eyes = make_body(HS, HOP, TS, o)
+    eyes = stylize(body, rig, eyes, o)
+    paint_zones(body, rig)
+    tris = decimate(body, o['tris'], eyes)
+    blink_key(body, o.get('blink', 1.0))
+    bvh, head_bm = surface(body)
+    bm = bmesh.new()
+    make_brows(bvh, eyes, bm, look)
+    me = bpy.data.meshes.new('brows'); bm.to_mesh(me); bm.free()
+    brows = bpy.data.objects.new('brows', me); bpy.context.scene.collection.objects.link(brows)
+    me.materials.append(mat('hair'))
+    skin_to(brows, rig, [{P + 'Head': 1.0}] * len(me.vertices))
+    eye_ob = make_eyes(rig, eyes, look)
+    outfit = make_outfit(body, rig)
+    hair_ob = make_hair(rig, bvh, head_bm, hair, body.vertex_groups['scalp'].index) if hair else None
+    animate(rig)
+    parts = [body, outfit, eye_ob, brows] + ([hair_ob] if hair_ob else [])
+    counts = {p.name: sum(len(f.vertices) - 2 for f in p.data.polygons) for p in parts}
+    print('Dreiecke:', counts, 'gesamt', sum(counts.values()))
+    return rig, parts
+
+
+def export(rig, path):
+    bpy.ops.object.select_all(action='DESELECT')
+    for ob in [rig, *rig.children_recursive]:
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True,
+                              export_animations=True, export_animation_mode='NLA_TRACKS',
+                              export_force_sampling=True, export_def_bones=False, export_skins=True,
+                              export_morph=True, export_morph_normal=False, export_apply=False)
+
+
+def toon_preview():
+    """Materialien für die Vorschau wie im Spiel: 3 Helligkeitsstufen + schwarze Kontur."""
+    for m in bpy.data.materials:
+        if not m.use_nodes or m.name == 'outline':
+            continue
+        nt = m.node_tree
+        base = nt.nodes['Principled BSDF'].inputs['Base Color'].default_value[:]
+        nt.nodes.clear()
+        dif = nt.nodes.new('ShaderNodeBsdfDiffuse')
+        s2r = nt.nodes.new('ShaderNodeShaderToRGB')
+        ramp = nt.nodes.new('ShaderNodeValToRGB')
+        ramp.color_ramp.interpolation = 'CONSTANT'
+        e = ramp.color_ramp.elements
+        e[0].position, e[0].color = 0.0, (0.55, 0.52, 0.6, 1)
+        e[1].position, e[1].color = 0.12, (0.82, 0.8, 0.82, 1)
+        e.new(0.42).color = (1.05, 1.02, 0.98, 1)
+        mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.blend_type = 'MULTIPLY'
+        mix.inputs['Factor'].default_value = 1
+        mix.inputs['A'].default_value = base
+        em = nt.nodes.new('ShaderNodeEmission')
+        out = nt.nodes.new('ShaderNodeOutputMaterial')
+        nt.links.new(dif.outputs[0], s2r.inputs[0])
+        nt.links.new(s2r.outputs['Color'], ramp.inputs['Fac'])
+        nt.links.new(ramp.outputs['Color'], mix.inputs['B'])
+        nt.links.new(mix.outputs['Result'], em.inputs[0])
+        nt.links.new(em.outputs[0], out.inputs[0])
+    ol = bpy.data.materials.new('outline'); ol.use_nodes = True
+    ol.use_backface_culling = True
+    nt = ol.node_tree; nt.nodes.clear()
+    em = nt.nodes.new('ShaderNodeEmission'); em.inputs[0].default_value = (0.04, 0.03, 0.05, 1)
+    out = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(em.outputs[0], out.inputs[0])
+    for ob in bpy.data.objects:
+        if ob.type == 'MESH' and ob.name in ('body', 'hair', 'outfit'):
+            ob.data.materials.append(ol)
+            sol = ob.modifiers.new('outline', 'SOLIDIFY')
+            sol.thickness = -0.005; sol.use_flip_normals = True; sol.use_rim = False
+            sol.material_offset = len(ob.data.materials) - 1
+
+
+def render_views(rig, folder, shots):
+    """shots: [(Dateiname, Aktion, Bild, Blickwinkel°, Zoom)]"""
+    scene = bpy.context.scene
+    toon_preview()
+    world = bpy.data.worlds.new('w'); scene.world = world; world.use_nodes = True
+    world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.32, 0.36, 0.42, 1)
+    world.node_tree.nodes['Background'].inputs['Strength'].default_value = 1.0
+    sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = 3.5
+    so = bpy.data.objects.new('sun', sun); scene.collection.objects.link(so)
+    so.rotation_euler = (D(50), 0, D(-35))
+    bpy.ops.mesh.primitive_circle_add(vertices=48, radius=1.2, fill_type='TRIFAN')
+    floor = bpy.context.active_object
+    fm = bpy.data.materials.new('floor'); fm.use_nodes = True
+    fm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.2, 0.25, 0.18, 1)
+    floor.data.materials.append(fm)
+    cam = bpy.data.cameras.new('cam'); cam.type = 'ORTHO'
+    co = bpy.data.objects.new('cam', cam); scene.collection.objects.link(co)
+    scene.camera = co
+    scene.render.engine = 'BLENDER_EEVEE'
+    scene.render.resolution_x, scene.render.resolution_y = 700, 1000
+    scene.render.film_transparent = False
+    scene.view_settings.view_transform = 'Standard'
+    tracks = rig.animation_data.nla_tracks
+    files = []
+    for name, act, frame, ang, z in shots:
+        for tr in tracks:
+            tr.mute = tr.name != act
+        if act == 'REST':
+            for pb in rig.pose.bones:
+                pb.rotation_quaternion = Quaternion(); pb.location = Vector()
+        scene.frame_set(frame)
+        a = D(ang)
+        hb = rig.data.bones[P + 'Head']
+        tgt = Vector((0, 0, 0.95)) if z > 1.5 else (hb.head_local + hb.tail_local) / 2 + Vector((0, 0, 0.02))
+        cam.ortho_scale = z
+        co.location = tgt + Vector((math.sin(a) * 6, -math.cos(a) * 6, 0.4))
+        co.rotation_euler = (tgt - co.location).to_track_quat('-Z', 'Y').to_euler()
+        path = os.path.join(folder, name + '.png')
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        files.append(path)
+    return files
+
+
+if __name__ == '__main__':
+    args = sys.argv[1:]
+    out = os.path.join(OUT, 'mensch_basis.glb')
+    if '--out' in args:
+        out = args[args.index('--out') + 1]
+    rig, parts = build()
+    export(rig, out)
+    print('exportiert:', out)
+    if '--render' in args:
+        folder = args[args.index('--render') + 1]
+        os.makedirs(folder, exist_ok=True)
+        render_views(rig, folder, [
+            ('vorne', 'Idle', 0, 0, 2.2), ('seite', 'Idle', 0, 90, 2.2), ('dreiviertel', 'Idle', 0, 35, 2.2),
+            ('gesicht', 'Idle', 0, 20, 0.62),
+        ])
