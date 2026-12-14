@@ -40,14 +40,15 @@ export const ACTIONS = Object.keys(PAD_BUTTONS);
 export class Input {
   constructor(domElement) {
     this.keys = new Set();
-    this.mouse = { x: 0, y: 0, left: false, moved: false };
+    this.mouse = { left: false };
     this.padIndex = null;
     /** 'keyboard' | 'xbox' | 'playstation' | 'generic' */
     this.device = 'keyboard';
     this.onDeviceChange = null;
 
     this.move = { x: 0, y: 0 };  // Laufrichtung (-1..1), y = "nach oben" am Bildschirm
-    this.aim = { x: 0, y: 0, active: false }; // rechter Stick
+    // Hinweis: Der rechte Stick ist absichtlich ohne Funktion –
+    // gezielt wird automatisch auf den nächsten Gegner (siehe Player.js).
     this._down = {};   // aktuell gedrückt
     this._prev = {};   // im letzten Frame gedrückt
 
@@ -59,13 +60,9 @@ export class Input {
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());
 
-    domElement.addEventListener('mousemove', (e) => {
-      this.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-      this.mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-      this.mouse.moved = true;
-      this._setDevice('keyboard');
+    domElement.addEventListener('mousedown', (e) => {
+      if (e.button === 0) { this.mouse.left = true; this._setDevice('keyboard'); }
     });
-    domElement.addEventListener('mousedown', (e) => { if (e.button === 0) this.mouse.left = true; });
     window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse.left = false; });
     domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -81,8 +78,9 @@ export class Input {
   /** Erkennt anhand der Gamepad-ID, ob es ein PlayStation- oder Xbox-Controller ist. */
   static detectPadType(id = '') {
     const s = id.toLowerCase();
-    if (/054c|playstation|dualshock|dualsense|wireless controller|ps4|ps5/.test(s)) return 'playstation';
+    // Xbox zuerst prüfen: auch Xbox-Pads heißen manchmal "Wireless Controller"
     if (/045e|xbox|xinput|microsoft/.test(s)) return 'xbox';
+    if (/054c|playstation|dualshock|dualsense|wireless controller|ps4|ps5/.test(s)) return 'playstation';
     return 'generic';
   }
 
@@ -118,17 +116,12 @@ export class Input {
     if (this.mouse.left) this._down.attack = true;
 
     // --- Gamepad ---
-    this.aim.active = false;
     const pad = this.getPad();
     if (pad) {
       const dz = INPUT.stickDeadzone;
       const lx = pad.axes[0] || 0, ly = pad.axes[1] || 0;
       let anyPad = false;
       if (Math.hypot(lx, ly) > dz) { mx += lx; my -= ly; anyPad = true; }
-      const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0;
-      if (Math.hypot(rx, ry) > dz + 0.15) {
-        this.aim.x = rx; this.aim.y = -ry; this.aim.active = true; anyPad = true;
-      }
       for (const a of ACTIONS) {
         const b = pad.buttons[PAD_BUTTONS[a]];
         if (b && (b.pressed || b.value > 0.5)) { this._down[a] = true; anyPad = true; }

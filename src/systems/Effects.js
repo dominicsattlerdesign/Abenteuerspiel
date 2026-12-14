@@ -1,0 +1,145 @@
+import * as THREE from 'three';
+import { glowTexture } from './World.js';
+
+const MAX_PARTICLES = 800;
+const PUFF_COLORS = [0xff6fa8, 0xffd84d, 0x7ee0ff, 0xb784ff, 0x8dff8a, 0xffffff, 0xff9a3d];
+
+/**
+ * Bunte Effekte: Sternchen-/Rauchwolke beim Besiegen, Trefferfunken,
+ * schwebende Schadenszahlen. Partikel liegen in einem festen Pool
+ * (ein einziger Draw-Call) -> gut für 60 FPS.
+ */
+export class Effects {
+  constructor(scene, camera, hudRoot) {
+    this.camera = camera;
+    this.pos = new Float32Array(MAX_PARTICLES * 3);
+    this.col = new Float32Array(MAX_PARTICLES * 3);
+    this.size = new Float32Array(MAX_PARTICLES);
+    this.parts = Array.from({ length: MAX_PARTICLES }, () => ({
+      life: 0, max: 1, vx: 0, vy: 0, vz: 0, size: 0, drag: 2, grav: 0, r: 1, g: 1, b: 1 }));
+    this.next = 0;
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    geo.setAttribute('size', new THREE.BufferAttribute(this.size, 1));
+    // Kleiner Shader: Punktgröße pro Partikel + weiche Leuchttextur
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: glowTexture() }, scale: { value: innerHeight / 2 } },
+      vertexShader: `
+        attribute float size; varying vec3 vColor;
+        uniform float scale;
+        void main() {
+          vColor = color;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = size * scale / -mv.z;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        uniform sampler2D map; varying vec3 vColor;
+        void main() {
+          vec4 t = texture2D(map, gl_PointCoord);
+          gl_FragColor = vec4(vColor, t.a);
+          if (gl_FragColor.a < 0.02) discard;
+        }`,
+      vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    this.points = new THREE.Points(geo, mat);
+    this.points.frustumCulled = false;
+    scene.add(this.points);
+
+    // Schadenszahlen als HTML (große, gut lesbare Schrift)
+    this.numberLayer = document.createElement('div');
+    this.numberLayer.className = 'numbers';
+    hudRoot.appendChild(this.numberLayer);
+    this.numbers = [];
+    addEventListener('resize', () => { mat.uniforms.scale.value = innerHeight / 2; });
+  }
+
+  _emit(x, y, z, o) {
+    const i = this.next;
+    const p = this.parts[i];
+    this.next = (this.next + 1) % MAX_PARTICLES;
+    Object.assign(p, { life: o.life, max: o.life, vx: o.vx, vy: o.vy, vz: o.vz,
+      size: o.size, drag: o.drag ?? 2, grav: o.grav ?? 0 });
+    const c = new THREE.Color(o.color);
+    p.r = c.r; p.g = c.g; p.b = c.b;
+    this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
+  }
+
+  /** Bunte Sternchenwolke (statt Blut!) */
+  puff(at) {
+    for (let i = 0; i < 46; i++) {
+      const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 4;
+      this._emit(at.x, 0.6 + Math.random() * 0.5, at.z, {
+        life: 0.6 + Math.random() * 0.6, vx: Math.cos(a) * s, vy: 2 + Math.random() * 4, vz: Math.sin(a) * s,
+        size: 0.35 + Math.random() * 0.45, color: PUFF_COLORS[i % PUFF_COLORS.length], drag: 3, grav: -4 });
+    }
+    // Weiche weiße "Rauch"-Wölkchen
+    for (let i = 0; i < 10; i++) {
+      this._emit(at.x + (Math.random() - 0.5), 0.5, at.z + (Math.random() - 0.5), {
+        life: 0.7, vx: 0, vy: 1.2, vz: 0, size: 1.4, color: 0x6a6a7a, drag: 1 });
+    }
+  }
+
+  /** Kleine Funken beim Treffer */
+  hitSpark(at) {
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2, s = 3 + Math.random() * 3;
+      this._emit(at.x, 0.8, at.z, { life: 0.3, vx: Math.cos(a) * s, vy: Math.random() * 3, vz: Math.sin(a) * s,
+        size: 0.3, color: 0xfff2a0, drag: 6 });
+    }
+  }
+
+  /** Heil-/Mana-Glitzer, der an der Figur hochsteigt */
+  sparkleUp(at, color) {
+    for (let i = 0; i < 24; i++) {
+      const a = Math.random() * Math.PI * 2;
+      this._emit(at.x + Math.cos(a) * 0.6, 0.2, at.z + Math.sin(a) * 0.6, {
+        life: 0.9, vx: 0, vy: 2 + Math.random() * 2, vz: 0, size: 0.35, color, drag: 1 });
+    }
+  }
+
+  /**
+   * Schwebende Zahl/Text über einem Weltpunkt.
+   * kind: 'dmg' (Gegner-Schaden), 'crit', 'hurt' (Spieler-Schaden), 'heal', 'mana', 'info'
+   */
+  number(at, text, kind = 'dmg') {
+    const el = document.createElement('div');
+    el.className = `num num-${kind}`;
+    el.textContent = text;
+    this.numberLayer.appendChild(el);
+    this.numbers.push({ el, pos: new THREE.Vector3(at.x + (Math.random() - 0.5) * 0.6, 1.6, at.z),
+      life: 1.0, vx: (Math.random() - 0.5) * 30 });
+  }
+
+  update(dt) {
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      const p = this.parts[i];
+      if (p.life <= 0) { this.size[i] = 0; continue; }
+      p.life -= dt;
+      const damp = Math.exp(-p.drag * dt);
+      p.vx *= damp; p.vz *= damp; p.vy = p.vy * damp + p.grav * dt;
+      this.pos[i * 3] += p.vx * dt; this.pos[i * 3 + 1] += p.vy * dt; this.pos[i * 3 + 2] += p.vz * dt;
+      const k = Math.max(0, p.life / p.max);
+      this.size[i] = p.size * (0.4 + k * 0.6);
+      this.col[i * 3] = p.r * k; this.col[i * 3 + 1] = p.g * k; this.col[i * 3 + 2] = p.b * k;
+    }
+    const g = this.points.geometry.attributes;
+    g.position.needsUpdate = g.color.needsUpdate = g.size.needsUpdate = true;
+
+    const v = new THREE.Vector3();
+    for (let i = this.numbers.length - 1; i >= 0; i--) {
+      const n = this.numbers[i];
+      n.life -= dt;
+      if (n.life <= 0) { n.el.remove(); this.numbers.splice(i, 1); continue; }
+      v.copy(n.pos).project(this.camera);
+      const t = 1 - n.life;
+      const x = (v.x + 1) / 2 * innerWidth + n.vx * t;
+      const y = (1 - v.y) / 2 * innerHeight - t * 70;
+      const s = t < 0.15 ? 0.6 + t / 0.15 * 0.6 : 1.2 - Math.min(0.2, (t - 0.15));
+      n.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`;
+      n.el.style.opacity = Math.min(1, n.life * 2.5);
+    }
+  }
+}
