@@ -1,0 +1,17 @@
+/* Grundstil: große, runde, gut lesbare Schrift für Kinder */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd3ff;
+  font-family: "Trebuchet MS", "Comic Sans MS", system-ui, sans-serif; }
+#game { position: fixed; inset: 0; }
+#hud { position: fixed; inset: 0; pointer-events: none; color: #fff;
+  text-shadow: 0 2px 0 #0006, 0 0 6px #0004; }
+.hud-title { position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+  font-size: 30px; font-weight: bold; letter-spacing: 1px; }
+.hud-hints { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 18px; font-size: 20px; background: #0005; padding: 10px 20px;
+  border-radius: 20px; }
+.hud-device { position: absolute; top: 16px; right: 20px; font-size: 18px;
+  background: #0005; padding: 6px 14px; border-radius: 14px; }
+.hud-fps { position: absolute; top: 16px; left: 20px; font-size: 14px; opacity: .7; }
+.btn { display: inline-flex; align-items: center; justify-content: center;
+  min-width: 30px; height: 30px; padding: 0 6px; border-radius: 15px; margin-right: 6px;
+  font-weight: bold; color: #fff; border: 2px solid #fff; box-sizing: border-box; }

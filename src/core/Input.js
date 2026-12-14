@@ -1,0 +1,159 @@
+import { INPUT } from '../data/config.js';
+
+/**
+ * Einheitliche Eingabe für Gamepad (zuerst!) und Maus/Tastatur.
+ *
+ * Das Spiel fragt nur abstrakte Aktionen ab, z. B. input.pressed('attack'),
+ * egal ob die Taste vom Controller oder von der Tastatur kommt.
+ *
+ * Gamepad-Belegung (Standard-Mapping der Gamepad API):
+ *   0 = A / Kreuz      -> attack
+ *   2 = X / Quadrat    -> skill1
+ *   3 = Y / Dreieck    -> skill2
+ *   1 = B / Kreis      -> skill3
+ *   5 = RB / R1        -> dodge
+ *   4 = LB / L1        -> potionHealth
+ *   6 = LT / L2        -> potionMana
+ *   9 = Start          -> pause
+ *   8 = Select / Share -> inventory
+ *  12–15 = Steuerkreuz -> up/down/left/right
+ */
+const PAD_BUTTONS = {
+  attack: 0, skill1: 2, skill2: 3, skill3: 1,
+  dodge: 5, potionHealth: 4, potionMana: 6,
+  pause: 9, inventory: 8,
+  up: 12, down: 13, left: 14, right: 15,
+};
+
+// Tastatur-Alternative
+const KEYS = {
+  attack: ['Space'],
+  skill1: ['Digit1'], skill2: ['Digit2'], skill3: ['Digit3'],
+  dodge: ['ShiftLeft', 'ShiftRight'],
+  potionHealth: ['KeyQ'], potionMana: ['KeyE'],
+  pause: ['Escape', 'KeyP'], inventory: ['KeyI', 'Tab'],
+  up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
+};
+
+export const ACTIONS = Object.keys(PAD_BUTTONS);
+
+export class Input {
+  constructor(domElement) {
+    this.keys = new Set();
+    this.mouse = { x: 0, y: 0, left: false, moved: false };
+    this.padIndex = null;
+    /** 'keyboard' | 'xbox' | 'playstation' | 'generic' */
+    this.device = 'keyboard';
+    this.onDeviceChange = null;
+
+    this.move = { x: 0, y: 0 };  // Laufrichtung (-1..1), y = "nach oben" am Bildschirm
+    this.aim = { x: 0, y: 0, active: false }; // rechter Stick
+    this._down = {};   // aktuell gedrückt
+    this._prev = {};   // im letzten Frame gedrückt
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Tab') e.preventDefault();
+      this.keys.add(e.code);
+      this._setDevice('keyboard');
+    });
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('blur', () => this.keys.clear());
+
+    domElement.addEventListener('mousemove', (e) => {
+      this.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      this.mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      this.mouse.moved = true;
+      this._setDevice('keyboard');
+    });
+    domElement.addEventListener('mousedown', (e) => { if (e.button === 0) this.mouse.left = true; });
+    window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse.left = false; });
+    domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.addEventListener('gamepadconnected', (e) => {
+      this.padIndex = e.gamepad.index;
+      this._setDevice(Input.detectPadType(e.gamepad.id));
+    });
+    window.addEventListener('gamepaddisconnected', (e) => {
+      if (this.padIndex === e.gamepad.index) { this.padIndex = null; this._setDevice('keyboard'); }
+    });
+  }
+
+  /** Erkennt anhand der Gamepad-ID, ob es ein PlayStation- oder Xbox-Controller ist. */
+  static detectPadType(id = '') {
+    const s = id.toLowerCase();
+    if (/054c|playstation|dualshock|dualsense|wireless controller|ps4|ps5/.test(s)) return 'playstation';
+    if (/045e|xbox|xinput|microsoft/.test(s)) return 'xbox';
+    return 'generic';
+  }
+
+  _setDevice(d) {
+    if (this.device !== d) {
+      this.device = d;
+      if (this.onDeviceChange) this.onDeviceChange(d);
+    }
+  }
+
+  getPad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    if (this.padIndex !== null && pads[this.padIndex]) return pads[this.padIndex];
+    // Falls das "connected"-Event verpasst wurde: ersten verfügbaren Controller nehmen
+    for (const p of pads) if (p) { this.padIndex = p.index; return p; }
+    return null;
+  }
+
+  /** Einmal pro Frame aufrufen, bevor Spiellogik die Eingaben liest. */
+  update() {
+    this._prev = this._down;
+    this._down = {};
+    let mx = 0, my = 0;
+
+    // --- Tastatur ---
+    if (this.keys.has('KeyW')) my += 1;
+    if (this.keys.has('KeyS')) my -= 1;
+    if (this.keys.has('KeyA')) mx -= 1;
+    if (this.keys.has('KeyD')) mx += 1;
+    for (const a of ACTIONS) {
+      if (KEYS[a].some((k) => this.keys.has(k))) this._down[a] = true;
+    }
+    if (this.mouse.left) this._down.attack = true;
+
+    // --- Gamepad ---
+    this.aim.active = false;
+    const pad = this.getPad();
+    if (pad) {
+      const dz = INPUT.stickDeadzone;
+      const lx = pad.axes[0] || 0, ly = pad.axes[1] || 0;
+      let anyPad = false;
+      if (Math.hypot(lx, ly) > dz) { mx += lx; my -= ly; anyPad = true; }
+      const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0;
+      if (Math.hypot(rx, ry) > dz + 0.15) {
+        this.aim.x = rx; this.aim.y = -ry; this.aim.active = true; anyPad = true;
+      }
+      for (const a of ACTIONS) {
+        const b = pad.buttons[PAD_BUTTONS[a]];
+        if (b && (b.pressed || b.value > 0.5)) { this._down[a] = true; anyPad = true; }
+      }
+      if (anyPad) this._setDevice(Input.detectPadType(pad.id));
+    }
+
+    // Diagonalen nicht schneller als geradeaus
+    const len = Math.hypot(mx, my);
+    if (len > 1) { mx /= len; my /= len; }
+    this.move.x = mx; this.move.y = my;
+  }
+
+  /** Taste wird gerade gehalten */
+  held(action) { return !!this._down[action]; }
+  /** Taste wurde in diesem Frame neu gedrückt */
+  pressed(action) { return !!this._down[action] && !this._prev[action]; }
+
+  /** Controller-Vibration (falls unterstützt). */
+  rumble(strength = 0.5, ms = 120) {
+    const pad = this.getPad();
+    const act = pad && pad.vibrationActuator;
+    if (act && act.playEffect) {
+      act.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength * 0.6 })
+        .catch(() => {});
+    }
+  }
+}
