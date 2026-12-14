@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PLAYER, POTIONS } from '../data/config.js';
 import { CLASSES } from '../data/classes.js';
+import { Settings } from '../systems/Settings.js';
 import { buildCharacter, disposeObject } from './PlayerModel.js';
 import { Inventory } from '../systems/Inventory.js';
 import { starterWeapon } from '../systems/Items.js';
@@ -70,7 +71,7 @@ export class Player {
   refreshModel() {
     const rot = this.mesh ? this.mesh.rotation.y : this.facing;
     if (this.mesh) { this.scene.remove(this.mesh); disposeObject(this.mesh); }
-    this.parts = buildCharacter(this.def.look, this.colors, this.inventory.equipment);
+    this.parts = buildCharacter(this.def.look, this.colors, this.inventory.equipment, this.classId);
     this.mesh = this.parts.group;
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = rot;
@@ -290,7 +291,7 @@ export class Player {
    * @param {World} world für Kollision
    */
   update(dt, input, target, world) {
-    if (this.fainted) return;
+    if (this.fainted) { this.parts.anim?.play('faint', true); this.parts.anim?.update(dt); return; }
     this.target = target;
     this._updateBuffs(dt);
     this.slowTimer = Math.max(0, (this.slowTimer || 0) - dt);
@@ -313,6 +314,7 @@ export class Player {
     if (input.pressed('dodge') && !this.isDodging && this.dodgeCooldown <= 0) {
       this.dodgeTimer = PLAYER.dodgeDuration;
       this.dodgeCooldown = PLAYER.dodgeCooldown;
+      this.events.push({ type: 'dodge' });
       this.action = null;
       this.dodgeDir.copy(moving ? mv.clone().normalize()
         : new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing)));
@@ -354,8 +356,10 @@ export class Player {
       if (this.dodgeTimer <= 0 && this.specials.sparkStep) this.addBuff({ speed: 1.6, time: 2 }, 0xfff27a);
       this.position.addScaledVector(this.dodgeDir, PLAYER.dodgeSpeed * dt);
       const k = 1 - Math.max(0, this.dodgeTimer) / PLAYER.dodgeDuration;
-      P.body.rotation.x = k * Math.PI * 2;
-      P.body.position.y = -Math.sin(k * Math.PI) * 0.35;
+      if (!P.anim?.has('dodge')) { // ohne eigene Blender-Animation: Purzelbaum
+        P.body.rotation.x = k * Math.PI * 2;
+        P.body.position.y = -Math.sin(k * Math.PI) * 0.35;
+      }
       this.facing = Math.atan2(this.dodgeDir.x, this.dodgeDir.z);
     } else {
       P.body.rotation.x = 0;
@@ -378,6 +382,15 @@ export class Player {
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = this.facing;
     P.body.visible = this.invulnerable <= 0 || Math.floor(this.invulnerable * 20) % 2 === 0;
+
+    // Blender-Animationen (nur wenn ein Modell mit Animationen geladen ist)
+    if (P.anim) {
+      const a = this.action?.def.anim;
+      P.anim.play(this.dash ? 'attack' : this.dodgeTimer > 0 ? 'dodge'
+        : a === 'cast' || a === 'shoot' ? 'cast' : a === 'cheer' ? 'cheer' : a ? 'attack'
+        : moving ? 'walk' : 'idle');
+      P.anim.update(dt);
+    }
   }
 
   /** Animation des laufenden Angriffs + Auslösen der Wirkung */
@@ -457,7 +470,7 @@ export class Player {
     if (this.potions[kind] <= 0) { this.events.push({ type: 'noPotion', kind }); return; }
     if (full) { this.events.push({ type: 'full', kind }); return; }
     this.potions[kind]--;
-    const amount = POTIONS[kind].restore;
+    const amount = Math.round(POTIONS[kind].restore * (1 + Settings.difficulty.potionBonus));
     if (kind === 'health') this.health = Math.min(this.maxHealth, this.health + amount);
     else this.mana = Math.min(this.maxMana, this.mana + amount);
     this.events.push({ type: 'drink', kind, amount });

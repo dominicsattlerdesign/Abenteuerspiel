@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { BOSS } from '../data/boss.js';
 import { lerpAngle } from './Player.js';
+import { Models } from '../systems/Models.js';
+import { Settings } from '../systems/Settings.js';
 
 const lam = (c, extra) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra });
 const BALL = new THREE.SphereGeometry(1, 16, 12);
@@ -31,7 +33,7 @@ export class Boss {
     this.center = center.clone();
     this.level = level;
     const extra = Math.max(0, level - BOSS.level);
-    this.maxHealth = Math.round(BOSS.health * (1 + BOSS.healthPerLevel * extra));
+    this.maxHealth = Math.round(BOSS.health * (1 + BOSS.healthPerLevel * extra) * Settings.difficulty.enemyHealth);
     this.health = this.maxHealth;
     this.damageMult = 1 + BOSS.damagePerLevel * extra;
     this.def = { name: BOSS.name, xp: BOSS.xp, radius: BOSS.radius, puff: [0xb784ff, 0xff9ad0, 0xffd23a, 0xffffff] };
@@ -149,6 +151,17 @@ export class Boss {
       this.legs.push({ leg, up, base: up.rotation.z, phase: i * 1.3 + (side > 0 ? Math.PI : 0) });
     }
     this.model.traverse((o) => { if (o.isMesh && o.material !== white && o.material !== black) o.castShadow = true; });
+
+    // Blender-Modell „koenigin_kribbelbein.glb“ vorhanden? Dann Platzhalter ausblenden.
+    const custom = Models.create('kribbelbein');
+    if (custom) {
+      this.model.traverse((o) => { if (o.isMesh) o.visible = false; });
+      this.model.add(custom.object);
+      const em = custom.mats.filter((m) => m.emissive);
+      this.mats = em;
+      this.glowMat = em[0] || this.glowMat;
+      this.anim = custom.anim;
+    }
 
     // Seidenfaden beim Abseilen
     this.thread = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }));
@@ -435,6 +448,11 @@ export class Boss {
   //  Animation
   // =====================================================================
   _animate(dt, moving) {
+    if (this.anim) {
+      this.anim.play(this.state === 'roar' ? 'roar' : this.state === 'action' ? 'jump'
+        : this.state === 'windup' ? 'windup' : moving ? 'walk' : 'idle');
+      this.anim.update(dt);
+    }
     const wt = this.time * (moving ? 9 : 2);
     this.legs.forEach((l) => {
       l.up.rotation.z = l.base + (moving ? Math.sin(wt + l.phase) * 0.25 : Math.sin(wt + l.phase) * 0.04);

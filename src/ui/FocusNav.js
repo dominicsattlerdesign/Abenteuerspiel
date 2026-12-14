@@ -34,6 +34,7 @@ export class FocusNav {
 
   focus(el) {
     if (!el) return;
+    if (this.current && this.current !== el && this.current.isConnected) FocusNav.onMove?.(); // leiser Klick
     if (this.current) this.current.classList.remove('focused');
     this.current = el;
     el.classList.add('focused');

@@ -38,4 +38,4 @@ export const VILLAGE = {
 };
 
 /** Was beim Ohnmächtigwerden passiert */
-export const FAINT_GOLD_LOSS = 0.1; // 10 % des Golds gehen verloren (keine Gegenstände!)
+// Wie viel Gold beim Ohnmächtigwerden verloren geht, hängt von der Schwierigkeit ab (src/data/settings.js)

@@ -1,17 +1,28 @@
+import { Settings } from './Settings.js';
+import { MUSIC } from '../data/music.js';
+
 /**
  * Verspielte Soundeffekte, komplett mit der Web Audio API erzeugt (keine Dateien).
- * Browser erlauben Ton erst nach einer Nutzeraktion – wir starten beim ersten Tastendruck/Klick.
- * In Phase 9 kommen Musik und mehr Effekte dazu.
+ * Browser erlauben Ton erst nach einer Nutzeraktion – wir starten beim ersten Tastendruck,
+ * Klick oder Controller-Knopf.
+ *
+ * Lautstärke-Kette:  Geräusche -> sfxBus ┐
+ *                    Musik     -> musicBus ┴-> master -> Lautsprecher
+ * (Lautstärken aus den Optionen: Settings.music / Settings.sfx)
  */
+const SFX_BASE = 0.4; // Grundlautstärke der Geräusche
+
 export class Audio {
   constructor() {
     this.ctx = null;
-    this.volume = 0.35;
-    const unlock = () => this._ensure();
+    const unlock = () => this.unlock();
     addEventListener('keydown', unlock);
     addEventListener('mousedown', unlock);
     addEventListener('touchstart', unlock);
   }
+
+  /** Ton freischalten (ruft das Spiel auch bei Controller-Eingaben auf) */
+  unlock() { return this._ensure(); }
 
   _ensure() {
     if (!this.ctx) {
@@ -19,11 +30,22 @@ export class Audio {
       if (!AC) return null;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.volume;
       this.master.connect(this.ctx.destination);
+      this.sfxBus = this.ctx.createGain(); this.sfxBus.connect(this.master);
+      this.musicBus = this.ctx.createGain(); this.musicBus.connect(this.master);
+      this.applyVolumes();
     }
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     return this.ctx;
+  }
+
+  /** Lautstärken aus den Optionen übernehmen. `duck` < 1 macht die Musik leiser (Menüs). */
+  applyVolumes(duck = this._duck ?? 1) {
+    this._duck = duck;
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.sfxBus.gain.setTargetAtTime(Settings.get('sfx') * SFX_BASE, t, 0.05);
+    this.musicBus.gain.setTargetAtTime(Settings.get('music') * MUSIC.volume * duck, t, 0.15);
   }
 
   /** Einzelner Ton mit Hüllkurve */
@@ -36,8 +58,27 @@ export class Audio {
     g.gain.setValueAtTime(0.0001, start);
     g.gain.exponentialRampToValueAtTime(vol, start + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-    o.connect(g); g.connect(this.master);
+    o.connect(g); g.connect(this.sfxBus);
     o.start(start); o.stop(start + dur + 0.02);
+  }
+
+  /** Rauschen mit wanderndem Filter (für „Wusch“-Geräusche) */
+  _noiseSweep(start, dur, f0, f1, vol) {
+    const c = this.ctx;
+    if (!this._noiseBuf) {
+      const b = c.createBuffer(1, c.sampleRate * 0.5, c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this._noiseBuf = b;
+    }
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this._noiseBuf;
+    f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(f0, start); f.frequency.exponentialRampToValueAtTime(f1, start + dur);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(vol, start + dur * 0.3);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    s.connect(f); f.connect(g); g.connect(this.sfxBus);
+    s.start(start); s.stop(start + dur + 0.02);
   }
 
   play(name) {
@@ -87,6 +128,40 @@ export class Audio {
         break;
       case 'firework':
         this._tone(300 + Math.random() * 600, t, 0.3, { type: 'sine', vol: 0.12, slide: 2.5 });
+        break;
+      // --- Angriffe & Fähigkeiten ---
+      case 'swing': // Schwert-Wusch
+        this._noiseSweep(t, 0.12, 1200, 3800, 0.09);
+        break;
+      case 'spin':
+        this._noiseSweep(t, 0.3, 900, 3000, 0.1);
+        break;
+      case 'cast': // Zauber: glitzerndes Aufsteigen
+        this._tone(660, t, 0.18, { type: 'sine', vol: 0.12, slide: 2 });
+        this._tone(990, t + 0.04, 0.16, { type: 'triangle', vol: 0.06, slide: 1.6 });
+        break;
+      case 'shoot': // Bogensehne
+        this._tone(180, t, 0.1, { type: 'triangle', vol: 0.18, slide: 0.6 });
+        this._noiseSweep(t + 0.02, 0.08, 2500, 1200, 0.05);
+        break;
+      case 'buff': // Stärkung
+        [523, 784, 1047].forEach((f, i) => this._tone(f, t + i * 0.05, 0.25, { type: 'sine', vol: 0.12 }));
+        break;
+      case 'dodge':
+        this._noiseSweep(t, 0.18, 600, 1800, 0.06);
+        break;
+      case 'drink': // Gluck-gluck
+        [330, 392, 494].forEach((f, i) => this._tone(f, t + i * 0.08, 0.09, { type: 'sine', vol: 0.18, slide: 1.4 }));
+        break;
+      case 'portal':
+        this._tone(220, t, 0.7, { type: 'sine', vol: 0.15, slide: 3 });
+        this._tone(330, t + 0.1, 0.6, { type: 'triangle', vol: 0.08, slide: 2.5 });
+        break;
+      case 'nav': // Menü: Fokus wandert
+        this._tone(1200, t, 0.03, { type: 'sine', vol: 0.05 });
+        break;
+      case 'warn': // Elite holt aus
+        this._tone(520, t, 0.12, { type: 'triangle', vol: 0.07, slide: 0.8 });
         break;
       case 'click':
         this._tone(880, t, 0.05, { type: 'triangle', vol: 0.15 });

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RARITIES, ENEMY_DROPS, CHEST_TYPES, INVENTORY } from '../data/items.js';
 import { randomLoot, rollRarity, generateItem } from './Items.js';
 import { Chest } from '../entities/Chest.js';
+import { Settings } from './Settings.js';
 
 const COIN_GEO = new THREE.CylinderGeometry(0.16, 0.16, 0.05, 10);
 const COIN_MAT = new THREE.MeshLambertMaterial({ color: 0xffd23a, emissive: 0x7a5200, emissiveIntensity: 0.4 });
@@ -119,8 +120,9 @@ export class Loot {
       amount = Math.round(amount * (1 + (level - 1) * 0.4) * T.gold * (p.specials.goldMagnet ? 1.5 : 1));
       this._spawn('gold', at, { amount });
     }
-    if (Math.random() < ENEMY_DROPS.potionChance * (tierId === 'elite' ? 4 : 1)) this._spawn('potion', at, { potion: Math.random() < 0.6 ? 'health' : 'mana' });
-    let n = Math.random() < T.itemChance ? 1 : 0;
+    const more = Settings.difficulty.loot; // Schwierigkeit „Mutig“: mehr Beute
+    if (Math.random() < ENEMY_DROPS.potionChance * more * (tierId === 'elite' ? 4 : 1)) this._spawn('potion', at, { potion: Math.random() < 0.6 ? 'health' : 'mana' });
+    let n = Math.random() < T.itemChance * more ? 1 : 0;
     n += T.items[0] + Math.floor(Math.random() * (T.items[1] - T.items[0] + 1));
     for (let i = 0; i < n; i++) {
       const rarity = rollRarity(T.minRarity, i === 0 ? T.legendaryChance : null);

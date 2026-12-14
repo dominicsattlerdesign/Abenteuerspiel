@@ -1,4 +1,5 @@
 import { INPUT } from '../data/config.js';
+import { Settings } from '../systems/Settings.js';
 
 /**
  * Einheitliche Eingabe für Gamepad (zuerst!) und Maus/Tastatur.
@@ -115,6 +116,7 @@ export class Input {
   update() {
     this._prev = this._down;
     this._down = {};
+    this.padActive = false; // wurde in diesem Frame ein Controller benutzt?
     let mx = 0, my = 0;
 
     // --- Tastatur ---
@@ -140,6 +142,7 @@ export class Input {
         if (b && (b.pressed || b.value > 0.5)) { this._down[a] = true; anyPad = true; }
       }
       if (anyPad) this._setDevice(Input.detectPadType(pad.id));
+      this.padActive = anyPad;
     }
 
     // Diagonalen nicht schneller als geradeaus
@@ -155,6 +158,7 @@ export class Input {
 
   /** Controller-Vibration (falls unterstützt). */
   rumble(strength = 0.5, ms = 120) {
+    if (!Settings.get('rumble')) return; // in den Optionen abschaltbar
     const pad = this.getPad();
     const act = pad && pad.vibrationActuator;
     if (act && act.playEffect) {

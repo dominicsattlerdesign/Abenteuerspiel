@@ -65,8 +65,11 @@ export const TIERS = {
   elite:  { name: 'Elite', health: 4.5, damage: 1.6, speed: 1.12, scale: 1.4, xp: 6, outline: 0xffd23a },
 };
 
-/** Wie stark Gegner pro Gegnerlevel werden (+35 % Leben, +18 % Schaden pro Level über 1) */
-export const LEVEL_SCALING = { health: 0.35, damage: 0.18 };
+/** Wie stark Gegner pro Gegnerlevel werden (+35 % Leben, +20 % Schaden pro Level über 1) */
+export const LEVEL_SCALING = { health: 0.35, damage: 0.2 };
 
 /** Gegner weiter weg als das „schlafen“ (sparen Rechenzeit) */
 export const ACTIVE_RANGE = 38;
+
+// Jeder Gegner kennt seinen eigenen Schlüssel (z. B. für das passende Blender-Modell in models.js)
+for (const [id, def] of Object.entries(ENEMIES)) def.id = id;

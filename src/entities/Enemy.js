@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { lerpAngle } from './Player.js';
 import { TIERS, LEVEL_SCALING } from '../data/enemies.js';
+import { Models } from '../systems/Models.js';
+import { Settings } from '../systems/Settings.js';
 
 // Geteilte Geometrien für alle Gegner (spart Speicher)
 const GEO = {
@@ -61,7 +63,7 @@ export class Enemy {
     this.home = this.position.clone();
     this.scale = T.scale;
     this.radius = def.radius * T.scale;
-    this.maxHealth = Math.round(def.health * (1 + LEVEL_SCALING.health * lv) * T.health);
+    this.maxHealth = Math.round(def.health * (1 + LEVEL_SCALING.health * lv) * T.health * Settings.difficulty.enemyHealth);
     this.health = this.maxHealth;
     this.damageMult = (1 + LEVEL_SCALING.damage * lv) * T.damage;
     this.speed = def.speed * T.speed;
@@ -106,8 +108,21 @@ export class Enemy {
     this.top = info.top; // Höhe des Kopfes (für Krone, Sterne, Lebensbalken)
     this.bodyGroup.traverse((o) => { if (o.isMesh && o.material !== SHARED.white && o.material !== SHARED.black) o.castShadow = true; });
 
+    // Blender-Modell vorhanden? Dann Platzhalter ausblenden (Animationen wie Hüpfen/Stauchen
+    // wirken weiter, weil das Modell im selben bodyGroup hängt)
+    const custom = Models.create(this.def.id);
+    if (custom) {
+      g.traverse((o) => { if (o.isMesh) o.visible = false; });
+      this.bodyGroup.add(custom.object);
+      this.mats = custom.mats.filter((m) => m.emissive);
+      if (this.tier.outline) custom.outline(this.tier.outline, 0.05);
+      this.custom = custom;
+      this.anim = custom.anim;
+      this.top = custom.height;
+    }
+
     // Rand (umgedrehte Hülle) in der Stufenfarbe
-    if (this.tier.outline) {
+    if (this.tier.outline && !custom) {
       const om = outlineMat(this.tier.outline);
       for (const m of this.outlined) {
         const o = new THREE.Mesh(m.geometry, om);
@@ -562,6 +577,11 @@ export class Enemy {
   _animate(dt, moveSpeed) {
     const d = this.def;
     const walking = moveSpeed > 0.1;
+    if (this.anim) {
+      this.anim.play(this.stunTimer > 0 ? 'stunned' : this.state === 'windup' ? 'windup'
+        : this.state === 'action' ? 'attack' : walking ? 'walk' : 'idle');
+      this.anim.update(dt);
+    }
     const wt = this.time * (d.ai === 'melee' && d.speed > 4 ? 18 : 10);
     const bob = walking ? Math.abs(Math.sin(wt)) * 0.12 : Math.sin(this.time * 2) * 0.02;
     this.bodyGroup.position.y = bob;
@@ -644,5 +664,6 @@ export class Enemy {
       this.targetFill.geometry.dispose(); this.targetFill.material.dispose();
     }
     this.stars.children[0].material.dispose();
+    if (this.custom) this.custom.mats.forEach((m) => m.dispose());
   }
 }

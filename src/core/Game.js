@@ -14,11 +14,16 @@ import { InventoryScreen } from '../ui/InventoryScreen.js';
 import { SkillTreeScreen } from '../ui/SkillTreeScreen.js';
 import { SkillObjects } from '../systems/SkillObjects.js';
 import { Audio } from '../systems/Audio.js';
+import { Music } from '../systems/Music.js';
+import { MUSIC } from '../data/music.js';
+import { DIFFICULTY, DIFFICULTY_ORDER } from '../data/settings.js';
+import { FocusNav } from '../ui/FocusNav.js';
 import { LEVELS } from '../data/progression.js';
 import { Loot } from '../systems/Loot.js';
 import { RARITIES, SHOP, INVENTORY } from '../data/items.js';
 import { FAINT } from '../data/config.js';
-import { AREAS, VILLAGE, FAINT_GOLD_LOSS } from '../data/areas.js';
+import { AREAS, VILLAGE } from '../data/areas.js';
+import { Settings } from '../systems/Settings.js';
 import { RESPEC_GOLD_PER_POINT } from '../data/progression.js';
 import { buildVillage } from '../systems/VillageBuilder.js';
 import { Portal } from '../entities/Portal.js';
@@ -67,6 +72,8 @@ export class Game {
     this.companions = new Companions(this.scene, this);
     this.skillObjects = new SkillObjects(this.scene, this);
     this.audio = new Audio();
+    this.music = new Music(this.audio);
+    FocusNav.onMove = () => this.audio.play('nav'); // leises Ticken beim Menü-Navigieren
     this.loot = new Loot(this.scene, this, hudRoot);
     this.enemies.onDefeat = (e) => this._enemyDefeated(e);
     this.enemies.onBossEvent = (ev) => this._bossEvent(ev);
@@ -119,6 +126,7 @@ export class Game {
 
   _startCreation(hudRoot) {
     this.state = 'create';
+    this.music.setTrack('title');
     this.hud.root.classList.add('hidden-hud');
     this.creation = new CharacterCreation(hudRoot, this.input, {
       onChange: (c) => this.player.setup(c.classId, c.colors, c.name),
@@ -159,6 +167,7 @@ export class Game {
     const dt = Math.min(this.clock.getDelta(), 0.05); // große Sprünge (Tab-Wechsel) abfangen
     this.time += dt;
     this.input.update();
+    if (this.input.padActive) this.audio.unlock(); // Ton auch per Controller freischalten
     if (this.state === 'create') this._tickCreation(dt);
     else if (this.state === 'title') this._tickTitle(dt);
     else if (this.state === 'travel') this._tickTravel(dt);
@@ -170,6 +179,8 @@ export class Game {
     this.world.update(dt, this.time);
     this._updateAreaObjects(dt);
     this.effects.update(dt);
+    this.music.setDuck(['inventory', 'skills', 'shop', 'menu'].includes(this.state) && this.state !== 'title');
+    this.music.update(dt);
     this.renderer.render(this.scene, this.rig.camera);
   }
 
@@ -206,7 +217,7 @@ export class Game {
 
     // Angriffe/Fähigkeiten wirken lassen
     this.enemies.hits = 0;
-    for (const cast of p.pendingCasts) executeSkill(this, cast.def);
+    for (const cast of p.pendingCasts) { this._skillSound(cast.def); executeSkill(this, cast.def); }
     p.pendingCasts.length = 0;
     this._handlePlayerEvents();
 
@@ -214,7 +225,7 @@ export class Game {
     this.companions.update(dt);
     this.skillObjects.update(dt, this.time);
     this.enemies.update(dt, p, this.rig.camera, (dmg) => {
-      const taken = p.takeDamage(dmg);
+      const taken = p.takeDamage(dmg * Settings.difficulty.enemyDamage); // Schwierigkeit (Optionen)
       if (taken > 0) {
         this.audio.play('hurt');
         this.effects.number(p.position, `-${taken}`, 'hurt');
@@ -227,6 +238,7 @@ export class Game {
 
     if (this.enemies.landed) { this.enemies.landed = false; this.shake = Math.max(this.shake, 0.15); this.input.rumble(0.3, 120); }
     if (this.forest) this._updateForest();
+    this.music.setCombat(this.forest && this._enemiesNearby() ? 1 : 0);
 
     // Beute: aufsammeln, Truhen, Hinweis „RT Aufheben“
     this.loot.update(dt, this.time, this.rig.camera);
@@ -329,9 +341,11 @@ export class Game {
       if (ev.type === 'drink') {
         const heal = ev.kind === 'health';
         this.effects.sparkleUp(p.position, heal ? 0x7dff8a : 0x6fb8ff);
+        this.audio.play('drink');
         this.effects.number(p.position, `+${ev.amount}`, heal ? 'heal' : 'mana');
       } else if (ev.type === 'noMana') this.hud.toast('Nicht genug Mana! 💧');
       else if (ev.type === 'noPotion') this.hud.toast(ev.kind === 'health' ? 'Keine Lebenstränke mehr!' : 'Keine Manatränke mehr!');
+      else if (ev.type === 'dodge') this.audio.play('dodge');
       else if (ev.type === 'sticky') this.effects.number(p.position, '🕸️ Klebrig!', 'info');
       else if (ev.type === 'full') this.hud.toast(ev.kind === 'health' ? 'Leben ist schon voll ❤️' : 'Mana ist schon voll 💧');
     }
@@ -347,7 +361,7 @@ export class Game {
     p.mesh.rotation.z = Math.min(Math.PI / 2, this.faintTimer * 4); // umkippen
     if (this.faintTimer >= FAINT.duration) {
       p.wakeUp();
-      const lost = Math.floor(p.inventory.gold * FAINT_GOLD_LOSS);
+      const lost = Math.floor(p.inventory.gold * Settings.difficulty.goldLoss);
       p.inventory.gold -= lost;
       this.townPortalPos = null;
       this.travel('village', AREAS.village.spawn, () => {
@@ -367,7 +381,7 @@ export class Game {
     this.state = 'travel';
     this.travelInfo = { areaId, arrive, then, t: 0, built: false };
     this.hud.setPrompt(null);
-    this.audio.play('unlock');
+    this.audio.play('portal');
   }
 
   _tickTravel(dt) {
@@ -413,6 +427,9 @@ export class Game {
     this.bossFight = null;
     this.rig.zoomTarget = 1;
     const A = AREAS[areaId], root = this.world.root;
+    if (this.state !== 'title') this.music.setTrack(areaId); // 'village' | 'forest'
+    this.music.setBirds(areaId);
+    this.music.setCombat(0);
 
     if (areaId === 'village') {
       this.village = buildVillage(this.world);
@@ -544,6 +561,7 @@ export class Game {
       const g = n.parts.group, body = n.parts.body;
       body.position.y = Math.sin(n.time * 2) * 0.03;
       body.scale.y = 1 + Math.sin(n.time * 2) * 0.015;
+      n.parts.anim?.update(dt); // Blender-Animation (idle), falls vorhanden
       const dx = pp.x - n.position.x, dz = pp.z - n.position.z;
       if (Math.hypot(dx, dz) < 7) {
         const want = Math.atan2(dx, dz);
@@ -676,6 +694,7 @@ export class Game {
       const level = Math.max(BOSS.level, p.level);
       bf.boss = this.enemies.spawnBoss(f.arenaCenter, level);
       this.rig.zoomTarget = 1.3;
+      this.music.setTrack('boss'); this.music.setBirds(null);
       this.hud.showBanner('👑 Königin Kribbelbein', 'Weiche den roten Flächen aus!', 3);
       this.input.rumble(0.5, 400);
     }
@@ -725,6 +744,7 @@ export class Game {
         [0xff6fa8, 0xffd84d, 0x6fc8ff, 0xb784ff, 0x7dff8a]), i * 250);
     }
     this.audio.play('victory');
+    this.music.setTrack('victory');
     this.input.rumble(1, 800);
     this.shake = 0.5;
     // Garantierte Beute + XP
@@ -900,10 +920,51 @@ export class Game {
         { label: '💾 Speichern', action: () => { this._save(true); this._openPause(3); } },
         { label: '🌀 Portal ins Dorf', disabled: inVillage, note: inVillage ? '' : this.hud.btn('townPortal'),
           action: () => { this.menu.close(); this._openTownPortal(); } },
+        { label: '⚙️ Optionen', note: DIFFICULTY[Settings.get('difficulty')].name, action: () => this._showOptions() },
         { label: '🎮 Steuerung', action: () => this._showControls() },
         { label: '🏠 Hauptmenü', note: 'speichert', action: () => { this._save(false); location.reload(); } },
       ],
     });
+  }
+
+  /**
+   * Optionen: Musik, Geräusche, Vibration, Schwierigkeit. Mit A/Enter wird der Wert
+   * weitergeschaltet (Lautstärke in 20-%-Schritten). Gespeichert wird sofort.
+   */
+  _showOptions(focus = 0) {
+    const S = Settings, bars = (v) => '●'.repeat(Math.round(v * 5)) + '○'.repeat(5 - Math.round(v * 5));
+    const stepVol = (k) => { const v = Math.round(S.get(k) * 5); S.set(k, ((v + 1) % 6) / 5); this.audio.applyVolumes(); };
+    const diff = DIFFICULTY[S.get('difficulty')];
+    this._showMenu({
+      icon: '⚙️', title: 'Optionen', focus,
+      text: `<small>${diff.note}</small>`,
+      onBack: () => this._openPause(5),
+      options: [
+        { label: '🎵 Musik', note: bars(S.get('music')), action: () => { stepVol('music'); this._showOptions(0); } },
+        { label: '🔊 Geräusche', note: bars(S.get('sfx')), action: () => { stepVol('sfx'); this.audio.play('coin'); this._showOptions(1); } },
+        { label: '📳 Vibration', note: S.get('rumble') ? 'an' : 'aus', action: () => {
+          S.set('rumble', !S.get('rumble')); this.input.rumble(0.6, 200); this._showOptions(2); } },
+        { label: '🎯 Schwierigkeit', note: diff.name, action: () => {
+          const i = DIFFICULTY_ORDER.indexOf(S.get('difficulty'));
+          S.set('difficulty', DIFFICULTY_ORDER[(i + 1) % DIFFICULTY_ORDER.length]);
+          this._showOptions(3); } },
+        { label: '↩️ Zurück', action: () => this._openPause(5) },
+      ],
+    });
+  }
+
+  /** Wache Gegner in der Nähe? (für die Kampf-Spur der Musik) */
+  _enemiesNearby() {
+    const p = this.player.position, r2 = MUSIC.combatRange ** 2;
+    return this.enemies.enemies.some((e) => !e.dead && !e.asleep && e.state !== 'idle'
+      && (e.position.x - p.x) ** 2 + (e.position.z - p.z) ** 2 < r2);
+  }
+
+  /** Passendes Geräusch zu Angriff/Fähigkeit */
+  _skillSound(def) {
+    const byAnim = { swing: 'swing', spin: 'spin', cast: 'cast', shoot: 'shoot', dash: 'dodge' };
+    const name = def.type === 'buff' || def.type === 'summon' ? 'buff' : byAnim[def.anim] || 'cast';
+    this.audio.play(name);
   }
 
   _showControls() {
@@ -919,13 +980,14 @@ export class Game {
       icon: '🎮', title: 'Steuerung', variant: 'wide',
       text: `<div class="ctrl-grid">${rows.map(([k, t]) => `<div>${k}</div><div>${t}</div>`).join('')}</div>
         <small>Gezielt wird automatisch. Der rechte Stick hat keine Funktion.</small>`,
-      onBack: () => this._openPause(5),
-      options: [{ label: '↩️ Zurück', action: () => this._openPause(5) }],
+      onBack: () => this._openPause(6),
+      options: [{ label: '↩️ Zurück', action: () => this._openPause(6) }],
     });
   }
 
   _showTitle() {
     this.state = 'title';
+    this.music.setTrack('title');
     this.hud.root.classList.add('hidden-hud');
     this.player.mesh.visible = false;
     const info = SaveGame.peek();
@@ -978,6 +1040,7 @@ export class Game {
 
   _startPlaying() {
     this.state = 'play';
+    this.music.setTrack(this.world.areaId);
     this.hud.root.classList.remove('hidden-hud');
     this.hud.setPlayer(this.player);
     this.rig.snapTo(this.player.position);

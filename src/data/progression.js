@@ -6,8 +6,8 @@ import { CLASSES } from './classes.js';
 export const LEVELS = {
   maxLevel: 30,
   // XP für den Aufstieg von Level L auf L+1: base * L^growth
-  xpBase: 40,
-  xpGrowth: 1.35,
+  xpBase: 50,
+  xpGrowth: 1.5,         // Phase 9: etwas langsamer, damit man mit ~Level 10 beim Boss ankommt
   pointsPerLevel: 1,     // Skillpunkte pro Level-Up
   startPoints: 1,        // Startbonus, damit die erste Fähigkeit schon auf Level 2 klappt
   healthPerLevel: 6,     // Grundwerte wachsen mit jedem Level ein bisschen

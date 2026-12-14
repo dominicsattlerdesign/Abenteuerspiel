@@ -1,14 +1,18 @@
 import * as THREE from 'three';
+import { Models } from '../systems/Models.js';
 
 /**
- * Baut die Platzhalter-Spielfigur aus Grundformen – je nach Klasse mit
- * passendem Hut und passender Waffe. Wird in Phase 9 durch ein Blender-Modell ersetzt.
+ * Baut die Spielfigur (oder einen Dorfbewohner). Liegt ein Blender-Modell für `modelKey`
+ * in /assets/models/ (siehe src/data/models.js), wird es benutzt; sonst die Platzhalter-Figur
+ * aus Grundformen – je nach Klasse mit passendem Hut und passender Waffe.
  *
  * @param {object} look  Aussehen aus CLASSES[x].look
  * @param {{skin:number,hair:number,cloth:number}} colors  Hex-Farben
- * @returns Teile, die Player.js animiert
+ * @param {object} equip  angelegte Ausrüstung (färbt Helm, Rüstung, Handschuhe, Stiefel, Waffe)
+ * @param {string} [modelKey]  Schlüssel in MODELS (Klasse oder Bewohner)
+ * @returns Teile, die Player.js animiert (+ `custom`/`anim`, falls ein Blender-Modell geladen ist)
  */
-export function buildCharacter(look, colors, equip = {}) {
+export function buildCharacter(look, colors, equip = {}, modelKey = null) {
   const mat = (c, extra) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra });
   // Leuchten je nach Seltenheit: Legendäres glüht orange, Seltenes leicht golden
   const glow = (item) => item?.rarity === 'legendary' ? { emissive: 0xff7a00, emissiveIntensity: 0.55 }
@@ -200,13 +204,43 @@ export function buildCharacter(look, colors, equip = {}) {
   aura.rotation.x = -Math.PI / 2; aura.position.y = 0.06;
   g.add(aura);
 
-  return { group: g, body, arm, tip, footL, footR, swoosh, ring, aura };
+  const parts = { group: g, body, arm, tip, footL, footR, swoosh, ring, aura, custom: null, anim: null };
+  if (modelKey) useCustomModel(parts, modelKey, colors, equip, glow);
+  return parts;
+}
+
+/**
+ * Blender-Modell statt Platzhalter: Platzhalter-Körper ausblenden, Modell in `body` hängen
+ * (so wirken Hüpfen, Drehen und Blinken weiter). Die Waffe bleibt die Spiel-Waffe in
+ * Gegenstandsfarbe – außer das Modell bringt ein eigenes Objekt „weapon“ mit.
+ */
+function useCustomModel(parts, key, colors, equip, glow) {
+  const custom = Models.create(key, { colors, equip, glow });
+  if (!custom) return;
+  const { body, arm, footL, footR } = parts;
+  for (const c of body.children) if (c !== arm) c.visible = false;
+  footL.visible = footR.visible = false;
+  body.add(custom.object);
+  if (custom.find('weapon')) {
+    arm.traverse((o) => { if (o.isMesh || o.isLight) o.visible = false; }); // nur die Schuss-Spitze bleibt
+  } else {
+    const hand = custom.find('hand_r');
+    if (hand) {
+      // Waffe an die Hand hängen; Größe gegen die Modell-Skalierung ausgleichen
+      hand.add(arm);
+      arm.position.set(0, 0, 0);
+      arm.scale.setScalar(1 / custom.fit);
+    }
+  }
+  custom.object.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  parts.custom = custom;
+  parts.anim = custom.anim;
 }
 
 /** Gibt Geometrien/Materialien eines Modells frei (z. B. beim Klassenwechsel in der Vorschau) */
 export function disposeObject(obj) {
   obj.traverse((o) => {
-    if (o.geometry) o.geometry.dispose();
-    if (o.material) o.material.dispose();
+    if (o.geometry && !o.userData.sharedGeometry) o.geometry.dispose(); // Blender-Geometrie wird geteilt
+    if (o.material) [].concat(o.material).forEach((m) => m.dispose());
   });
 }

@@ -82,9 +82,9 @@ export function buildVillage(world) {
 
   // --- Bewohner ---
   const npc = (id, name, icon, look, colors, pos, extra) => {
-    const parts = buildCharacter(look, colors, {});
+    const parts = buildCharacter(look, colors, {}, id); // Blender-Modell: schmied.glb, kraeuterhexe.glb, oma_linde.glb
     parts.ring.visible = false;
-    if (extra) extra(parts);
+    if (extra && !parts.custom) extra(parts);
     parts.group.position.set(pos.x, 0, pos.z);
     parts.group.rotation.y = Math.atan2(-pos.x, -pos.z) * 0.6; // leicht zum Platz gedreht
     root.add(parts.group);

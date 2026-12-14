@@ -1,0 +1,75 @@
+/**
+ * Blender-Modelle (.glb) – welche Datei wofür benutzt wird.
+ *
+ * So funktioniert es:
+ *   1. In Blender modellieren, als „glTF 2.0 (.glb)“ exportieren.
+ *   2. Datei mit dem Namen aus `file` nach /assets/models/ legen.
+ *   3. Spiel neu laden – fertig. Fehlt eine Datei, bleibt die Platzhalter-Figur.
+ *
+ * Werte pro Eintrag:
+ *   file     Dateiname in /assets/models/
+ *   height   Zielhöhe in Spiel-Einheiten (1 Einheit ≈ 1 Meter). Das Modell wird automatisch
+ *            darauf skaliert – egal wie groß es in Blender ist. `scale` statt `height` = feste Skalierung.
+ *   rotY     Drehung in Grad, falls das Modell nicht nach vorne (+Z bzw. Blender −Y) schaut
+ *   y        Höhenversatz (z. B. wenn der Ursprung nicht unten an den Füßen liegt)
+ *   anims    Welche Animation (Name der Aktion in Blender) für welchen Zustand.
+ *            Mehrere Namen = der erste vorhandene gewinnt. Fehlt eine Animation, bewegt das
+ *            Spiel das Modell wie bisher (Hüpfen, Stauchen, Drehen).
+ *
+ * Sonderfunktionen für Spielfiguren und Bewohner (siehe assets/models/README.md):
+ *   Material „skin“, „hair“, „cloth“      → bekommt die Farben aus der Charaktererstellung
+ *   Objekt „gear_helm/body/gloves/boots“  → nur sichtbar, wenn der Platz ausgerüstet ist, in Gegenstandsfarbe
+ *   Objekt „weapon“                       → eigene Waffe im Modell (sonst bekommt die Figur die Platzhalter-Waffe)
+ *   Objekt „hand_R“                       → hier wird die Platzhalter-Waffe angehängt
+ *   Truhen: Objekt „lid“                  → klappt beim Öffnen auf
+ */
+const CHAR_ANIMS = {
+  idle: ['idle', 'Idle'], walk: ['walk', 'Walk', 'run', 'Run'],
+  attack: ['attack', 'Attack'], cast: ['cast', 'Cast', 'attack', 'Attack'],
+  dodge: ['dodge', 'Dodge', 'roll', 'Roll'], faint: ['faint', 'Faint', 'death', 'Death'],
+  cheer: ['cheer', 'Cheer', 'cast', 'Cast'],
+};
+const ENEMY_ANIMS = {
+  idle: ['idle', 'Idle'], walk: ['walk', 'Walk', 'run', 'Run'],
+  windup: ['windup', 'Windup', 'attack', 'Attack'], attack: ['attack', 'Attack'],
+  stunned: ['dizzy', 'Dizzy', 'idle', 'Idle'],
+};
+
+export const MODELS = {
+  // --- Spielfiguren (eine Datei pro Klasse) ---
+  knight:    { file: 'ritter.glb',     height: 1.9, anims: CHAR_ANIMS },
+  sorceress: { file: 'zauberin.glb',   height: 2.3, anims: CHAR_ANIMS },
+  ranger:    { file: 'waldlaeufer.glb', height: 2.0, anims: CHAR_ANIMS },
+  druid:     { file: 'druidin.glb',    height: 1.95, anims: CHAR_ANIMS },
+
+  // --- Bewohner im Dorf ---
+  smith: { file: 'schmied.glb',      height: 1.8, anims: CHAR_ANIMS },
+  witch: { file: 'kraeuterhexe.glb', height: 2.3, anims: CHAR_ANIMS },
+  elder: { file: 'oma_linde.glb',    height: 1.9, anims: CHAR_ANIMS },
+
+  // --- Gegner (Name = Schlüssel aus src/data/enemies.js) ---
+  grummelpilz:   { file: 'grummelpilz.glb',   height: 1.3, anims: ENEMY_ANIMS },
+  krabbelkaefer: { file: 'krabbelkaefer.glb', height: 0.7, anims: ENEMY_ANIMS },
+  pusteblume:    { file: 'pusteblume.glb',    height: 1.6, anims: ENEMY_ANIMS },
+  stachelchen:   { file: 'stachelchen.glb',   height: 0.9, anims: ENEMY_ANIMS },
+  spinnchen:     { file: 'spinnchen.glb',     height: 0.9, anims: ENEMY_ANIMS },
+
+  // --- Endboss ---
+  kribbelbein: { file: 'koenigin_kribbelbein.glb', height: 4.6,
+    anims: { ...ENEMY_ANIMS, roar: ['roar', 'Roar', 'attack', 'Attack'], jump: ['jump', 'Jump', 'attack', 'Attack'] } },
+
+  // --- Truhen (eigene Datei pro Sorte, sonst die gemeinsame „truhe.glb“) ---
+  chest:        { file: 'truhe.glb',        height: 1.0 },
+  chest_wood:   { file: 'truhe_holz.glb',   height: 1.0 },
+  chest_silver: { file: 'truhe_silber.glb', height: 1.0 },
+  chest_gold:   { file: 'truhe_gold.glb',   height: 1.0 },
+};
+
+/** Allgemeine Einstellungen für geladene Modelle */
+export const MODEL_SETTINGS = {
+  // Materialien in den Spiel-Stil (matt, „Lambert“) umwandeln: passt zum Rest und ist schneller.
+  // false = Blender-Materialien (PBR) unverändert übernehmen.
+  matte: true,
+  castShadow: true,
+  fadeTime: 0.2,   // Überblendzeit zwischen Animationen (Sekunden)
+};

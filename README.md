@@ -111,7 +111,32 @@ Das Tor schließt sich, die Königin seilt sich von oben ab. Oben erscheint ihre
   legendären Helm, und im Dorf gibt es ab jetzt Feuerwerk. Revanche ist jederzeit möglich (wieder mit Beute).
 - Ohnmacht im Kampf: wie immer im Dorf aufwachen; der Kampf beginnt beim nächsten Mal von vorn.
 
-## Steuerung (Stand Phase 6)
+## Musik, Optionen & Blender-Modelle (Phase 9)
+
+- **Musik:** Jedes Gebiet hat eigene Musik (Titel, Dorf, Wald, Bosskampf, Siegesmelodie). Sie wird
+  live im Browser erzeugt, Musikdateien braucht es keine. Im Wald setzen Trommeln ein, sobald Monster
+  in der Nähe kämpfen. Im Dorf und im Wald zwitschern Vögel, und in Menüs wird die Musik leiser.
+  Tempo, Akkorde und Melodien stehen in `src/data/music.js`; ein anderer `seed` ergibt eine neue Melodie.
+- **Neue Geräusche:** für Schwerthieb, Zauber, Bogen, Stärkung, Rolle, Trank, Portal und Menü-Ticken.
+- **⚙️ Optionen** (Pausenmenü): Musik- und Geräusche-Lautstärke, Vibration an/aus und Schwierigkeit.
+  Die Einstellungen gelten für alle Spielstände und werden sofort gespeichert.
+
+  | Schwierigkeit | Monster-Schaden | Monster-Leben | Tränke | Gold-Verlust bei Ohnmacht | Beute |
+  |---|---|---|---|---|---|
+  | 🌼 Gemütlich | 60 % | 80 % | +50 % Heilung | keiner | normal |
+  | ⚔️ Abenteuer | 100 % | 100 % | normal | 10 % | normal |
+  | 🔥 Mutig | 135 % | 130 % | normal | 15 % | +30 % |
+
+  Für sehr junge Kinder empfehlen wir **Gemütlich**. Neues Monster-Leben gilt ab dem nächsten Betreten des Walds.
+- **Blender-Modelle:** Einfach `.glb`-Dateien nach `assets/models/` legen, zum Beispiel `ritter.glb`
+  oder `grummelpilz.glb`. Sie ersetzen automatisch die Platzhalter. Größe, Animationen, Farben
+  aus der Charaktererstellung und sichtbare Ausrüstung funktionieren mit. Die Anleitung steht in
+  **[assets/models/README.md](assets/models/README.md)**.
+- **Balancing:** Ein Test-Bot hat den Wald mit mehreren Klassen durchgespielt. Danach steigt die
+  XP-Kurve etwas steiler (man kommt mit Level ≈ 10 statt 13 beim Boss an), und Monster werden pro
+  Level etwas kräftiger.
+
+## Steuerung
 
 | Aktion        | Xbox     | PlayStation | Tastatur/Maus      |
 |---------------|----------|-------------|--------------------|
@@ -138,8 +163,9 @@ Der rechte Stick hat bewusst keine Funktion.
 ## Ordnerstruktur
 
 ```
-assets/models/   .glb-Modelle aus Blender (kommen in Phase 9, bis dahin Platzhalter)
+assets/models/   .glb-Modelle aus Blender (optional, sonst Platzhalter) – Anleitung: assets/models/README.md
 src/core/        Spielschleife, Eingabe, Kamera
+src/systems/     … außerdem Musik (Music), Optionen (Settings), Blender-Lader (Models)
 src/entities/    Spielfigur (+ Modell), Gegner, Endboss, Tierfreund, Truhe, Portal
 src/systems/     Welt, Gegner, Fähigkeiten, Geschosse, Fähigkeits-Objekte, Effekte, Sound, Gegenstände, Inventar, Beute,
                  Dorf-Aufbau (VillageBuilder), Wald-Aufbau (ForestBuilder), Speichern (SaveGame)
@@ -179,7 +205,10 @@ src/data/        Alle anpassbaren Spielwerte
 | Kamerawinkel/-abstand                      | `src/data/config.js` → `CAMERA`      |
 | Bäume, Gras, Blumen, Licht je Gebiet       | `src/data/areas.js` → `AREAS`        |
 | Wo im Dorf Häuser, Bewohner, Truhe stehen  | `src/data/areas.js` → `VILLAGE`      |
-| Goldverlust bei Ohnmacht                   | `src/data/areas.js` → `FAINT_GOLD_LOSS` |
+| Goldverlust bei Ohnmacht, Schwierigkeitsstufen | `src/data/settings.js` → `DIFFICULTY` |
+| Standard-Lautstärken, Vibration, Start-Schwierigkeit | `src/data/settings.js` → `DEFAULT_SETTINGS` |
+| Musikstücke (Tempo, Tonart, Akkorde, Melodie, Trommeln), Vögel | `src/data/music.js` → `MUSIC` |
+| Blender-Modelle: Dateinamen, Größe, Animationsnamen | `src/data/models.js` → `MODELS` |
 | Kaufpreise, Trankpreise, Ware, Truhengröße | `src/data/items.js` → `SHOP`         |
 | Preis des Vergessenstranks                 | `src/data/progression.js` → `RESPEC_GOLD_PER_POINT` |
 | Ohnmachtsdauer                             | `src/data/config.js` → `FAINT`       |
@@ -195,4 +224,4 @@ src/data/        Alle anpassbaren Spielwerte
 - [x] Phase 6: Dorf, Shops, Speichern
 - [x] Phase 7: Level „Funkelwald" (4 Zonen, 5 Gegnerarten, 3 Gegnerstufen, Wegsteine)
 - [x] Phase 8: Endboss Königin Kribbelbein (3 Phasen, 5 angekündigte Angriffe, Sieg & Belohnung)
-- [ ] Phase 9: Blender-Modelle, Sound, Feinschliff
+- [x] Phase 9: Blender-Modell-Lader, Musik, mehr Geräusche, Optionen & Schwierigkeit, Balancing

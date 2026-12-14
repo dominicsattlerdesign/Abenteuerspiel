@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CHEST_TYPES } from '../data/items.js';
+import { Models } from '../systems/Models.js';
 
 /** Eine Truhe (Holz, Silber, Gold) mit Öffnungs-Animation */
 export class Chest {
@@ -37,6 +38,15 @@ export class Chest {
     this.lid.add(lidMesh, lock);
     g.add(base, band, this.lid);
     g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+
+    // Blender-Modell (truhe_holz.glb / truhe_silber.glb / truhe_gold.glb oder truhe.glb)
+    const custom = Models.create([`chest_${this.type}`, 'chest']);
+    if (custom) {
+      base.visible = band.visible = false;
+      this.lid.visible = false;
+      g.add(custom.object);
+      this.lid = custom.find('lid') || new THREE.Group(); // Deckel aus Blender klappt auf
+    }
 
     // Goldtruhen funkeln leicht, damit man sie im Versteck entdeckt
     if (this.type === 'gold') {
