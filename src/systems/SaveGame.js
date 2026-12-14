@@ -25,6 +25,7 @@ export const SaveGame = {
       stash: game.stash,
       shopStock: game.shopStock,
       quest: game.quest,
+      waypoints: game.waypoints,
       defeated: game.enemies.defeated,
     };
     try {

@@ -1,6 +1,19 @@
 import * as THREE from 'three';
 import { Enemy } from '../entities/Enemy.js';
-import { ENEMIES, SPAWN_GROUPS, RESPAWN_DELAY } from '../data/enemies.js';
+import { ENEMIES, ACTIVE_RANGE } from '../data/enemies.js';
+import { FOREST, forestPathX } from '../data/forest.js';
+
+const SHOT_GEO = new THREE.IcosahedronGeometry(1, 1);
+const SHOT_MAT = new THREE.MeshBasicMaterial({ color: 0xfffbe8 });
+
+/** Gewichtete Zufallsauswahl aus { name: gewicht } */
+function pickWeighted(mix) {
+  const total = Object.values(mix).reduce((a, b) => a + b, 0);
+  let x = Math.random() * total;
+  for (const [k, w] of Object.entries(mix)) { x -= w; if (x <= 0) return k; }
+  return Object.keys(mix)[0];
+}
+const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
 /** Verwaltet alle Gegner: Erzeugen, Aktualisieren, Treffer, Besiegen. */
 export class EnemyManager {
@@ -8,6 +21,7 @@ export class EnemyManager {
     this.scene = scene; this.world = world; this.effects = effects;
     this.enemies = [];
     this.groups = [];
+    this.shots = [];   // Pusteball-Geschosse der Gegner
     this.defeated = 0;
     this.hits = 0; // Treffer seit dem letzten Frame (für Vibration)
   }
@@ -16,28 +30,54 @@ export class EnemyManager {
   spawnForest(world) {
     this.clear();
     this.world = world;
-    this.groups = SPAWN_GROUPS.map((g) => ({ ...g, alive: [], respawn: 0 }));
-    this.groups.forEach((g) => this._spawnGroup(g));
+    // Pro Zone: Gruppen entlang des Wegs, stärker je weiter nördlich
+    for (const zone of FOREST.zones) {
+      const z0 = zone.from - 10, z1 = zone.to + 12; // Platz für Wegstein am Anfang und Wächter am Ende
+      for (let i = 0; i < zone.groups; i++) {
+        const z = z0 + (z1 - z0) * ((i + 0.3 + Math.random() * 0.4) / zone.groups);
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const x = forestPathX(z) + side * (2 + Math.random() * 8);
+        this._spawnGroup({ zone, x, z, count: randInt(...zone.groupSize), elite: Math.random() < zone.elite });
+      }
+      // Wächter-Gruppe am Zonenende: immer mit Elite-Gegner
+      if (FOREST.guardianAtZoneEnd) {
+        const z = zone.to + 6;
+        this._spawnGroup({ zone, x: forestPathX(z), z, count: 3, elite: true, guardian: true });
+      }
+    }
   }
 
   /** Alle Gegner entfernen (Gebietswechsel, z. B. ins Dorf) */
   clear(world) {
     for (const e of this.enemies) e.dispose();
+    for (const s of this.shots) this.scene.remove(s.mesh);
+    this.shots = [];
     this.enemies = [];
     this.groups = [];
     if (world) this.world = world;
   }
 
+  /**
+   * Eine Gruppe erzeugen.
+   * @param g { zone, x, z, count, elite, guardian }
+   */
   _spawnGroup(g) {
-    for (let i = 0; i < g.count; i++) {
-      const a = (i / g.count) * Math.PI * 2;
-      const e = new Enemy(this.scene, ENEMIES.grummelpilz, g.x + Math.cos(a) * 1.6, g.z + Math.sin(a) * 1.6);
+    g.alive = [];
+    const zone = g.zone;
+    // Krabbelkäfer kommen gern im Schwarm
+    const types = Array.from({ length: g.count }, () => pickWeighted(zone.mix));
+    if (types.includes('krabbelkaefer')) { types.push('krabbelkaefer'); }
+    types.forEach((type, i) => {
+      const a = (i / types.length) * Math.PI * 2;
+      const pos = new THREE.Vector3(g.x + Math.cos(a) * 1.8, 0, g.z + Math.sin(a) * 1.8);
+      this.world.resolveCollision(pos, 0.7);
+      const tier = g.elite && i === 0 ? 'elite' : Math.random() < zone.strong ? 'strong' : 'normal';
+      const level = randInt(...zone.level) + (g.guardian ? 1 : 0);
+      const e = new Enemy(this.scene, ENEMIES[type], pos.x, pos.z, { level, tier });
       e.group = g;
-      // Gegnerstufe steigt mit der Entfernung vom Startpunkt (bessere Beute)
-      e.level = 1 + Math.min(4, Math.floor(Math.hypot(g.x, g.z - 4) / 12));
       g.alive.push(e);
       this.enemies.push(e);
-    }
+    });
   }
 
   /** Nächster lebender Gegner im Radius (für die Auto-Zielerkennung) */
@@ -103,14 +143,27 @@ export class EnemyManager {
   }
 
   update(dt, player, camera, onPlayerHit) {
+    // Nur Gegner in der Nähe rechnen; weit entfernte schlafen (unsichtbar)
+    const active = this.active = [];
     for (const e of this.enemies) {
+      const far = Math.abs(e.position.z - player.position.z) > ACTIVE_RANGE;
+      e.setAsleep(far);
+      if (!far) active.push(e);
+    }
+    for (const e of active) {
       const dmg = e.update(dt, player, this.world, camera);
       if (dmg > 0) onPlayerHit(dmg, e);
+      // Wer kämpft, ruft seine Gruppe zu Hilfe
+      if (e.state !== 'idle' && e.group) for (const o of e.group.alive) o.alert();
+      for (const ev of e.events) this._enemyEvent(ev);
+      e.events.length = 0;
     }
+    this._updateShots(dt, player, onPlayerHit);
     // Gegner nicht ineinander schieben lassen
-    for (let i = 0; i < this.enemies.length; i++) {
-      for (let j = i + 1; j < this.enemies.length; j++) {
-        const a = this.enemies[i], b = this.enemies[j];
+    for (let i = 0; i < active.length; i++) {
+      for (let j = i + 1; j < active.length; j++) {
+        const a = active[i], b = active[j];
+        if (a.state === 'action' || b.state === 'action') continue;
         const dx = b.position.x - a.position.x, dz = b.position.z - a.position.z;
         const d = Math.hypot(dx, dz), min = a.radius + b.radius;
         if (d < min && d > 0.001) {
@@ -124,22 +177,52 @@ export class EnemyManager {
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       if (!e.dead) continue;
-      this.effects.puff(e.position);
+      this.effects.puff(e.position, e.def.puff);
+      if (e.tierId !== 'normal') this.effects.puff(e.position, [0xffffff, e.tierId === 'elite' ? 0xffd23a : 0x5ea8ff]);
       if (this.onDefeat) this.onDefeat(e);
       e.dispose();
       this.enemies.splice(i, 1);
       const g = e.group;
       g.alive.splice(g.alive.indexOf(e), 1);
-      if (g.alive.length === 0) g.respawn = RESPAWN_DELAY;
       this.defeated++;
     }
-    // Leere Gruppen kommen nach einer Weile zurück (nur außer Sichtweite)
-    for (const g of this.groups) {
-      if (g.alive.length || g.respawn <= 0) continue;
-      g.respawn -= dt;
-      if (g.respawn <= 0) {
-        if (Math.hypot(player.position.x - g.x, player.position.z - g.z) > 16) this._spawnGroup(g);
-        else g.respawn = 3;
+    // Hinweis: Besiegte Gegner kommen erst beim nächsten Betreten des Walds wieder.
+  }
+
+  /** Ereignisse der Gegner: Pusteball abschießen, Sprung-Landung */
+  _enemyEvent(ev) {
+    if (ev.type === 'shot') {
+      const mesh = new THREE.Mesh(SHOT_GEO, SHOT_MAT);
+      mesh.scale.setScalar(0.3);
+      mesh.position.copy(ev.from);
+      this.scene.add(mesh);
+      const def = ENEMIES.pusteblume.shot;
+      this.shots.push({ mesh, dir: ev.dir, damage: ev.damage, travelled: 0, speed: def.speed, range: def.range, radius: def.radius, t: 0 });
+    } else if (ev.type === 'land') {
+      this.effects.ring(ev.at, ev.radius, 0xd8c8ff);
+      this.effects.puff(ev.at, [0xd9c8a0, 0xffffff, 0xb8a888]);
+      this.landed = true; // für Kamerawackeln
+    }
+  }
+
+  /** Pusteball-Geschosse: fliegen langsam geradeaus, man kann gut ausweichen */
+  _updateShots(dt, player, onPlayerHit) {
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const s = this.shots[i];
+      s.t += dt;
+      const step = s.speed * dt;
+      s.mesh.position.addScaledVector(s.dir, step);
+      s.mesh.position.y = Math.max(0.5, s.mesh.position.y - dt * 0.5) + Math.sin(s.t * 10) * 0.01;
+      s.mesh.rotation.y += dt * 6;
+      s.travelled += step;
+      if (Math.random() < 0.5) this.effects.trail(s.mesh.position, 0xffffff);
+      const p = player.position;
+      const hit = !player.fainted && !player.isDodging && Math.hypot(p.x - s.mesh.position.x, p.z - s.mesh.position.z) < s.radius + 0.45;
+      if (hit) onPlayerHit(s.damage, null);
+      if (hit || s.travelled > s.range) {
+        this.effects.puff(s.mesh.position, [0xffffff, 0xfdfcf0]);
+        this.scene.remove(s.mesh);
+        this.shots.splice(i, 1);
       }
     }
   }

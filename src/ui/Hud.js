@@ -1,3 +1,4 @@
+import { FOREST } from '../data/forest.js';
 
 /**
  * HUD: Lebens- und Manabalken, Aktionsleiste mit passenden Tastensymbolen,
@@ -39,6 +40,7 @@ export class Hud {
       <div class="hud-player"></div>
       <div class="hud-area"></div>
       <div class="hud-quest"></div>
+      <div class="hud-progress"><div class="pr-track"></div><div class="pr-dot">🧭</div></div>
       <div class="hud-counter">🍄 <span class="defeated">0</span> besiegt</div>
       <div class="hud-gold">🪙 <span class="gold">0</span></div>
       <div class="hud-bagbtn"></div>
@@ -68,7 +70,7 @@ export class Hud {
       hpBar: q('.bar-health'), player: q('.hud-player'),
       gold: q('.gold'), prompt: q('.prompt'), bagBtn: q('.hud-bagbtn'),
       banner: q('.banner'), xpFill: q('.xp-fill'), xpText: q('.xp-text'), points: q('.hud-points'), toast: q('.toast'), faint: q('.faint'), defeated: q('.defeated'),
-      area: q('.hud-area'), quest: q('.hud-quest'), fade: q('.fade'), labels: q('.world-labels'),
+      area: q('.hud-area'), progress: q('.hud-progress'), prDot: q('.pr-dot'), prTrack: q('.pr-track'), quest: q('.hud-quest'), fade: q('.fade'), labels: q('.world-labels'),
     };
     this.frames = 0; this.fpsTime = 0; this.toastTime = 0; this.lag = 1;
     this.device = 'keyboard';
@@ -120,6 +122,25 @@ export class Hud {
 
   /** Gebietsname oben links */
   setArea(name) { this.el.area.textContent = name ? `📍 ${name}` : ''; }
+
+  /**
+   * Fortschrittsleiste im Funkelwald (0 = Start, 1 = Boss-Arena), null = ausblenden.
+   * Zeigt die Zonen als Symbole und einen Punkt für die eigene Position.
+   */
+  setProgress(t) {
+    const el = this.el.progress;
+    el.classList.toggle('show', t !== null);
+    if (t === null) return;
+    if (!this._prBuilt) {
+      this._prBuilt = true;
+      const total = 4 - FOREST.arena.z;
+      this.el.prTrack.innerHTML = FOREST.zones.map((z) => {
+        const a = (4 - Math.min(4, z.from)) / total, b = (4 - z.to) / total;
+        return `<div class="pr-zone" style="left:${a * 100}%;width:${(b - a) * 100}%"><span>${z.icon}</span></div>`;
+      }).join('') + '<div class="pr-boss">🕷️</div>';
+    }
+    this.el.prDot.style.left = `${t * 100}%`;
+  }
 
   /** Aktuelle Aufgabe (Quest) oben rechts */
   setQuest(html) {

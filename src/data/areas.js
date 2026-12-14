@@ -1,3 +1,5 @@
+import { FOREST, forestPathX } from './forest.js';
+
 /**
  * Gebiete des Spiels: das sichere Dorf und der Funkelwald.
  * Licht, Größe, Deko-Mengen und wichtige Orte lassen sich hier anpassen.
@@ -5,7 +7,7 @@
 export const AREAS = {
   village: {
     name: 'Dorf Sonnental',
-    size: 46,
+    bounds: { minX: -23, maxX: 23, minZ: -23, maxZ: 23 },
     spawn: { x: 0, z: 6 },          // Startpunkt bei neuem Spiel / nach Ohnmacht
     arrive: { x: 0, z: -13 },       // Ankunft durch das Portal
     portal: { x: 0, z: -17 },       // Portal in den Funkelwald
@@ -14,12 +16,13 @@ export const AREAS = {
   },
   forest: {
     name: 'Funkelwald',
-    size: 80,
-    spawn: { x: 0, z: 4 },
-    arrive: { x: 0, z: 4.5 },
-    portal: { x: -4.5, z: 3 },      // Rückweg ins Dorf (gleich neben dem Startpunkt)
+    // Langer Waldstreifen – Maße und Zonen stehen in src/data/forest.js
+    bounds: { minX: -FOREST.width / 2, maxX: FOREST.width / 2, minZ: FOREST.zMin, maxZ: FOREST.zMax },
+    spawn: { x: forestPathX(4), z: 4 },
+    arrive: { x: forestPathX(4), z: 4.5 },
+    portal: { x: forestPathX(3) - 4.5, z: 3 },      // Rückweg ins Dorf (gleich neben dem Start)
     light: { sky: 0xb7d3ff, ground: 0x2f4a26, hemi: 1.15, sun: 0xffcf8a, sunPower: 2.6, fog: 0x5f8a8f, fogNear: 26, fogFar: 62 },
-    decor: { trees: 70, pines: 35, bushes: 45, flowers: 260, grass: 1800, rocks: 25, fireflies: 120, edgeOnly: false },
+    decor: 'density',  // Menge ergibt sich aus FOREST.decorDensity × Fläche
   },
 };
 

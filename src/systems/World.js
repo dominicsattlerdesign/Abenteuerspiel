@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AREAS, VILLAGE } from '../data/areas.js';
+import { FOREST, forestPathX, forestClearings, zoneAt } from '../data/forest.js';
 
 /**
  * Baut eine Waldlichtung aus Three.js-Grundformen (Platzhalter,
@@ -15,13 +16,22 @@ export class World {
     this.scene = scene;
     this.areaId = areaId;
     this.area = AREAS[areaId];
-    this.cfg = { size: this.area.size, ...this.area.decor };
+    // Rechteckiges Gebiet (Dorf: Quadrat, Funkelwald: langer Streifen)
+    const b = this.bounds = this.area.bounds;
+    this.w = b.maxX - b.minX; this.l = b.maxZ - b.minZ;
+    this.cx = (b.minX + b.maxX) / 2; this.cz = (b.minZ + b.maxZ) / 2;
+    if (this.area.decor === 'density') {
+      // Menge der Deko aus der Dichte × Fläche
+      const k = (this.w * this.l) / 1000;
+      this.cfg = { edgeOnly: false };
+      for (const [key, v] of Object.entries(FOREST.decorDensity)) this.cfg[key] = Math.round(v * k);
+      this.clearings = forestClearings();
+    } else this.cfg = { ...this.area.decor };
     // Alles kommt in eine Gruppe, damit man das Gebiet beim Reisen leicht wieder entfernen kann
     this.root = new THREE.Group();
     scene.add(this.root);
     this.obstacles = []; // { x, z, r }
     this.fadeables = []; // Bäume, die durchsichtig werden, wenn sie die Figur verdecken
-    this.half = this.area.size / 2;
     this._buildLights();
     this.reserve(this.area.portal.x, this.area.portal.z, 4);
     this.reserve(this.area.spawn.x, this.area.spawn.z, 4);
@@ -44,7 +54,8 @@ export class World {
   _buildLights() {
     // Kühles Himmelslicht + dunkles Moos-Bodenlicht = weiche, leicht dämmrige Grundstimmung
     const L = this.area.light;
-    this.root.add(new THREE.HemisphereLight(L.sky, L.ground, L.hemi));
+    this.hemi = new THREE.HemisphereLight(L.sky, L.ground, L.hemi);
+    this.root.add(this.hemi);
     // Warme, tiefer stehende Sonne -> lange, weiche Schatten
     const sun = new THREE.DirectionalLight(L.sun, L.sunPower);
     sun.castShadow = true;
@@ -62,9 +73,10 @@ export class World {
 
   _buildGround() {
     // Unterteilte Fläche mit Farbvariation (Vertex-Farben) statt Textur
-    const size = this.cfg.size + 50, seg = 90;
-    const geo = new THREE.PlaneGeometry(size, size, seg, seg);
+    const gw = this.w + 50, gl = this.l + 50;
+    const geo = new THREE.PlaneGeometry(gw, gl, Math.ceil(gw / 1.6), Math.ceil(gl / 1.6));
     geo.rotateX(-Math.PI / 2);
+    geo.translate(this.cx, 0, this.cz);
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
     const grassA = new THREE.Color(0x4f9a3c), grassB = new THREE.Color(0x6fb84a);
@@ -86,7 +98,7 @@ export class World {
         } else c.lerp(sand.clone().lerp(sandDark, noise(x * 0.4, z * 0.4)), p);
       }
       // Ränder dunkler (Waldrand-Gefühl)
-      const edge = smooth(this.half - 8, this.half + 6, Math.max(Math.abs(x), Math.abs(z)));
+      const edge = smooth(-8, 6, -this._insideDist(x, z));
       c.multiplyScalar(1 - edge * (this.areaId === 'village' ? 0.2 : 0.45));
       colors.set([c.r, c.g, c.b], i * 3);
       pos.setY(i, (noise(x * 0.3, z * 0.3) - 0.5) * 0.12 * (1 - p)); // minimale Unebenheit
@@ -107,7 +119,22 @@ export class World {
       const south = Math.abs(x + 3 + Math.sin(z * 0.25)) + (z < 0 ? 99 : 0);
       return Math.min(plaza, north, cross, south);
     }
-    return Math.min(Math.abs(x + Math.sin(z * 0.15) * 1.5), Math.abs(z + 8 + Math.sin(x * 0.12) * 1.5));
+    // Funkelwald: ein langer, gewundener Hauptweg + Lichtungen
+    let d = Math.abs(x - forestPathX(z));
+    for (const c of this.clearings) d = Math.min(d, Math.hypot(x - c.x, z - c.z) - c.r);
+    return d;
+  }
+
+  /** Wie weit innen (positiv) bzw. außerhalb (negativ) des Gebiets ein Punkt liegt */
+  _insideDist(x, z) {
+    const b = this.bounds;
+    return Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z);
+  }
+
+  /** Zufälliger Punkt im Gebiet (pad = zusätzlicher Rand nach außen) */
+  _randXZ(pad = 0) {
+    const b = this.bounds;
+    return [b.minX - pad + Math.random() * (this.w + pad * 2), b.minZ - pad + Math.random() * (this.l + pad * 2)];
   }
 
   _isOnPath(x, z) { return this._pathDist(x, z) < 3; }
@@ -115,15 +142,15 @@ export class World {
   /** Zufallsposition abseits der Wege und des Startpunkts */
   _randomSpot(margin = 2, ring = false) {
     for (let i = 0; i < 60; i++) {
-      const lim = ring ? this.half + 6 : this.half - margin;
-      const x = (Math.random() - 0.5) * 2 * lim;
-      const z = (Math.random() - 0.5) * 2 * lim;
-      if (ring && Math.max(Math.abs(x), Math.abs(z)) < this.half - 2) continue;
+      const [x, z] = this._randXZ(ring ? 6 : -margin);
+      const d = this._insideDist(x, z);
+      if (ring && d > 2) continue;
       // Im Dorf bleibt die Mitte frei (Deko nur am Rand)
-      if (this.cfg.edgeOnly && !ring && Math.max(Math.abs(x), Math.abs(z)) < this.half - 6) continue;
-      if (!this._isOnPath(x, z) && Math.hypot(x, z - 4) > 6 && !this._nearReserved(x, z)) return { x, z };
+      if (this.cfg.edgeOnly && !ring && d > 6) continue;
+      const sp = this.area.spawn;
+      if (!this._isOnPath(x, z) && Math.hypot(x - sp.x, z - sp.z) > 6 && !this._nearReserved(x, z)) return { x, z };
     }
-    return { x: this.half - 3, z: this.half - 3 };
+    return { x: this.bounds.maxX - 3, z: this.bounds.maxZ - 3 };
   }
 
   /** Plätze, an denen nichts wachsen soll (Portal, Häuser …) */
@@ -138,6 +165,14 @@ export class World {
     const crownGeo = new THREE.IcosahedronGeometry(1.2, 0);
     const trunkMat = lambert(0x7a5032);
     const crownMats = [0x3f9a45, 0x4fae4c, 0x2f8a4e, 0x6bb83f, 0x3a8f3a].map((c) => lambert(c));
+    // Im Funkelwald: Kronenfarben passend zur Zone (wird dunkler und lila Richtung Spinnenweg)
+    const zoneMats = new Map();
+    const crownFor = (i, z) => {
+      if (!this.clearings) return crownMats[i % crownMats.length];
+      const cols = zoneAt(z).crowns, col = cols[i % cols.length];
+      if (!zoneMats.has(col)) zoneMats.set(col, lambert(col));
+      return zoneMats.get(col);
+    };
     const n = this.cfg.trees;
     for (let i = 0; i < n; i++) {
       const inside = i < n * 0.65;
@@ -147,7 +182,7 @@ export class World {
       const trunk = new THREE.Mesh(trunkGeo, trunkMat);
       trunk.position.y = 0.8;
       tree.add(trunk);
-      const mat = crownMats[i % crownMats.length];
+      const mat = crownFor(i, z);
       const blobs = 2 + (i % 2);
       for (let b = 0; b < blobs; b++) {
         const crown = new THREE.Mesh(crownGeo, mat);
@@ -254,7 +289,6 @@ export class World {
     // InstancedMesh: tausende Halme/Blumen in je einem Draw-Call
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
     const e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
-    const L = this.cfg.size;
 
     const grassGeo = new THREE.ConeGeometry(0.06, 0.45, 3);
     grassGeo.translate(0, 0.22, 0);
@@ -262,7 +296,7 @@ export class World {
     const greens = [0x5aa845, 0x4c9a3d, 0x6dbb4f, 0x3f8a38];
     for (let i = 0; i < this.cfg.grass; i++) {
       // Grasbüschel: mehrere Halme dicht beieinander
-      const cx = (Math.random() - 0.5) * L, cz = (Math.random() - 0.5) * L;
+      const [cx, cz] = this._randXZ(4);
       if (this._isOnPath(cx, cz)) { i--; continue; }
       p.set(cx, 0, cz);
       e.set((Math.random() - 0.5) * 0.5, Math.random() * 6, (Math.random() - 0.5) * 0.5);
@@ -278,7 +312,7 @@ export class World {
     const fc = [0xff6fa8, 0xffd84d, 0xf4f0ff, 0xb784ff, 0xff8f3d, 0x6fc8ff];
     for (let i = 0; i < this.cfg.flowers; i++) {
       let x, z, tries = 0;
-      do { x = (Math.random() - 0.5) * L; z = (Math.random() - 0.5) * L; } // nicht auf Wege/Plätze
+      do { [x, z] = this._randXZ(2); } // nicht auf Wege/Plätze
       while (++tries < 20 && (this._isOnPath(x, z) || this._nearReserved(x, z)));
       m.makeTranslation(x, 0.2, z);
       flowers.setMatrixAt(i, m);
@@ -293,9 +327,10 @@ export class World {
     const pos = new Float32Array(n * 3);
     this._fireBase = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * this.cfg.size;
+      const [x, z] = this._randXZ(0);
+      pos[i * 3] = x;
       pos[i * 3 + 1] = 0.6 + Math.random() * 2.5;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * this.cfg.size;
+      pos[i * 3 + 2] = z;
     }
     this._fireBase.set(pos);
     const geo = new THREE.BufferGeometry();
@@ -328,9 +363,9 @@ export class World {
         pos.z = o.z + (dz / d) * min;
       }
     }
-    const lim = this.half - 1;
-    pos.x = Math.max(-lim, Math.min(lim, pos.x));
-    pos.z = Math.max(-lim, Math.min(lim, pos.z));
+    const b = this.bounds;
+    pos.x = Math.max(b.minX + 1, Math.min(b.maxX - 1, pos.x));
+    pos.z = Math.max(b.minZ + 1, Math.min(b.maxZ - 1, pos.z));
   }
 
   /**
@@ -364,6 +399,18 @@ export class World {
   followTarget(target) {
     this.sun.position.set(target.x - 14, 20, target.z + 10);
     this.sun.target.position.set(target.x, 0, target.z);
+    if (this.clearings) this._updateMood(target.z);
+  }
+
+  /** Funkelwald: Nebelfarbe & Licht weich an die aktuelle Zone anpassen */
+  _updateMood(z) {
+    const L = zoneAt(z).light, k = 0.03;
+    this._fogCol ||= new THREE.Color();
+    this._fogCol.setHex(L.fog);
+    this.scene.fog.color.lerp(this._fogCol, k);
+    this.scene.background.lerp(this._fogCol, k);
+    this.hemi.intensity += (L.hemi - this.hemi.intensity) * k;
+    this.sun.intensity += (L.sun - this.sun.intensity) * k;
   }
 }
 

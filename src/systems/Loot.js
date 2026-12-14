@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RARITIES, ENEMY_DROPS, CHEST_SPOTS, CHEST_TYPES, INVENTORY } from '../data/items.js';
+import { RARITIES, ENEMY_DROPS, CHEST_TYPES, INVENTORY } from '../data/items.js';
 import { randomLoot, rollRarity } from './Items.js';
 import { Chest } from '../entities/Chest.js';
 
@@ -28,8 +28,12 @@ export class Loot {
   }
 
   /** Truhen des Funkelwalds aufstellen (sie hängen an der Welt und verschwinden mit ihr) */
-  placeForestChests(world) {
-    this.chests = CHEST_SPOTS.map((c) => new Chest(world.root, c.type, c.x, c.z));
+  placeForestChests(world, spots) {
+    this.chests = spots.map((c) => {
+      const chest = new Chest(world.root, c.type, c.x, c.z);
+      chest.level = c.level;
+      return chest;
+    });
     for (const c of this.chests) world.obstacles.push({ x: c.position.x, z: c.position.z, r: 0.6 });
   }
 
@@ -107,16 +111,20 @@ export class Loot {
   }
 
   /** Beute eines besiegten Gegners würfeln */
-  enemyDrop(at, level) {
+  enemyDrop(at, level, tierId = 'normal') {
     const p = this.game.player;
-    if (Math.random() < ENEMY_DROPS.goldChance) {
+    const T = ENEMY_DROPS.tiers[tierId];
+    if (tierId !== 'normal' || Math.random() < ENEMY_DROPS.goldChance) {
       let amount = Math.round(ENEMY_DROPS.gold[0] + Math.random() * (ENEMY_DROPS.gold[1] - ENEMY_DROPS.gold[0]));
-      amount = Math.round(amount * (1 + (level - 1) * 0.4) * (p.specials.goldMagnet ? 1.5 : 1));
+      amount = Math.round(amount * (1 + (level - 1) * 0.4) * T.gold * (p.specials.goldMagnet ? 1.5 : 1));
       this._spawn('gold', at, { amount });
     }
-    if (Math.random() < ENEMY_DROPS.potionChance) this._spawn('potion', at, { potion: Math.random() < 0.6 ? 'health' : 'mana' });
-    if (Math.random() < ENEMY_DROPS.itemChance) {
-      this._spawn('item', at, { item: randomLoot(level, rollRarity('common'), p.classId) });
+    if (Math.random() < ENEMY_DROPS.potionChance * (tierId === 'elite' ? 4 : 1)) this._spawn('potion', at, { potion: Math.random() < 0.6 ? 'health' : 'mana' });
+    let n = Math.random() < T.itemChance ? 1 : 0;
+    n += T.items[0] + Math.floor(Math.random() * (T.items[1] - T.items[0] + 1));
+    for (let i = 0; i < n; i++) {
+      const rarity = rollRarity(T.minRarity, i === 0 ? T.legendaryChance : null);
+      this._spawn('item', at, { item: randomLoot(level, rarity, p.classId) });
     }
   }
 
@@ -126,7 +134,7 @@ export class Loot {
   openChest(chest) {
     chest.opened = true;
     const d = chest.def, p = this.game.player, fx = this.game.effects;
-    const level = 1 + Math.floor(Math.hypot(chest.position.x, chest.position.z - 4) / 12);
+    const level = chest.level ?? 1;
     const colors = { wood: [0xffd84a, 0xffffff], silver: [0xdfe8ff, 0x9fd0ff, 0xffffff], gold: [0xffd84a, 0xff9a2a, 0xfff6b0] }[chest.type];
     fx.puff(chest.position, colors);
     fx.sparkleUp(chest.position, colors[0]);

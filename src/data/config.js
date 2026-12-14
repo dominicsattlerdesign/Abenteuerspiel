@@ -29,17 +29,6 @@ export const CAMERA = {
   followLerp: 6,         // Weichheit der Kamera-Verfolgung
 };
 
-export const WORLD = {
-  size: 80,              // Kantenlänge der Testwiese
-  trees: 70,
-  pines: 35,
-  bushes: 45,
-  flowers: 260,
-  grass: 1800,
-  rocks: 25,
-  fireflies: 120,
-};
-
 export const INPUT = {
   stickDeadzone: 0.2,
 };

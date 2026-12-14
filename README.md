@@ -59,6 +59,37 @@ Skilltree freigeschaltet. Welche Fähigkeit auf X/□, Y/△ und B/○ liegt, w�
 - **Ohnmacht**: Du wachst im Dorf auf und verlierst 10 % deines Golds – nie Gegenstände.
 - Verkaufen im Rucksack geht nur im Dorf (beim Schmied oder direkt im Inventar).
 
+## Der Funkelwald (Phase 7)
+
+Ein langer, gewundener Waldweg nach Norden (am Bildschirm nach oben) mit 4 Zonen –
+je weiter man kommt, desto stärker die Gegner. Oben in der Mitte zeigt eine Leiste 🧭, wie weit es noch ist.
+
+| Zone | Gegnerstufe | Wer wohnt dort? | Stimmung |
+|------|-------------|-----------------|----------|
+| 🌼 Sonnenlichtung | 1–2 | Grummelpilze, Krabbelkäfer | hell, grün |
+| 🍄 Pilzhain | 3–4 | + Pusteblumen | Leuchtpilze, bläulich |
+| 🌹 Dornendickicht | 5–6 | + Stachelchen | Dornenranken mit Rosen, lila |
+| 🕸️ Spinnenweg | 7–8 | Spinnchen & Co. | Spinnweben, dämmrig |
+| 🕷️ Kribbelbeins Reich | – | Boss-Arena (Phase 8), noch hinter einem Spinnennetz-Tor | |
+
+**Gegnerarten** – jeder Angriff wird vorher deutlich angekündigt:
+
+| Gegner | Verhalten | Ankündigung |
+|--------|-----------|-------------|
+| 🍄 Grummelpilz | läuft hin und schubst | oranger Warnring vor ihm |
+| 🐞 Krabbelkäfer | schnell, kommt im Schwarm, schwach | kleiner Warnring |
+| 🌼 Pusteblume | hält Abstand, schießt langsame Pustebälle | pustet sich auf – ausweichen oder Rolle! |
+| 🦔 Stachelchen | rollt geradeaus los, danach kurz schwindelig (Sternchen = Angriffszeit!) | roter Warnstreifen zeigt die Bahn |
+| 🕷️ Spinnchen | springt auf dich | roter Zielkreis am Boden – raus da! |
+
+**Gegnerstufen:** normal · **stark** (blauer Rand, blauer Lebensbalken, ×2,2 Leben) ·
+**Elite** (gelber Rand + Krone 👑, ×4,5 Leben, immer 2–3 gute Gegenstände). Am Ende jeder Zone wartet
+eine Wächter-Gruppe mit Elite-Gegner.
+
+**Wegsteine 🗿** am Anfang jeder Zone: Vorbeilaufen aktiviert sie (wird gespeichert). Danach kann man
+vom Dorf-Portal oder von jedem Wegstein direkt dorthin reisen.
+Beim Betreten wird der Wald neu aufgebaut (Gegner und Truhen sind wieder da).
+
 ## Steuerung (Stand Phase 6)
 
 | Aktion        | Xbox     | PlayStation | Tastatur/Maus      |
@@ -90,7 +121,7 @@ assets/models/   .glb-Modelle aus Blender (kommen in Phase 9, bis dahin Platzhal
 src/core/        Spielschleife, Eingabe, Kamera
 src/entities/    Spielfigur (+ Modell), Gegner, Tierfreund, Truhe, Portal
 src/systems/     Welt, Gegner, Fähigkeiten, Geschosse, Fähigkeits-Objekte, Effekte, Sound, Gegenstände, Inventar, Beute,
-                 Dorf-Aufbau (VillageBuilder), Speichern (SaveGame)
+                 Dorf-Aufbau (VillageBuilder), Wald-Aufbau (ForestBuilder), Speichern (SaveGame)
 src/ui/          HUD, Charaktererstellung, Inventar, Skilltree, Schmied/Lagertruhe (ShopScreen),
                  Dialoge/Pause/Titel (MenuScreen), Menü-Navigation (FocusNav), Stylesheet
 src/data/        Alle anpassbaren Spielwerte
@@ -113,11 +144,16 @@ src/data/        Alle anpassbaren Spielwerte
 | Bonuswerte (Affixe) & legendäre Effekte    | `src/data/items.js` → `AFFIXES`, `LEGENDARY_EFFECTS` |
 | Verkaufspreise                             | `src/data/items.js` → `PRICES`       |
 | Beute-Chancen der Gegner (Gold, Tränke, Gegenstände) | `src/data/items.js` → `ENEMY_DROPS` |
-| Truhen (Inhalt, Positionen)                | `src/data/items.js` → `CHEST_TYPES`, `CHEST_SPOTS` |
+| Truhen (Inhalt; Anzahl pro Zone in `forest.js`) | `src/data/items.js` → `CHEST_TYPES` |
 | Rucksackgröße, max. Tränke                 | `src/data/items.js` → `INVENTORY`    |
 | Tränke (Heilmenge, Startanzahl)            | `src/data/config.js` → `POTIONS`, `PLAYER.potions` |
-| Gegnerwerte (Leben, Tempo, Schaden, XP)    | `src/data/enemies.js` → `ENEMIES`    |
-| Wo Gegnergruppen stehen, Wiederkehr-Zeit   | `src/data/enemies.js` → `SPAWN_GROUPS`, `RESPAWN_DELAY` |
+| Gegnerwerte (Leben, Tempo, Schaden, XP, Verhalten) | `src/data/enemies.js` → `ENEMIES` |
+| Stark/Elite: Leben, Schaden, Größe, XP     | `src/data/enemies.js` → `TIERS`      |
+| Stärke pro Gegnerlevel                     | `src/data/enemies.js` → `LEVEL_SCALING` |
+| Zonen: Gegnerlevel, Gegner-Mischung, Gruppen, Elite-Chance, Truhen, Licht | `src/data/forest.js` → `FOREST.zones` |
+| Länge/Breite des Walds, Boss-Arena, Deko-Dichte | `src/data/forest.js` → `FOREST` |
+| Verlauf des Waldwegs                       | `src/data/forest.js` → `forestPathX` |
+| Beute von starken/Elite-Gegnern            | `src/data/items.js` → `ENEMY_DROPS.tiers` |
 | Kamerawinkel/-abstand                      | `src/data/config.js` → `CAMERA`      |
 | Bäume, Gras, Blumen, Licht je Gebiet       | `src/data/areas.js` → `AREAS`        |
 | Wo im Dorf Häuser, Bewohner, Truhe stehen  | `src/data/areas.js` → `VILLAGE`      |
@@ -135,6 +171,6 @@ src/data/        Alle anpassbaren Spielwerte
 - [x] Phase 4: Loot (4 Seltenheiten), Ausrüstung, Inventar, Gold, Truhen
 - [x] Phase 5: XP, Level-Up, Skilltree (+ 5 neue Fähigkeiten pro Klasse, Sound-Effekte)
 - [x] Phase 6: Dorf, Shops, Speichern
-- [ ] Phase 7: Level „Funkelwald"
+- [x] Phase 7: Level „Funkelwald" (4 Zonen, 5 Gegnerarten, 3 Gegnerstufen, Wegsteine)
 - [ ] Phase 8: Endboss Königin Kribbelbein
 - [ ] Phase 9: Blender-Modelle, Sound, Feinschliff

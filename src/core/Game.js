@@ -25,6 +25,9 @@ import { Portal } from '../entities/Portal.js';
 import { Chest } from '../entities/Chest.js';
 import { shopStock as makeShopStock } from '../systems/Items.js';
 import { SaveGame } from '../systems/SaveGame.js';
+import { buildForest, forestChestSpots } from '../systems/ForestBuilder.js';
+import { FOREST, WAYPOINTS, zoneAt, forestPathX } from '../data/forest.js';
+import { TIERS } from '../data/enemies.js';
 import { MenuScreen } from '../ui/MenuScreen.js';
 import { ShopScreen } from '../ui/ShopScreen.js';
 
@@ -97,6 +100,7 @@ export class Game {
     this.shopStock = [];                                 // Angebot des Schmieds
     this.quest = { talkedToElder: false, bossDefeated: false };
     this.townPortalPos = null;  // wo im Wald das Rückkehr-Portal steht
+    this.waypoints = ['lichtung']; // aktivierte Wegsteine (Schnellreise)
     this.portals = []; this.interactables = []; this.village = null;
 
     this._buildArea('village', AREAS.village.spawn);
@@ -123,6 +127,7 @@ export class Game {
         this.quest = { talkedToElder: false, bossDefeated: false };
         this.enemies.defeated = 0;
         this.townPortalPos = null;
+        this.waypoints = ['lichtung'];
         this.shopStock = makeShopStock(1, c.classId, SHOP.stockSize);
         this._placePlayer(AREAS.village.spawn);
         this._refreshLabels();
@@ -217,6 +222,9 @@ export class Game {
     });
     if (this.enemies.hits > 0) { this.input.rumble(0.35, 90); this.shake = Math.max(this.shake, 0.08); this.audio.play('hit'); }
 
+    if (this.enemies.landed) { this.enemies.landed = false; this.shake = Math.max(this.shake, 0.15); this.input.rumble(0.3, 120); }
+    if (this.forest) this._updateForest();
+
     // Beute: aufsammeln, Truhen, Hinweis „RT Aufheben“
     this.loot.update(dt, this.time, this.rig.camera);
     this._updateInteraction();
@@ -250,9 +258,14 @@ export class Game {
   /** Gegner besiegt: Beute, Erfahrung, vielleicht Level-Up */
   _enemyDefeated(e) {
     this.audio.play('poof');
-    this.loot.enemyDrop(e.position, e.level);
+    this.loot.enemyDrop(e.position, e.level, e.tierId);
     const p = this.player;
-    const xp = Math.round(e.def.xp * (1 + LEVELS.enemyXpPerLevel * (e.level - 1)));
+    const xp = Math.round(e.def.xp * (1 + LEVELS.enemyXpPerLevel * (e.level - 1)) * TIERS[e.tierId].xp);
+    if (e.tierId === 'elite') {
+      this.hud.toast(`👑 ${e.name} besiegt!`);
+      this.input.rumble(0.7, 300);
+      this.shake = Math.max(this.shake, 0.2);
+    }
     this.effects.number(e.position, `+${xp} XP`, 'xp');
     const ups = p.gainXp(xp);
     if (ups > 0) this._levelUp();
@@ -389,7 +402,8 @@ export class Game {
     this.world.dispose();
     this.world = new World(this.scene, areaId);
     this.enemies.world = this.world;
-    this.portals = []; this.interactables = []; this.village = null;
+    this.portals = []; this.interactables = []; this.village = null; this.forest = null;
+    this.hud.setProgress(null);
     const A = AREAS[areaId], root = this.world.root;
 
     if (areaId === 'village') {
@@ -406,8 +420,8 @@ export class Game {
       this.interactables.push({ pos: stash.position, range: 2.4, label: 'Öffnen: Lagertruhe 📦',
         action: () => this._openShop('stash') });
       // Portal in den Funkelwald (Anfang)
-      this._addPortal(A.portal, 0x8a6bff, '🌲 Funkelwald', 'Reisen: Funkelwald (Anfang)',
-        () => this.travel('forest', AREAS.forest.arrive));
+      this._addPortal(A.portal, 0x8a6bff, '🌲 Funkelwald', 'Reisen: Funkelwald',
+        () => this._travelMenu());
       // Dein eigenes Portal zurück zu der Stelle, an der du es geöffnet hast
       if (this.townPortalPos) {
         const tp = this.townPortalPos;
@@ -415,11 +429,23 @@ export class Game {
           () => this.travel('forest', { x: tp.x, z: tp.z + 1.6 }));
       }
     } else {
+      this.forest = buildForest(this.world);
       this.enemies.spawnForest(this.world);
-      this.loot.placeForestChests(this.world);
+      this.loot.placeForestChests(this.world, forestChestSpots(this.world));
       this._addPortal(A.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental', () => this.travel('village', AREAS.village.arrive));
       if (this.townPortalPos) this._addTownPortalInForest();
+      // Wegsteine: mit RT/F Schnellreise-Menü öffnen
+      for (const w of this.forest.waypoints) {
+        w.active = this.waypoints.includes(w.id);
+        this._lightWaypoint(w);
+        this.interactables.push({ pos: w.pos, range: 2.6, label: `Wegstein: ${w.name}`, action: () => this._travelMenu(w.id), wp: w });
+      }
+      // Spinnennetz-Tor zur Boss-Arena
+      const gate = this.forest.gate;
+      this.interactables.push({ pos: gate.pos, range: 3.5, label: '🕸️ Spinnennetz-Tor', gate: true,
+        action: () => this.hud.toast('Das Netz ist noch zu fest … Königin Kribbelbein wartet dahinter! (kommt in Phase 8)') });
     }
+    this.zone = null;
     this._placePlayer(arrive);
     this.hud.setArea(A.name);
     this._refreshLabels();
@@ -480,6 +506,8 @@ export class Game {
         const mark = it.npc.id === 'elder' && !this.quest.talkedToElder ? '<span class="mark">❗</span>' : '';
         list.push({ pos: it.npc.position, height: 2.9, html: `${mark}${it.npc.icon} ${it.npc.name}` });
       } else if (it.portal) list.push({ pos: it.portal.position, height: 3.6, html: it.portal.label });
+      else if (it.wp) list.push({ pos: it.wp.pos, height: 3.6, html: it.wp.active ? `🗿 ${it.wp.icon} ${it.wp.name}` : '🗿 Wegstein' });
+      else if (it.gate) list.push({ pos: it.pos, height: 5.6, html: '🕷️ Kribbelbeins Reich' });
     }
     if (this.village) list.push({ pos: this.stashChest.position, height: 1.6, html: '📦 Lagertruhe' });
     this.hud.setWorldLabels(list);
@@ -518,6 +546,68 @@ export class Game {
     const v = this.village;
     v.brew.material.emissiveIntensity = 0.6 + Math.sin(this.time * 4) * 0.3;
     v.water.position.y = 0.65 + Math.sin(this.time * 2) * 0.02;
+  }
+
+  // =====================================================================
+  //  Funkelwald: Zonen, Wegsteine, Fortschritt (Phase 7)
+  // =====================================================================
+
+  _updateForest() {
+    const p = this.player;
+    // Neue Zone betreten -> Banner
+    const zone = zoneAt(p.position.z);
+    if (zone !== this.zone) {
+      const first = this.zone === null;
+      this.zone = zone;
+      this.hud.setArea(`Funkelwald · ${zone.icon} ${zone.name}`);
+      if (!first) {
+        this.hud.showBanner(`${zone.icon} ${zone.name}`, `Gegnerstufe ${zone.level[0]}–${zone.level[1]}`, 2.4);
+        this.audio.play('unlock');
+      }
+    }
+    // Wegsteine aktivieren, wenn man vorbeiläuft
+    for (const w of this.forest.waypoints) {
+      if (w.active || w.pos.distanceTo(p.position) > 4) continue;
+      w.active = true;
+      if (!this.waypoints.includes(w.id)) this.waypoints.push(w.id);
+      this._lightWaypoint(w);
+      this.effects.sparkleUp(w.pos, 0x6fe0ff);
+      this.effects.ring(w.pos, 3, 0x6fe0ff);
+      this.audio.play('levelUp');
+      this.hud.showBanner('🗿 Wegstein aktiviert!', `${w.icon} ${w.name} – ab jetzt per Portal erreichbar`, 2.8);
+      this._refreshLabels();
+    }
+    for (const w of this.forest.waypoints) if (w.active) w.rune.rotation.y += 0.02, w.rune.position.y = 2.85 + Math.sin(this.time * 2) * 0.1;
+    // Fortschritt: vom Start (z=4) bis zur Arena
+    const t = (4 - p.position.z) / (4 - FOREST.arena.z);
+    this.hud.setProgress(Math.max(0, Math.min(1, t)));
+  }
+
+  _lightWaypoint(w) {
+    w.runeMat.color.setHex(w.active ? 0x8af0ff : 0x6a7a9a);
+    w.runeMat.emissive.setHex(w.active ? 0x3ad8ff : 0x223355);
+    w.runeMat.emissiveIntensity = w.active ? 1.2 : 0.5;
+  }
+
+  /** Wohin reisen? (Dorf-Portal & Wegsteine) */
+  _travelMenu(currentWp) {
+    const inVillage = this.world.areaId === 'village';
+    const dests = WAYPOINTS.filter((w) => this.waypoints.includes(w.id) && w.id !== currentWp);
+    const goWp = (w) => {
+      const arrive = w.id === 'lichtung' ? AREAS.forest.arrive : { x: forestPathX(w.z), z: w.z + 1.5 };
+      this.travel('forest', arrive);
+    };
+    if (inVillage && dests.length === 1) { goWp(dests[0]); return; } // nur der Anfang: direkt los
+    const options = [];
+    if (!inVillage) options.push({ label: '🏡 Dorf Sonnental', action: () => { this._leaveMenu(); this._closeMenu(); this.travel('village', AREAS.village.arrive); } });
+    for (const w of dests) {
+      const zone = FOREST.zones.find((z) => z.id === w.id);
+      options.push({ label: `${w.icon} ${w.name}`, note: `Stufe ${zone.level[0]}–${zone.level[1]}`,
+        action: () => { this._leaveMenu(); this._closeMenu(); goWp(w); } });
+    }
+    options.push({ label: '↩️ Hierbleiben', action: () => this.menu.close() });
+    this._showMenu({ icon: '🌀', title: 'Wohin möchtest du reisen?',
+      text: inVillage ? 'Aktivierte Wegsteine im Funkelwald:' : 'Der Wegstein summt leise …', options });
   }
 
   // =====================================================================
@@ -716,6 +806,7 @@ export class Game {
     this.shopStock = d.shopStock?.length ? d.shopStock : makeShopStock(p.level, p.classId, SHOP.stockSize);
     this.quest = { talkedToElder: false, bossDefeated: false, ...d.quest };
     this.enemies.defeated = d.defeated || 0;
+    this.waypoints = d.waypoints?.length ? d.waypoints : ['lichtung'];
     this._placePlayer(AREAS.village.spawn);
     this._refreshLabels();
     this._startPlaying();

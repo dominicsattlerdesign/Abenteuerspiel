@@ -87,25 +87,26 @@ export const ENEMY_DROPS = {
   goldChance: 0.65, gold: [2, 6],
   potionChance: 0.12,
   itemChance: 0.2,
+  /**
+   * Bessere Beute von stärkeren Gegnern:
+   *   gold        Goldmenge × Faktor
+   *   itemChance  Chance auf einen Gegenstand (ersetzt die normale)
+   *   items       zusätzliche garantierte Gegenstände [min, max]
+   *   minRarity   Mindest-Seltenheit der Gegenstände
+   */
+  tiers: {
+    normal: { gold: 1, itemChance: 0.2, items: [0, 0], minRarity: 'common', legendaryChance: null },
+    strong: { gold: 2, itemChance: 0.5, items: [0, 0], minRarity: 'common', legendaryChance: null },
+    elite:  { gold: 4, itemChance: 1, items: [1, 2], minRarity: 'magic', legendaryChance: 0.1 },
+  },
 };
 
-/** Truhen: Anzahl Gegenstände, Mindest-Seltenheit, Gold, Chance auf Legendär */
+/** Truhen: Anzahl Gegenstände (wie viele pro Zone: src/data/forest.js → zones[].chests), Mindest-Seltenheit, Gold, Chance auf Legendär */
 export const CHEST_TYPES = {
   wood:   { name: 'Holztruhe',   color: 0x9a6236, trim: 0x6b4226, items: [1, 2], minRarity: 'common', gold: [8, 15],  legendaryChance: 0.02 },
   silver: { name: 'Silbertruhe', color: 0xb8c4d4, trim: 0x7d8796, items: [2, 3], minRarity: 'magic',  gold: [15, 30], legendaryChance: 0.08 },
   gold:   { name: 'Goldtruhe',   color: 0xffc83a, trim: 0xd18a1a, items: [3, 4], minRarity: 'rare',   gold: [40, 70], legendaryChance: 0.35 },
 };
-
-/** Wo die Truhen im Testlevel stehen (Goldtruhen versteckt in den Ecken) */
-export const CHEST_SPOTS = [
-  { type: 'wood', x: 5, z: -10 },
-  { type: 'wood', x: -21, z: -4 },
-  { type: 'wood', x: 24, z: 2 },
-  { type: 'silver', x: -24, z: -26 },
-  { type: 'silver', x: 27, z: -30 },
-  { type: 'gold', x: -36, z: -36 },
-  { type: 'gold', x: 36, z: 35 },
-];
 
 export const INVENTORY = { columns: 8, rows: 5, maxPotions: 9 };
 
