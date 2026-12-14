@@ -121,8 +121,8 @@ export class CharacterCreation {
       <div class="ci-title">${def.icon} ${def.name}</div>
       <div class="ci-desc">${def.description}</div>
       <div class="ci-weapon">Startwaffe: <b>${def.weapon}</b></div>
-      <div class="ci-skills">${def.skills.map((s) =>
-        `<div class="ci-skill"><span>${s.icon}</span> ${s.name} <small>${s.manaCost} 💧</small></div>`).join('')}</div>`;
+      <div class="ci-skills"><div class="ci-skill">Startfähigkeit: <span>${def.skills[0].icon}</span> <b>${def.skills[0].name}</b></div>
+        <div class="ci-more">Im Skilltree freischalten: ${def.skills.slice(1).map((s) => s.icon).join(' ')}</div></div>`;
     this.onChange(this.result());
   }
 

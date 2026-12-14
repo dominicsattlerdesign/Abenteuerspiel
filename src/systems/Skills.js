@@ -66,5 +66,31 @@ export function executeSkill(game, def) {
     case 'summon':
       game.companions.summon(def, p);
       break;
+
+    case 'chain': {
+      // Blitz springt vom ersten Ziel zu weiteren Gegnern in der Nähe
+      let from = p.parts.tip.getWorldPosition(new THREE.Vector3());
+      let cur = p.target && p.target.position.distanceTo(p.position) < def.range ? p.target
+        : game.enemies.nearest(p.position, def.range);
+      const hit = new Set();
+      for (let i = 0; i <= def.jumps && cur; i++) {
+        hit.add(cur);
+        const to = cur.position.clone().setY(0.8);
+        fx.lightning(from, to, def.color);
+        game.enemies.damage(cur, def, p, cur.position);
+        from = to;
+        cur = game.enemies.enemies
+          .filter((e) => !hit.has(e) && !e.dead && e.position.distanceTo(to.clone().setY(0)) < def.jumpRange)
+          .sort((a, b) => a.position.distanceTo(to) - b.position.distanceTo(to))[0];
+      }
+      if (hit.size === 0) fx.lightning(from, from.clone().addScaledVector(dir, 5), def.color);
+      break;
+    }
+
+    case 'orbit':
+    case 'totem':
+    case 'cloud':
+      game.skillObjects.spawn(def, p, dir);
+      break;
   }
 }

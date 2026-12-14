@@ -8,17 +8,17 @@ export const BUTTON_LABELS = {
   xbox: {
     attack: ['A', '#3cb44b'], skill1: ['X', '#2f7bff'], skill2: ['Y', '#e0b000'], skill3: ['B', '#e6353b'],
     dodge: ['RB', '#4a4a5a'], potionHealth: ['LB', '#4a4a5a'], potionMana: ['LT', '#4a4a5a'],
-    move: ['L', '#4a4a5a'], pause: ['☰', '#4a4a5a'], confirm: ['A', '#3cb44b'], interact: ['RT', '#4a4a5a'], inventory: ['⧉', '#4a4a5a'], y: ['Y', '#e0b000'], back: ['B', '#e6353b'], nav: ['✚', '#4a4a5a'],
+    move: ['L', '#4a4a5a'], pause: ['☰', '#4a4a5a'], tabL: ['LB', '#4a4a5a'], tabR: ['RB', '#4a4a5a'], confirm: ['A', '#3cb44b'], interact: ['RT', '#4a4a5a'], inventory: ['⧉', '#4a4a5a'], y: ['Y', '#e0b000'], back: ['B', '#e6353b'], nav: ['✚', '#4a4a5a'],
   },
   playstation: {
     attack: ['✕', '#5b8cff'], skill1: ['□', '#e86fc4'], skill2: ['△', '#2fbf8f'], skill3: ['○', '#ff5a5a'],
     dodge: ['R1', '#4a4a5a'], potionHealth: ['L1', '#4a4a5a'], potionMana: ['L2', '#4a4a5a'],
-    move: ['L', '#4a4a5a'], pause: ['OPT', '#4a4a5a'], confirm: ['✕', '#5b8cff'], interact: ['R2', '#4a4a5a'], inventory: ['Share', '#4a4a5a'], y: ['△', '#2fbf8f'], back: ['○', '#ff5a5a'], nav: ['✚', '#4a4a5a'],
+    move: ['L', '#4a4a5a'], pause: ['OPT', '#4a4a5a'], tabL: ['L1', '#4a4a5a'], tabR: ['R1', '#4a4a5a'], confirm: ['✕', '#5b8cff'], interact: ['R2', '#4a4a5a'], inventory: ['Share', '#4a4a5a'], y: ['△', '#2fbf8f'], back: ['○', '#ff5a5a'], nav: ['✚', '#4a4a5a'],
   },
   keyboard: {
     attack: ['Leer', '#4a4a5a'], skill1: ['1', '#4a4a5a'], skill2: ['2', '#4a4a5a'], skill3: ['3', '#4a4a5a'],
     dodge: ['⇧', '#4a4a5a'], potionHealth: ['Q', '#4a4a5a'], potionMana: ['E', '#4a4a5a'],
-    move: ['WASD', '#4a4a5a'], pause: ['Esc', '#4a4a5a'], confirm: ['Enter', '#4a4a5a'], interact: ['F', '#4a4a5a'], inventory: ['I', '#4a4a5a'], y: ['V', '#4a4a5a'], back: ['Esc', '#4a4a5a'], nav: ['Pfeile', '#4a4a5a'],
+    move: ['WASD', '#4a4a5a'], pause: ['Esc', '#4a4a5a'], tabL: ['Q', '#4a4a5a'], tabR: ['E', '#4a4a5a'], confirm: ['Enter', '#4a4a5a'], interact: ['F', '#4a4a5a'], inventory: ['I', '#4a4a5a'], y: ['V', '#4a4a5a'], back: ['Esc', '#4a4a5a'], nav: ['Pfeile', '#4a4a5a'],
   },
 };
 BUTTON_LABELS.generic = BUTTON_LABELS.xbox;
@@ -40,6 +40,8 @@ export class Hud {
       <div class="hud-gold">🪙 <span class="gold">0</span></div>
       <div class="hud-bagbtn"></div>
       <div class="prompt"></div>
+      <div class="hud-points"></div>
+      <div class="xp-bar"><div class="xp-fill"></div><div class="xp-text"></div></div>
       <div class="hud-bottom">
         <div class="bar bar-health">
           <div class="bar-icon">❤️</div>
@@ -52,6 +54,7 @@ export class Hud {
         </div>
       </div>
       <div class="toast"></div>
+      <div class="banner"><div class="b-big"></div><div class="b-small"></div></div>
       <div class="faint"><div>💫 Du bist ohnmächtig geworden …</div><small>Du wachst gleich am Startpunkt wieder auf.</small></div>`;
     const q = (s) => root.querySelector(s);
     this.el = {
@@ -59,7 +62,8 @@ export class Hud {
       hpFill: q('.bar-health .bar-fill'), hpLag: q('.bar-health .bar-lag'), hpText: q('.bar-health .bar-text'),
       mpFill: q('.bar-mana .bar-fill'), mpText: q('.bar-mana .bar-text'),
       hpBar: q('.bar-health'), player: q('.hud-player'),
-      gold: q('.gold'), prompt: q('.prompt'), bagBtn: q('.hud-bagbtn'), toast: q('.toast'), faint: q('.faint'), defeated: q('.defeated'),
+      gold: q('.gold'), prompt: q('.prompt'), bagBtn: q('.hud-bagbtn'),
+      banner: q('.banner'), xpFill: q('.xp-fill'), xpText: q('.xp-text'), points: q('.hud-points'), toast: q('.toast'), faint: q('.faint'), defeated: q('.defeated'),
     };
     this.frames = 0; this.fpsTime = 0; this.toastTime = 0; this.lag = 1;
     this.device = 'keyboard';
@@ -69,7 +73,7 @@ export class Hud {
   /** Aktionsleiste an die Klasse der Figur anpassen */
   setPlayer(player) {
     this.player = player;
-    this.el.player.innerHTML = `${player.def.icon} ${player.name} <small>· ${player.def.name}</small>`;
+    this.el.player.innerHTML = `${player.def.icon} ${player.name} <small>· ${player.def.name} · Level ${player.level}</small>`;
     this.setDevice(this.device);
   }
 
@@ -89,7 +93,10 @@ export class Hud {
       `<div class="slot" data-a="${action}"><div class="slot-icon">${icon}</div>${this.btn(action)}
         <div class="slot-label">${label}</div>${extra}</div>`;
     const skillSlot = (i) => {
-      const s = def.skills[i];
+      const id = this.player.skillSlots[i];
+      if (!id) return slot(`skill${i + 1}`, '🔒', 'frei', '<div class="slot-cd"></div><div class="slot-cdtext"></div>')
+        .replace('class="slot"', 'class="slot empty-slot"');
+      const s = this.player.skill(id);
       return slot(`skill${i + 1}`, s.icon, s.name,
         `<div class="slot-cost">${this.player.manaCost(s)} 💧</div><div class="slot-cd"></div><div class="slot-cdtext"></div>`);
     };
@@ -121,6 +128,16 @@ export class Hud {
     this.el.prompt.classList.toggle('show', !!html);
   }
 
+  /** Großes Banner in der Bildschirmmitte (Level-Up, neue Fähigkeit) */
+  showBanner(big, small, seconds = 2.5) {
+    const b = this.el.banner;
+    b.querySelector('.b-big').innerHTML = big;
+    b.querySelector('.b-small').innerHTML = small;
+    b.classList.add('show');
+    clearTimeout(this._bannerT);
+    this._bannerT = setTimeout(() => b.classList.remove('show'), seconds * 1000);
+  }
+
   /** Roter Rand-Blitz, wenn die Figur getroffen wird */
   hurtFlash() {
     this.root.classList.remove('hurt'); void this.root.offsetWidth; this.root.classList.add('hurt');
@@ -141,16 +158,23 @@ export class Hud {
       this.el.potHealth.textContent = player.potions.health;
       this.el.potMana.textContent = player.potions.mana;
       // Fähigkeiten: ausgegraut ohne Mana, Abklingzeit als dunkler Balken + Sekunden
-      player.def.skills.forEach((s, i) => {
-        const ui = this.el.skillSlots[i], cd = player.cooldowns[i];
+      player.skillSlots.forEach((id, i) => {
+        if (!id) return;
+        const s = player.skill(id), ui = this.el.skillSlots[i], cd = player.cooldown(id);
         ui.el.classList.toggle('disabled', player.mana < player.manaCost(s));
-        ui.cd.style.height = `${(cd / s.cooldown) * 100}%`;
+        ui.cd.style.height = `${Math.min(1, cd / s.cooldown) * 100}%`;
         ui.txt.textContent = cd > 0 ? Math.ceil(cd) : '';
       });
     }
     this.el.faint.classList.toggle('show', player.fainted);
     this.el.defeated.textContent = defeated;
     this.el.gold.textContent = player.inventory.gold;
+    // Erfahrung
+    this.el.xpFill.style.width = `${Math.min(1, player.xp / player.xpNeeded) * 100}%`;
+    this.el.xpText.textContent = `Level ${player.level} · ${Math.floor(player.xp)} / ${player.xpNeeded} XP`;
+    const pts = player.skillPoints;
+    const ptsHtml = pts > 0 ? `🌟 ${pts} Skillpunkt${pts > 1 ? 'e' : ''}! ${this.btn('inventory')} öffnen` : '';
+    if (this._pts !== ptsHtml) { this._pts = ptsHtml; this.el.points.innerHTML = ptsHtml; this.el.points.classList.toggle('show', pts > 0); }
 
     if (this.toastTime > 0) {
       this.toastTime -= dt;

@@ -50,6 +50,7 @@ export class EnemyManager {
     e.takeDamage(dmg, fromPos);
     if (def.slow) e.applySlow(def.slow.amount, def.slow.time);
     if (def.root) e.applyRoot(def.root.time);
+    if (def.stun) e.applyStun(def.stun);
     this.effects.hitSpark(e.position);
     this.effects.number(e.position, crit ? `${dmg}!` : `${dmg}`, crit ? 'crit' : 'dmg');
     if (!quiet) this.hits++;

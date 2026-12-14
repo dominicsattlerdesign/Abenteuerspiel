@@ -14,6 +14,7 @@ export class Effects {
     this.camera = camera;
     this.scene = scene;
     this.rings = [];
+    this.lines = [];
     this.pos = new Float32Array(MAX_PARTICLES * 3);
     this.col = new Float32Array(MAX_PARTICLES * 3);
     this.size = new Float32Array(MAX_PARTICLES);
@@ -109,6 +110,41 @@ export class Effects {
     this.rings.push({ m, radius, life: 0.35 });
   }
 
+  /** Zickzack-Blitz zwischen zwei Punkten (Kettenblitz) */
+  lightning(from, to, color) {
+    const pts = [];
+    const n = 7;
+    for (let i = 0; i <= n; i++) {
+      const p = from.clone().lerp(to, i / n);
+      if (i > 0 && i < n) p.add(new THREE.Vector3((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6));
+      pts.push(p);
+    }
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color, transparent: true, opacity: 1 }));
+    this.scene.add(line);
+    this.lines.push({ line, life: 0.25 });
+    for (const p of pts) this._emit(p.x, p.y, p.z, { life: 0.3, vx: 0, vy: 0, vz: 0, size: 0.5, color, drag: 0 });
+  }
+
+  /** Großer Level-Up-Effekt: goldene Säule, Ringe, Konfetti */
+  levelUp(at) {
+    const cols = [0xffe14d, 0xffffff, 0xff9ad0, 0x7ee0ff, 0x8dff8a];
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * 0.8;
+      this._emit(at.x + Math.cos(a) * r, 0.2, at.z + Math.sin(a) * r, {
+        life: 1.4 + Math.random(), vx: Math.cos(a) * 1.5, vy: 4 + Math.random() * 6, vz: Math.sin(a) * 1.5,
+        size: 0.35 + Math.random() * 0.3, color: cols[i % cols.length], drag: 1.2, grav: -2 });
+    }
+    this.ring(at, 3, 0xffe14d);
+    setTimeout(() => this.ring(at, 4.5, 0xffffff), 150);
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 8, 20, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffe58a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending,
+        depthWrite: false, side: THREE.DoubleSide }));
+    pillar.position.set(at.x, 4, at.z);
+    this.scene.add(pillar);
+    this.lines.push({ line: pillar, life: 1.2, max: 1.2 });
+  }
+
   /** Kleine Funken beim Treffer */
   hitSpark(at) {
     for (let i = 0; i < 10; i++) {
@@ -164,6 +200,17 @@ export class Effects {
       if (r.life <= 0) {
         this.scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose();
         this.rings.splice(i, 1);
+      }
+    }
+
+    for (let i = this.lines.length - 1; i >= 0; i--) {
+      const l = this.lines[i];
+      l.life -= dt;
+      l.line.material.opacity = Math.max(0, l.life / (l.max || 0.25)) * (l.max ? 0.5 : 1);
+      if (l.max) l.line.scale.set(1 + (1 - l.life / l.max), 1, 1 + (1 - l.life / l.max));
+      if (l.life <= 0) {
+        this.scene.remove(l.line); l.line.geometry.dispose(); l.line.material.dispose();
+        this.lines.splice(i, 1);
       }
     }
 

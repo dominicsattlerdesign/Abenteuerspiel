@@ -10,6 +10,7 @@ const GEO = {
   pupil: new THREE.SphereGeometry(0.05, 6, 4),
   brow: new THREE.BoxGeometry(0.17, 0.04, 0.04),
   foot: new THREE.SphereGeometry(0.13, 6, 4),
+  star: new THREE.OctahedronGeometry(0.1),
 };
 
 /**
@@ -36,6 +37,7 @@ export class Enemy {
     this.dead = false;
     this.slowTimer = 0; this.slowAmount = 0; // Frost: langsamer
     this.rootTimer = 0;                      // Ranken: festgehalten
+    this.stunTimer = 0;                      // betäubt/eingeschlafen: keine Bewegung, kein Angriff
 
     this.mesh = this._build();
     this.mesh.position.copy(this.position);
@@ -88,6 +90,19 @@ export class Enemy {
     this.warnScale = this.def.attackRange + 0.4;
     g.add(this.warn);
 
+    // Kreisende Sternchen bei Betäubung
+    this.stars = new THREE.Group();
+    const starMat = new THREE.MeshBasicMaterial({ color: 0xffe14d });
+    for (let i = 0; i < 3; i++) {
+      const st = new THREE.Mesh(GEO.star, starMat);
+      const a = (i / 3) * Math.PI * 2;
+      st.position.set(Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4);
+      this.stars.add(st);
+    }
+    this.stars.position.y = 1.25;
+    this.stars.visible = false;
+    g.add(this.stars);
+
     // Kleiner Lebensbalken über dem Kopf (erscheint erst nach dem ersten Treffer)
     this.hpBar = new THREE.Group();
     const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.13), new THREE.MeshBasicMaterial({ color: 0x222233, depthTest: false }));
@@ -117,6 +132,10 @@ export class Enemy {
 
   applySlow(amount, time) { this.slowAmount = amount; this.slowTimer = Math.max(this.slowTimer, time); }
   applyRoot(time) { this.rootTimer = Math.max(this.rootTimer, time); }
+  applyStun(time) {
+    this.stunTimer = Math.max(this.stunTimer, time);
+    if (this.state === 'windup') this._setState('recover', 0.2); // Angriff abgebrochen
+  }
 
   _setState(s, t) { this.state = s; this.stateTimer = t; }
 
@@ -133,7 +152,13 @@ export class Enemy {
     const canSee = !player.fainted;
     let moveSpeed = 0, moveDir = null;
 
-    switch (this.state) {
+    // Betäubt: nichts tun, nur Sternchen über dem Kopf
+    this.stunTimer = Math.max(0, this.stunTimer - dt);
+    this.stars.visible = this.stunTimer > 0;
+    if (this.stunTimer > 0) {
+      this.stars.rotation.y += dt * 5;
+      this.stateTimer = Math.max(this.stateTimer, 0.1);
+    } else switch (this.state) {
       case 'idle':
         // Ein bisschen herumschlurfen
         if (this.stateTimer <= 0) {
@@ -206,6 +231,7 @@ export class Enemy {
     // Färbung: weiß = getroffen, blau = verlangsamt, grün = festgehalten
     for (const m of this.mats) {
       if (this.flash > 0) m.emissive.setRGB(0.8, 0.8, 0.8);
+      else if (this.stunTimer > 0) m.emissive.setRGB(0.35, 0.3, 0.05);
       else if (this.rootTimer > 0) m.emissive.setRGB(0.05, 0.35, 0.05);
       else if (this.slowTimer > 0) m.emissive.setRGB(0.1, 0.25, 0.5);
       else m.emissive.setRGB(0, 0, 0);
@@ -226,5 +252,6 @@ export class Enemy {
     this.scene.remove(this.mesh);
     this.mats.forEach((m) => m.dispose());
     this.warn.geometry.dispose(); this.warn.material.dispose();
+    this.stars.children[0].material.dispose();
   }
 }

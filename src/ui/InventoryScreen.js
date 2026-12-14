@@ -1,4 +1,5 @@
 import { FocusNav } from './FocusNav.js';
+import { tabsHtml } from './SkillTreeScreen.js';
 import { RARITIES, SLOTS, INVENTORY } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { affixText, specialText, itemStats, itemScore, STAT_LABELS } from '../systems/Items.js';
@@ -11,8 +12,8 @@ const EQUIP_ORDER = ['helm', 'weapon', 'body', 'gloves', 'boots'];
  * Tooltip zeigt Werte und den Vergleich zur angelegten Ausrüstung (▲ grün besser, ▼ rot schlechter).
  */
 export class InventoryScreen {
-  constructor(root, input, hud, { onChange, onDrop, onClose }) {
-    this.input = input; this.hud = hud;
+  constructor(root, input, hud, { onChange, onDrop, onClose, onTab }) {
+    this.input = input; this.hud = hud; this.onTab = onTab;
     this.onChange = onChange; this.onDrop = onDrop; this.onClose = onClose;
     this.nav = new FocusNav(input);
     this.nav.onBack = () => (this.menuOpen ? this._closeMenu() : this.close());
@@ -79,6 +80,7 @@ export class InventoryScreen {
     const bag = inv.bag.map((it, i) => this._slotHtml(it, `data-bag="${i}"`, 'bag')).join('');
     const pct = (v) => Math.round(v * 100);
     this.el.innerHTML = `
+      ${tabsHtml(this.hud, 'inventory')}
       <div class="inv-main">
         <div class="inv-left">
           <h2>${p.def.icon} ${p.name}</h2>
@@ -215,6 +217,8 @@ export class InventoryScreen {
     const before = this.nav.current;
     this.nav.update(dt);
     if (this.nav.current !== before && !this.menuOpen) this._showTooltipFor(this.nav.current);
-    if (this.isOpen && !this.menuOpen && this.input.pressed('inventory')) this.close();
+    if (!this.isOpen || this.menuOpen) return;
+    if (this.input.pressed('tabL') || this.input.pressed('tabR') || this.input.pressed('skilltree')) this.onTab('skills');
+    else if (this.input.pressed('inventory')) this.close();
   }
 }

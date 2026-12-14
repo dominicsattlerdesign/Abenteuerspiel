@@ -25,7 +25,7 @@ export class Projectiles {
     mesh.position.copy(origin);
     mesh.lookAt(origin.clone().add(dir));
     this.scene.add(mesh);
-    this.list.push({ mesh, dir: dir.clone(), def, owner, travelled: 0, trail: 0 });
+    this.list.push({ mesh, dir: dir.clone(), def, owner, travelled: 0, trail: 0, hitSet: new Set() });
   }
 
   /** Flächenangriff: Leuchtkreis am Boden, nach def.delay Sekunden Schaden */
@@ -39,7 +39,7 @@ export class Projectiles {
       new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.2, depthWrite: false }));
     fill.rotation.x = -Math.PI / 2; fill.position.copy(mesh.position); fill.scale.setScalar(0.01);
     this.scene.add(mesh, fill);
-    this.zones.push({ mesh, fill, def, owner, timer: 0, pos: new THREE.Vector3(at.x, 0, at.z) });
+    this.zones.push({ mesh, fill, def, owner, timer: 0, pos: new THREE.Vector3(at.x, 0, at.z), waves: def.waves || 1 });
   }
 
   update(dt) {
@@ -56,7 +56,14 @@ export class Projectiles {
 
       let hit = null;
       for (const e of enemies.enemies) {
+        if (pr.hitSet.has(e)) continue;
         if (e.position.distanceTo(pr.mesh.position.clone().setY(0)) < e.radius + (pr.def.size ?? 0.2)) { hit = e; break; }
+      }
+      // Durchschlagende Geschosse fliegen weiter und treffen jeden Gegner einmal
+      if (hit && pr.def.pierce) {
+        pr.hitSet.add(hit);
+        enemies.damage(hit, pr.def, pr.owner, pr.mesh.position);
+        hit = null;
       }
       const blocked = world.obstacles.some((o) =>
         Math.hypot(o.x - pr.mesh.position.x, o.z - pr.mesh.position.z) < o.r);
@@ -65,6 +72,7 @@ export class Projectiles {
           enemies.hitArea(pr.mesh.position, null, pr.def.explode, Math.PI, pr.def, pr.owner);
           effects.ring(pr.mesh.position, pr.def.explode, pr.def.color);
           effects.puff(pr.mesh.position, [pr.def.color, 0xffe14d, 0xffffff]);
+          if (pr.def.root) effects.ring(pr.mesh.position, pr.def.explode, 0xffffff);
         } else if (hit) {
           enemies.damage(hit, pr.def, pr.owner, pr.mesh.position);
         } else effects.hitSpark(pr.mesh.position);
@@ -83,6 +91,13 @@ export class Projectiles {
       if (k >= 1) {
         enemies.hitArea(z.pos, null, z.def.radius, Math.PI, z.def, z.owner);
         effects.rain(z.pos, z.def.radius, z.def.color);
+        if (z.def.heal) { // Sonnenstrahl heilt die Figur
+          const o = z.owner;
+          o.health = Math.min(o.maxHealth, o.health + z.def.heal);
+          effects.number(o.position, `+${z.def.heal}`, 'heal');
+        }
+        // Weitere Wellen (Sternenregen, Wolkenbruch)
+        if (--z.waves > 0) { z.timer = z.def.delay * 0.35; continue; }
         this.scene.remove(z.mesh, z.fill);
         z.mesh.geometry.dispose(); z.mesh.material.dispose();
         z.fill.geometry.dispose(); z.fill.material.dispose();

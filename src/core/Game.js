@@ -11,6 +11,10 @@ import { executeSkill } from '../systems/Skills.js';
 import { Hud } from '../ui/Hud.js';
 import { CharacterCreation } from '../ui/CharacterCreation.js';
 import { InventoryScreen } from '../ui/InventoryScreen.js';
+import { SkillTreeScreen } from '../ui/SkillTreeScreen.js';
+import { SkillObjects } from '../systems/SkillObjects.js';
+import { Audio } from '../systems/Audio.js';
+import { LEVELS } from '../data/progression.js';
 import { Loot } from '../systems/Loot.js';
 import { RARITIES } from '../data/items.js';
 import { FAINT } from '../data/config.js';
@@ -42,12 +46,22 @@ export class Game {
     this.enemies = new EnemyManager(this.scene, this.world, this.effects);
     this.projectiles = new Projectiles(this.scene, this);
     this.companions = new Companions(this.scene, this);
+    this.skillObjects = new SkillObjects(this.scene, this);
+    this.audio = new Audio();
     this.loot = new Loot(this.scene, this, hudRoot);
-    this.enemies.onDefeat = (e) => this.loot.enemyDrop(e.position, e.level);
+    this.enemies.onDefeat = (e) => this._enemyDefeated(e);
+    const closeMenu = () => { this.state = 'play'; this.hud.root.classList.remove('hidden-hud'); };
     this.inventoryScreen = new InventoryScreen(hudRoot, this.input, this.hud, {
       onChange: () => this._equipmentChanged(),
       onDrop: (item) => this.loot.dropItem(item, this.player.position),
-      onClose: () => { this.state = 'play'; this.hud.root.classList.remove('hidden-hud'); },
+      onClose: closeMenu,
+      onTab: () => this._openMenu('skills'),
+    });
+    this.skillTreeScreen = new SkillTreeScreen(hudRoot, this.input, this.hud, {
+      onChange: () => this._equipmentChanged(),
+      onClose: closeMenu,
+      onTab: () => this._openMenu('inventory'),
+      sound: (n) => this.audio.play(n),
     });
     this.input.onDeviceChange = (d) => { this.hud.setDevice(d); this._updateCreationHint(); };
 
@@ -101,6 +115,7 @@ export class Game {
     this.input.update();
     if (this.state === 'create') this._tickCreation(dt);
     else if (this.state === 'inventory') this.inventoryScreen.update(dt); // Spiel pausiert
+    else if (this.state === 'skills') this.skillTreeScreen.update(dt);
     else this._tickPlay(dt);
     this.world.update(dt, this.time);
     this.effects.update(dt);
@@ -124,12 +139,11 @@ export class Game {
   _tickPlay(dt) {
     const p = this.player;
 
-    // Inventar öffnen (Spiel pausiert währenddessen)
-    if (this.input.pressed('inventory') && !p.fainted) {
-      this.state = 'inventory';
-      this.hud.root.classList.add('hidden-hud');
-      this.hud.setPrompt(null);
-      this.inventoryScreen.open(p);
+    // Menüs öffnen (Spiel pausiert währenddessen). Mit Skillpunkten öffnet
+    // Select direkt den Skilltree, sonst das Inventar. LB/RB wechselt den Reiter.
+    if (!p.fainted && (this.input.pressed('inventory') || this.input.pressed('skilltree'))) {
+      const tree = this.input.pressed('skilltree') || p.skillPoints > 0;
+      this._openMenu(tree ? 'skills' : 'inventory');
       return;
     }
 
@@ -145,16 +159,18 @@ export class Game {
 
     this.projectiles.update(dt);
     this.companions.update(dt);
+    this.skillObjects.update(dt, this.time);
     this.enemies.update(dt, p, this.rig.camera, (dmg) => {
       const taken = p.takeDamage(dmg);
       if (taken > 0) {
+        this.audio.play('hurt');
         this.effects.number(p.position, `-${taken}`, 'hurt');
         this.hud.hurtFlash();
         this.input.rumble(0.8, 200);
         this.shake = 0.25;
       }
     });
-    if (this.enemies.hits > 0) { this.input.rumble(0.35, 90); this.shake = Math.max(this.shake, 0.08); }
+    if (this.enemies.hits > 0) { this.input.rumble(0.35, 90); this.shake = Math.max(this.shake, 0.08); this.audio.play('hit'); }
 
     // Beute: aufsammeln, Truhen, Hinweis „RT Aufheben“
     this.loot.update(dt, this.time, this.rig.camera);
@@ -174,6 +190,38 @@ export class Game {
     this.hud.update(dt, p, this.enemies.defeated);
   }
 
+  _openMenu(which) {
+    this.inventoryScreen.isOpen && (this.inventoryScreen.el.style.display = 'none', this.inventoryScreen.isOpen = false);
+    this.skillTreeScreen.isOpen && (this.skillTreeScreen.el.style.display = 'none', this.skillTreeScreen.isOpen = false);
+    this.state = which;
+    this.hud.root.classList.add('hidden-hud');
+    this.hud.setPrompt(null);
+    if (which === 'inventory') this.inventoryScreen.open(this.player);
+    else this.skillTreeScreen.open(this.player);
+    this.audio.play('click');
+  }
+
+  /** Gegner besiegt: Beute, Erfahrung, vielleicht Level-Up */
+  _enemyDefeated(e) {
+    this.audio.play('poof');
+    this.loot.enemyDrop(e.position, e.level);
+    const p = this.player;
+    const xp = Math.round(e.def.xp * (1 + LEVELS.enemyXpPerLevel * (e.level - 1)));
+    this.effects.number(e.position, `+${xp} XP`, 'xp');
+    const ups = p.gainXp(xp);
+    if (ups > 0) this._levelUp();
+  }
+
+  _levelUp() {
+    const p = this.player;
+    this.effects.levelUp(p.position);
+    this.audio.play('levelUp');
+    this.input.rumble(0.6, 400);
+    this.hud.showBanner(`⭐ Level ${p.level}! ⭐`,
+      `+1 Skillpunkt – drücke ${this.hud.btn('inventory')} für den Skilltree`, 3.2);
+    this.hud.setPlayer(p);
+  }
+
   _updateInteraction() {
     const f = this.loot.focus, h = this.hud;
     if (!f || this.player.fainted) { h.setPrompt(null); return; }
@@ -185,7 +233,9 @@ export class Game {
     if (this.input.pressed('interact')) {
       const res = this.loot.interact();
       if (res?.msg) h.toast(res.msg);
+      if (res?.msg && !res.full) this.audio.play('chest');
       if (res?.item) {
+        this.audio.play('pickup');
         this.effects.number(this.player.position, `+ ${res.item.name}`, 'info');
         if (res.item.rarity === 'legendary') { h.toast('Legendär! 🌟'); this.input.rumble(0.6, 300); }
       }
@@ -217,7 +267,7 @@ export class Game {
   _updateFaint(dt) {
     const p = this.player;
     if (!p.fainted) { this.faintTimer = 0; return; }
-    if (this.faintTimer === 0) { this.input.rumble(1, 400); this.companions.clear(); }
+    if (this.faintTimer === 0) { this.input.rumble(1, 400); this.companions.clear(); this.skillObjects.clear(); }
     this.faintTimer += dt;
     p.mesh.rotation.z = Math.min(Math.PI / 2, this.faintTimer * 4); // umkippen
     if (this.faintTimer >= FAINT.duration) {

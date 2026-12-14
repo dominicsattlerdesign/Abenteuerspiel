@@ -24,6 +24,7 @@ const PAD_BUTTONS = {
   dodge: 5, potionHealth: 4, potionMana: 6,
   pause: 9, inventory: 8,
   interact: 7,                  // RT / R2: aufheben, Truhe öffnen
+  tabL: 4, tabR: 5, skilltree: -1, // skilltree: nur Tastatur (K)             // in Menüs: Reiter wechseln (LB/RB)
   confirm: 0, back: 1,          // in Menüs: A/Kreuz = bestätigen, B/Kreis = zurück
   up: 12, down: 13, left: 14, right: 15,
 };
@@ -36,6 +37,7 @@ const KEYS = {
   potionHealth: ['KeyQ'], potionMana: ['KeyE'],
   pause: ['Escape', 'KeyP'], inventory: ['KeyI', 'Tab'],
   confirm: ['Enter', 'NumpadEnter'], back: ['Escape'], interact: ['KeyF'],
+  tabL: ['KeyQ'], tabR: ['KeyE'], skilltree: ['KeyK'],
   up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
 };
 

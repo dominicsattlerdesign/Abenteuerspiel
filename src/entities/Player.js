@@ -5,6 +5,7 @@ import { buildCharacter, disposeObject } from './PlayerModel.js';
 import { Inventory } from '../systems/Inventory.js';
 import { starterWeapon } from '../systems/Items.js';
 import { WEAPON } from '../data/items.js';
+import { LEVELS, xpToNext, buildSkillTree } from '../data/progression.js';
 
 const SKILL_ACTIONS = ['skill1', 'skill2', 'skill3'];
 
@@ -38,14 +39,21 @@ export class Player {
     this.def = CLASSES[classId];
     this.colors = colors;
     if (name) this.name = name;
-    // Neue Figur: leerer Rucksack, Startwaffe, Starttränke
+    // Neue Figur: Level 1, Startfähigkeit, leerer Rucksack, Startwaffe, Starttränke
+    this.level = 1;
+    this.xp = 0;
+    this.skillPoints = LEVELS.startPoints;
+    this.tree = buildSkillTree(classId);
+    this.allocated = new Set(['start']);   // gelernte Skilltree-Knoten
+    this.unlocked = new Set([this.def.skills[0].id]);
+    this.skillSlots = [this.def.skills[0].id, null, null]; // X, Y, B
+    this.cooldownById = {};
     this.inventory = new Inventory();
     this.inventory.equipment.weapon = starterWeapon(classId);
     this.potions = { ...PLAYER.potions };
     this.recalcStats();
     this.health = this.stats.maxHealth;
     this.mana = this.stats.maxMana;
-    this.cooldowns = [0, 0, 0];
     this.buffs = {};          // { armor: {value, time}, speed: {...}, regen: {...} }
     this.fainted = false;
     this.invulnerable = 0;
@@ -71,12 +79,18 @@ export class Player {
 
   /**
    * Alle Werte neu berechnen: Klassen-Grundwerte + angelegte Ausrüstung.
-   * (In Phase 5 kommen hier die Skilltree-Boni dazu.)
+   * + Skilltree-Knoten + Level-Bonus.
    */
   recalcStats() {
     const s = this.def.stats;
     const sum = { damage: 0, attackSpeed: 0, health: 0, mana: 0, crit: 0, moveSpeed: 0, manaRegen: 0, armor: 0 };
     const specials = {};
+    // Kleine Skilltree-Knoten
+    for (const n of this.tree.nodes) {
+      if (n.stats && this.allocated.has(n.id)) for (const k in n.stats) sum[k] += n.stats[k];
+    }
+    sum.health += LEVELS.healthPerLevel * (this.level - 1);
+    sum.mana += LEVELS.manaPerLevel * (this.level - 1);
     for (const it of Object.values(this.inventory.equipment)) {
       if (!it) continue;
       if (it.armor) sum.armor += it.armor;
@@ -127,17 +141,114 @@ export class Player {
 
   /** Startet Standardangriff (slot = -1) oder Fähigkeit 0..2, falls möglich */
   _tryUse(slot) {
-    const def = slot < 0 ? this.def.basic : this.def.skills[slot];
+    let def = this.def.basic;
     if (slot >= 0) {
-      if (this.cooldowns[slot] > 0) return;
+      const id = this.skillSlots[slot];
+      if (!id) { this.events.push({ type: 'emptySlot' }); return; }
+      def = this.skill(id);
+      if (this.cooldown(id) > 0) return;
       const cost = this.manaCost(def);
       if (this.mana < cost) { this.events.push({ type: 'noMana' }); return; }
       this.mana -= cost;
-      this.cooldowns[slot] = def.cooldown;
+      this.cooldownById[id] = def.cooldown;
     }
     // Angriffstempo macht den Standardangriff schneller
     const duration = slot < 0 ? def.duration / this.stats.attackSpeed : def.duration;
     this.action = { def, timer: 0, duration, cast: false };
+  }
+
+  cooldown(id) { return this.cooldownById[id] || 0; }
+
+  /**
+   * Fähigkeit mit allen gelernten Verbesserungen (große Skilltree-Knoten).
+   * Gibt eine Kopie zurück; die Daten in classes.js bleiben unverändert.
+   */
+  skill(id) {
+    const base = this.def.skills.find((s) => s.id === id);
+    const def = { ...base, buff: base.buff ? { ...base.buff } : undefined };
+    for (const n of this.tree.nodes) {
+      if (n.upgrade === undefined || !this.allocated.has(n.id)) continue;
+      const up = this.def.upgrades[n.upgrade];
+      if (up.skill !== id) continue;
+      for (const [k, m] of Object.entries(up.mods || {})) {
+        if (Array.isArray(def[k])) def[k] = def[k].map((v) => v * m);
+        else if (typeof def[k] === 'number') def[k] *= m;
+        else if (def.buff && typeof def.buff[k] === 'number') def.buff[k] *= m;
+      }
+      if (up.add) Object.assign(def, up.add);
+      if (up.countAdd) {
+        if (def.type === 'chain') def.jumps += up.countAdd;
+        else if (def.type === 'rain') def.waves = (def.waves || 1) + up.countAdd;
+        else def.count = (def.count || 1) + up.countAdd;
+        if (def.type === 'projectile' && !def.spread) def.spread = 0.25;
+      }
+    }
+    if (def.cooldown && def.cooldown < 0.5) def.cooldown = 0.5;
+    return def;
+  }
+
+  // --- Erfahrung & Skilltree ------------------------------------------------
+  /** XP bekommen. @returns {number} Anzahl Level-Ups */
+  gainXp(amount) {
+    if (this.level >= LEVELS.maxLevel) return 0;
+    this.xp += amount;
+    let ups = 0;
+    while (this.level < LEVELS.maxLevel && this.xp >= xpToNext(this.level)) {
+      this.xp -= xpToNext(this.level);
+      this.level++;
+      this.skillPoints += LEVELS.pointsPerLevel;
+      ups++;
+    }
+    if (ups) {
+      this.recalcStats();
+      this.health = this.maxHealth; // Level-Up heilt komplett
+      this.mana = this.maxMana;
+    }
+    return ups;
+  }
+
+  get xpNeeded() { return xpToNext(this.level); }
+
+  /** Kann dieser Knoten gelernt werden? (Punkt übrig + mit gelerntem Knoten verbunden) */
+  canAllocate(nodeId) {
+    if (this.skillPoints <= 0 || this.allocated.has(nodeId)) return false;
+    return this.tree.links.some(([a, b]) =>
+      (a === nodeId && this.allocated.has(b)) || (b === nodeId && this.allocated.has(a)));
+  }
+
+  /** Knoten lernen. @returns {object|null} der Knoten */
+  allocate(nodeId) {
+    if (!this.canAllocate(nodeId)) return null;
+    const node = this.tree.nodes.find((n) => n.id === nodeId);
+    this.allocated.add(nodeId);
+    this.skillPoints--;
+    if (node.unlock) {
+      this.unlocked.add(node.unlock);
+      const free = this.skillSlots.indexOf(null);
+      if (free >= 0) this.skillSlots[free] = node.unlock; // automatisch auf freie Taste legen
+    }
+    this.recalcStats();
+    return node;
+  }
+
+  /** Alle Punkte zurückgeben (im Dorf gegen Gold, Phase 6) */
+  resetTree() {
+    const spent = this.allocated.size - 1;
+    this.allocated = new Set(['start']);
+    this.skillPoints += spent;
+    const startSkill = this.def.skills[0].id;
+    this.unlocked = new Set([startSkill]);
+    this.skillSlots = [startSkill, null, null];
+    this.recalcStats();
+    return spent;
+  }
+
+  /** Fähigkeit auf eine Taste (0 = X, 1 = Y, 2 = B) legen; tauscht, falls schon belegt */
+  assignSkill(id, slot) {
+    if (!this.unlocked.has(id)) return;
+    const old = this.skillSlots.indexOf(id);
+    if (old >= 0) this.skillSlots[old] = this.skillSlots[slot];
+    this.skillSlots[slot] = id;
   }
 
   /** Manakosten (legendärer Sternen-Effekt: 25 % weniger) */
@@ -158,7 +269,7 @@ export class Player {
     this.mana = Math.min(st.maxMana, this.mana + st.manaRegen * dt);
     const regen = st.healthRegen + (this.buffs.regen ? this.buffs.regen.value : 0);
     this.health = Math.min(st.maxHealth, this.health + regen * dt);
-    for (let i = 0; i < 3; i++) this.cooldowns[i] = Math.max(0, this.cooldowns[i] - dt);
+    for (const id in this.cooldownById) this.cooldownById[id] = Math.max(0, this.cooldownById[id] - dt);
 
     // Kamera schaut von "Süden" -> Bildschirm-oben = Welt -Z
     const mv = new THREE.Vector3(input.move.x, 0, -input.move.y);
@@ -281,12 +392,15 @@ export class Player {
 
   startDash(def) {
     const dir = this.aimDir();
-    this.dash = { dir, speed: def.distance / def.dashTime, timer: def.dashTime, total: def.dashTime, impact: def.impact };
+    // Mit Ziel: genau vor dem Gegner landen statt darüber hinaus
+    let dist = def.distance;
+    if (this.target) dist = Math.min(dist, Math.max(0.5, this.target.position.distanceTo(this.position) - 0.9));
+    this.dash = { dir, speed: dist / def.dashTime, timer: def.dashTime, total: def.dashTime, impact: def.impact };
     this.action = null;
   }
 
   addBuff(buff, color) {
-    for (const key of ['armor', 'speed', 'regen']) {
+    for (const key of ['armor', 'speed', 'regen', 'shield']) {
       if (buff[key] !== undefined) this.buffs[key] = { value: buff[key], time: buff.time, color };
     }
   }
@@ -322,6 +436,14 @@ export class Player {
   takeDamage(amount) {
     if (this.fainted || this.isDodging || this.invulnerable > 0) return 0;
     if (this.buffs.armor) amount *= 1 - this.buffs.armor.value;
+    // Schutzschild fängt Schaden ab, bis er aufgebraucht ist
+    if (this.buffs.shield) {
+      const absorbed = Math.min(this.buffs.shield.value, amount);
+      this.buffs.shield.value -= absorbed;
+      amount -= absorbed;
+      if (this.buffs.shield.value <= 0) delete this.buffs.shield;
+      if (amount <= 0) { this.invulnerable = PLAYER.hurtInvulnerable; this.events.push({ type: 'shieldBlock' }); return 0; }
+    }
     amount = Math.max(1, Math.round(amount * (1 - this.armorReduction)));
     this.health = Math.max(0, this.health - amount);
     this.invulnerable = PLAYER.hurtInvulnerable;

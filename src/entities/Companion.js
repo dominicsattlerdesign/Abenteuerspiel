@@ -1,13 +1,22 @@
 import * as THREE from 'three';
 import { lerpAngle } from './Player.js';
 
+/** Eigenschaften der Tierfreunde */
+const ANIMALS = {
+  fox:    { speed: 7, biteEvery: 0.8, reach: 0.7, fly: 0, scale: 1 },
+  falcon: { speed: 11, biteEvery: 0.6, reach: 0.8, fly: 1.6, scale: 0.9 },
+  bear:   { speed: 5.5, biteEvery: 1.1, reach: 1.0, fly: 0, scale: 1.7 },
+};
+
 /**
- * Tierfreund der Druidin: ein kleiner Fuchs, der für eine Weile mitkämpft.
- * Er folgt der Figur und beißt Gegner in der Nähe. Gegner greifen ihn nicht an.
+ * Tierfreund (Fuchs, Falke, Bär), der für eine Weile mitkämpft.
+ * Er folgt der Figur und greift Gegner in der Nähe an. Gegner greifen ihn nicht an.
  */
 export class Companion {
   constructor(scene, def, owner) {
     this.def = def; this.owner = owner; this.scene = scene;
+    this.kind = def.animal || 'fox';
+    this.stats = ANIMALS[this.kind];
     this.position = owner.position.clone().add(new THREE.Vector3(1, 0, 1));
     this.facing = 0;
     this.time = def.time;
@@ -20,7 +29,11 @@ export class Companion {
   _build() {
     const g = new THREE.Group();
     const mat = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
-    const orange = mat(0xff8a3a), white = mat(0xfff4e6), dark = new THREE.MeshBasicMaterial({ color: 0x1d1d2b });
+    const dark = new THREE.MeshBasicMaterial({ color: 0x1d1d2b });
+    if (this.kind === 'falcon') return this._buildFalcon(g, mat, dark);
+    // Fuchs (orange) oder Bär (braun, größer, runde Ohren)
+    const bear = this.kind === 'bear';
+    const orange = mat(bear ? 0x9a6a42 : 0xff8a3a), white = mat(bear ? 0xd9b48a : 0xfff4e6);
     this.body = new THREE.Group();
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.45, 3, 8), orange);
     torso.rotation.x = Math.PI / 2; torso.position.y = 0.38;
@@ -31,22 +44,54 @@ export class Companion {
     const nose = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), dark);
     nose.position.set(0, 0.56, 0.74);
     for (const sx of [-0.13, 0.13]) {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 4), orange);
+      const ear = new THREE.Mesh(bear ? new THREE.SphereGeometry(0.08, 6, 4) : new THREE.ConeGeometry(0.08, 0.2, 4), orange);
       ear.position.set(sx, 0.85, 0.35);
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 4), dark);
       eye.position.set(sx * 0.75, 0.66, 0.58);
       this.body.add(ear, eye);
     }
-    this.tail = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.6, 6), orange);
+    this.tail = new THREE.Mesh(bear ? new THREE.SphereGeometry(0.1, 6, 4) : new THREE.ConeGeometry(0.15, 0.6, 6), orange);
     this.tail.position.set(0, 0.5, -0.5); this.tail.rotation.x = -2.2;
     const tip = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), white);
     tip.position.y = -0.3; this.tail.add(tip);
     this.body.add(torso, head, snout, nose, this.tail);
     this.body.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    this.body.scale.setScalar(this.stats.scale);
     g.add(this.body);
     // Grüner Freundschaftsring
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 20),
       new THREE.MeshBasicMaterial({ color: 0x7dff8a, transparent: true, opacity: 0.6, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
+    g.add(ring);
+    return g;
+  }
+
+  /** Falke: Körper, Flügel, Schnabel – fliegt über dem Boden */
+  _buildFalcon(g, mat, dark) {
+    this.body = new THREE.Group();
+    const brown = mat(0xb07a4a), cream = mat(0xf5e6c8), yellow = mat(0xffc83a);
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), brown);
+    torso.scale.set(1, 0.9, 1.4);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), cream);
+    head.position.set(0, 0.12, 0.25);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 4), yellow);
+    beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.1, 0.42);
+    this.wings = [];
+    for (const sx of [-1, 1]) {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.04, 0.28), brown);
+      w.geometry.translate(0.3 * sx, 0, 0);
+      w.position.set(0.1 * sx, 0.05, 0);
+      this.wings.push(w); this.body.add(w);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), dark);
+      eye.position.set(0.07 * sx, 0.16, 0.36); this.body.add(eye);
+    }
+    this.tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.25), brown);
+    this.tail.position.set(0, 0, -0.32);
+    this.body.add(torso, head, beak, this.tail);
+    this.body.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    g.add(this.body);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 20),
+      new THREE.MeshBasicMaterial({ color: 0x7dff8a, transparent: true, opacity: 0.5, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
     g.add(ring);
     return g;
@@ -58,14 +103,15 @@ export class Companion {
     if (this.time <= 0 || this.owner.fainted) return false;
     this.biteTimer = Math.max(0, this.biteTimer - dt);
     const target = game.enemies.nearest(this.position, 8);
-    let goal, speed = 7;
+    const A = this.stats;
+    let goal, speed = A.speed;
     if (target) {
       goal = target.position;
       const d = this.position.distanceTo(goal);
-      if (d < target.radius + 0.7) {
+      if (d < target.radius + A.reach) {
         speed = 0;
         if (this.biteTimer <= 0) {
-          this.biteTimer = 0.8;
+          this.biteTimer = A.biteEvery;
           game.enemies.damage(target, this.def, this.owner, target.position, true);
           this.body.position.z = 0.3; // Schnapp!
         }
@@ -84,9 +130,18 @@ export class Companion {
     }
     game.world.resolveCollision(this.position, 0.35);
     this.anim += dt * (speed > 0 ? 14 : 3);
-    this.body.position.y = speed > 0 ? Math.abs(Math.sin(this.anim)) * 0.12 : 0;
+    if (this.kind === 'falcon') {
+      // Flügelschlag; beim Angriff stürzt er nach unten
+      this.anim += dt * 6;
+      this.wings[0].rotation.z = Math.sin(this.anim) * 0.6;
+      this.wings[1].rotation.z = -Math.sin(this.anim) * 0.6;
+      const dive = this.biteTimer > A.biteEvery - 0.25 ? 1.1 : 0;
+      this.body.position.y += ((A.fly - dive + Math.sin(this.anim * 0.3) * 0.15) - this.body.position.y) * Math.min(1, dt * 8);
+    } else {
+      this.body.position.y = speed > 0 ? Math.abs(Math.sin(this.anim)) * 0.12 : 0;
+      this.tail.rotation.z = Math.sin(this.anim * 0.7) * 0.5;
+    }
     this.body.position.z *= 0.85;
-    this.tail.rotation.z = Math.sin(this.anim * 0.7) * 0.5;
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = this.facing;
     // Kurz vor dem Verschwinden blinken
@@ -104,10 +159,12 @@ export class Companion {
 export class Companions {
   constructor(scene, game) { this.scene = scene; this.game = game; this.list = []; }
   summon(def, owner) {
-    // Nur ein Tierfreund gleichzeitig – ein neuer ersetzt den alten
-    this.list.forEach((c) => { this.game.effects.puff(c.position); c.dispose(); });
+    // Von jeder Tierart nur einer gleichzeitig – ein neuer ersetzt den alten
+    this.list.filter((c) => c.kind === (def.animal || 'fox')).forEach((c) => {
+      this.game.effects.puff(c.position); c.dispose(); this.list.splice(this.list.indexOf(c), 1);
+    });
     const c = new Companion(this.scene, def, owner);
-    this.list = [c];
+    this.list.push(c);
     this.game.effects.puff(c.position, [0xffb04a, 0x7dff8a, 0xffffff]);
   }
   update(dt) {

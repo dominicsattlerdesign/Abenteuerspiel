@@ -127,7 +127,6 @@ export class Loot {
     }
     if (Math.random() < 0.5) this._spawn('potion', chest.position, { potion: 'health' });
     this.game.input.rumble(0.5, 200);
-    this.game.sfxEvent?.('chest');
     return CHEST_TYPES[chest.type].name;
   }
 
@@ -155,6 +154,7 @@ export class Loot {
           d.pos.addScaledVector(to.normalize(), Math.min(dist, (8 + d.age * 4) * dt));
           if (dist < 0.5) {
             inv.gold += d.amount;
+            this.game.audio.play('coin');
             this.game.effects.number(p.position, `+${d.amount} 🪙`, 'gold');
             this._remove(d);
           }

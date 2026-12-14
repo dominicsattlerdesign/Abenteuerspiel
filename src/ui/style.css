@@ -201,3 +201,76 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
   background: #ffffff14; border: 3px solid #ffffff44; border-radius: 12px; }
 .inv-hint { position: absolute; bottom: 2.5vh; left: 50%; transform: translateX(-50%); font-size: 18px;
   background: #0008; padding: 8px 16px; border-radius: 16px; display: flex; gap: 16px; }
+
+/* --- Erfahrung & Skillpunkte --- */
+.xp-bar { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); width: min(820px, 70vw); height: 12px;
+  background: #1b2233cc; border: 2px solid #ffffffaa; border-radius: 8px; overflow: hidden; }
+.xp-fill { height: 100%; background: linear-gradient(90deg, #b06bff, #ffd84a); transition: width .2s; }
+.xp-text { position: absolute; inset: 0; font-size: 10px; line-height: 9px; text-align: center; font-weight: bold; }
+.hud-bottom { bottom: 22px !important; }
+.hud-points { position: absolute; top: 102px; left: 20px; font-size: 19px; font-weight: bold; color: #ffe14d;
+  background: #3a2a6acc; padding: 6px 12px; border-radius: 14px; display: none; animation: pulse 1.2s infinite; }
+.hud-points.show { display: block; }
+@keyframes pulse { 50% { transform: scale(1.06); } }
+.slot.empty-slot { opacity: .5; }
+#hud.hidden-hud .xp-bar, #hud.hidden-hud .hud-points, #hud.hidden-hud .hud-gold, #hud.hidden-hud .hud-bagbtn { display: none !important; }
+
+/* Großes Banner beim Level-Up / neue Fähigkeit */
+.banner { position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%) scale(.6); opacity: 0;
+  text-align: center; transition: opacity .3s, transform .3s; }
+.banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.banner .b-big { font-size: 64px; font-weight: 900; color: #ffe14d; -webkit-text-stroke: 2px #6a3a00;
+  text-shadow: 0 6px 0 #0006, 0 0 30px #ffd84a; }
+.banner .b-small { font-size: 26px; font-weight: bold; margin-top: 6px; }
+
+/* --- Reiter in Menüs --- */
+.menu-tabs { position: absolute; top: 1.2vh; left: 50%; transform: translateX(-50%); display: flex; align-items: center;
+  gap: 10px; font-size: 20px; font-weight: bold; z-index: 3; }
+.menu-tabs .tab { padding: 4px 16px; border-radius: 14px; background: #0006; opacity: .7; }
+.menu-tabs .tab.active { background: #ffd04a; color: #3a2400; text-shadow: none; opacity: 1; }
+.inv-main { top: 6.5vh !important; }
+
+/* --- Skilltree --- */
+.tree-screen { position: absolute; inset: 0; background: #0b1020cc; pointer-events: auto; }
+.tree-screen button { font-family: inherit; color: #fff; cursor: pointer; }
+.tree-main { position: absolute; inset: 6.5vh 2vw 8vh; display: flex; gap: 1.5vw; }
+.tree-area { position: relative; background: radial-gradient(circle, #2b3a5aee, #161d30f2); border: 4px solid #ffffffaa;
+  border-radius: 26px; flex-shrink: 0; }
+.tree-area svg { position: absolute; inset: 0; }
+.tree-area line { stroke: #ffffff30; stroke-width: 5; stroke-linecap: round; }
+.tree-area line.on { stroke: #ffd84a; stroke-width: 6; }
+.node { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; padding: 0; display: flex;
+  align-items: center; justify-content: center; border: 3px solid #ffffff44; background: #2a3350; }
+.node.small { width: 34px; height: 34px; font-size: 16px; }
+.node.big { width: 56px; height: 56px; font-size: 28px; border-width: 4px; }
+.node.start { width: 60px; height: 60px; font-size: 30px; border: 4px solid #ffd84a; background: #ffd84a55; }
+.node.locked { opacity: .5; filter: grayscale(.6); }
+.node.taken { border-color: var(--nc); background: color-mix(in srgb, var(--nc) 55%, #1b2236); box-shadow: 0 0 14px var(--nc); opacity: 1; }
+.node.available { opacity: 1; border-color: #fff; animation: avail 1s infinite; }
+@keyframes avail { 50% { box-shadow: 0 0 16px 4px #ffffffaa; } }
+.node.focused { transform: translate(-50%, -50%) scale(1.25) !important; }
+.tree-side { flex: 1; background: linear-gradient(#23304aee, #1b2236f2); border: 4px solid #ffffffcc; border-radius: 26px;
+  padding: 14px 18px; overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
+.tree-points { font-size: 22px; } .tree-points b { color: #ffe14d; }
+.tree-info { min-height: 130px; background: #0c1222aa; border-radius: 14px; padding: 10px 14px; font-size: 16px; }
+.ti-name { font-size: 20px; font-weight: bold; margin-bottom: 4px; }
+.ti-name.big { color: #ffe14d; }
+.ti-stat { font-size: 18px; color: #9fc8ff; }
+.ti-values { margin-top: 4px; color: #ffcf8a; font-size: 15px; }
+.ti-state { margin-top: 6px; font-weight: bold; }
+.ti-state .ok { color: #5dff6a; } .ti-state .can { color: #ffe14d; } .ti-state .no { color: #ff9aa5; }
+.side-title { font-size: 17px; font-weight: bold; color: #ffe58a; margin-top: 6px; }
+.side-title small { font-weight: normal; opacity: .8; font-size: 13px; color: #fff; }
+.key-slot { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.skill-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.skill-btn { font-size: 15px; font-weight: bold; padding: 6px 10px; background: #ffffff14; border: 3px solid #ffffff44; border-radius: 12px; }
+.tree-menu { position: absolute; display: none; flex-direction: column; gap: 8px; background: #1b2236f5;
+  border: 4px solid #fff; border-radius: 18px; padding: 12px; min-width: 300px; }
+.tree-menu.show { display: flex; }
+.tree-menu .menu-btn { display: flex; align-items: center; gap: 8px; }
+
+.num-xp { color: #d9a8ff; font-size: 22px; }
+.ci-more { font-size: 15px; margin-top: 4px; opacity: .9; }
+.node.upgrade::after { content: '+'; position: absolute; right: -6px; bottom: -6px; width: 22px; height: 22px;
+  border-radius: 50%; background: #ffd84a; color: #3a2400; font-size: 18px; font-weight: 900; line-height: 22px;
+  text-shadow: none; }
