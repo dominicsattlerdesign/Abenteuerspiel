@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { ToonMaterial, addOutline } from '../systems/Materials.js';
+import { OUTLINE } from '../data/palette.js';
 import { lerpAngle } from './Player.js';
 import { TIERS, LEVEL_SCALING } from '../data/enemies.js';
 import { Models } from '../systems/Models.js';
@@ -33,11 +35,9 @@ GEO.stick.translate(0, 0.5, 0); // Stäbe wachsen vom Ursprung nach oben
 const SHARED = {
   white: new THREE.MeshBasicMaterial({ color: 0xffffff }),
   black: new THREE.MeshBasicMaterial({ color: 0x1d1d2b }),
-  gold: new THREE.MeshLambertMaterial({ color: 0xffd23a, emissive: 0xa06a00, emissiveIntensity: 0.6, flatShading: true }),
+  gold: new ToonMaterial({ color: 0xffd23a, emissive: 0xa06a00, emissiveIntensity: 0.6, flatShading: true }),
   gem: new THREE.MeshBasicMaterial({ color: 0xff4d8a }),
 };
-const OUTLINE_MATS = {};
-const outlineMat = (color) => (OUTLINE_MATS[color] ||= new THREE.MeshBasicMaterial({ color, side: THREE.BackSide }));
 
 /**
  * Ein Gegner. Aussehen (def.model) und Verhalten (def.ai) kommen aus src/data/enemies.js.
@@ -115,22 +115,14 @@ export class Enemy {
       g.traverse((o) => { if (o.isMesh) o.visible = false; });
       this.bodyGroup.add(custom.object);
       this.mats = custom.mats.filter((m) => m.emissive);
-      if (this.tier.outline) custom.outline(this.tier.outline, 0.05);
+      custom.outline(this.tier.outline ?? OUTLINE.color, this.tier.outline ? 0.06 : OUTLINE.width);
       this.custom = custom;
       this.anim = custom.anim;
       this.top = custom.height;
     }
 
-    // Rand (umgedrehte Hülle) in der Stufenfarbe
-    if (this.tier.outline && !custom) {
-      const om = outlineMat(this.tier.outline);
-      for (const m of this.outlined) {
-        const o = new THREE.Mesh(m.geometry, om);
-        o.scale.setScalar(1.13);
-        o.castShadow = false;
-        m.add(o);
-      }
-    }
+    // Kontur: normal dunkel, starke/Elite-Gegner dick in der Stufenfarbe (blau/gelb)
+    if (!custom) addOutline(this.bodyGroup.parent, { color: this.tier.outline ?? OUTLINE.color, width: this.tier.outline ? 0.07 : OUTLINE.width });
     // Krone für Elite-Gegner
     if (this.tierId === 'elite') {
       const crown = new THREE.Group();
@@ -205,7 +197,7 @@ export class Enemy {
   }
 
   _mat(color, extra) {
-    const m = new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
+    const m = new ToonMaterial({ color, flatShading: true, ...extra });
     this.mats.push(m);
     return m;
   }
@@ -229,7 +221,7 @@ export class Enemy {
     const stemM = this._mat(c.stem), capM = this._mat(c.cap);
     const stem = new THREE.Mesh(GEO.stem, stemM); stem.position.y = 0.38;
     const cap = new THREE.Mesh(GEO.cap, capM); cap.position.y = 0.62; cap.scale.set(1, 0.85, 1);
-    const dotMat = new THREE.MeshLambertMaterial({ color: c.dots, side: THREE.DoubleSide });
+    const dotMat = new ToonMaterial({ color: c.dots, side: THREE.DoubleSide });
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.3, h = i % 2 ? 0.25 : 0.4;
       const d = new THREE.Mesh(GEO.dot, dotMat);
@@ -257,7 +249,7 @@ export class Enemy {
     shell.scale.set(0.42, 0.36, 0.52); shell.position.y = 0.2;
     const belly = new THREE.Mesh(GEO.ball, bodyM); belly.scale.set(0.38, 0.12, 0.48); belly.position.y = 0.2;
     const head = new THREE.Mesh(GEO.ball, bodyM); head.scale.setScalar(0.2); head.position.set(0, 0.28, 0.5);
-    const dotMat = new THREE.MeshLambertMaterial({ color: c.dots });
+    const dotMat = new ToonMaterial({ color: c.dots });
     for (const [x, z] of [[-0.18, 0.1], [0.18, 0.1], [0, -0.2], [-0.15, -0.3], [0.15, -0.3]]) {
       const d = new THREE.Mesh(GEO.ball, dotMat); d.scale.setScalar(0.06); d.position.set(x, 0.5, z);
       this.bodyGroup.add(d);

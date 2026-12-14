@@ -1,0 +1,116 @@
+import * as THREE from 'three';
+import { OUTLINE } from '../data/palette.js';
+
+/**
+ * Einheitliches Material für das ganze Spiel (siehe ART_STYLE.md):
+ * MeshToonMaterial mit einer 4-stufigen Verlaufs-Map → weiche Cartoon-Schattierung
+ * mit klaren Hell-Dunkel-Stufen. Wird überall dort benutzt, wo früher Lambert stand.
+ */
+function makeGradient(steps) {
+  const data = new Uint8Array(steps.length * 4);
+  steps.forEach((v, i) => data.set([v, v, v, 255], i * 4));
+  const tex = new THREE.DataTexture(data, steps.length, 1, THREE.RGBAFormat);
+  tex.minFilter = tex.magFilter = THREE.NearestFilter; // harte Stufen
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+/** Helligkeit der 4 Licht-Stufen: Schatten, Halbschatten, Licht, Glanzlicht */
+export const TOON_GRADIENT = makeGradient([105, 165, 225, 255]);
+
+/** Drop-in-Ersatz für MeshLambertMaterial: gleiche Parameter, aber Toon-Look */
+export class ToonMaterial extends THREE.MeshToonMaterial {
+  constructor(params = {}) {
+    const { reflectivity, ...rest } = params; // Lambert-only Werte ignorieren
+    super({ gradientMap: TOON_GRADIENT, ...rest });
+  }
+}
+
+/** Kurzform: Toon-Material in einer Farbe (geteilt, wenn keine Extras) */
+const CACHE = new Map();
+export function toon(color, extra) {
+  if (extra) return new ToonMaterial({ color, flatShading: true, ...extra });
+  if (!CACHE.has(color)) CACHE.set(color, new ToonMaterial({ color, flatShading: true }));
+  return CACHE.get(color);
+}
+
+// ---------------------------------------------------------------------------
+//  Konturen (invertierte Hülle)
+// ---------------------------------------------------------------------------
+const OUTLINE_MATS = new Map();
+
+/**
+ * Material für die Kontur: Rückseiten, entlang gemittelter Normalen nach außen geschoben.
+ * Gemittelte Normalen („outlineNormal“) sorgen dafür, dass auch kantige Formen (Würfel,
+ * flach schattierte Kugeln) eine geschlossene Kontur ohne Lücken an den Ecken bekommen.
+ * Funktioniert auch mit Skelett-Animation (die Verschiebung passiert vor dem Skinning).
+ */
+export function outlineMaterial(color = OUTLINE.color, width = OUTLINE.width) {
+  const key = `${color}_${width.toFixed(4)}`;
+  if (OUTLINE_MATS.has(key)) return OUTLINE_MATS.get(key);
+  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, fog: true });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 outlineNormal;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed += normalize(outlineNormal) * ${width.toFixed(4)};`);
+  };
+  m.customProgramCacheKey = () => `outline_${key}`;
+  m.userData.isOutline = true;
+  OUTLINE_MATS.set(key, m);
+  return m;
+}
+
+/** Gemittelte Normalen je Eckpunkt-Position (einmal pro Geometrie berechnet) */
+function ensureOutlineNormals(geo) {
+  if (geo.attributes.outlineNormal) return;
+  const pos = geo.attributes.position, nor = geo.attributes.normal;
+  if (!nor) geo.computeVertexNormals();
+  const n = geo.attributes.normal;
+  const map = new Map(), keyOf = (i) => `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
+  for (let i = 0; i < pos.count; i++) {
+    const k = keyOf(i);
+    const v = map.get(k) || [0, 0, 0];
+    v[0] += n.getX(i); v[1] += n.getY(i); v[2] += n.getZ(i);
+    map.set(k, v);
+  }
+  const out = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const v = map.get(keyOf(i)), l = Math.hypot(v[0], v[1], v[2]) || 1;
+    out.set([v[0] / l, v[1] / l, v[2] / l], i * 3);
+  }
+  geo.setAttribute('outlineNormal', new THREE.BufferAttribute(out, 3));
+}
+
+/**
+ * Hängt eine Kontur an alle (sichtbaren) Meshes eines Objekts.
+ * @param {THREE.Object3D} obj
+ * @param {object} [o] color, width (in Metern; Objektskalierung wird ausgeglichen), skip(mesh) -> bool
+ */
+export function addOutline(obj, o = {}) {
+  const color = o.color ?? OUTLINE.color;
+  obj.updateMatrixWorld(true);
+  const meshes = [];
+  obj.traverse((m) => {
+    if (!m.isMesh || m.userData.noOutline || m.material?.userData?.isOutline) return;
+    if (m.material?.transparent || m.material?.isMeshBasicMaterial || m.isInstancedMesh) return; // Effekte, Augen, Ringe
+    if (o.skip?.(m)) return;
+    meshes.push(m);
+  });
+  const s = new THREE.Vector3();
+  for (const m of meshes) {
+    ensureOutlineNormals(m.geometry);
+    m.getWorldScale(s);
+    const w = (o.width ?? OUTLINE.width) / Math.max(0.01, (s.x + s.y + s.z) / 3);
+    const mat = outlineMaterial(color, Math.round(w * 1000) / 1000);
+    let hull;
+    if (m.isSkinnedMesh) { hull = new THREE.SkinnedMesh(m.geometry, mat); hull.bind(m.skeleton, m.bindMatrix); }
+    else hull = new THREE.Mesh(m.geometry, mat);
+    hull.userData.sharedGeometry = true;
+    hull.userData.noOutline = true;
+    hull.castShadow = false; hull.receiveShadow = false;
+    hull.frustumCulled = m.frustumCulled;
+    hull.raycast = () => {};
+    m.add(hull);
+  }
+  return meshes.length;
+}

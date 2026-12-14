@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ToonMaterial } from '../systems/Materials.js';
 import { lerpAngle } from './Player.js';
 
 /** Eigenschaften der Tierfreunde */
@@ -28,7 +29,7 @@ export class Companion {
 
   _build() {
     const g = new THREE.Group();
-    const mat = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    const mat = (c) => new ToonMaterial({ color: c, flatShading: true });
     const dark = new THREE.MeshBasicMaterial({ color: 0x1d1d2b });
     if (this.kind === 'falcon') return this._buildFalcon(g, mat, dark);
     // Fuchs (orange) oder Bär (braun, größer, runde Ohren)

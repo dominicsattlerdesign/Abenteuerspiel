@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ToonMaterial } from './Materials.js';
 
 /**
  * Fähigkeiten, die eine Weile "im Spiel bleiben":
@@ -26,7 +27,7 @@ export class SkillObjects {
     } else if (def.type === 'cloud') {
       const at = owner.target ? owner.target.position.clone() : owner.position.clone().addScaledVector(dir, 5);
       const group = new THREE.Group();
-      const mat = new THREE.MeshLambertMaterial({ color: def.color, transparent: true, opacity: 0.45, depthWrite: false });
+      const mat = new ToonMaterial({ color: def.color, transparent: true, opacity: 0.45, depthWrite: false });
       for (let i = 0; i < 7; i++) {
         const b = new THREE.Mesh(new THREE.SphereGeometry(0.6 + Math.random() * 0.5, 8, 6), mat);
         const a = (i / 7) * Math.PI * 2, r = i === 0 ? 0 : def.radius * 0.55;
@@ -50,7 +51,7 @@ export class SkillObjects {
 
   _buildTotem(def) {
     const g = new THREE.Group();
-    const lam = (c, e) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...(e || {}) });
+    const lam = (c, e) => new ToonMaterial({ color: c, flatShading: true, ...(e || {}) });
     if (def.totem === 'banner') {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), lam(0x8a5a32));
       pole.position.y = 1.2;

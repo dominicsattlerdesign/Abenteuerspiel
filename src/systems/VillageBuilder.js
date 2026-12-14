@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { ToonMaterial } from './Materials.js';
 import { VILLAGE } from '../data/areas.js';
 import { buildCharacter } from '../entities/PlayerModel.js';
 
-const lam = (c, extra) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra });
+const lam = (c, extra) => new ToonMaterial({ color: c, flatShading: true, ...extra });
 
 /**
  * Baut das Dorf: Häuser, Brunnen, Schmiede-Amboss, Hexenkessel, Bewohner, Lagertruhe.

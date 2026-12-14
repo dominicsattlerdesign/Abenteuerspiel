@@ -23,10 +23,28 @@ export const DIFFICULTY = {
 };
 export const DIFFICULTY_ORDER = ['cozy', 'adventure', 'brave'];
 
+/**
+ * Grafikstufen – im Pausenmenü unter „⚙️ Optionen“ umstellbar.
+ *   pixelRatio  max. Auflösungsfaktor (Retina-Displays)    shadows  Schattenauflösung (0 = aus)
+ *   post        Nachbearbeitung an                          ao       Kontaktschatten ('full'|'half'|false)
+ *   msaa        Kantenglättung im Render-Ziel               aa       zusätzliche Glättung ('smaa'|'fxaa'|null)
+ *   decor       Faktor für Gras/Blumen-Menge
+ */
+export const GRAPHICS = {
+  low:    { name: '🐢 Niedrig', pixelRatio: 1,    shadows: 1024, post: false, ao: false,  msaa: 0, aa: null,   decor: 0.5 },
+  medium: { name: '🙂 Mittel',  pixelRatio: 1.25, shadows: 2048, post: true,  ao: false,  msaa: 0, aa: 'fxaa', decor: 0.8 },
+  high:   { name: '✨ Hoch',    pixelRatio: 1.5,  shadows: 2048, post: true,  ao: 'half', msaa: 4, aa: null,   decor: 1 },
+};
+export const GRAPHICS_ORDER = ['low', 'medium', 'high'];
+/** Läuft das Spiel länger als `seconds` unter `fps`, wird die Grafikstufe automatisch gesenkt */
+export const AUTO_GRAPHICS = { fps: 42, seconds: 5 };
+
 /** Grundeinstellungen beim allerersten Start */
 export const DEFAULT_SETTINGS = {
   music: 0.6,          // Musiklautstärke 0…1
   sfx: 0.8,            // Geräusche 0…1
   rumble: true,        // Controller-Vibration
   difficulty: 'adventure',
+  graphics: 'high',
+  autoGraphics: true,  // bei Ruckeln automatisch eine Stufe runter
 };

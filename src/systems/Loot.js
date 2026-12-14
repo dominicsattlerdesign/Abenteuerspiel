@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { ToonMaterial } from './Materials.js';
 import { RARITIES, ENEMY_DROPS, CHEST_TYPES, INVENTORY } from '../data/items.js';
 import { randomLoot, rollRarity, generateItem } from './Items.js';
 import { Chest } from '../entities/Chest.js';
 import { Settings } from './Settings.js';
 
 const COIN_GEO = new THREE.CylinderGeometry(0.16, 0.16, 0.05, 10);
-const COIN_MAT = new THREE.MeshLambertMaterial({ color: 0xffd23a, emissive: 0x7a5200, emissiveIntensity: 0.4 });
+const COIN_MAT = new ToonMaterial({ color: 0xffd23a, emissive: 0x7a5200, emissiveIntensity: 0.4 });
 const POTION_GEO = new THREE.SphereGeometry(0.2, 10, 8);
 const BEAM_GEO = new THREE.CylinderGeometry(0.22, 0.32, 1, 12, 1, true);
 BEAM_GEO.translate(0, 0.5, 0);
@@ -58,7 +59,7 @@ export class Loot {
       }
     } else if (kind === 'potion') {
       const color = extra.potion === 'health' ? 0xff4d6d : 0x4d8dff;
-      mesh = new THREE.Mesh(POTION_GEO, new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.4 }));
+      mesh = new THREE.Mesh(POTION_GEO, new ToonMaterial({ color, emissive: color, emissiveIntensity: 0.4 }));
     } else {
       mesh = this._itemMesh(extra.item);
     }
@@ -75,7 +76,7 @@ export class Loot {
   /** Kleines Symbol-Modell + Lichtsäule in der Seltenheitsfarbe */
   _itemMesh(item) {
     const g = new THREE.Group();
-    const m = new THREE.MeshLambertMaterial({ color: item.tint, flatShading: true,
+    const m = new ToonMaterial({ color: item.tint, flatShading: true,
       emissive: RARITIES[item.rarity].hex, emissiveIntensity: item.rarity === 'common' ? 0.05 : 0.3 });
     let shape;
     switch (item.slot) {

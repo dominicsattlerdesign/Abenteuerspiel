@@ -13,7 +13,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 
 .hud-device { position: absolute; top: 16px; right: 20px; font-size: 17px;
   background: #0006; padding: 6px 14px; border-radius: 14px; }
-.hud-fps { position: absolute; top: 16px; left: 20px; font-size: 13px; opacity: .6; }
+.hud-fps { position: absolute; bottom: 4px; right: 12px; font-size: 12px; opacity: .6; }
 .hud-counter { position: absolute; top: 44px; left: 20px; font-size: 20px; font-weight: bold; }
 
 /* --- Untere Leiste: Leben | Aktionen | Mana --- */

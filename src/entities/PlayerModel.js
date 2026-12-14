@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ToonMaterial, addOutline } from '../systems/Materials.js';
 import { Models } from '../systems/Models.js';
 
 /**
@@ -13,7 +14,7 @@ import { Models } from '../systems/Models.js';
  * @returns Teile, die Player.js animiert (+ `custom`/`anim`, falls ein Blender-Modell geladen ist)
  */
 export function buildCharacter(look, colors, equip = {}, modelKey = null) {
-  const mat = (c, extra) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra });
+  const mat = (c, extra) => new ToonMaterial({ color: c, flatShading: true, ...extra });
   // Leuchten je nach Seltenheit: Legendäres glüht orange, Seltenes leicht golden
   const glow = (item) => item?.rarity === 'legendary' ? { emissive: 0xff7a00, emissiveIntensity: 0.55 }
     : item?.rarity === 'rare' ? { emissive: 0x806000, emissiveIntensity: 0.3 } : {};
@@ -139,7 +140,7 @@ export function buildCharacter(look, colors, equip = {}, modelKey = null) {
     const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.5, 6), equip.weapon && equip.weapon.tier > 0 ? weaponMat : wood);
     stick.position.set(0, 0.25, 0.15);
     const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 1),
-      new THREE.MeshLambertMaterial({ color: look.orb, emissive: look.orb, emissiveIntensity: 0.7 }));
+      new ToonMaterial({ color: look.orb, emissive: look.orb, emissiveIntensity: 0.7 }));
     orb.position.set(0, 1.05, 0.15);
     arm.add(stick, orb);
     tip.position.set(0, 1.05, 0.3);
@@ -206,6 +207,7 @@ export function buildCharacter(look, colors, equip = {}, modelKey = null) {
 
   const parts = { group: g, body, arm, tip, footL, footR, swoosh, ring, aura, custom: null, anim: null };
   if (modelKey) useCustomModel(parts, modelKey, colors, equip, glow);
+  addOutline(body); addOutline(footL); addOutline(footR); // dunkle Kontur (ART_STYLE.md)
   return parts;
 }
 
@@ -241,6 +243,6 @@ function useCustomModel(parts, key, colors, equip, glow) {
 export function disposeObject(obj) {
   obj.traverse((o) => {
     if (o.geometry && !o.userData.sharedGeometry) o.geometry.dispose(); // Blender-Geometrie wird geteilt
-    if (o.material) [].concat(o.material).forEach((m) => m.dispose());
+    if (o.material) [].concat(o.material).forEach((m) => { if (!m.userData.isOutline) m.dispose(); }); // Kontur-Material ist geteilt
   });
 }

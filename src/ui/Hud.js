@@ -176,6 +176,7 @@ export class Hud {
     this.worldLabels = list.map((l) => {
       const el = document.createElement('div');
       el.className = 'world-label';
+      el.style.display = 'none'; // erst sichtbar, wenn die Position berechnet ist
       el.innerHTML = l.html;
       this.el.labels.appendChild(el);
       return { ...l, el };
@@ -224,6 +225,9 @@ export class Hud {
     this.root.classList.remove('hurt'); void this.root.offsetWidth; this.root.classList.add('hurt');
   }
 
+  /** Debug-Zeile (Draw Calls usw.) neben der FPS-Anzeige; null = aus */
+  setDebug(text) { this.debugText = text; }
+
   update(dt, player, defeated) {
     const hp = player.health / player.maxHealth;
     const mp = player.mana / player.maxMana;
@@ -263,7 +267,7 @@ export class Hud {
     }
     this.frames++; this.fpsTime += dt;
     if (this.fpsTime >= 0.5) {
-      this.el.fps.textContent = `${Math.round(this.frames / this.fpsTime)} FPS`;
+      this.el.fps.textContent = `${Math.round(this.frames / this.fpsTime)} FPS${this.debugText ? ' · ' + this.debugText : ''}`;
       this.frames = 0; this.fpsTime = 0;
     }
   }

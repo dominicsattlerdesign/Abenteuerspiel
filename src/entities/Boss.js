@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { ToonMaterial } from '../systems/Materials.js';
 import { BOSS } from '../data/boss.js';
 import { lerpAngle } from './Player.js';
 import { Models } from '../systems/Models.js';
+import { addOutline } from '../systems/Materials.js';
 import { Settings } from '../systems/Settings.js';
 
-const lam = (c, extra) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra });
+const lam = (c, extra) => new ToonMaterial({ color: c, flatShading: true, ...extra });
 const BALL = new THREE.SphereGeometry(1, 16, 12);
 const STICK = new THREE.CylinderGeometry(1, 1, 1, 7); STICK.translate(0, 0.5, 0);
 const tele = (color = 0xff4a3a) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
@@ -162,6 +164,8 @@ export class Boss {
       this.glowMat = em[0] || this.glowMat;
       this.anim = custom.anim;
     }
+
+    addOutline(this.model, { width: 0.06 });
 
     // Seidenfaden beim Abseilen
     this.thread = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }));

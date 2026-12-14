@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { ToonMaterial, addOutline } from './Materials.js';
+import { PALETTE } from '../data/palette.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { MODELS, MODEL_SETTINGS } from '../data/models.js';
@@ -16,29 +18,26 @@ const urlFor = (file) => FILES[`/assets/models/${file}`];
 const loaded = {};  // Schlüssel -> { scene, clips, cfg, fit, y }
 const GEAR_SLOTS = ['helm', 'body', 'gloves', 'boots'];
 
-/** Blender-PBR-Material in ein mattes Spiel-Material umwandeln (gleiche Farbe/Textur) */
+/**
+ * Blender-Material in das Spiel-Material (Toon) umwandeln: gleiche Farbe/Textur.
+ * Heißt das Material wie eine Palettenfarbe (z. B. „roofRed“), kommt die Farbe aus palette.js.
+ * Materialien „glow…“ leuchten (Fenster, Laternen) und bekommen dadurch Bloom.
+ */
 function toMatte(m) {
-  if (!MODEL_SETTINGS.matte || !m || m.isMeshLambertMaterial || m.isMeshBasicMaterial) return m;
-  const out = new THREE.MeshLambertMaterial({
+  if (!MODEL_SETTINGS.matte || !m || m.isMeshToonMaterial || m.isMeshBasicMaterial) return m;
+  const base = (m.name || '').replace(/[._]\d+$/, '');
+  const pal = PALETTE[base] ?? PALETTE[base.replace(/^glow/, '').replace(/^./, (c) => c.toLowerCase())];
+  if (/^glow/i.test(base)) {
+    const col = pal ?? PALETTE.glow;
+    return new ToonMaterial({ name: m.name, color: col, emissive: col, emissiveIntensity: 2.4 });
+  }
+  const out = new ToonMaterial({
     name: m.name, color: m.color, map: m.map, emissive: m.emissive, emissiveMap: m.emissiveMap,
     emissiveIntensity: m.emissiveIntensity ?? 1, transparent: m.transparent, opacity: m.opacity,
     alphaTest: m.alphaTest, side: m.side, vertexColors: m.vertexColors, flatShading: m.flatShading,
   });
+  if (pal !== undefined) out.color.setHex(pal);
   return out;
-}
-
-/** Umriss für starke/Elite-Gegner: Rückseiten etwas „aufgeblasen“ (klappt auch mit Skelett-Animation) */
-const OUTLINES = {};
-function outlineMaterial(color, width) {
-  const key = `${color}_${width.toFixed(3)}`;
-  if (OUTLINES[key]) return OUTLINES[key];
-  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>',
-      `#include <begin_vertex>\n transformed += normalize(normal) * ${width.toFixed(4)};`);
-  };
-  m.customProgramCacheKey = () => key;
-  return (OUTLINES[key] = m);
 }
 
 /**
@@ -183,20 +182,8 @@ export const Models = {
       inner.traverse((o) => { if (!hit && (o.name || '').toLowerCase().startsWith(want)) hit = o; });
       return hit;
     };
-    /** Umriss in Weltgröße `width` um alle Teile legen */
-    const outline = (color, width = 0.05) => {
-      const om = outlineMaterial(color, width / L.fit);
-      const meshes = [];
-      inner.traverse((o) => { if (o.isMesh && o.visible) meshes.push(o); });
-      for (const m of meshes) {
-        let o;
-        if (m.isSkinnedMesh) { o = new THREE.SkinnedMesh(m.geometry, om); o.bind(m.skeleton, m.bindMatrix); }
-        else o = new THREE.Mesh(m.geometry, om);
-        o.userData.sharedGeometry = true;
-        o.castShadow = false; o.frustumCulled = m.frustumCulled;
-        m.add(o);
-      }
-    };
+    /** Kontur in Weltgröße `width` um alle sichtbaren Teile legen */
+    const outline = (color, width = 0.05) => addOutline(object, { color, width });
     return { key, object, anim, mats, fit: L.fit, height: L.height, find, outline };
   },
 };

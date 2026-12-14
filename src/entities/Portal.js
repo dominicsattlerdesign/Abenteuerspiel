@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ToonMaterial } from '../systems/Materials.js';
 
 /** Leuchtendes Reiseportal (Dorf <-> Funkelwald) */
 export class Portal {
@@ -6,7 +7,7 @@ export class Portal {
     this.position = new THREE.Vector3(x, 0, z);
     this.label = label;
     const g = new THREE.Group();
-    const stone = new THREE.MeshLambertMaterial({ color: 0xb8b0c8, flatShading: true });
+    const stone = new ToonMaterial({ color: 0xb8b0c8, flatShading: true });
     // Steinbogen aus Blöcken
     for (let i = 0; i <= 8; i++) {
       const a = Math.PI * (i / 8);

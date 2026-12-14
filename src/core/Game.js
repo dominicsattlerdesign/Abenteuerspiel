@@ -18,6 +18,8 @@ import { Music } from '../systems/Music.js';
 import { MUSIC } from '../data/music.js';
 import { DIFFICULTY, DIFFICULTY_ORDER } from '../data/settings.js';
 import { FocusNav } from '../ui/FocusNav.js';
+import { PostFX } from '../systems/PostFX.js';
+import { GRAPHICS, GRAPHICS_ORDER, AUTO_GRAPHICS } from '../data/settings.js';
 import { LEVELS } from '../data/progression.js';
 import { Loot } from '../systems/Loot.js';
 import { RARITIES, SHOP, INVENTORY } from '../data/items.js';
@@ -49,10 +51,10 @@ import { ShopScreen } from '../ui/ShopScreen.js';
  */
 export class Game {
   constructor(container, hudRoot) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    // Pixeldichte begrenzen -> stabile 60 FPS auch auf Laptops mit hochauflösendem Display
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    // Kantenglättung macht bei Nachbearbeitung der Composer (MSAA/FXAA); ohne Nachbearbeitung der Renderer
+    this.renderer = new THREE.WebGLRenderer({ antialias: !GRAPHICS[Settings.get('graphics')]?.post, powerPreference: 'high-performance' });
     this.renderer.setSize(innerWidth, innerHeight);
+    this.renderer.info.autoReset = false; // Draw Calls aller Passes zusammenzählen (Debug-Anzeige)
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // Filmischer Farbverlauf: satte Farben, weichere Lichter
@@ -62,6 +64,12 @@ export class Game {
 
     this.scene = new THREE.Scene();
     this.rig = new CameraRig();
+    // Nachbearbeitung (Bloom, Kontaktschatten, Vignette, Kantenglättung) je nach Grafikstufe
+    this.postfx = new PostFX(this.renderer, this.scene, this.rig.camera);
+    this.postfx.setLevel(Settings.get('graphics'));
+    this.perf = { slow: 0 };
+    this.debug = /[?&]debug/.test(location.search);
+    addEventListener('keydown', (e) => { if (e.code === 'F3') { this.debug = !this.debug; e.preventDefault(); } });
     this.input = new Input(this.renderer.domElement);
     this.world = new World(this.scene, 'village');
     this.player = new Player(this.scene);
@@ -120,7 +128,7 @@ export class Game {
 
     addEventListener('resize', () => {
       this.rig.resize();
-      this.renderer.setSize(innerWidth, innerHeight);
+      this.postfx.resize();
     });
   }
 
@@ -176,12 +184,14 @@ export class Game {
     else if (this.state === 'shop') this.shopScreen.update(dt);
     else if (this.state === 'menu') this.menu.update(dt);
     else this._tickPlay(dt);
-    this.world.update(dt, this.time);
+    this.world.update(dt, this.time, this.rig.camera);
     this._updateAreaObjects(dt);
     this.effects.update(dt);
     this.music.setDuck(['inventory', 'skills', 'shop', 'menu'].includes(this.state) && this.state !== 'title');
     this.music.update(dt);
-    this.renderer.render(this.scene, this.rig.camera);
+    this.renderer.info.reset();
+    this.postfx.render();
+    this._watchPerformance(dt);
   }
 
   /** Vorschau: Kamera nah an der Figur, Figur dreht sich langsam */
@@ -944,10 +954,15 @@ export class Game {
         { label: '🔊 Geräusche', note: bars(S.get('sfx')), action: () => { stepVol('sfx'); this.audio.play('coin'); this._showOptions(1); } },
         { label: '📳 Vibration', note: S.get('rumble') ? 'an' : 'aus', action: () => {
           S.set('rumble', !S.get('rumble')); this.input.rumble(0.6, 200); this._showOptions(2); } },
+        { label: '🖼️ Grafik', note: GRAPHICS[S.get('graphics')].name, action: () => {
+          const i = GRAPHICS_ORDER.indexOf(S.get('graphics'));
+          this._setGraphics(GRAPHICS_ORDER[(i + 1) % GRAPHICS_ORDER.length]);
+          S.set('autoGraphics', false); // selbst gewählt: nicht mehr automatisch ändern
+          this._showOptions(3); } },
         { label: '🎯 Schwierigkeit', note: diff.name, action: () => {
           const i = DIFFICULTY_ORDER.indexOf(S.get('difficulty'));
           S.set('difficulty', DIFFICULTY_ORDER[(i + 1) % DIFFICULTY_ORDER.length]);
-          this._showOptions(3); } },
+          this._showOptions(4); } },
         { label: '↩️ Zurück', action: () => this._openPause(5) },
       ],
     });
@@ -958,6 +973,35 @@ export class Game {
     const p = this.player.position, r2 = MUSIC.combatRange ** 2;
     return this.enemies.enemies.some((e) => !e.dead && !e.asleep && e.state !== 'idle'
       && (e.position.x - p.x) ** 2 + (e.position.z - p.z) ** 2 < r2);
+  }
+
+  /**
+   * Läuft das Spiel länger zu langsam, eine Grafikstufe runterschalten (abschaltbar in den Optionen).
+   * Im Debug-Modus (?debug oder F3) zeigt das HUD FPS und Draw Calls.
+   */
+  _watchPerformance() {
+    const now = performance.now(), real = (now - (this.perf.last || now)) / 1000;
+    this.perf.last = now;
+    if (this.debug) this.hud.setDebug(`${this.renderer.info.render.calls} Draw Calls · ${(this.renderer.info.render.triangles / 1000).toFixed(0)}k Dreiecke · ${GRAPHICS[this.postfx.level].name}`);
+    else this.hud.setDebug(null);
+    if (this.state !== 'play' || !Settings.get('autoGraphics') || real <= 0 || real > 0.5) return;
+    this.perf.slow = 1 / real < AUTO_GRAPHICS.fps ? this.perf.slow + real : Math.max(0, this.perf.slow - real * 0.5);
+    const i = GRAPHICS_ORDER.indexOf(this.postfx.level);
+    if (this.perf.slow > AUTO_GRAPHICS.seconds && i > 0) {
+      this.perf.slow = 0;
+      this._setGraphics(GRAPHICS_ORDER[i - 1]);
+      this.hud.toast(`Grafik auf ${GRAPHICS[GRAPHICS_ORDER[i - 1]].name} gestellt, damit es flüssig läuft`);
+    }
+  }
+
+  _setGraphics(level) {
+    Settings.set('graphics', level);
+    this.postfx.setLevel(level);
+    const sh = GRAPHICS[level].shadows;
+    if (sh && this.world.sun.shadow.mapSize.x !== sh) {
+      this.world.sun.shadow.mapSize.set(sh, sh);
+      this.world.sun.shadow.map?.dispose(); this.world.sun.shadow.map = null;
+    }
   }
 
   /** Passendes Geräusch zu Angriff/Fähigkeit */

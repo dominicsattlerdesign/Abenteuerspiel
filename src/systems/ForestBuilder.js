@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { ToonMaterial } from './Materials.js';
 import { FOREST, WAYPOINTS, forestPathX } from '../data/forest.js';
 
-const lam = (c, extra) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra });
+const lam = (c, extra) => new ToonMaterial({ color: c, flatShading: true, ...extra });
 
 let _webTex = null;
 /** Spinnennetz als Textur (weiße Fäden auf durchsichtig) */
@@ -57,7 +58,7 @@ export function buildForest(world) {
     base.position.y = 0.17;
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 2.2, 6), stoneMat);
     pillar.position.y = 1.4;
-    const runeMat = new THREE.MeshLambertMaterial({ color: 0x6a7a9a, emissive: 0x223355, emissiveIntensity: 0.5 });
+    const runeMat = new ToonMaterial({ color: 0x6a7a9a, emissive: 0x223355, emissiveIntensity: 0.5 });
     const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.32), runeMat);
     rune.position.y = 2.85;
     g.add(base, pillar, rune);

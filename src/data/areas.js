@@ -1,4 +1,5 @@
 import { FOREST, forestPathX } from './forest.js';
+import { PALETTE as P } from './palette.js';
 
 /**
  * Gebiete des Spiels: das sichere Dorf und der Funkelwald.
@@ -11,7 +12,8 @@ export const AREAS = {
     spawn: { x: 0, z: 6 },          // Startpunkt bei neuem Spiel / nach Ohnmacht
     arrive: { x: 0, z: -13 },       // Ankunft durch das Portal
     portal: { x: 0, z: -17 },       // Portal in den Funkelwald
-    light: { sky: 0xcde8ff, ground: 0x5f9a45, hemi: 1.4, sun: 0xfff1cc, sunPower: 2.9, fog: 0x9fd0ea, fogNear: 38, fogFar: 85 },
+    // Späte Nachmittagssonne + bläuliches Himmelslicht (ART_STYLE.md)
+    light: { sky: P.skyFill, ground: P.grassDark, hemi: 0.95, sun: P.sunlight, sunPower: 2.4, fog: P.skyHorizon, skyTop: P.skyTop, fogNear: 40, fogFar: 95 },
     decor: { trees: 34, pines: 10, bushes: 26, flowers: 320, grass: 900, rocks: 8, fireflies: 0, edgeOnly: true },
   },
   forest: {
@@ -21,7 +23,7 @@ export const AREAS = {
     spawn: { x: forestPathX(4), z: 4 },
     arrive: { x: forestPathX(4), z: 4.5 },
     portal: { x: forestPathX(3) - 4.5, z: 3 },      // Rückweg ins Dorf (gleich neben dem Start)
-    light: { sky: 0xb7d3ff, ground: 0x2f4a26, hemi: 1.15, sun: 0xffcf8a, sunPower: 2.6, fog: 0x5f8a8f, fogNear: 26, fogFar: 62 },
+    light: { sky: 0xb7d3ff, ground: 0x2f4a26, hemi: 1.15, sun: P.sunlight, sunPower: 2.6, fog: 0x5f8a8f, skyTop: 0x3f78b0, fogNear: 26, fogFar: 62 },
     decor: 'density',  // Menge ergibt sich aus FOREST.decorDensity × Fläche
   },
 };

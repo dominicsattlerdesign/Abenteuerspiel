@@ -1,0 +1,112 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+import { N8AOPass } from 'n8ao';
+import { GRAPHICS } from '../data/settings.js';
+
+/**
+ * Nachbearbeitung (Post-Processing) je nach Grafikstufe (src/data/settings.js → GRAPHICS):
+ *   Szene → [Kontaktschatten N8AO] → Bloom (nur Leuchtendes) → Tonemapping (ACES)
+ *         → Farbkorrektur + Vignette → Kantenglättung (SMAA/FXAA)
+ * Stufe „Niedrig“ rendert direkt ohne Nachbearbeitung.
+ */
+const GradeShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    vignette: { value: 0.35 },
+    saturation: { value: 1.08 },
+    warmth: { value: 0.03 },
+  },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse; uniform float vignette, saturation, warmth;
+    varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+      c.rgb = mix(vec3(l), c.rgb, saturation);              // etwas kräftigere Farben
+      c.rgb += vec3(warmth, warmth * 0.4, -warmth);          // warmer Nachmittagsstich
+      vec2 d = vUv - 0.5;
+      float v = smoothstep(0.85, 0.25, length(d * vec2(1.0, 0.85)));
+      c.rgb *= mix(1.0 - vignette, 1.0, v);                  // weiche Vignette
+      c.rgb = mix(c.rgb, c.rgb * vec3(0.92, 0.88, 1.06), (1.0 - v) * 0.6); // Ränder leicht bläulich
+      gl_FragColor = c;
+    }`,
+};
+
+export class PostFX {
+  constructor(renderer, scene, camera) {
+    this.renderer = renderer; this.scene = scene; this.camera = camera;
+    this.composer = null;
+    this.level = null;
+  }
+
+  /** Grafikstufe anwenden ('low' | 'medium' | 'high') */
+  setLevel(level) {
+    const G = GRAPHICS[level] || GRAPHICS.medium;
+    this.level = level;
+    const r = this.renderer;
+    r.setPixelRatio(Math.min(devicePixelRatio, G.pixelRatio));
+    r.shadowMap.enabled = G.shadows > 0;
+    this.shadowSize = G.shadows;
+    this.composer?.dispose();
+    this.composer = null;
+    this.passes = {};
+    if (!G.post) { r.toneMapping = THREE.ACESFilmicToneMapping; return; }
+
+    const w = innerWidth, h = innerHeight;
+    // HalfFloat-Ziel: Helligkeiten über 1 bleiben erhalten -> Bloom nur für wirklich Leuchtendes
+    const target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: G.msaa });
+    const c = this.composer = new EffectComposer(r, target);
+    c.setPixelRatio(r.getPixelRatio());
+    c.setSize(w, h);
+    if (G.ao) {
+      const ao = new N8AOPass(this.scene, this.camera, w, h);
+      Object.assign(ao.configuration, {
+        aoRadius: 1.2, distanceFalloff: 0.6, intensity: 2.2, color: new THREE.Color(0x2b1d36),
+        gammaCorrection: false, halfRes: G.ao === 'half', aoSamples: 12, denoiseSamples: 6, denoiseRadius: 10,
+      });
+      c.addPass(ao); this.passes.ao = ao;
+    } else c.addPass(new RenderPass(this.scene, this.camera));
+    // Bloom: Schwelle über normal beleuchteten Flächen, nur Emissive-Teile (Fenster, Magie, Loot) leuchten
+    const bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.55, 0.55, 1.0);
+    c.addPass(bloom); this.passes.bloom = bloom;
+    c.addPass(new OutputPass());       // ACES-Tonemapping + sRGB
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    const grade = new ShaderPass(GradeShader);
+    c.addPass(grade); this.passes.grade = grade;
+    if (G.aa === 'smaa') c.addPass(new SMAAPass(w * r.getPixelRatio(), h * r.getPixelRatio()));
+    else if (G.aa === 'fxaa') {
+      const fx = new ShaderPass(FXAAShader);
+      fx.material.uniforms.resolution.value.set(1 / (w * r.getPixelRatio()), 1 / (h * r.getPixelRatio()));
+      c.addPass(fx); this.passes.fxaa = fx;
+    }
+  }
+
+  /** Vignette/Bloom an die Umgebung anpassen (z. B. Innenräume etwas stärker) */
+  setMood({ vignette, bloom } = {}) {
+    if (this.passes?.grade && vignette !== undefined) this.passes.grade.uniforms.vignette.value = vignette;
+    if (this.passes?.bloom && bloom !== undefined) this.passes.bloom.strength = bloom;
+  }
+
+  resize() {
+    const r = this.renderer, w = innerWidth, h = innerHeight;
+    r.setSize(w, h);
+    if (!this.composer) return;
+    this.composer.setSize(w, h);
+    this.passes.ao?.setSize?.(w, h);
+    this.passes.fxaa?.material.uniforms.resolution.value.set(1 / (w * r.getPixelRatio()), 1 / (h * r.getPixelRatio()));
+  }
+
+  render() {
+    if (this.composer) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
+  }
+}

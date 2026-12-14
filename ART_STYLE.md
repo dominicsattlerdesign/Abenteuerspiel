@@ -1,0 +1,56 @@
+# 🎨 Art Style: Funkelwald-Abenteuer
+
+Diese Regeln gelten für alles, was man im Spiel sieht: für Code-Modelle genauso wie für Blender-Assets.
+Ein neues Asset ist fertig, wenn es neben den anderen aussieht, als käme es aus derselben Spielzeugkiste.
+
+## Stil in einem Satz
+**Gemütliches Bilderbuch-Spielzeug:** stilisierter Low-Poly-Cartoon mit weichen Formen, leicht
+übertriebenen Proportionen, dicken Dächern und schiefen, gemütlichen Häusern. Vorbilder sind Torchlight,
+die Dörfer aus Kingdom Hearts und A Short Hike.
+
+## Formen
+- **Übertreiben:** Dächer 30–50 % dicker als echt, mit Überstand. Türen etwas zu groß,
+  Fenster rund oder mit Rundbogen. Köpfe groß, Hände groß, Beine kurz.
+- **Schief ist gemütlich:** Häuser leicht verzogen (1–4°), Schornsteine krumm, Zaunpfähle wackelig.
+  Nie perfekt symmetrisch.
+- **Weiche Kanten:** In Blender bekommt jede Kante einen Bevel (0,02–0,06 m, 1–2 Segmente), damit
+  das Licht an den Kanten schön abläuft.
+- **Low-Poly:** Flächen sind sichtbar facettiert. Requisiten haben höchstens etwa 800 Dreiecke,
+  Häuser etwa 4000.
+- **Silhouette zuerst:** Jedes Objekt muss von schräg oben (Spielkamera) als Schattenriss erkennbar sein.
+
+## Farben
+- Es gibt nur die Farben aus **`src/data/palette.js`** (rund 30 benannte Farben).
+- **Warm und gesättigt.** Kein reines Grau (`#808080`), kein reines Schwarz und kein reines Weiß.
+  Statt Grau nimmt man warmes Graubraun (`stoneDark`), statt Schwarz Tinte-Lila (`ink`), statt Weiß Creme (`cream`).
+- Pro Objekt höchstens 3–4 Palettenfarben. Eine davon darf ein kräftiger Akzent sein (Dach, Tür, Stoff).
+- Dachfarben verteilen sich über das Dorf, nie zwei gleiche Dächer nebeneinander.
+
+## Licht
+- **Späte Nachmittagssonne:** warmes Gelb-Orange (`sunlight`), tief von links vorne (so sind die Fronten, die man sieht, beleuchtet).
+  Dadurch entstehen lange, weiche Schatten.
+- **Himmelslicht:** bläulich (`skyFill`) als Fill-Light über ein HemisphereLight. Schattenseiten
+  sind dadurch kühl-bläulich, nie grau.
+- **Leuchten darf nur, was eine Lichtquelle ist:** Fenster, Laternen, Glut, Magie, Loot.
+  Nur diese Dinge bekommen eine Leuchtfarbe (Emissive) und damit Bloom.
+- **Innenräume:** warmes, flackerndes Licht von Kamin und Kerzen, insgesamt dunkler als draußen.
+
+## Material & Rendering
+- **Ein Material für alles:** `MeshToonMaterial` mit 4-stufiger Verlaufs-Map (`src/systems/Materials.js`).
+  Es gibt keine glänzenden PBR-Materialien.
+- **Konturen:** Figuren, Gegner, Truhen und Häuser bekommen eine dünne Kontur in `ink`
+  (invertierte Hülle, etwa 3–4 cm).
+- **Nachbearbeitung:** ACES-Tonemapping, Kontaktschatten (N8AO), Bloom nur für Leuchtendes,
+  leichte Vignette, Kantenglättung.
+- **Nebel** in Horizontfarbe gibt der Szene Tiefe.
+
+## Blender-Regeln
+- **Maßstab:** 1 Einheit = 1 Meter. Der Ursprung liegt unten in der Mitte, auf dem Boden.
+- **Ausrichtung:** Die Vorderseite schaut nach −Y (in Blender), im Spiel ist das +Z.
+- **Farbe:** Pro Farbe ein Material, benannt nach der Palettenfarbe (z. B. `roofRed`, `woodDark`).
+  Das Spiel ersetzt die Farbe dann automatisch durch die Palettenfarbe. Alternativ eine kleine Farbatlas-Textur (256×256).
+- **Leuchtteile** heißen `glow…` (z. B. `glowWindow`). Sie leuchten im Spiel und bekommen Bloom.
+- **Bevel** an allen Kanten, die man sieht.
+- **Vorschau:** Vor dem Export ein Vorschau-Rendering aus der Spielperspektive (schräg von oben)
+  anschauen. Fragen dazu: Passt die Silhouette? Passen die Farben zur Palette? Fühlt es sich gemütlich an?
+- **Export:** glTF Binary (`.glb`) nach `/assets/models/`.

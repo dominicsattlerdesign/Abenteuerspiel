@@ -1,6 +1,10 @@
 import * as THREE from 'three';
+import { ToonMaterial } from './Materials.js';
 import { AREAS, VILLAGE } from '../data/areas.js';
 import { FOREST, forestPathX, forestClearings, zoneAt } from '../data/forest.js';
+import { Sky } from './Sky.js';
+import { Settings } from './Settings.js';
+import { GRAPHICS } from '../data/settings.js';
 
 /**
  * Baut eine Waldlichtung aus Three.js-Grundformen (Platzhalter,
@@ -8,7 +12,7 @@ import { FOREST, forestPathX, forestClearings, zoneAt } from '../data/forest.js'
  * Stimmung: warmes Spätnachmittagslicht, satte, leicht gedämpfte Farben.
  * Liefert außerdem Hindernisse (Kreise) für einfache Kollision.
  */
-const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
+const lambert = (color, extra = {}) => new ToonMaterial({ color, flatShading: true, ...extra });
 
 export class World {
   /** @param {'forest'|'village'} areaId */
@@ -59,16 +63,22 @@ export class World {
     // Warme, tiefer stehende Sonne -> lange, weiche Schatten
     const sun = new THREE.DirectionalLight(L.sun, L.sunPower);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    const s = 24;
+    const size = GRAPHICS[Settings.get('graphics')]?.shadows || 2048;
+    sun.shadow.mapSize.set(size, size);
+    // Enger Schattenbereich um die Figur (folgt ihr) -> scharfe Schatten
+    const s = this.shadowSpan = 19;
     Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 80 });
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.02;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.03;
+    sun.shadow.radius = 3; // weicher Rand (PCFSoft)
     this.root.add(sun, sun.target);
     this.sun = sun;
     // Leichter Dunst in der Ferne
     this.scene.fog = new THREE.Fog(L.fog, L.fogNear, L.fogFar);
     this.scene.background = new THREE.Color(L.fog);
+    // Himmel mit Wolken und wandernden Wolkenschatten
+    this.sky = new Sky(this.root, { horizon: L.fog, top: L.skyTop, area: this.area,
+      sunDir: SUN_OFFSET.clone().normalize(), shadows: this.areaId === 'village' ? 6 : 10 });
   }
 
   _buildGround() {
@@ -105,7 +115,7 @@ export class World {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
-    const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    const ground = new THREE.Mesh(geo, new ToonMaterial({ vertexColors: true }));
     ground.receiveShadow = true;
     this.root.add(ground);
   }
@@ -292,7 +302,7 @@ export class World {
 
     const grassGeo = new THREE.ConeGeometry(0.06, 0.45, 3);
     grassGeo.translate(0, 0.22, 0);
-    const grass = new THREE.InstancedMesh(grassGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), this.cfg.grass);
+    const grass = new THREE.InstancedMesh(grassGeo, new ToonMaterial({ color: 0xffffff }), this.cfg.grass);
     const greens = [0x5aa845, 0x4c9a3d, 0x6dbb4f, 0x3f8a38];
     for (let i = 0; i < this.cfg.grass; i++) {
       // Grasbüschel: mehrere Halme dicht beieinander
@@ -308,7 +318,7 @@ export class World {
     this.root.add(grass);
 
     const petalGeo = new THREE.IcosahedronGeometry(0.13, 0);
-    const flowers = new THREE.InstancedMesh(petalGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), this.cfg.flowers);
+    const flowers = new THREE.InstancedMesh(petalGeo, new ToonMaterial({ color: 0xffffff }), this.cfg.flowers);
     const fc = [0xff6fa8, 0xffd84d, 0xf4f0ff, 0xb784ff, 0xff8f3d, 0x6fc8ff];
     for (let i = 0; i < this.cfg.flowers; i++) {
       let x, z, tries = 0;
@@ -342,7 +352,8 @@ export class World {
     this.root.add(this.fireflies);
   }
 
-  update(dt, t) {
+  update(dt, t, camera) {
+    if (camera) this.sky.update(dt, camera);
     const p = this.fireflies.geometry.attributes.position, b = this._fireBase;
     for (let i = 0; i < p.count; i++) {
       p.array[i * 3] = b[i * 3] + Math.sin(t * 0.7 + i) * 0.6;
@@ -397,8 +408,11 @@ export class World {
 
   /** Lässt den Sonnenschatten dem Spieler folgen (spart Schattenauflösung). */
   followTarget(target) {
-    this.sun.position.set(target.x - 14, 20, target.z + 10);
-    this.sun.target.position.set(target.x, 0, target.z);
+    // Auf das Schatten-Texelraster einrasten, damit Schattenkanten beim Laufen nicht flimmern
+    const step = (this.shadowSpan * 2) / this.sun.shadow.mapSize.x;
+    const x = Math.round(target.x / step) * step, z = Math.round(target.z / step) * step;
+    this.sun.position.set(x + SUN_OFFSET.x, SUN_OFFSET.y, z + SUN_OFFSET.z);
+    this.sun.target.position.set(x, 0, z);
     if (this.clearings) this._updateMood(target.z);
   }
 
@@ -415,6 +429,9 @@ export class World {
 }
 
 // --- kleine Helfer ---------------------------------------------------------
+
+/** Richtung zur Sonne (relativ zur Figur): tief von links vorne -> lange, weiche Schatten */
+const SUN_OFFSET = new THREE.Vector3(-17, 17, 11);
 
 /** Einfaches, glattes Pseudo-Rauschen (0..1) ohne externe Bibliothek */
 function noise(x, z) {
