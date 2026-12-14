@@ -1,4 +1,3 @@
-import { SKILLS } from '../data/config.js';
 
 /**
  * HUD: Lebens- und Manabalken, Aktionsleiste mit passenden Tastensymbolen,
@@ -9,17 +8,17 @@ export const BUTTON_LABELS = {
   xbox: {
     attack: ['A', '#3cb44b'], skill1: ['X', '#2f7bff'], skill2: ['Y', '#e0b000'], skill3: ['B', '#e6353b'],
     dodge: ['RB', '#4a4a5a'], potionHealth: ['LB', '#4a4a5a'], potionMana: ['LT', '#4a4a5a'],
-    move: ['L', '#4a4a5a'], pause: ['☰', '#4a4a5a'],
+    move: ['L', '#4a4a5a'], pause: ['☰', '#4a4a5a'], confirm: ['A', '#3cb44b'], back: ['B', '#e6353b'], nav: ['✚', '#4a4a5a'],
   },
   playstation: {
     attack: ['✕', '#5b8cff'], skill1: ['□', '#e86fc4'], skill2: ['△', '#2fbf8f'], skill3: ['○', '#ff5a5a'],
     dodge: ['R1', '#4a4a5a'], potionHealth: ['L1', '#4a4a5a'], potionMana: ['L2', '#4a4a5a'],
-    move: ['L', '#4a4a5a'], pause: ['OPT', '#4a4a5a'],
+    move: ['L', '#4a4a5a'], pause: ['OPT', '#4a4a5a'], confirm: ['✕', '#5b8cff'], back: ['○', '#ff5a5a'], nav: ['✚', '#4a4a5a'],
   },
   keyboard: {
     attack: ['Leer', '#4a4a5a'], skill1: ['1', '#4a4a5a'], skill2: ['2', '#4a4a5a'], skill3: ['3', '#4a4a5a'],
     dodge: ['⇧', '#4a4a5a'], potionHealth: ['Q', '#4a4a5a'], potionMana: ['E', '#4a4a5a'],
-    move: ['WASD', '#4a4a5a'], pause: ['Esc', '#4a4a5a'],
+    move: ['WASD', '#4a4a5a'], pause: ['Esc', '#4a4a5a'], confirm: ['Enter', '#4a4a5a'], back: ['Esc', '#4a4a5a'], nav: ['Pfeile', '#4a4a5a'],
   },
 };
 BUTTON_LABELS.generic = BUTTON_LABELS.xbox;
@@ -36,6 +35,7 @@ export class Hud {
       <div class="vignette"></div>
       <div class="hud-device"></div>
       <div class="hud-fps"></div>
+      <div class="hud-player"></div>
       <div class="hud-counter">🍄 <span class="defeated">0</span> besiegt</div>
       <div class="hud-bottom">
         <div class="bar bar-health">
@@ -55,10 +55,18 @@ export class Hud {
       device: q('.hud-device'), fps: q('.hud-fps'), hotbar: q('.hotbar'),
       hpFill: q('.bar-health .bar-fill'), hpLag: q('.bar-health .bar-lag'), hpText: q('.bar-health .bar-text'),
       mpFill: q('.bar-mana .bar-fill'), mpText: q('.bar-mana .bar-text'),
-      hpBar: q('.bar-health'), toast: q('.toast'), faint: q('.faint'), defeated: q('.defeated'),
+      hpBar: q('.bar-health'), player: q('.hud-player'), toast: q('.toast'), faint: q('.faint'), defeated: q('.defeated'),
     };
     this.frames = 0; this.fpsTime = 0; this.toastTime = 0; this.lag = 1;
     this.device = 'keyboard';
+    this.player = null;
+  }
+
+  /** Aktionsleiste an die Klasse der Figur anpassen */
+  setPlayer(player) {
+    this.player = player;
+    this.el.player.innerHTML = `${player.def.icon} ${player.name} <small>· ${player.def.name}</small>`;
+    this.setDevice(this.device);
   }
 
   btn(action) {
@@ -69,19 +77,28 @@ export class Hud {
   setDevice(device) {
     this.device = device;
     this.el.device.textContent = DEVICE_NAMES[device] || DEVICE_NAMES.generic;
-    // Aktionsleiste neu aufbauen
+    if (!this.player) return;
+    const def = this.player.def;
+    const basicIcon = { knight: '⚔️', sorceress: '✨', ranger: '🏹', druid: '🍃' }[this.player.classId];
     const slot = (action, icon, label, extra = '') =>
       `<div class="slot" data-a="${action}"><div class="slot-icon">${icon}</div>${this.btn(action)}
         <div class="slot-label">${label}</div>${extra}</div>`;
+    const skillSlot = (i) => {
+      const s = def.skills[i];
+      return slot(`skill${i + 1}`, s.icon, s.name,
+        `<div class="slot-cost">${s.manaCost} 💧</div><div class="slot-cd"></div><div class="slot-cdtext"></div>`);
+    };
     this.el.hotbar.innerHTML =
-      slot('attack', '⚔️', 'Angriff') +
-      slot('skill1', '🌀', SKILLS.whirl.name, `<div class="slot-cost">${SKILLS.whirl.manaCost} 💧</div>`) +
+      slot('attack', basicIcon, 'Angriff') + skillSlot(0) + skillSlot(1) + skillSlot(2) +
       slot('dodge', '💨', 'Rolle') +
       slot('potionHealth', '🧪', 'Leben', '<div class="slot-count" data-c="health"></div>') +
       slot('potionMana', '🫙', 'Mana', '<div class="slot-count" data-c="mana"></div>');
     this.el.potHealth = this.el.hotbar.querySelector('[data-c="health"]');
     this.el.potMana = this.el.hotbar.querySelector('[data-c="mana"]');
-    this.el.whirlSlot = this.el.hotbar.querySelector('[data-a="skill1"]');
+    this.el.skillSlots = [1, 2, 3].map((i) => {
+      const el = this.el.hotbar.querySelector(`[data-a="skill${i}"]`);
+      return { el, cd: el.querySelector('.slot-cd'), txt: el.querySelector('.slot-cdtext') };
+    });
   }
 
   /** Kurze Meldung in der Bildschirmmitte */
@@ -107,9 +124,17 @@ export class Hud {
     this.el.mpFill.style.width = `${mp * 100}%`;
     this.el.mpText.textContent = `${Math.floor(player.mana)} / ${player.maxMana}`;
     this.el.hpBar.classList.toggle('low', hp < 0.3);
-    this.el.potHealth.textContent = player.potions.health;
-    this.el.potMana.textContent = player.potions.mana;
-    this.el.whirlSlot.classList.toggle('disabled', player.mana < SKILLS.whirl.manaCost);
+    if (this.el.skillSlots) {
+      this.el.potHealth.textContent = player.potions.health;
+      this.el.potMana.textContent = player.potions.mana;
+      // Fähigkeiten: ausgegraut ohne Mana, Abklingzeit als dunkler Balken + Sekunden
+      player.def.skills.forEach((s, i) => {
+        const ui = this.el.skillSlots[i], cd = player.cooldowns[i];
+        ui.el.classList.toggle('disabled', player.mana < s.manaCost);
+        ui.cd.style.height = `${(cd / s.cooldown) * 100}%`;
+        ui.txt.textContent = cd > 0 ? Math.ceil(cd) : '';
+      });
+    }
     this.el.faint.classList.toggle('show', player.fainted);
     this.el.defeated.textContent = defeated;
 

@@ -71,3 +71,67 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .num-heal { color: #7dff8a; }
 .num-mana { color: #8fd0ff; }
 .num-info { color: #fff; font-size: 22px; }
+
+/* --- Abklingzeit-Anzeige in der Aktionsleiste --- */
+.slot-cd { position: absolute; left: 0; right: 0; bottom: 0; background: #0009; border-radius: 0 0 13px 13px; }
+.slot-cdtext { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 900; }
+.hud-player { position: absolute; top: 14px; left: 20px; font-size: 22px; font-weight: bold; }
+.hud-player small { font-size: 16px; opacity: .85; }
+#hud.hidden-hud .hud-bottom, #hud.hidden-hud .hud-player, #hud.hidden-hud .hud-counter { display: none; }
+
+/* --- Charaktererstellung --- */
+.creation { position: absolute; inset: 0; pointer-events: auto; }
+.creation button { font-family: inherit; color: #fff; cursor: pointer; text-shadow: 0 2px 0 #0006; }
+.creation-panel { position: absolute; left: 3vw; top: 3vh; bottom: 3vh; width: min(560px, 46vw); overflow-y: auto;
+  background: linear-gradient(#23304acc, #1b2236dd); border: 4px solid #ffffffcc; border-radius: 28px;
+  padding: 18px 26px; box-sizing: border-box; box-shadow: 0 10px 30px #0008; scrollbar-width: none; }
+.creation h1 { margin: 0 0 6px; font-size: 28px; text-align: center; }
+.section-title { font-size: 20px; font-weight: bold; margin: 12px 0 6px; color: #ffe58a; }
+.name-row { display: flex; gap: 10px; }
+.name-field { flex: 1; height: 52px; font-size: 26px; font-weight: bold; background: #ffffff1c;
+  border: 3px solid #ffffff88; border-radius: 16px; text-align: left; padding: 0 16px; }
+.name-text.empty { opacity: .55; font-size: 20px; }
+.small-btn { width: 60px; height: 52px; font-size: 28px; background: #ffffff1c; border: 3px solid #ffffff88; border-radius: 16px; }
+.class-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.class-card { height: 98px; background: #ffffff14; border: 3px solid #ffffff55; border-radius: 18px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.class-card.selected { background: #ffd04a44; border-color: #ffd04a; }
+.cc-icon { font-size: 32px; line-height: 1; }
+.cc-name { font-size: 21px; font-weight: bold; }
+.cc-stats { font-size: 14px; opacity: .9; }
+.swatch-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.swatch-label { width: 90px; font-size: 18px; font-weight: bold; }
+.swatch { width: 38px; height: 38px; border-radius: 50%; border: 3px solid #ffffff66; padding: 0; }
+.swatch.selected { border-color: #fff; box-shadow: 0 0 0 3px #ffd04a; }
+.start-btn { display: block; width: 100%; margin-top: 16px; height: 62px; font-size: 28px; font-weight: bold;
+  background: linear-gradient(#5fd36a, #2f9e45); border: 4px solid #fff; border-radius: 20px; }
+
+/* Deutlich sichtbarer Fokus-Rahmen für Controller-Navigation */
+.focused { outline: 5px solid #ffe14d !important; outline-offset: 3px; box-shadow: 0 0 22px 6px #ffe14daa !important;
+  transform: scale(1.05); transition: transform .08s; z-index: 2; position: relative; }
+
+.class-info { position: absolute; right: 3vw; bottom: 12vh; width: min(380px, 34vw); background: #1b2236cc;
+  border: 3px solid #ffffffaa; border-radius: 22px; padding: 14px 20px; box-sizing: border-box; }
+.ci-title { font-size: 28px; font-weight: bold; }
+.ci-desc { font-size: 17px; margin: 4px 0 8px; }
+.ci-weapon { font-size: 16px; margin-bottom: 6px; }
+.ci-skill { font-size: 18px; margin: 3px 0; }
+.ci-skill small { opacity: .8; font-size: 14px; }
+.creation-hint { position: absolute; right: 3vw; bottom: 4vh; font-size: 18px; background: #0006;
+  padding: 8px 16px; border-radius: 16px; display: flex; gap: 14px; }
+
+/* Bildschirmtastatur */
+.osk { position: absolute; inset: 0; background: #0008; display: none; align-items: center; justify-content: center; }
+.creation.osk-open .osk { display: flex; }
+.osk-box { background: linear-gradient(#2b3a5a, #1b2236); border: 4px solid #fff; border-radius: 26px; padding: 20px 24px; }
+.osk-title { font-size: 26px; font-weight: bold; text-align: center; margin-bottom: 10px; }
+.osk-display { height: 56px; background: #ffffff1c; border-radius: 14px; font-size: 34px; font-weight: bold;
+  display: flex; align-items: center; padding: 0 16px; margin-bottom: 12px; }
+.caret { animation: blink 1s steps(1) infinite; opacity: .8; }
+@keyframes blink { 50% { opacity: 0; } }
+.osk-row { display: flex; gap: 8px; justify-content: center; margin: 8px 0; }
+.osk-key { width: 58px; height: 58px; font-size: 26px; font-weight: bold; background: #ffffff1c;
+  border: 3px solid #ffffff66; border-radius: 14px; }
+.osk-key.wide { width: auto; padding: 0 14px; font-size: 18px; }
+.osk-key.ok { background: #2f9e45; border-color: #fff; }

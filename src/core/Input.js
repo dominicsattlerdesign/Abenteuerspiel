@@ -22,6 +22,7 @@ const PAD_BUTTONS = {
   attack: 0, skill1: 2, skill2: 3, skill3: 1,
   dodge: 5, potionHealth: 4, potionMana: 6,
   pause: 9, inventory: 8,
+  confirm: 0, back: 1,          // in Menüs: A/Kreuz = bestätigen, B/Kreis = zurück
   up: 12, down: 13, left: 14, right: 15,
 };
 
@@ -32,6 +33,7 @@ const KEYS = {
   dodge: ['ShiftLeft', 'ShiftRight'],
   potionHealth: ['KeyQ'], potionMana: ['KeyE'],
   pause: ['Escape', 'KeyP'], inventory: ['KeyI', 'Tab'],
+  confirm: ['Enter', 'NumpadEnter'], back: ['Escape'],
   up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
 };
 
@@ -49,11 +51,14 @@ export class Input {
     this.move = { x: 0, y: 0 };  // Laufrichtung (-1..1), y = "nach oben" am Bildschirm
     // Hinweis: Der rechte Stick ist absichtlich ohne Funktion –
     // gezielt wird automatisch auf den nächsten Gegner (siehe Player.js).
+    this.stick = { x: 0, y: 0 }; // linker Stick roh (für Menü-Navigation)
+    this.onText = null; // optional: Rückruf für echtes Tippen (Namenseingabe)
     this._down = {};   // aktuell gedrückt
     this._prev = {};   // im letzten Frame gedrückt
 
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Tab') e.preventDefault();
+      if (this.onText && this.onText(e)) { e.preventDefault(); return; }
       this.keys.add(e.code);
       this._setDevice('keyboard');
     });
@@ -117,11 +122,12 @@ export class Input {
 
     // --- Gamepad ---
     const pad = this.getPad();
+    this.stick.x = 0; this.stick.y = 0;
     if (pad) {
       const dz = INPUT.stickDeadzone;
       const lx = pad.axes[0] || 0, ly = pad.axes[1] || 0;
       let anyPad = false;
-      if (Math.hypot(lx, ly) > dz) { mx += lx; my -= ly; anyPad = true; }
+      if (Math.hypot(lx, ly) > dz) { mx += lx; my -= ly; anyPad = true; this.stick.x = lx; this.stick.y = -ly; }
       for (const a of ACTIONS) {
         const b = pad.buttons[PAD_BUTTONS[a]];
         if (b && (b.pressed || b.value > 0.5)) { this._down[a] = true; anyPad = true; }

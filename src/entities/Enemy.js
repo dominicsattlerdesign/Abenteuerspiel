@@ -34,6 +34,8 @@ export class Enemy {
     this.flash = 0;
     this.time = Math.random() * 10;
     this.dead = false;
+    this.slowTimer = 0; this.slowAmount = 0; // Frost: langsamer
+    this.rootTimer = 0;                      // Ranken: festgehalten
 
     this.mesh = this._build();
     this.mesh.position.copy(this.position);
@@ -113,6 +115,9 @@ export class Enemy {
     if (this.health <= 0) this.dead = true;
   }
 
+  applySlow(amount, time) { this.slowAmount = amount; this.slowTimer = Math.max(this.slowTimer, time); }
+  applyRoot(time) { this.rootTimer = Math.max(this.rootTimer, time); }
+
   _setState(s, t) { this.state = s; this.stateTimer = t; }
 
   /**
@@ -162,6 +167,12 @@ export class Enemy {
         break;
     }
 
+    // Zustände: verlangsamt / festgehalten
+    this.slowTimer = Math.max(0, this.slowTimer - dt);
+    this.rootTimer = Math.max(0, this.rootTimer - dt);
+    if (this.slowTimer > 0) moveSpeed *= 1 - this.slowAmount;
+    if (this.rootTimer > 0) moveSpeed = 0;
+
     // Bewegung + Rückstoß
     if (moveDir && moveSpeed > 0) this.position.addScaledVector(moveDir, moveSpeed * dt);
     if (moveDir && moveDir.lengthSq() > 0) this.facing = lerpAngle(this.facing, Math.atan2(moveDir.x, moveDir.z), Math.min(1, 8 * dt));
@@ -192,8 +203,13 @@ export class Enemy {
 
     // Treffer-Aufleuchten
     this.flash = Math.max(0, this.flash - dt);
-    const e = this.flash > 0 ? 0.8 : 0;
-    for (const m of this.mats) m.emissive.setRGB(e, e, e);
+    // Färbung: weiß = getroffen, blau = verlangsamt, grün = festgehalten
+    for (const m of this.mats) {
+      if (this.flash > 0) m.emissive.setRGB(0.8, 0.8, 0.8);
+      else if (this.rootTimer > 0) m.emissive.setRGB(0.05, 0.35, 0.05);
+      else if (this.slowTimer > 0) m.emissive.setRGB(0.1, 0.25, 0.5);
+      else m.emissive.setRGB(0, 0, 0);
+    }
 
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = this.facing;

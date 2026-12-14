@@ -1,0 +1,70 @@
+import * as THREE from 'three';
+
+/**
+ * Führt Angriffe und Fähigkeiten aus (siehe Typen in src/data/classes.js).
+ * Wird vom Spiel aufgerufen, sobald die Figur in ihrer Animation "wirkt".
+ */
+export function executeSkill(game, def) {
+  const p = game.player;
+  const dir = p.aimDir();
+  const fx = game.effects;
+  switch (def.type) {
+    case 'melee':
+      game.enemies.hitArea(p.position, dir, def.range, def.arc, def, p);
+      break;
+
+    case 'nova':
+      game.enemies.hitArea(p.position, null, def.range, Math.PI, def, p);
+      fx.ring(p.position, def.range, def.color ?? 0xffffff);
+      break;
+
+    case 'projectile': {
+      const count = def.count ?? 1;
+      const origin = p.parts.tip.getWorldPosition(new THREE.Vector3());
+      origin.y = Math.max(0.7, Math.min(1.2, origin.y));
+      for (let i = 0; i < count; i++) {
+        const a = (i - (count - 1) / 2) * (def.spread ?? 0);
+        const d = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
+        game.projectiles.spawn(origin, d, def, p);
+      }
+      break;
+    }
+
+    case 'rain': {
+      // Ziel: der anvisierte Gegner, sonst ein Stück vor der Figur
+      const at = p.target ? p.target.position.clone() : p.position.clone().addScaledVector(dir, 5);
+      game.projectiles.zone(at, def, p);
+      break;
+    }
+
+    case 'dash':
+      p.startDash(def);
+      p.invulnerable = Math.max(p.invulnerable, def.dashTime);
+      break;
+
+    case 'blink': {
+      // Teleport in Laufrichtung (gut zum Flüchten), sonst in Blickrichtung
+      const mv = game.input.move;
+      const bdir = Math.hypot(mv.x, mv.y) > 0.1
+        ? new THREE.Vector3(mv.x, 0, -mv.y).normalize()
+        : new THREE.Vector3(Math.sin(p.facing), 0, Math.cos(p.facing));
+      fx.puff(p.position, [def.color, 0xffffff]);
+      p.position.addScaledVector(bdir, def.distance);
+      p.facing = Math.atan2(bdir.x, bdir.z);
+      game.world.resolveCollision(p.position, p.radius);
+      fx.puff(p.position, [def.color, 0xffffff]);
+      p.invulnerable = Math.max(p.invulnerable, 0.4);
+      break;
+    }
+
+    case 'buff':
+      p.addBuff(def.buff, def.color);
+      fx.sparkleUp(p.position, def.color);
+      fx.ring(p.position, 2, def.color);
+      break;
+
+    case 'summon':
+      game.companions.summon(def, p);
+      break;
+  }
+}

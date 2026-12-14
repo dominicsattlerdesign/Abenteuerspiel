@@ -12,6 +12,8 @@ const PUFF_COLORS = [0xff6fa8, 0xffd84d, 0x7ee0ff, 0xb784ff, 0x8dff8a, 0xffffff,
 export class Effects {
   constructor(scene, camera, hudRoot) {
     this.camera = camera;
+    this.scene = scene;
+    this.rings = [];
     this.pos = new Float32Array(MAX_PARTICLES * 3);
     this.col = new Float32Array(MAX_PARTICLES * 3);
     this.size = new Float32Array(MAX_PARTICLES);
@@ -67,19 +69,44 @@ export class Effects {
     this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
   }
 
-  /** Bunte Sternchenwolke (statt Blut!) */
-  puff(at) {
+  /** Bunte Sternchenwolke (statt Blut!). colors = optionale eigene Farben */
+  puff(at, colors = PUFF_COLORS) {
     for (let i = 0; i < 46; i++) {
       const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 4;
       this._emit(at.x, 0.6 + Math.random() * 0.5, at.z, {
         life: 0.6 + Math.random() * 0.6, vx: Math.cos(a) * s, vy: 2 + Math.random() * 4, vz: Math.sin(a) * s,
-        size: 0.35 + Math.random() * 0.45, color: PUFF_COLORS[i % PUFF_COLORS.length], drag: 3, grav: -4 });
+        size: 0.35 + Math.random() * 0.45, color: colors[i % colors.length], drag: 3, grav: -4 });
     }
     // Weiche weiße "Rauch"-Wölkchen
     for (let i = 0; i < 10; i++) {
       this._emit(at.x + (Math.random() - 0.5), 0.5, at.z + (Math.random() - 0.5), {
         life: 0.7, vx: 0, vy: 1.2, vz: 0, size: 1.4, color: 0x6a6a7a, drag: 1 });
     }
+  }
+
+  /** Leuchtspur hinter Geschossen */
+  trail(at, color) {
+    this._emit(at.x, at.y, at.z, { life: 0.25, vx: 0, vy: 0.3, vz: 0, size: 0.35, color, drag: 1 });
+  }
+
+  /** Pfeil-/Rankenregen: Funken fallen von oben in den Kreis */
+  rain(at, radius, color) {
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * radius;
+      this._emit(at.x + Math.cos(a) * r, 2.5 + Math.random() * 2, at.z + Math.sin(a) * r, {
+        life: 0.45, vx: 0, vy: -12, vz: 0, size: 0.3, color, drag: 0 });
+    }
+    this.ring(at, radius, color);
+  }
+
+  /** Sich ausbreitender Leuchtring am Boden (Wirbelschlag, Frost, Explosion …) */
+  ring(at, radius, color) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(at.x, 0.1, at.z);
+    this.scene.add(m);
+    this.rings.push({ m, radius, life: 0.35 });
   }
 
   /** Kleine Funken beim Treffer */
@@ -127,6 +154,18 @@ export class Effects {
     }
     const g = this.points.geometry.attributes;
     g.position.needsUpdate = g.color.needsUpdate = g.size.needsUpdate = true;
+
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const r = this.rings[i];
+      r.life -= dt;
+      const k = 1 - Math.max(0, r.life) / 0.35;
+      r.m.scale.setScalar(r.radius * (0.3 + k * 0.7));
+      r.m.material.opacity = 0.8 * (1 - k);
+      if (r.life <= 0) {
+        this.scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose();
+        this.rings.splice(i, 1);
+      }
+    }
 
     const v = new THREE.Vector3();
     for (let i = this.numbers.length - 1; i >= 0; i--) {

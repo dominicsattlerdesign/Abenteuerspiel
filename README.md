@@ -12,31 +12,43 @@ npm run dev
 Danach die angezeigte Adresse (meist http://localhost:5173) im Browser öffnen.
 Controller einfach anschließen und eine Taste drücken – das Spiel erkennt ihn automatisch.
 
-## Steuerung (Stand Phase 2)
+## Charaktererstellung
+
+Beim Start erstellst du deine Figur – komplett per Controller:
+Steuerkreuz/Stick bewegt den gelben Fokus-Rahmen, **A/✕** bestätigt, **B/○** löscht
+in der Bildschirmtastatur ein Zeichen. Mit 🎲 gibt es einen Zufallsnamen.
+Mit echter Tastatur kann man den Namen auch direkt tippen.
+
+| Klasse      | Standardangriff | Fähigkeit 1 (X/□) | Fähigkeit 2 (Y/△) | Fähigkeit 3 (B/○) |
+|-------------|-----------------|-------------------|-------------------|-------------------|
+| 🛡️ Ritter    | Schwertschlag   | Wirbelschlag      | Schildsprung      | Mutiger Ruf (weniger Schaden) |
+| 🔮 Zauberin  | Zauberblitz     | Feuerball         | Frostring (verlangsamt) | Sternensprung (Teleport) |
+| 🏹 Waldläufer | Pfeil          | Fächerschuss      | Pfeilregen        | Flinke Füße (schneller) |
+| 🌿 Druidin   | Dornenblatt     | Heilblüte         | Dornenranken (hält fest) | Tierfreund (Fuchs) |
+
+## Steuerung (Stand Phase 3)
 
 | Aktion        | Xbox     | PlayStation | Tastatur/Maus      |
 |---------------|----------|-------------|--------------------|
 | Laufen        | Linker Stick | Linker Stick | WASD           |
 | Angriff (halten = Dauerangriff) | A | ✕ | Leertaste / Linksklick |
-| Wirbelschlag (kostet Mana) | X | □     | 1                  |
+| Fähigkeiten 1–3 | X, Y, B | □, △, ○   | 1, 2, 3            |
 | Ausweichrolle (kurz unverwundbar) | RB | R1 | Shift          |
 | Lebenstrank   | LB       | L1          | Q                  |
 | Manatrank     | LT       | L2          | E                  |
+| Menü: wählen / bestätigen / zurück | Steuerkreuz, A, B | Steuerkreuz, ✕, ○ | Pfeile, Enter, Esc |
 
 **Zielen geht automatisch:** Die Figur dreht sich immer zum nächsten Gegner in der Nähe.
 Der rechte Stick hat bewusst keine Funktion.
-
-Weitere Tasten (Fähigkeiten 2–3, Menüs) sind in `src/core/Input.js` schon belegt
-und werden in den nächsten Phasen mit Leben gefüllt.
 
 ## Ordnerstruktur
 
 ```
 assets/models/   .glb-Modelle aus Blender (kommen in Phase 9, bis dahin Platzhalter)
 src/core/        Spielschleife, Eingabe, Kamera
-src/entities/    Spielfigur, Gegner (später Boss)
-src/systems/     Welt, Kollision, Gegnerverwaltung, Effekte (später Loot, Speichern)
-src/ui/          HUD und Stylesheet
+src/entities/    Spielfigur (+ Modell), Gegner, Tierfreund (später Boss)
+src/systems/     Welt, Gegnerverwaltung, Fähigkeiten, Geschosse, Effekte (später Loot, Speichern)
+src/ui/          HUD, Charaktererstellung, Menü-Navigation (FocusNav), Stylesheet
 src/data/        Alle anpassbaren Spielwerte
 ```
 
@@ -44,10 +56,10 @@ src/data/        Alle anpassbaren Spielwerte
 
 | Was                                        | Wo                                   |
 |--------------------------------------------|--------------------------------------|
-| Leben, Mana, Regeneration der Figur        | `src/data/config.js` → `PLAYER`      |
-| Angriffsschaden, Reichweite, Krit-Chance   | `src/data/config.js` → `PLAYER`      |
-| Reichweite der Auto-Zielerkennung          | `src/data/config.js` → `PLAYER.autoTargetRange` |
-| Fähigkeiten (Manakosten, Schaden)          | `src/data/config.js` → `SKILLS`      |
+| Klassenwerte: Leben, Mana, Tempo, Reichweite der Auto-Zielerkennung | `src/data/classes.js` → `stats` |
+| Standardangriff & Fähigkeiten (Schaden, Manakosten, Abklingzeit) | `src/data/classes.js` → `basic`, `skills` |
+| Farbauswahl, Zufallsnamen                  | `src/data/classes.js` → `PALETTES`, `RANDOM_NAMES` |
+| Ausweichrolle, Krit-Schaden                | `src/data/config.js` → `PLAYER`      |
 | Tränke (Heilmenge, Startanzahl)            | `src/data/config.js` → `POTIONS`, `PLAYER.potions` |
 | Gegnerwerte (Leben, Tempo, Schaden, XP)    | `src/data/enemies.js` → `ENEMIES`    |
 | Wo Gegnergruppen stehen, Wiederkehr-Zeit   | `src/data/enemies.js` → `SPAWN_GROUPS`, `RESPAWN_DELAY` |
@@ -60,7 +72,7 @@ src/data/        Alle anpassbaren Spielwerte
 
 - [x] Phase 1: Grundgerüst – Szene, Kamera, Figur per Controller & Tastatur
 - [x] Phase 2: Kampf, 1 Gegnertyp (Grummelpilz), Leben/Mana, HUD
-- [ ] Phase 3: Charaktererstellung (4 Klassen)
+- [x] Phase 3: Charaktererstellung (4 Klassen, je 3 Fähigkeiten)
 - [ ] Phase 4: Loot, Inventar, Gold, Truhen
 - [ ] Phase 5: XP, Level-Up, Skilltree
 - [ ] Phase 6: Dorf, Shops, Speichern

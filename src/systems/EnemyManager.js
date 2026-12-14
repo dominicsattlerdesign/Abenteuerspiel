@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { Enemy } from '../entities/Enemy.js';
 import { ENEMIES, SPAWN_GROUPS, RESPAWN_DELAY } from '../data/enemies.js';
-import { PLAYER } from '../data/config.js';
 
 /** Verwaltet alle Gegner: Erzeugen, Aktualisieren, Treffer, Besiegen. */
 export class EnemyManager {
@@ -11,6 +10,7 @@ export class EnemyManager {
     this.groups = SPAWN_GROUPS.map((g) => ({ ...g, alive: [], respawn: 0 }));
     this.groups.forEach((g) => this._spawnGroup(g));
     this.defeated = 0;
+    this.hits = 0; // Treffer seit dem letzten Frame (für Vibration)
   }
 
   _spawnGroup(g) {
@@ -34,24 +34,37 @@ export class EnemyManager {
   }
 
   /**
-   * Trifft alle Gegner in einem Kreisausschnitt vor dem Spieler.
+   * Fügt einem Gegner Schaden zu (mit Krit-Chance, Zahl, Funken, Zuständen).
+   * @param def    Angriffs-Definition mit damage [von, bis], optional slow/root
+   * @param owner  die Spielfigur (für Krit-Chance & Schadensbonus)
+   */
+  damage(e, def, owner, fromPos, quiet = false) {
+    if (e.dead) return;
+    const st = owner.stats;
+    const crit = Math.random() < st.critChance;
+    let dmg = (def.damage[0] + Math.random() * (def.damage[1] - def.damage[0])) * st.damageMult;
+    if (crit) dmg *= st.critMultiplier;
+    dmg = Math.max(1, Math.round(dmg));
+    e.takeDamage(dmg, fromPos);
+    if (def.slow) e.applySlow(def.slow.amount, def.slow.time);
+    if (def.root) e.applyRoot(def.root.time);
+    this.effects.hitSpark(e.position);
+    this.effects.number(e.position, crit ? `${dmg}!` : `${dmg}`, crit ? 'crit' : 'dmg');
+    if (!quiet) this.hits++;
+  }
+
+  /**
+   * Trifft alle Gegner in einem Kreis (dir = null) oder Kreisausschnitt vor `center`.
    * @returns {number} Anzahl getroffener Gegner
    */
-  applyHit(player, hit) {
+  hitArea(center, dir, range, arc, def, owner) {
     let count = 0;
-    const fwd = new THREE.Vector3(Math.sin(player.facing), 0, Math.cos(player.facing));
-    for (const e of this.enemies) {
-      const to = e.position.clone().sub(player.position).setY(0);
+    for (const e of [...this.enemies]) {
+      const to = e.position.clone().sub(center).setY(0);
       const d = to.length();
-      if (d > hit.range + e.radius) continue;
-      if (hit.arc < Math.PI && d > 0.3 && fwd.angleTo(to) > hit.arc) continue;
-      const crit = Math.random() < PLAYER.critChance;
-      let dmg = hit.damage[0] + Math.random() * (hit.damage[1] - hit.damage[0]);
-      if (crit) dmg *= PLAYER.critMultiplier;
-      dmg = Math.round(dmg);
-      e.takeDamage(dmg, player.position);
-      this.effects.hitSpark(e.position);
-      this.effects.number(e.position, crit ? `${dmg}!` : `${dmg}`, crit ? 'crit' : 'dmg');
+      if (d > range + e.radius) continue;
+      if (dir && arc < Math.PI && d > 0.3 && dir.angleTo(to) > arc) continue;
+      this.damage(e, def, owner, center);
       count++;
     }
     return count;

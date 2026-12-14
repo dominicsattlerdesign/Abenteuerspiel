@@ -1,0 +1,175 @@
+import * as THREE from 'three';
+
+/**
+ * Baut die Platzhalter-Spielfigur aus Grundformen – je nach Klasse mit
+ * passendem Hut und passender Waffe. Wird in Phase 9 durch ein Blender-Modell ersetzt.
+ *
+ * @param {object} look  Aussehen aus CLASSES[x].look
+ * @param {{skin:number,hair:number,cloth:number}} colors  Hex-Farben
+ * @returns Teile, die Player.js animiert
+ */
+export function buildCharacter(look, colors) {
+  const mat = (c, extra) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra });
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  const skin = mat(colors.skin), hair = mat(colors.hair), cloth = mat(colors.cloth);
+  const leather = mat(0x6b4a2b), metal = mat(0xd5dde8), gold = mat(0xe0b040), wood = mat(0x8a5a32);
+
+  // Körper
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 0.5, 4, 8), cloth);
+  torso.position.y = 0.75;
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 10), leather);
+  belt.position.y = 0.62;
+  body.add(torso, belt);
+  // Bei Zauberin/Druidin: Kleid-Saum
+  if (look.longHair) {
+    const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.55, 10, 1, true), cloth);
+    skirt.position.y = 0.42;
+    body.add(skirt);
+  }
+
+  // Kopf mit großen Kulleraugen
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10), skin);
+  head.position.y = 1.5;
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hair);
+  hairCap.position.y = 1.56; hairCap.rotation.x = -0.25;
+  body.add(head, hairCap);
+  if (look.longHair) {
+    const back = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.4, 3, 8), hair);
+    back.position.set(0, 1.2, -0.18); back.scale.set(1.1, 1, 0.6);
+    body.add(back);
+  }
+  const eyeGeo = new THREE.SphereGeometry(0.075, 8, 6);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1d1d2b });
+  const shineGeo = new THREE.SphereGeometry(0.025, 6, 4);
+  const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (const sx of [-0.13, 0.13]) {
+    const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(sx, 1.52, 0.31);
+    const s = new THREE.Mesh(shineGeo, shineMat); s.position.set(sx + 0.03, 1.55, 0.37);
+    body.add(e, s);
+  }
+  // Rosige Wangen
+  const blush = new THREE.MeshBasicMaterial({ color: 0xff9aa8, transparent: true, opacity: 0.6 });
+  for (const sx of [-0.22, 0.22]) {
+    const c = new THREE.Mesh(new THREE.CircleGeometry(0.06, 8), blush);
+    c.position.set(sx, 1.43, 0.3); c.rotation.y = sx > 0 ? 0.6 : -0.6;
+    body.add(c);
+  }
+
+  // Kopfbedeckung je nach Klasse
+  if (look.hat === 'helmet') {
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.41, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.2), metal);
+    helm.position.y = 1.58; helm.rotation.x = -0.2;
+    const plume = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.45, 6), mat(0xe04a4a));
+    plume.position.set(0, 2.02, -0.05); plume.rotation.x = -0.4;
+    body.add(helm, plume);
+  } else if (look.hat === 'wizard') {
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 14), cloth);
+    brim.position.y = 1.74;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.8, 10), cloth);
+    cone.position.set(0, 2.12, -0.05); cone.rotation.x = -0.2;
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), mat(0xffe14d, { emissive: 0x806000 }));
+    star.position.set(0, 2.05, 0.22);
+    body.add(brim, cone, star);
+  } else if (look.hat === 'hood') {
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.7), mat(0x3f7a3a));
+    hood.position.set(0, 1.55, -0.04); hood.rotation.x = -0.45;
+    const feather = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.5, 5), mat(0xff5a5a));
+    feather.position.set(0.3, 1.9, -0.1); feather.rotation.z = -0.6;
+    body.add(hood, feather);
+  } else if (look.hat === 'wreath') {
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.06, 6, 16), mat(0x3fae5a));
+    wreath.position.y = 1.78; wreath.rotation.x = Math.PI / 2 - 0.2;
+    body.add(wreath);
+    const flowerColors = [0xff7ab8, 0xffe14d, 0xffffff, 0xff9a3d];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 0), mat(flowerColors[i % 4]));
+      f.position.set(Math.sin(a) * 0.34, 1.8 + Math.cos(a) * 0.06, Math.cos(a) * 0.34);
+      body.add(f);
+    }
+  }
+
+  // Waffenarm (rechts)
+  const arm = new THREE.Group(); arm.position.set(0.45, 0.9, 0);
+  const tip = new THREE.Object3D(); // Punkt, aus dem Geschosse kommen
+  if (look.weapon === 'sword') {
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.9), metal);
+    blade.position.z = 0.55;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.08), gold);
+    guard.position.z = 0.1;
+    arm.add(blade, guard);
+    tip.position.z = 1;
+  } else if (look.weapon === 'staff') {
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.5, 6), wood);
+    stick.position.set(0, 0.25, 0.15);
+    const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 1),
+      new THREE.MeshLambertMaterial({ color: look.orb, emissive: look.orb, emissiveIntensity: 0.7 }));
+    orb.position.set(0, 1.05, 0.15);
+    arm.add(stick, orb);
+    tip.position.set(0, 1.05, 0.3);
+  } else if (look.weapon === 'bow') {
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.035, 5, 14, Math.PI), wood);
+    bow.rotation.set(0, Math.PI / 2, Math.PI / 2);
+    bow.position.z = 0.3;
+    const string = new THREE.Mesh(new THREE.BoxGeometry(0.01, 1.1, 0.01), mat(0xffffff));
+    string.position.z = 0.3;
+    arm.add(bow, string);
+    arm.position.set(0.25, 0.95, 0.1);
+    tip.position.z = 0.5;
+    // Köcher auf dem Rücken
+    const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.6, 6), leather);
+    quiver.position.set(-0.15, 1.0, -0.38); quiver.rotation.z = 0.4;
+    body.add(quiver);
+  }
+  arm.add(tip);
+
+  // Schild am linken Arm (Ritter)
+  if (look.shield) {
+    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.07, 10), mat(0x3f6fd0));
+    shield.rotation.z = Math.PI / 2;
+    shield.position.set(-0.47, 0.85, 0.1);
+    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), gold);
+    boss.position.set(-0.52, 0.85, 0.1);
+    body.add(shield, boss);
+  }
+  body.add(arm);
+
+  // Füße für die Laufanimation
+  const footGeo = new THREE.BoxGeometry(0.2, 0.15, 0.3);
+  const footMat = mat(0x5a3d24);
+  const footL = new THREE.Mesh(footGeo, footMat); footL.position.set(-0.17, 0.08, 0);
+  const footR = new THREE.Mesh(footGeo, footMat); footR.position.set(0.17, 0.08, 0);
+
+  // Schwung-Effekt (heller Bogen), nur während des Nahkampf-Angriffs sichtbar
+  const swoosh = new THREE.Mesh(
+    new THREE.RingGeometry(1.3, 2.0, 20, 1, -1.3, 2.6),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+  swoosh.rotation.x = -Math.PI / 2; swoosh.rotation.z = Math.PI / 2;
+  swoosh.position.y = 0.7;
+
+  g.add(body, footL, footR, swoosh);
+  g.traverse((o) => { if (o.isMesh && o !== swoosh) o.castShadow = true; });
+
+  // Leuchtring unter der Figur, damit Kinder sie immer schnell finden
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 28),
+    new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.55, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
+  g.add(ring);
+
+  // Aura für Stärkungen (Buffs), normalerweise unsichtbar
+  const aura = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 28),
+    new THREE.MeshBasicMaterial({ color: 0xffd04a, transparent: true, opacity: 0, depthWrite: false }));
+  aura.rotation.x = -Math.PI / 2; aura.position.y = 0.06;
+  g.add(aura);
+
+  return { group: g, body, arm, tip, footL, footR, swoosh, ring, aura };
+}
+
+/** Gibt Geometrien/Materialien eines Modells frei (z. B. beim Klassenwechsel in der Vorschau) */
+export function disposeObject(obj) {
+  obj.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) o.material.dispose();
+  });
+}
