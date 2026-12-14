@@ -26,7 +26,7 @@ Mit echter Tastatur kann man den Namen auch direkt tippen.
 | 🏹 Waldläufer | Pfeil          | Fächerschuss      | Pfeilregen        | Flinke Füße (schneller) |
 | 🌿 Druidin   | Dornenblatt     | Heilblüte         | Dornenranken (hält fest) | Tierfreund (Fuchs) |
 
-## Steuerung (Stand Phase 3)
+## Steuerung (Stand Phase 4)
 
 | Aktion        | Xbox     | PlayStation | Tastatur/Maus      |
 |---------------|----------|-------------|--------------------|
@@ -36,7 +36,13 @@ Mit echter Tastatur kann man den Namen auch direkt tippen.
 | Ausweichrolle (kurz unverwundbar) | RB | R1 | Shift          |
 | Lebenstrank   | LB       | L1          | Q                  |
 | Manatrank     | LT       | L2          | E                  |
+| Aufheben / Truhe öffnen | RT | R2       | F                  |
+| Inventar & Ausrüstung | Select (⧉) | Share | I oder Tab   |
 | Menü: wählen / bestätigen / zurück | Steuerkreuz, A, B | Steuerkreuz, ✕, ○ | Pfeile, Enter, Esc |
+
+**Beute:** Gold und Tränke werden beim Darüberlaufen eingesammelt, Gegenstände mit RT/F.
+Im Inventar zeigt ▲ (grün) an, dass ein Teil besser ist als das angelegte, ▼ (rot) schlechter.
+Mit A/✕ öffnet sich das Aktionsmenü: Ausrüsten, Verkaufen, Wegwerfen.
 
 **Zielen geht automatisch:** Die Figur dreht sich immer zum nächsten Gegner in der Nähe.
 Der rechte Stick hat bewusst keine Funktion.
@@ -46,9 +52,9 @@ Der rechte Stick hat bewusst keine Funktion.
 ```
 assets/models/   .glb-Modelle aus Blender (kommen in Phase 9, bis dahin Platzhalter)
 src/core/        Spielschleife, Eingabe, Kamera
-src/entities/    Spielfigur (+ Modell), Gegner, Tierfreund (später Boss)
-src/systems/     Welt, Gegnerverwaltung, Fähigkeiten, Geschosse, Effekte (später Loot, Speichern)
-src/ui/          HUD, Charaktererstellung, Menü-Navigation (FocusNav), Stylesheet
+src/entities/    Spielfigur (+ Modell), Gegner, Tierfreund, Truhe
+src/systems/     Welt, Gegner, Fähigkeiten, Geschosse, Effekte, Gegenstände, Inventar, Beute
+src/ui/          HUD, Charaktererstellung, Inventar, Menü-Navigation (FocusNav), Stylesheet
 src/data/        Alle anpassbaren Spielwerte
 ```
 
@@ -60,6 +66,13 @@ src/data/        Alle anpassbaren Spielwerte
 | Standardangriff & Fähigkeiten (Schaden, Manakosten, Abklingzeit) | `src/data/classes.js` → `basic`, `skills` |
 | Farbauswahl, Zufallsnamen                  | `src/data/classes.js` → `PALETTES`, `RANDOM_NAMES` |
 | Ausweichrolle, Krit-Schaden                | `src/data/config.js` → `PLAYER`      |
+| Seltenheiten (Farben, Häufigkeit, Anzahl Bonuswerte) | `src/data/items.js` → `RARITIES` |
+| Waffenschaden & Rüstung pro Stufe          | `src/data/items.js` → `WEAPON`, `BASES`, `ARMOR_GROWTH` |
+| Bonuswerte (Affixe) & legendäre Effekte    | `src/data/items.js` → `AFFIXES`, `LEGENDARY_EFFECTS` |
+| Verkaufspreise                             | `src/data/items.js` → `PRICES`       |
+| Beute-Chancen der Gegner (Gold, Tränke, Gegenstände) | `src/data/items.js` → `ENEMY_DROPS` |
+| Truhen (Inhalt, Positionen)                | `src/data/items.js` → `CHEST_TYPES`, `CHEST_SPOTS` |
+| Rucksackgröße, max. Tränke                 | `src/data/items.js` → `INVENTORY`    |
 | Tränke (Heilmenge, Startanzahl)            | `src/data/config.js` → `POTIONS`, `PLAYER.potions` |
 | Gegnerwerte (Leben, Tempo, Schaden, XP)    | `src/data/enemies.js` → `ENEMIES`    |
 | Wo Gegnergruppen stehen, Wiederkehr-Zeit   | `src/data/enemies.js` → `SPAWN_GROUPS`, `RESPAWN_DELAY` |
@@ -73,7 +86,7 @@ src/data/        Alle anpassbaren Spielwerte
 - [x] Phase 1: Grundgerüst – Szene, Kamera, Figur per Controller & Tastatur
 - [x] Phase 2: Kampf, 1 Gegnertyp (Grummelpilz), Leben/Mana, HUD
 - [x] Phase 3: Charaktererstellung (4 Klassen, je 3 Fähigkeiten)
-- [ ] Phase 4: Loot, Inventar, Gold, Truhen
+- [x] Phase 4: Loot (4 Seltenheiten), Ausrüstung, Inventar, Gold, Truhen
 - [ ] Phase 5: XP, Level-Up, Skilltree
 - [ ] Phase 6: Dorf, Shops, Speichern
 - [ ] Phase 7: Level „Funkelwald"

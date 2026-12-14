@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { PLAYER, POTIONS } from '../data/config.js';
 import { CLASSES } from '../data/classes.js';
 import { buildCharacter, disposeObject } from './PlayerModel.js';
+import { Inventory } from '../systems/Inventory.js';
+import { starterWeapon } from '../systems/Items.js';
+import { WEAPON } from '../data/items.js';
 
 const SKILL_ACTIONS = ['skill1', 'skill2', 'skill3'];
 
@@ -24,7 +27,6 @@ export class Player {
     this.walkTime = 0;
     this.mesh = null;
     this.name = 'Funkel';
-    this.potions = { ...PLAYER.potions };
     this.pendingCasts = [];
     this.events = [];
     this.setup('knight', { skin: 0xf5c49c, hair: 0x7a4a24, cloth: 0x3f7fe0 });
@@ -36,15 +38,11 @@ export class Player {
     this.def = CLASSES[classId];
     this.colors = colors;
     if (name) this.name = name;
-    const s = this.def.stats;
-    // Alle Werte, die später Ausrüstung/Skilltree verändern können
-    this.stats = {
-      maxHealth: s.maxHealth, maxMana: s.maxMana,
-      manaRegen: s.manaRegen, healthRegen: s.healthRegen,
-      moveSpeed: s.moveSpeed, autoTargetRange: s.autoTargetRange,
-      critChance: s.critChance ?? PLAYER.critChance, critMultiplier: PLAYER.critMultiplier,
-      damageMult: 1,
-    };
+    // Neue Figur: leerer Rucksack, Startwaffe, Starttränke
+    this.inventory = new Inventory();
+    this.inventory.equipment.weapon = starterWeapon(classId);
+    this.potions = { ...PLAYER.potions };
+    this.recalcStats();
     this.health = this.stats.maxHealth;
     this.mana = this.stats.maxMana;
     this.cooldowns = [0, 0, 0];
@@ -57,12 +55,62 @@ export class Player {
     this.queued = null;
     this.target = null;
 
+    this.refreshModel();
+  }
+
+  /** Modell neu bauen (Klasse, Farben, sichtbare Ausrüstung) */
+  refreshModel() {
+    const rot = this.mesh ? this.mesh.rotation.y : this.facing;
     if (this.mesh) { this.scene.remove(this.mesh); disposeObject(this.mesh); }
-    this.parts = buildCharacter(this.def.look, colors);
+    this.parts = buildCharacter(this.def.look, this.colors, this.inventory.equipment);
     this.mesh = this.parts.group;
     this.mesh.position.copy(this.position);
+    this.mesh.rotation.y = rot;
     this.scene.add(this.mesh);
   }
+
+  /**
+   * Alle Werte neu berechnen: Klassen-Grundwerte + angelegte Ausrüstung.
+   * (In Phase 5 kommen hier die Skilltree-Boni dazu.)
+   */
+  recalcStats() {
+    const s = this.def.stats;
+    const sum = { damage: 0, attackSpeed: 0, health: 0, mana: 0, crit: 0, moveSpeed: 0, manaRegen: 0, armor: 0 };
+    const specials = {};
+    for (const it of Object.values(this.inventory.equipment)) {
+      if (!it) continue;
+      if (it.armor) sum.armor += it.armor;
+      for (const a of it.affixes) sum[a.id] += a.value;
+      if (it.special) specials[it.special] = true;
+    }
+    const w = this.inventory.equipment.weapon;
+    const weaponAvg = w ? (w.damage[0] + w.damage[1]) / 2 : WEAPON.referenceAvg;
+    const oldMaxH = this.stats?.maxHealth, oldMaxM = this.stats?.maxMana;
+    this.stats = {
+      maxHealth: s.maxHealth + sum.health,
+      maxMana: s.maxMana + sum.mana,
+      manaRegen: s.manaRegen + sum.manaRegen,
+      healthRegen: s.healthRegen,
+      moveSpeed: s.moveSpeed * (1 + sum.moveSpeed / 100),
+      autoTargetRange: s.autoTargetRange,
+      critChance: (s.critChance ?? PLAYER.critChance) + sum.crit / 100,
+      critMultiplier: PLAYER.critMultiplier,
+      // Waffenschaden im Verhältnis zur Startwaffe × Schadensbonus
+      damageMult: (weaponAvg / WEAPON.referenceAvg) * (1 + sum.damage / 100),
+      attackSpeed: 1 + sum.attackSpeed / 100,
+      armor: sum.armor,
+      weaponDamage: w ? w.damage : WEAPON.baseDamage,
+    };
+    this.specials = specials;
+    // Leben/Mana nicht über das neue Maximum, bei mehr Maximum anteilig auffüllen
+    if (oldMaxH) {
+      this.health = Math.min(this.stats.maxHealth, this.health + Math.max(0, this.stats.maxHealth - oldMaxH));
+      this.mana = Math.min(this.stats.maxMana, this.mana + Math.max(0, this.stats.maxMana - oldMaxM));
+    }
+  }
+
+  /** Anteil des Schadens, der durch Rüstung abgehalten wird (0..1) */
+  get armorReduction() { return this.stats.armor / (this.stats.armor + 60); }
 
   get maxHealth() { return this.stats.maxHealth; }
   get maxMana() { return this.stats.maxMana; }
@@ -82,12 +130,18 @@ export class Player {
     const def = slot < 0 ? this.def.basic : this.def.skills[slot];
     if (slot >= 0) {
       if (this.cooldowns[slot] > 0) return;
-      if (this.mana < def.manaCost) { this.events.push({ type: 'noMana' }); return; }
-      this.mana -= def.manaCost;
+      const cost = this.manaCost(def);
+      if (this.mana < cost) { this.events.push({ type: 'noMana' }); return; }
+      this.mana -= cost;
       this.cooldowns[slot] = def.cooldown;
     }
-    this.action = { def, timer: 0, duration: def.duration, cast: false };
+    // Angriffstempo macht den Standardangriff schneller
+    const duration = slot < 0 ? def.duration / this.stats.attackSpeed : def.duration;
+    this.action = { def, timer: 0, duration, cast: false };
   }
+
+  /** Manakosten (legendärer Sternen-Effekt: 25 % weniger) */
+  manaCost(def) { return Math.round(def.manaCost * (this.specials.manaSaver ? 0.75 : 1)); }
 
   /**
    * @param {number} dt Zeit seit letztem Frame (s)
@@ -155,6 +209,8 @@ export class Player {
       }
     } else if (this.dodgeTimer > 0) {
       this.dodgeTimer -= dt;
+      // Legendärer Funkel-Effekt: nach der Rolle kurz viel schneller
+      if (this.dodgeTimer <= 0 && this.specials.sparkStep) this.addBuff({ speed: 1.6, time: 2 }, 0xfff27a);
       this.position.addScaledVector(this.dodgeDir, PLAYER.dodgeSpeed * dt);
       const k = 1 - Math.max(0, this.dodgeTimer) / PLAYER.dodgeDuration;
       P.body.rotation.x = k * Math.PI * 2;
@@ -265,7 +321,8 @@ export class Player {
   /** Schaden abbekommen. Gibt den tatsächlichen Schaden zurück (0 = ausgewichen/geschützt). */
   takeDamage(amount) {
     if (this.fainted || this.isDodging || this.invulnerable > 0) return 0;
-    if (this.buffs.armor) amount = Math.max(1, Math.round(amount * (1 - this.buffs.armor.value)));
+    if (this.buffs.armor) amount *= 1 - this.buffs.armor.value;
+    amount = Math.max(1, Math.round(amount * (1 - this.armorReduction)));
     this.health = Math.max(0, this.health - amount);
     this.invulnerable = PLAYER.hurtInvulnerable;
     if (this.health <= 0) this.fainted = true;

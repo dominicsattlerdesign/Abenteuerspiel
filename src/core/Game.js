@@ -10,6 +10,9 @@ import { Companions } from '../entities/Companion.js';
 import { executeSkill } from '../systems/Skills.js';
 import { Hud } from '../ui/Hud.js';
 import { CharacterCreation } from '../ui/CharacterCreation.js';
+import { InventoryScreen } from '../ui/InventoryScreen.js';
+import { Loot } from '../systems/Loot.js';
+import { RARITIES } from '../data/items.js';
 import { FAINT } from '../data/config.js';
 
 /**
@@ -39,6 +42,13 @@ export class Game {
     this.enemies = new EnemyManager(this.scene, this.world, this.effects);
     this.projectiles = new Projectiles(this.scene, this);
     this.companions = new Companions(this.scene, this);
+    this.loot = new Loot(this.scene, this, hudRoot);
+    this.enemies.onDefeat = (e) => this.loot.enemyDrop(e.position, e.level);
+    this.inventoryScreen = new InventoryScreen(hudRoot, this.input, this.hud, {
+      onChange: () => this._equipmentChanged(),
+      onDrop: (item) => this.loot.dropItem(item, this.player.position),
+      onClose: () => { this.state = 'play'; this.hud.root.classList.remove('hidden-hud'); },
+    });
     this.input.onDeviceChange = (d) => { this.hud.setDevice(d); this._updateCreationHint(); };
 
     this.clock = new THREE.Clock();
@@ -90,6 +100,7 @@ export class Game {
     this.time += dt;
     this.input.update();
     if (this.state === 'create') this._tickCreation(dt);
+    else if (this.state === 'inventory') this.inventoryScreen.update(dt); // Spiel pausiert
     else this._tickPlay(dt);
     this.world.update(dt, this.time);
     this.effects.update(dt);
@@ -112,6 +123,15 @@ export class Game {
 
   _tickPlay(dt) {
     const p = this.player;
+
+    // Inventar öffnen (Spiel pausiert währenddessen)
+    if (this.input.pressed('inventory') && !p.fainted) {
+      this.state = 'inventory';
+      this.hud.root.classList.add('hidden-hud');
+      this.hud.setPrompt(null);
+      this.inventoryScreen.open(p);
+      return;
+    }
 
     // Auto-Zielerkennung: nächster Gegner in Reichweite der Klasse
     const target = this.enemies.nearest(p.position, p.stats.autoTargetRange);
@@ -136,6 +156,10 @@ export class Game {
     });
     if (this.enemies.hits > 0) { this.input.rumble(0.35, 90); this.shake = Math.max(this.shake, 0.08); }
 
+    // Beute: aufsammeln, Truhen, Hinweis „RT Aufheben“
+    this.loot.update(dt, this.time, this.rig.camera);
+    this._updateInteraction();
+
     this._updateFaint(dt);
     this.world.followTarget(p.position);
     this.world.updateFading(dt, p.position);
@@ -148,6 +172,31 @@ export class Game {
       this.rig.camera.position.y += (Math.random() - 0.5) * s;
     }
     this.hud.update(dt, p, this.enemies.defeated);
+  }
+
+  _updateInteraction() {
+    const f = this.loot.focus, h = this.hud;
+    if (!f || this.player.fainted) { h.setPrompt(null); return; }
+    if (f.type === 'chest') h.setPrompt(`${h.btn('interact')} Öffnen: ${f.chest.def.name}`);
+    else {
+      const it = f.drop.item;
+      h.setPrompt(`${h.btn('interact')} Aufheben: <span style="color:${RARITIES[it.rarity].color}">${it.name}</span>`);
+    }
+    if (this.input.pressed('interact')) {
+      const res = this.loot.interact();
+      if (res?.msg) h.toast(res.msg);
+      if (res?.item) {
+        this.effects.number(this.player.position, `+ ${res.item.name}`, 'info');
+        if (res.item.rarity === 'legendary') { h.toast('Legendär! 🌟'); this.input.rumble(0.6, 300); }
+      }
+    }
+  }
+
+  /** Ausrüstung geändert: Werte neu berechnen, Modell & HUD aktualisieren */
+  _equipmentChanged() {
+    this.player.recalcStats();
+    this.player.refreshModel();
+    this.hud.setPlayer(this.player);
   }
 
   _handlePlayerEvents() {

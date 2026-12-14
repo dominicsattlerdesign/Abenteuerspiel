@@ -18,6 +18,8 @@ export class EnemyManager {
       const a = (i / g.count) * Math.PI * 2;
       const e = new Enemy(this.scene, ENEMIES.grummelpilz, g.x + Math.cos(a) * 1.6, g.z + Math.sin(a) * 1.6);
       e.group = g;
+      // Gegnerstufe steigt mit der Entfernung vom Startpunkt (bessere Beute)
+      e.level = 1 + Math.min(4, Math.floor(Math.hypot(g.x, g.z - 4) / 12));
       g.alive.push(e);
       this.enemies.push(e);
     }
@@ -51,6 +53,20 @@ export class EnemyManager {
     this.effects.hitSpark(e.position);
     this.effects.number(e.position, crit ? `${dmg}!` : `${dmg}`, crit ? 'crit' : 'dmg');
     if (!quiet) this.hits++;
+    // Legendäre Effekte
+    if (owner.specials.heartLeech && !def.isRainbow) owner.health = Math.min(owner.maxHealth, owner.health + 2);
+    if (owner.specials.rainbow && !def.isRainbow && Math.random() < 0.35) this._rainbow(e.position, dmg, owner);
+  }
+
+  /** Regenbogen-Funken: kleiner bunter Zusatzschaden rund um den Treffer */
+  _rainbow(at, dmg, owner) {
+    const center = at.clone();
+    this.effects.puff(center, [0xff4d4d, 0xff9a2a, 0xffe14d, 0x6fdc5a, 0x4da6ff, 0xa66bff]);
+    const extra = Math.max(1, Math.round(dmg * 0.5));
+    const def = { damage: [extra, extra], isRainbow: true };
+    for (const e of [...this.enemies]) {
+      if (e.position.distanceTo(center) < 2.5) this.damage(e, def, owner, center, true);
+    }
   }
 
   /**
@@ -93,6 +109,7 @@ export class EnemyManager {
       const e = this.enemies[i];
       if (!e.dead) continue;
       this.effects.puff(e.position);
+      if (this.onDefeat) this.onDefeat(e);
       e.dispose();
       this.enemies.splice(i, 1);
       const g = e.group;

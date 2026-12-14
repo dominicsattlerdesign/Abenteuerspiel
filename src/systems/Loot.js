@@ -1,0 +1,215 @@
+import * as THREE from 'three';
+import { RARITIES, ENEMY_DROPS, CHEST_SPOTS, CHEST_TYPES, INVENTORY } from '../data/items.js';
+import { randomLoot, rollRarity } from './Items.js';
+import { Chest } from '../entities/Chest.js';
+
+const COIN_GEO = new THREE.CylinderGeometry(0.16, 0.16, 0.05, 10);
+const COIN_MAT = new THREE.MeshLambertMaterial({ color: 0xffd23a, emissive: 0x7a5200, emissiveIntensity: 0.4 });
+const POTION_GEO = new THREE.SphereGeometry(0.2, 10, 8);
+const BEAM_GEO = new THREE.CylinderGeometry(0.22, 0.32, 1, 12, 1, true);
+BEAM_GEO.translate(0, 0.5, 0);
+
+const PICKUP_RANGE = 1.8;
+
+/**
+ * Alles, was am Boden liegt: Gold, Tränke, Gegenstände – und die Truhen.
+ * Gold & Tränke werden beim Darüberlaufen aufgesammelt,
+ * Gegenstände und Truhen per Taste (RT / F).
+ */
+export class Loot {
+  constructor(scene, game, hudRoot) {
+    this.scene = scene; this.game = game;
+    this.drops = [];   // { kind: 'gold'|'potion'|'item', mesh, pos, vel, ... }
+    this.chests = CHEST_SPOTS.map((c) => new Chest(scene, c.type, c.x, c.z));
+    for (const c of this.chests) game.world.obstacles.push({ x: c.position.x, z: c.position.z, r: 0.6 });
+    this.labelLayer = document.createElement('div');
+    this.labelLayer.className = 'loot-labels';
+    hudRoot.prepend(this.labelLayer);
+    this.focus = null; // was gerade per Taste aufgehoben/geöffnet werden kann
+  }
+
+  /** Gegenstand oder Gold aus Position `at` herausspringen lassen */
+  _spawn(kind, at, extra) {
+    let mesh;
+    if (kind === 'gold') {
+      mesh = new THREE.Group();
+      const n = Math.min(4, 1 + Math.floor(extra.amount / 4));
+      for (let i = 0; i < n; i++) {
+        const c = new THREE.Mesh(COIN_GEO, COIN_MAT);
+        c.position.set((Math.random() - 0.5) * 0.3, 0.05 + i * 0.06, (Math.random() - 0.5) * 0.3);
+        mesh.add(c);
+      }
+    } else if (kind === 'potion') {
+      const color = extra.potion === 'health' ? 0xff4d6d : 0x4d8dff;
+      mesh = new THREE.Mesh(POTION_GEO, new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.4 }));
+    } else {
+      mesh = this._itemMesh(extra.item);
+    }
+    mesh.position.set(at.x, 0.6, at.z);
+    this.scene.add(mesh);
+    const a = Math.random() * Math.PI * 2, s = 1.5 + Math.random() * 2;
+    const d = { kind, mesh, pos: mesh.position, vel: new THREE.Vector3(Math.cos(a) * s, 5, Math.sin(a) * s),
+      landed: false, age: 0, ...extra };
+    if (kind === 'item') this._addLabel(d);
+    this.drops.push(d);
+    return d;
+  }
+
+  /** Kleines Symbol-Modell + Lichtsäule in der Seltenheitsfarbe */
+  _itemMesh(item) {
+    const g = new THREE.Group();
+    const m = new THREE.MeshLambertMaterial({ color: item.tint, flatShading: true,
+      emissive: RARITIES[item.rarity].hex, emissiveIntensity: item.rarity === 'common' ? 0.05 : 0.3 });
+    let shape;
+    switch (item.slot) {
+      case 'weapon': shape = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.9), m); break;
+      case 'helm': shape = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), m); break;
+      case 'body': shape = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.45), m); break;
+      case 'gloves': shape = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), m); break;
+      default: shape = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.38), m);
+    }
+    shape.position.y = 0.15; shape.castShadow = true;
+    g.add(shape);
+    const r = item.rarity;
+    const beam = new THREE.Mesh(BEAM_GEO, new THREE.MeshBasicMaterial({
+      color: RARITIES[r].hex, transparent: true, opacity: r === 'common' ? 0.12 : 0.28,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beam.scale.y = { common: 1.2, magic: 2.5, rare: 3.5, legendary: 6 }[r];
+    g.add(beam);
+    g.userData.beam = beam; g.userData.shape = shape;
+    return g;
+  }
+
+  _addLabel(d) {
+    const el = document.createElement('div');
+    el.className = `loot-label r-${d.item.rarity}`;
+    el.textContent = d.item.name;
+    this.labelLayer.appendChild(el);
+    d.label = el;
+  }
+
+  _remove(d) {
+    this.scene.remove(d.mesh);
+    if (d.label) d.label.remove();
+    this.drops.splice(this.drops.indexOf(d), 1);
+  }
+
+  /** Beute eines besiegten Gegners würfeln */
+  enemyDrop(at, level) {
+    const p = this.game.player;
+    if (Math.random() < ENEMY_DROPS.goldChance) {
+      let amount = Math.round(ENEMY_DROPS.gold[0] + Math.random() * (ENEMY_DROPS.gold[1] - ENEMY_DROPS.gold[0]));
+      amount = Math.round(amount * (1 + (level - 1) * 0.4) * (p.specials.goldMagnet ? 1.5 : 1));
+      this._spawn('gold', at, { amount });
+    }
+    if (Math.random() < ENEMY_DROPS.potionChance) this._spawn('potion', at, { potion: Math.random() < 0.6 ? 'health' : 'mana' });
+    if (Math.random() < ENEMY_DROPS.itemChance) {
+      this._spawn('item', at, { item: randomLoot(level, rollRarity('common'), p.classId) });
+    }
+  }
+
+  /** Gegenstand bewusst fallen lassen (Wegwerfen im Inventar) */
+  dropItem(item, at) { this._spawn('item', at, { item }); }
+
+  openChest(chest) {
+    chest.opened = true;
+    const d = chest.def, p = this.game.player, fx = this.game.effects;
+    const level = 1 + Math.floor(Math.hypot(chest.position.x, chest.position.z - 4) / 12);
+    const colors = { wood: [0xffd84a, 0xffffff], silver: [0xdfe8ff, 0x9fd0ff, 0xffffff], gold: [0xffd84a, 0xff9a2a, 0xfff6b0] }[chest.type];
+    fx.puff(chest.position, colors);
+    fx.sparkleUp(chest.position, colors[0]);
+    const gold = Math.round(d.gold[0] + Math.random() * (d.gold[1] - d.gold[0]));
+    this._spawn('gold', chest.position, { amount: gold });
+    const n = d.items[0] + Math.floor(Math.random() * (d.items[1] - d.items[0] + 1));
+    for (let i = 0; i < n; i++) {
+      const rarity = rollRarity(d.minRarity, i === 0 ? d.legendaryChance : null);
+      this._spawn('item', chest.position, { item: randomLoot(level + (chest.type === 'gold' ? 1 : 0), rarity, p.classId) });
+    }
+    if (Math.random() < 0.5) this._spawn('potion', chest.position, { potion: 'health' });
+    this.game.input.rumble(0.5, 200);
+    this.game.sfxEvent?.('chest');
+    return CHEST_TYPES[chest.type].name;
+  }
+
+  update(dt, t, camera) {
+    const p = this.game.player;
+    const inv = p.inventory;
+    const magnet = p.specials.goldMagnet ? 4.5 : 1.6;
+    for (const c of this.chests) c.update(dt, t);
+
+    for (const d of [...this.drops]) {
+      d.age += dt;
+      if (!d.landed) {
+        // Herausspringen mit kleinem Bogen
+        d.vel.y -= 18 * dt;
+        d.pos.addScaledVector(d.vel, dt);
+        if (d.pos.y <= 0.05) { d.pos.y = 0.05; d.landed = true; this.game.world.resolveCollision(d.pos, 0.3); }
+        continue;
+      }
+      const dist = Math.hypot(d.pos.x - p.position.x, d.pos.z - p.position.z);
+      if (d.kind === 'gold') {
+        d.mesh.rotation.y += dt * 3;
+        if (dist < magnet && !p.fainted) {
+          // Gold fliegt zur Figur
+          const to = p.position.clone().sub(d.pos).setY(0);
+          d.pos.addScaledVector(to.normalize(), Math.min(dist, (8 + d.age * 4) * dt));
+          if (dist < 0.5) {
+            inv.gold += d.amount;
+            this.game.effects.number(p.position, `+${d.amount} 🪙`, 'gold');
+            this._remove(d);
+          }
+        }
+      } else if (d.kind === 'potion') {
+        d.pos.y = 0.25 + Math.sin(t * 3 + d.age) * 0.08;
+        if (dist < 0.9 && !p.fainted && p.potions[d.potion] < INVENTORY.maxPotions) {
+          p.potions[d.potion]++;
+          this.game.effects.number(p.position, d.potion === 'health' ? '+1 Lebenstrank' : '+1 Manatrank', d.potion === 'health' ? 'heal' : 'mana');
+          this._remove(d);
+        }
+      } else {
+        const sh = d.mesh.userData.shape;
+        sh.rotation.y += dt * 1.5;
+        sh.position.y = 0.2 + Math.sin(t * 2.5 + d.age) * 0.06;
+        d.mesh.userData.beam.material.opacity *= 1; // (Lichtsäule bleibt)
+      }
+    }
+
+    // Was ist in Reichweite für die Taste? (nächster Gegenstand oder Truhe)
+    let best = null, bestD = PICKUP_RANGE;
+    for (const d of this.drops) {
+      if (d.kind !== 'item' || !d.landed) continue;
+      const dist = Math.hypot(d.pos.x - p.position.x, d.pos.z - p.position.z);
+      if (dist < bestD) { best = { type: 'item', drop: d }; bestD = dist; }
+    }
+    for (const c of this.chests) {
+      if (c.opened) continue;
+      const dist = c.position.distanceTo(p.position);
+      if (dist < 2.6 && dist < bestD + 0.8) { best = { type: 'chest', chest: c }; bestD = dist; }
+    }
+    this.focus = best;
+
+    // Namensschilder über den Gegenständen
+    const v = new THREE.Vector3();
+    for (const d of this.drops) {
+      if (!d.label) continue;
+      const far = d.pos.distanceTo(p.position) > 16;
+      v.set(d.pos.x, 0.9, d.pos.z).project(camera);
+      if (far || v.z > 1) { d.label.style.display = 'none'; continue; }
+      d.label.style.display = '';
+      d.label.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px, ${(1 - v.y) / 2 * innerHeight}px) translate(-50%, -100%)`;
+      d.label.classList.toggle('focus', best?.drop === d);
+    }
+  }
+
+  /** Taste gedrückt: Gegenstand aufheben oder Truhe öffnen */
+  interact() {
+    const f = this.focus;
+    if (!f) return null;
+    if (f.type === 'chest') return { msg: `${this.openChest(f.chest)} geöffnet! ✨` };
+    const inv = this.game.player.inventory;
+    if (!inv.add(f.drop.item)) return { msg: 'Dein Rucksack ist voll! 🎒', full: true };
+    const item = f.drop.item;
+    this._remove(f.drop);
+    return { item };
+  }
+}

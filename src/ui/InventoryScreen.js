@@ -1,0 +1,220 @@
+import { FocusNav } from './FocusNav.js';
+import { RARITIES, SLOTS, INVENTORY } from '../data/items.js';
+import { CLASSES } from '../data/classes.js';
+import { affixText, specialText, itemStats, itemScore, STAT_LABELS } from '../systems/Items.js';
+
+const EQUIP_ORDER = ['helm', 'weapon', 'body', 'gloves', 'boots'];
+
+/**
+ * Inventar & Ausrüstung. Öffnen mit Select/Share (oder I/Tab).
+ * Steuerkreuz/Stick: Feld wählen · A: Aktionen (Ausrüsten, Verkaufen, Wegwerfen) · B: zurück/schließen
+ * Tooltip zeigt Werte und den Vergleich zur angelegten Ausrüstung (▲ grün besser, ▼ rot schlechter).
+ */
+export class InventoryScreen {
+  constructor(root, input, hud, { onChange, onDrop, onClose }) {
+    this.input = input; this.hud = hud;
+    this.onChange = onChange; this.onDrop = onDrop; this.onClose = onClose;
+    this.nav = new FocusNav(input);
+    this.nav.onBack = () => (this.menuOpen ? this._closeMenu() : this.close());
+    this.el = document.createElement('div');
+    this.el.className = 'inv';
+    this.el.style.display = 'none';
+    root.appendChild(this.el);
+    this.isOpen = false;
+    this.menuOpen = false;
+
+    this.el.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      if (b.dataset.menu) { this._menuAction(b.dataset.menu); return; }
+      if (b.dataset.bag !== undefined) this._openMenu({ where: 'bag', index: +b.dataset.bag }, b);
+      else if (b.dataset.eq) this._openMenu({ where: 'eq', slot: b.dataset.eq }, b);
+      else if (b.dataset.act === 'close') this.close();
+    });
+    this.el.addEventListener('mouseover', (ev) => {
+      const b = ev.target.closest('button');
+      if (b) this._showTooltipFor(b);
+    });
+  }
+
+  open(player) {
+    this.player = player;
+    this.isOpen = true;
+    this.el.style.display = '';
+    this._render();
+    this.nav.setRoot(this.el.querySelector('.inv-main'), this.el.querySelector('[data-bag="0"]'));
+    this._showTooltipFor(this.nav.current);
+  }
+
+  close() {
+    this.isOpen = false; this.menuOpen = false;
+    this.el.style.display = 'none';
+    this.onClose();
+  }
+
+  // ---------------------------------------------------------------------
+  _slotHtml(item, attrs, extraClass = '', emptyIcon = '') {
+    if (!item) return `<button class="slot-btn empty ${extraClass}" data-nav ${attrs}><span class="ic">${emptyIcon}</span></button>`;
+    const r = RARITIES[item.rarity];
+    let arrow = '';
+    if (extraClass.includes('bag')) {
+      const p = this.player;
+      if (!p.inventory.canEquip(item, p.classId)) arrow = '<span class="arrow no">🚫</span>';
+      else {
+        const cur = p.inventory.equipment[item.slot];
+        const diff = itemScore(item) - itemScore(cur);
+        if (!cur || diff > 0.5) arrow = '<span class="arrow up">▲</span>';
+        else if (diff < -0.5) arrow = '<span class="arrow down">▼</span>';
+      }
+    }
+    return `<button class="slot-btn r-${item.rarity} ${extraClass}" data-nav ${attrs}
+      style="--rc:${r.color}"><span class="ic">${item.icon}</span>${arrow}</button>`;
+  }
+
+  _render() {
+    const p = this.player, inv = p.inventory, st = p.stats;
+    const eq = EQUIP_ORDER.map((slot) => `<div class="eq-cell eq-${slot}">
+        <div class="eq-label">${slot === 'weapon' ? 'Waffe' : SLOTS[slot].name}</div>
+        ${this._slotHtml(inv.equipment[slot], `data-eq="${slot}"`, 'eq', SLOTS[slot].icon || '⚔️')}</div>`).join('');
+    const bag = inv.bag.map((it, i) => this._slotHtml(it, `data-bag="${i}"`, 'bag')).join('');
+    const pct = (v) => Math.round(v * 100);
+    this.el.innerHTML = `
+      <div class="inv-main">
+        <div class="inv-left">
+          <h2>${p.def.icon} ${p.name}</h2>
+          <div class="eq-grid">${eq}</div>
+          <div class="inv-stats">
+            <div>❤️ Leben <b>${st.maxHealth}</b></div>
+            <div>💧 Mana <b>${st.maxMana}</b></div>
+            <div>⚔️ Waffenschaden <b>${st.weaponDamage[0]}–${st.weaponDamage[1]}</b></div>
+            <div>💥 Schadensstärke <b>${pct(st.damageMult)} %</b></div>
+            <div>⚡ Angriffstempo <b>${pct(st.attackSpeed)} %</b></div>
+            <div>🎯 Krit. Treffer <b>${pct(st.critChance)} %</b></div>
+            <div>🛡️ Rüstung <b>${st.armor}</b> <small>(−${pct(p.armorReduction)} % Schaden)</small></div>
+            <div>👟 Lauftempo <b>${st.moveSpeed.toFixed(1)}</b></div>
+          </div>
+        </div>
+        <div class="inv-right">
+          <h2>🎒 Rucksack <span class="inv-gold">🪙 ${inv.gold}</span></h2>
+          <div class="bag-grid" style="grid-template-columns: repeat(${INVENTORY.columns}, 1fr)">${bag}</div>
+          <div class="tooltip"></div>
+        </div>
+      </div>
+      <div class="inv-menu"></div>
+      <div class="inv-hint">
+        <span>${this.hud.btn('nav')} Auswählen</span><span>${this.hud.btn('confirm')} Aktion</span>
+        <span>${this.hud.btn('back')} Zurück</span>
+      </div>`;
+  }
+
+  _itemAt(target) {
+    const inv = this.player.inventory;
+    return target.where === 'bag' ? inv.bag[target.index] : inv.equipment[target.slot];
+  }
+
+  _showTooltipFor(btn) {
+    const tip = this.el.querySelector('.tooltip');
+    if (!btn || !tip) return;
+    let item = null, compare = null;
+    const inv = this.player.inventory;
+    if (btn.dataset.bag !== undefined) {
+      item = inv.bag[+btn.dataset.bag];
+      if (item) compare = { other: inv.equipment[item.slot] };
+    } else if (btn.dataset.eq) item = inv.equipment[btn.dataset.eq];
+    tip.innerHTML = item ? this._tooltipHtml(item, compare) : '<div class="tt-empty">Leeres Feld</div>';
+  }
+
+  _tooltipHtml(item, compare) {
+    const r = RARITIES[item.rarity];
+    const p = this.player;
+    const lines = [];
+    if (item.damage) lines.push(`<div class="tt-main">Schaden: <b>${item.damage[0]}–${item.damage[1]}</b></div>`);
+    if (item.armor) lines.push(`<div class="tt-main">Rüstung: <b>${item.armor}</b></div>`);
+    for (const a of item.affixes) lines.push(`<div class="tt-affix">${affixText(a)}</div>`);
+    if (item.special) lines.push(`<div class="tt-special">✨ ${specialText(item)}</div>`);
+    let cmp = '';
+    if (compare) {
+      if (!p.inventory.canEquip(item, p.classId)) {
+        cmp = `<div class="tt-cmp"><div class="tt-no">🚫 Nur für ${CLASSES[item.classId].name} – kannst du verkaufen</div></div>`;
+      } else {
+        const a = itemStats(item), b = itemStats(compare.other);
+        const rows = [];
+        for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+          const d = Math.round(((a[k] || 0) - (b[k] || 0)) * 10) / 10;
+          if (!d) continue;
+          rows.push(`<div class="${d > 0 ? 'better' : 'worse'}">${d > 0 ? '▲ +' : '▼ '}${d} ${STAT_LABELS[k]}</div>`);
+        }
+        if (item.special && compare.other?.special !== item.special) rows.push('<div class="better">▲ Spezialeffekt</div>');
+        if (!item.special && compare.other?.special) rows.push('<div class="worse">▼ Spezialeffekt fehlt</div>');
+        cmp = `<div class="tt-cmp"><div class="tt-cmp-title">Im Vergleich zu ${compare.other ? compare.other.name : '„nichts angelegt“'}:</div>
+          ${rows.join('') || '<div>gleich gut</div>'}</div>`;
+      }
+    }
+    return `<div class="tt-col"><div class="tt-name" style="color:${r.color}">${item.name}</div>
+      <div class="tt-type">${item.type} · Stufe ${item.level} · <span style="color:${r.color}">${r.name}</span></div>
+      ${lines.join('')}
+      <div class="tt-value">Wert: ${item.value} 🪙</div></div>${cmp}`;
+  }
+
+  // --- Aktionsmenü --------------------------------------------------------
+  _openMenu(target, btn) {
+    const item = this._itemAt(target);
+    if (!item) return;
+    const p = this.player;
+    this.menuTarget = target; this.menuBtn = btn;
+    const opts = [];
+    if (target.where === 'bag') {
+      if (p.inventory.canEquip(item, p.classId)) opts.push(['equip', '✅ Ausrüsten']);
+      opts.push(['sell', `🪙 Verkaufen (+${item.value})`]);
+      opts.push(['drop', '🗑️ Wegwerfen']);
+    } else if (target.slot !== 'weapon') opts.push(['unequip', '⬇️ Ablegen']);
+    opts.push(['cancel', '↩️ Zurück']);
+    const menu = this.el.querySelector('.inv-menu');
+    menu.innerHTML = `<div class="menu-title" style="color:${RARITIES[item.rarity].color}">${item.name}</div>` +
+      opts.map(([k, t]) => `<button class="menu-btn" data-nav data-menu="${k}">${t}</button>`).join('');
+    const r = btn.getBoundingClientRect();
+    menu.style.left = `${Math.min(innerWidth - 300, r.right + 8)}px`;
+    menu.style.top = `${Math.min(innerHeight - 60 - opts.length * 56, r.top)}px`;
+    menu.classList.add('show');
+    this.menuOpen = true;
+    this.nav.setRoot(menu);
+  }
+
+  _closeMenu(focusBack = true) {
+    this.menuOpen = false;
+    this.el.querySelector('.inv-menu').classList.remove('show');
+    const t = this.menuTarget;
+    this._render();
+    const sel = t.where === 'bag' ? `[data-bag="${t.index}"]` : `[data-eq="${t.slot}"]`;
+    this.nav.setRoot(this.el.querySelector('.inv-main'), focusBack ? this.el.querySelector(sel) : null);
+    this._showTooltipFor(this.nav.current);
+  }
+
+  _menuAction(kind) {
+    const p = this.player, inv = p.inventory, t = this.menuTarget;
+    const item = this._itemAt(t);
+    if (kind === 'equip') {
+      inv.equipFromBag(t.index);
+      this.hud.toast(`${item.name} angelegt!`);
+      this.onChange();
+    } else if (kind === 'unequip') {
+      if (!inv.unequip(t.slot)) this.hud.toast('Dein Rucksack ist voll! 🎒');
+      else this.onChange();
+    } else if (kind === 'sell') {
+      inv.removeFromBag(t.index);
+      inv.gold += item.value;
+      this.hud.toast(`Verkauft für ${item.value} 🪙`);
+    } else if (kind === 'drop') {
+      inv.removeFromBag(t.index);
+      this.onDrop(item);
+    }
+    this._closeMenu();
+  }
+
+  update(dt) {
+    const before = this.nav.current;
+    this.nav.update(dt);
+    if (this.nav.current !== before && !this.menuOpen) this._showTooltipFor(this.nav.current);
+    if (this.isOpen && !this.menuOpen && this.input.pressed('inventory')) this.close();
+  }
+}

@@ -129,7 +129,7 @@ export class Effects {
 
   /**
    * Schwebende Zahl/Text über einem Weltpunkt.
-   * kind: 'dmg' (Gegner-Schaden), 'crit', 'hurt' (Spieler-Schaden), 'heal', 'mana', 'info'
+   * kind: 'dmg' (Gegner-Schaden), 'crit', 'hurt' (Spieler-Schaden), 'heal', 'mana', 'gold', 'info'
    */
   number(at, text, kind = 'dmg') {
     const el = document.createElement('div');

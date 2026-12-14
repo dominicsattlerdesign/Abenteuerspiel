@@ -8,8 +8,12 @@ import * as THREE from 'three';
  * @param {{skin:number,hair:number,cloth:number}} colors  Hex-Farben
  * @returns Teile, die Player.js animiert
  */
-export function buildCharacter(look, colors) {
+export function buildCharacter(look, colors, equip = {}) {
   const mat = (c, extra) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra });
+  // Leuchten je nach Seltenheit: Legendäres glüht orange, Seltenes leicht golden
+  const glow = (item) => item?.rarity === 'legendary' ? { emissive: 0xff7a00, emissiveIntensity: 0.55 }
+    : item?.rarity === 'rare' ? { emissive: 0x806000, emissiveIntensity: 0.3 } : {};
+  const itemMat = (item, fallback) => item ? mat(item.tint, glow(item)) : mat(fallback);
   const g = new THREE.Group();
   const body = new THREE.Group();
   const skin = mat(colors.skin), hair = mat(colors.hair), cloth = mat(colors.cloth);
@@ -58,27 +62,33 @@ export function buildCharacter(look, colors) {
 
   // Kopfbedeckung je nach Klasse
   if (look.hat === 'helmet') {
-    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.41, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.2), metal);
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.41, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.2), itemMat(equip.helm, 0xd5dde8));
     helm.position.y = 1.58; helm.rotation.x = -0.2;
     const plume = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.45, 6), mat(0xe04a4a));
     plume.position.set(0, 2.02, -0.05); plume.rotation.x = -0.4;
     body.add(helm, plume);
   } else if (look.hat === 'wizard') {
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 14), cloth);
+    const hatMat = equip.helm ? itemMat(equip.helm) : cloth;
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 14), hatMat);
     brim.position.y = 1.74;
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.8, 10), cloth);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.8, 10), hatMat);
     cone.position.set(0, 2.12, -0.05); cone.rotation.x = -0.2;
     const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), mat(0xffe14d, { emissive: 0x806000 }));
     star.position.set(0, 2.05, 0.22);
     body.add(brim, cone, star);
   } else if (look.hat === 'hood') {
-    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.7), mat(0x3f7a3a));
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.7), itemMat(equip.helm, 0x3f7a3a));
     hood.position.set(0, 1.55, -0.04); hood.rotation.x = -0.45;
     const feather = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.5, 5), mat(0xff5a5a));
     feather.position.set(0.3, 1.9, -0.1); feather.rotation.z = -0.6;
     body.add(hood, feather);
   } else if (look.hat === 'wreath') {
     const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.06, 6, 16), mat(0x3fae5a));
+    if (equip.helm) { // Stirnreif unter dem Blumenkranz
+      const circlet = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.035, 5, 18), itemMat(equip.helm));
+      circlet.position.y = 1.7; circlet.rotation.x = Math.PI / 2 - 0.2;
+      body.add(circlet);
+    }
     wreath.position.y = 1.78; wreath.rotation.x = Math.PI / 2 - 0.2;
     body.add(wreath);
     const flowerColors = [0xff7ab8, 0xffe14d, 0xffffff, 0xff9a3d];
@@ -90,18 +100,39 @@ export function buildCharacter(look, colors) {
     }
   }
 
+  // Körperrüstung: Schulterpolster + Brustplatte in der Farbe des Gegenstands
+  if (equip.body) {
+    const m = itemMat(equip.body);
+    for (const sx of [-0.36, 0.36]) {
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), m);
+      pad.position.set(sx, 1.08, 0); pad.scale.set(1.2, 0.8, 1.2);
+      body.add(pad);
+    }
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.4, 0.38, 10, 1, true, -1.2, 2.4), m);
+    plate.position.y = 0.88; plate.material.side = THREE.DoubleSide;
+    body.add(plate);
+  }
+  // Handschuhe: farbige Hände
+  const handMat = itemMat(equip.gloves, colors.skin);
+  for (const sx of [-0.44, 0.44]) {
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(equip.gloves ? 0.12 : 0.1, 8, 6), handMat);
+    hand.position.set(sx, 0.72, 0.08);
+    body.add(hand);
+  }
+
   // Waffenarm (rechts)
   const arm = new THREE.Group(); arm.position.set(0.45, 0.9, 0);
   const tip = new THREE.Object3D(); // Punkt, aus dem Geschosse kommen
+  const weaponMat = equip.weapon ? itemMat(equip.weapon) : metal;
   if (look.weapon === 'sword') {
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.9), metal);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.9), weaponMat);
     blade.position.z = 0.55;
     const guard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.08), gold);
     guard.position.z = 0.1;
     arm.add(blade, guard);
     tip.position.z = 1;
   } else if (look.weapon === 'staff') {
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.5, 6), wood);
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.5, 6), equip.weapon && equip.weapon.tier > 0 ? weaponMat : wood);
     stick.position.set(0, 0.25, 0.15);
     const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 1),
       new THREE.MeshLambertMaterial({ color: look.orb, emissive: look.orb, emissiveIntensity: 0.7 }));
@@ -109,7 +140,7 @@ export function buildCharacter(look, colors) {
     arm.add(stick, orb);
     tip.position.set(0, 1.05, 0.3);
   } else if (look.weapon === 'bow') {
-    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.035, 5, 14, Math.PI), wood);
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.035, 5, 14, Math.PI), equip.weapon && equip.weapon.tier > 0 ? weaponMat : wood);
     bow.rotation.set(0, Math.PI / 2, Math.PI / 2);
     bow.position.z = 0.3;
     const string = new THREE.Mesh(new THREE.BoxGeometry(0.01, 1.1, 0.01), mat(0xffffff));
@@ -123,6 +154,12 @@ export function buildCharacter(look, colors) {
     body.add(quiver);
   }
   arm.add(tip);
+  // Legendäre Waffe: kleines Licht, das sie zusätzlich leuchten lässt
+  if (equip.weapon?.rarity === 'legendary') {
+    const light = new THREE.PointLight(0xff9a2a, 2, 3);
+    light.position.copy(tip.position);
+    arm.add(light);
+  }
 
   // Schild am linken Arm (Ritter)
   if (look.shield) {
@@ -137,7 +174,7 @@ export function buildCharacter(look, colors) {
 
   // Füße für die Laufanimation
   const footGeo = new THREE.BoxGeometry(0.2, 0.15, 0.3);
-  const footMat = mat(0x5a3d24);
+  const footMat = itemMat(equip.boots, 0x5a3d24);
   const footL = new THREE.Mesh(footGeo, footMat); footL.position.set(-0.17, 0.08, 0);
   const footR = new THREE.Mesh(footGeo, footMat); footR.position.set(0.17, 0.08, 0);
 

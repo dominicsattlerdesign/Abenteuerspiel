@@ -8,17 +8,17 @@ export const BUTTON_LABELS = {
   xbox: {
     attack: ['A', '#3cb44b'], skill1: ['X', '#2f7bff'], skill2: ['Y', '#e0b000'], skill3: ['B', '#e6353b'],
     dodge: ['RB', '#4a4a5a'], potionHealth: ['LB', '#4a4a5a'], potionMana: ['LT', '#4a4a5a'],
-    move: ['L', '#4a4a5a'], pause: ['☰', '#4a4a5a'], confirm: ['A', '#3cb44b'], back: ['B', '#e6353b'], nav: ['✚', '#4a4a5a'],
+    move: ['L', '#4a4a5a'], pause: ['☰', '#4a4a5a'], confirm: ['A', '#3cb44b'], interact: ['RT', '#4a4a5a'], inventory: ['⧉', '#4a4a5a'], y: ['Y', '#e0b000'], back: ['B', '#e6353b'], nav: ['✚', '#4a4a5a'],
   },
   playstation: {
     attack: ['✕', '#5b8cff'], skill1: ['□', '#e86fc4'], skill2: ['△', '#2fbf8f'], skill3: ['○', '#ff5a5a'],
     dodge: ['R1', '#4a4a5a'], potionHealth: ['L1', '#4a4a5a'], potionMana: ['L2', '#4a4a5a'],
-    move: ['L', '#4a4a5a'], pause: ['OPT', '#4a4a5a'], confirm: ['✕', '#5b8cff'], back: ['○', '#ff5a5a'], nav: ['✚', '#4a4a5a'],
+    move: ['L', '#4a4a5a'], pause: ['OPT', '#4a4a5a'], confirm: ['✕', '#5b8cff'], interact: ['R2', '#4a4a5a'], inventory: ['Share', '#4a4a5a'], y: ['△', '#2fbf8f'], back: ['○', '#ff5a5a'], nav: ['✚', '#4a4a5a'],
   },
   keyboard: {
     attack: ['Leer', '#4a4a5a'], skill1: ['1', '#4a4a5a'], skill2: ['2', '#4a4a5a'], skill3: ['3', '#4a4a5a'],
     dodge: ['⇧', '#4a4a5a'], potionHealth: ['Q', '#4a4a5a'], potionMana: ['E', '#4a4a5a'],
-    move: ['WASD', '#4a4a5a'], pause: ['Esc', '#4a4a5a'], confirm: ['Enter', '#4a4a5a'], back: ['Esc', '#4a4a5a'], nav: ['Pfeile', '#4a4a5a'],
+    move: ['WASD', '#4a4a5a'], pause: ['Esc', '#4a4a5a'], confirm: ['Enter', '#4a4a5a'], interact: ['F', '#4a4a5a'], inventory: ['I', '#4a4a5a'], y: ['V', '#4a4a5a'], back: ['Esc', '#4a4a5a'], nav: ['Pfeile', '#4a4a5a'],
   },
 };
 BUTTON_LABELS.generic = BUTTON_LABELS.xbox;
@@ -37,6 +37,9 @@ export class Hud {
       <div class="hud-fps"></div>
       <div class="hud-player"></div>
       <div class="hud-counter">🍄 <span class="defeated">0</span> besiegt</div>
+      <div class="hud-gold">🪙 <span class="gold">0</span></div>
+      <div class="hud-bagbtn"></div>
+      <div class="prompt"></div>
       <div class="hud-bottom">
         <div class="bar bar-health">
           <div class="bar-icon">❤️</div>
@@ -55,7 +58,8 @@ export class Hud {
       device: q('.hud-device'), fps: q('.hud-fps'), hotbar: q('.hotbar'),
       hpFill: q('.bar-health .bar-fill'), hpLag: q('.bar-health .bar-lag'), hpText: q('.bar-health .bar-text'),
       mpFill: q('.bar-mana .bar-fill'), mpText: q('.bar-mana .bar-text'),
-      hpBar: q('.bar-health'), player: q('.hud-player'), toast: q('.toast'), faint: q('.faint'), defeated: q('.defeated'),
+      hpBar: q('.bar-health'), player: q('.hud-player'),
+      gold: q('.gold'), prompt: q('.prompt'), bagBtn: q('.hud-bagbtn'), toast: q('.toast'), faint: q('.faint'), defeated: q('.defeated'),
     };
     this.frames = 0; this.fpsTime = 0; this.toastTime = 0; this.lag = 1;
     this.device = 'keyboard';
@@ -77,6 +81,7 @@ export class Hud {
   setDevice(device) {
     this.device = device;
     this.el.device.textContent = DEVICE_NAMES[device] || DEVICE_NAMES.generic;
+    this.el.bagBtn.innerHTML = `${this.btn('inventory')} 🎒 Rucksack`;
     if (!this.player) return;
     const def = this.player.def;
     const basicIcon = { knight: '⚔️', sorceress: '✨', ranger: '🏹', druid: '🍃' }[this.player.classId];
@@ -86,7 +91,7 @@ export class Hud {
     const skillSlot = (i) => {
       const s = def.skills[i];
       return slot(`skill${i + 1}`, s.icon, s.name,
-        `<div class="slot-cost">${s.manaCost} 💧</div><div class="slot-cd"></div><div class="slot-cdtext"></div>`);
+        `<div class="slot-cost">${this.player.manaCost(s)} 💧</div><div class="slot-cd"></div><div class="slot-cdtext"></div>`);
     };
     this.el.hotbar.innerHTML =
       slot('attack', basicIcon, 'Angriff') + skillSlot(0) + skillSlot(1) + skillSlot(2) +
@@ -106,6 +111,14 @@ export class Hud {
     this.el.toast.textContent = text;
     this.el.toast.classList.add('show');
     this.toastTime = 1.6;
+  }
+
+  /** Hinweis über der Aktionsleiste, z. B. „RT Aufheben: Eisenhelm“ */
+  setPrompt(html) {
+    if (this._prompt === html) return;
+    this._prompt = html;
+    this.el.prompt.innerHTML = html || '';
+    this.el.prompt.classList.toggle('show', !!html);
   }
 
   /** Roter Rand-Blitz, wenn die Figur getroffen wird */
@@ -130,13 +143,14 @@ export class Hud {
       // Fähigkeiten: ausgegraut ohne Mana, Abklingzeit als dunkler Balken + Sekunden
       player.def.skills.forEach((s, i) => {
         const ui = this.el.skillSlots[i], cd = player.cooldowns[i];
-        ui.el.classList.toggle('disabled', player.mana < s.manaCost);
+        ui.el.classList.toggle('disabled', player.mana < player.manaCost(s));
         ui.cd.style.height = `${(cd / s.cooldown) * 100}%`;
         ui.txt.textContent = cd > 0 ? Math.ceil(cd) : '';
       });
     }
     this.el.faint.classList.toggle('show', player.fainted);
     this.el.defeated.textContent = defeated;
+    this.el.gold.textContent = player.inventory.gold;
 
     if (this.toastTime > 0) {
       this.toastTime -= dt;

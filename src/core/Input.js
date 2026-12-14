@@ -14,6 +14,7 @@ import { INPUT } from '../data/config.js';
  *   5 = RB / R1        -> dodge
  *   4 = LB / L1        -> potionHealth
  *   6 = LT / L2        -> potionMana
+ *   7 = RT / R2        -> interact (aufheben, Truhe öffnen)
  *   9 = Start          -> pause
  *   8 = Select / Share -> inventory
  *  12–15 = Steuerkreuz -> up/down/left/right
@@ -22,6 +23,7 @@ const PAD_BUTTONS = {
   attack: 0, skill1: 2, skill2: 3, skill3: 1,
   dodge: 5, potionHealth: 4, potionMana: 6,
   pause: 9, inventory: 8,
+  interact: 7,                  // RT / R2: aufheben, Truhe öffnen
   confirm: 0, back: 1,          // in Menüs: A/Kreuz = bestätigen, B/Kreis = zurück
   up: 12, down: 13, left: 14, right: 15,
 };
@@ -33,7 +35,7 @@ const KEYS = {
   dodge: ['ShiftLeft', 'ShiftRight'],
   potionHealth: ['KeyQ'], potionMana: ['KeyE'],
   pause: ['Escape', 'KeyP'], inventory: ['KeyI', 'Tab'],
-  confirm: ['Enter', 'NumpadEnter'], back: ['Escape'],
+  confirm: ['Enter', 'NumpadEnter'], back: ['Escape'], interact: ['KeyF'],
   up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
 };
 
