@@ -133,6 +133,11 @@ export class Audio {
         this._tone(560, t, 0.07, { type: 'triangle', vol: 0.18, slide: 0.7 });
         this._tone(620, t + 0.11, 0.1, { type: 'triangle', vol: 0.2, slide: 0.6 });
         break;
+      case 'door': // Holztür knarrt auf, dumpfes Klacken
+        this._tone(180, t, 0.35, { type: 'sawtooth', vol: 0.05, slide: 1.6 });
+        this._tone(240, t + 0.08, 0.3, { type: 'triangle', vol: 0.06, slide: 1.3 });
+        this._noiseSweep(t, 0.12, 400, 200, 0.12);
+        break;
       case 'purr': // Katze schnurrt
         for (let i = 0; i < 6; i++) this._tone(55, t + i * 0.09, 0.08, { type: 'sawtooth', vol: 0.05 });
         break;

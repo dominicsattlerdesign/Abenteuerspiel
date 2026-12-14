@@ -118,14 +118,13 @@ export function buildVillage(world) {
     npcs.push(n);
     return n;
   };
-  npc('smith', 'Schmied Bruno', '⚒️', { hat: null, weapon: null, shield: false },
-    { skin: 0xd9a273, hair: 0x3b2516, cloth: 0x8a5a32 }, V.smith, (p) => {
-      // Lederschürze + großer Bart
+  // Draußen am Amboss übt Geselle Kurt; Bruno, Hilde und Oma Linde sind in ihren Häusern
+  npc('apprentice', 'Geselle Kurt', '🔨', { hat: null, weapon: null, shield: false },
+    { skin: 0xf0b98a, hair: 0xc8642c, cloth: 0x5c7fa8 }, V.smith, (p) => {
+      // Lederschürze
       const apron = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.1), lam(0x5a3a22));
       apron.position.set(0, 0.75, 0.36); p.body.add(apron);
-      const beard = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), lam(0x3b2516));
-      beard.position.set(0, 1.3, 0.25); beard.scale.set(1.2, 1, 0.7); p.body.add(beard);
-      // Schmiedehammer in der rechten Hand (Arm schwingt beim Arbeiten)
+            // Schmiedehammer in der rechten Hand (Arm schwingt beim Arbeiten)
       p.body.traverse((o) => { if (o.isMesh && Math.abs(o.position.x - 0.44) < 0.01 && Math.abs(o.position.y - 0.72) < 0.01) o.visible = false; });
       const hand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), lam(0xd9a273));
       hand.position.set(0, -0.18, 0.1);
@@ -135,10 +134,6 @@ export function buildVillage(world) {
       head.rotation.x = Math.PI / 2; head.position.set(0, -0.12, 0.66);
       p.arm.add(hand, handle, head);
     });
-  npc('witch', 'Kräuterhexe Hilde', '🧪', { hat: 'wizard', weapon: 'staff', orb: 0x7dff6a, longHair: true },
-    { skin: 0xc8e8b0, hair: 0xff7ab8, cloth: 0x6a4bd8 }, V.witch);
-  npc('elder', 'Oma Linde', '👵', { hat: 'wreath', weapon: 'staff', orb: 0xffe58a, longHair: true },
-    { skin: 0xf5c49c, hair: 0xf4f4f8, cloth: 0x3f8f5a }, V.elder);
 
   return { npcs, water, brew, cauldron, buildings, fountainMarks };
 }

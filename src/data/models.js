@@ -70,6 +70,15 @@ export const MODELS = {
   // Requisiten + Bäume in einer Datei (blender/build_props.py); einzelne Teile per Models.part('props', name)
   props:        { file: 'props.glb',        scale: 1 },
 
+  // --- Innenräume (blender/build_interiors.py) – werden erst beim Betreten geladen (lazy) ---
+  interior_smithy: { file: 'interior_smithy.glb', scale: 1, lazy: true },
+  interior_witch:  { file: 'interior_witch.glb',  scale: 1, lazy: true },
+  interior_tavern: { file: 'interior_tavern.glb', scale: 1, lazy: true },
+  interior_elder:  { file: 'interior_elder.glb',  scale: 1, lazy: true },
+  interior_barn:   { file: 'interior_barn.glb',   scale: 1, lazy: true },
+  interior_home_a: { file: 'interior_home_a.glb', scale: 1, lazy: true },
+  interior_home_b: { file: 'interior_home_b.glb', scale: 1, lazy: true },
+
   // --- Truhen (eigene Datei pro Sorte, sonst die gemeinsame „truhe.glb“) ---
   chest:        { file: 'truhe.glb',        height: 1.0 },
   chest_wood:   { file: 'truhe_holz.glb',   height: 1.0 },

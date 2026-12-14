@@ -16,6 +16,7 @@ const FILES = import.meta.glob('/assets/models/*.glb', { eager: true, query: '?u
 const urlFor = (file) => FILES[`/assets/models/${file}`];
 
 const loaded = {};  // Schlüssel -> { scene, clips, cfg, fit, y }
+const pending = {}; // Schlüssel -> laufendes Nachladen (Promise)
 const GEAR_SLOTS = ['helm', 'body', 'gloves', 'boots'];
 
 /**
@@ -87,32 +88,46 @@ export class Animator {
 export const Models = {
   /** Alle vorhandenen Dateien laden. Gibt die Anzahl geladener Modelle zurück. */
   async loadAll(onProgress) {
-    const loader = new GLTFLoader();
-    const jobs = Object.entries(MODELS).filter(([, cfg]) => urlFor(cfg.file));
+    const jobs = Object.entries(MODELS).filter(([, cfg]) => urlFor(cfg.file) && !cfg.lazy);
     let done = 0;
     await Promise.all(jobs.map(async ([key, cfg]) => {
-      try {
-        const gltf = await loader.loadAsync(urlFor(cfg.file));
-        const scene = gltf.scene;
-        // Materialien einmal umwandeln, Schatten setzen
-        scene.traverse((o) => {
-          if (!o.isMesh) return;
-          o.material = Array.isArray(o.material) ? o.material.map(toMatte) : toMatte(o.material);
-          o.castShadow = MODEL_SETTINGS.castShadow;
-          o.frustumCulled = !o.isSkinnedMesh; // Skelett-Modelle nicht fälschlich ausblenden
-        });
-        // Größe messen -> automatisch auf Zielhöhe skalieren, Füße auf den Boden
-        scene.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(scene);
-        const h = Math.max(0.001, box.max.y - box.min.y);
-        const fit = cfg.scale ?? (cfg.height ? cfg.height / h : 1);
-        loaded[key] = { scene, clips: gltf.animations || [], cfg, fit, height: h * fit, y: -box.min.y * fit + (cfg.y || 0) };
-      } catch (err) {
-        console.warn(`Modell ${cfg.file} konnte nicht geladen werden – Platzhalter bleibt.`, err);
-      }
+      await this._loadOne(key, cfg);
       onProgress?.(++done, jobs.length);
     }));
     return Object.keys(loaded).length;
+  },
+
+  /** Ein Modell bei Bedarf nachladen (z. B. Innenräume). true = vorhanden */
+  async load(key) {
+    if (loaded[key]) return true;
+    const cfg = MODELS[key];
+    if (!cfg || !urlFor(cfg.file)) return false;
+    pending[key] ||= this._loadOne(key, cfg);
+    await pending[key];
+    return !!loaded[key];
+  },
+
+  async _loadOne(key, cfg) {
+    try {
+      const gltf = await (this._loader ||= new GLTFLoader()).loadAsync(urlFor(cfg.file));
+      const scene = gltf.scene;
+      // Materialien einmal umwandeln, Schatten setzen
+      scene.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material = Array.isArray(o.material) ? o.material.map(toMatte) : toMatte(o.material);
+        o.castShadow = MODEL_SETTINGS.castShadow;
+        o.frustumCulled = !o.isSkinnedMesh; // Skelett-Modelle nicht fälschlich ausblenden
+      });
+      // Größe messen -> automatisch auf Zielhöhe skalieren, Füße auf den Boden
+      scene.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(scene);
+      const h = Math.max(0.001, box.max.y - box.min.y);
+      const fit = cfg.scale ?? (cfg.height ? cfg.height / h : 1);
+      const y = cfg.scale ? (cfg.y || 0) : -box.min.y * fit + (cfg.y || 0);
+      loaded[key] = { scene, clips: gltf.animations || [], cfg, fit, height: h * fit, y };
+    } catch (err) {
+      console.warn(`Modell ${cfg.file} konnte nicht geladen werden – Platzhalter bleibt.`, err);
+    }
   },
 
   has(key) { return !!loaded[key]; },

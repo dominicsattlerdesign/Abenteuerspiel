@@ -29,6 +29,14 @@ import { Settings } from '../systems/Settings.js';
 import { RESPEC_GOLD_PER_POINT } from '../data/progression.js';
 import { buildVillage } from '../systems/VillageBuilder.js';
 import { VillageLife } from '../systems/VillageLife.js';
+import { Interior } from '../systems/Interior.js';
+import { TAVERN_TIPS } from '../data/interiors.js';
+
+/** Schilder über den Haustüren (nur Häuser, in denen jemand etwas anbietet) */
+const DOOR_SIGNS = {
+  smithy: '⚒️ Schmiede', witch: '🧪 Hexenhütte', tavern: '🍄 Taverne',
+  elder: '👵 Oma Linde', barn: '📦 Lagerhaus',
+};
 import { Portal } from '../entities/Portal.js';
 import { Chest } from '../entities/Chest.js';
 import { shopStock as makeShopStock } from '../systems/Items.js';
@@ -180,6 +188,7 @@ export class Game {
     if (this.state === 'create') this._tickCreation(dt);
     else if (this.state === 'title') this._tickTitle(dt);
     else if (this.state === 'travel') this._tickTravel(dt);
+    else if (this.state === 'door') this._tickDoor(dt);
     else if (this.state === 'inventory') this.inventoryScreen.update(dt); // Spiel pausiert
     else if (this.state === 'skills') this.skillTreeScreen.update(dt);
     else if (this.state === 'shop') this.shopScreen.update(dt);
@@ -429,6 +438,7 @@ export class Game {
   _buildArea(areaId, arrive) {
     this.companions.clear(); this.skillObjects.clear(); this.projectiles.clear();
     this.loot.clear(); this.enemies.clear();
+    if (this.interior) this._closeInterior();
     this.villageLife?.dispose(); this.villageLife = null;
     this.world.dispose();
     this.world = new World(this.scene, areaId);
@@ -451,12 +461,15 @@ export class Game {
         this.interactables.push({ pos: n.position, range: 2.6, label: `Sprechen: ${n.name}`,
           action: () => this._talkTo(n.id), npc: n });
       }
-      // Lagertruhe
-      const stash = new Chest(root, 'silver', VILLAGE.stash.x, VILLAGE.stash.z);
-      this.world.obstacles.push({ x: stash.position.x, z: stash.position.z, r: 0.6 });
-      this.stashChest = stash;
-      this.interactables.push({ pos: stash.position, range: 2.4, label: 'Öffnen: Lagertruhe 📦',
-        action: () => this._openShop('stash') });
+      // Haustüren: mit RT/F (Controller: A-Taste des Hinweises) betreten
+      this.stashChest = null;
+      for (const b of this.village.buildings) {
+        const spot = b.marks.door_spot?.[0];
+        if (!spot) continue;
+        const pos = spot.getWorldPosition(new THREE.Vector3());
+        this.interactables.push({ pos, range: 1.7, label: `Betreten: ${b.def.name}`, door: b,
+          action: () => this._enterHouse(b) });
+      }
       // Portal in den Funkelwald (Anfang)
       this._addPortal(A.portal, 0x8a6bff, '🌲 Funkelwald', 'Reisen: Funkelwald',
         () => this._travelMenu());
@@ -548,7 +561,15 @@ export class Game {
       else if (it.wp) list.push({ pos: it.wp.pos, height: 3.6, html: it.wp.active ? `🗿 ${it.wp.icon} ${it.wp.name}` : '🗿 Wegstein' });
       else if (it.gate) list.push({ pos: it.pos, height: 5.6, html: '🕷️ Kribbelbeins Reich' });
     }
-    if (this.village) list.push({ pos: this.stashChest.position, height: 1.6, html: '📦 Lagertruhe' });
+    for (const it of this.interactables) {
+      if (it.door) {
+        const sign = DOOR_SIGNS[it.door.def.id];
+        if (!sign) continue;
+        const mark = it.door.def.id === 'elder' && !this.quest.talkedToElder ? '<span class="mark">❗</span>' : '';
+        list.push({ pos: it.pos, height: 3.2, html: mark + sign });
+      } else if (it.exit) list.push({ pos: it.pos, height: 1.4, html: '🚪 Ausgang' });
+    }
+    if (this.stashChest) list.push({ pos: this.stashChest.position, height: 1.6, html: '📦 Lagertruhe' });
     this.hud.setWorldLabels(list);
     this._updateQuestHud();
   }
@@ -556,9 +577,9 @@ export class Game {
   _updateQuestHud() {
     const q = this.quest;
     let html = '';
-    if (!q.talkedToElder) html = '📜 <b>Aufgabe:</b> Sprich mit Oma Linde im Dorf';
+    if (!q.talkedToElder) html = '📜 <b>Aufgabe:</b> Besuche Oma Linde im Haus mit dem Uhrturm 🕰️';
     else if (!q.bossDefeated) html = '📜 <b>Aufgabe:</b> Besiege Königin Kribbelbein am Ende des Funkelwalds 🕷️';
-    else if (!q.rewardClaimed) html = '🏆 <b>Geschafft!</b> Hol dir deine Belohnung bei Oma Linde 👵';
+    else if (!q.rewardClaimed) html = '🏆 <b>Geschafft!</b> Hol dir deine Belohnung bei Oma Linde im Uhrturm-Haus 👵';
     else html = '🏆 <b>Geschafft!</b> Der Funkelwald ist gerettet!';
     this.hud.setQuest(html);
   }
@@ -566,10 +587,10 @@ export class Game {
   /** Portale drehen sich, Bewohner atmen und schauen zur Figur */
   _updateAreaObjects(dt) {
     for (const p of this.portals) p.update(dt, this.time);
-    if (this.stashChest && this.village) this.stashChest.update?.(dt, this.time);
+    if (this.stashChest) this.stashChest.update?.(dt, this.time);
     if (!this.village) return;
     const pp = this.player.position;
-    for (const n of this.village.npcs) {
+    for (const n of (this.interior ? this.interior.npcs : this.village.npcs)) {
       n.time += dt;
       const g = n.parts.group, body = n.parts.body;
       body.position.y = Math.sin(n.time * 2) * 0.03;
@@ -577,7 +598,7 @@ export class Game {
       n.parts.anim?.update(dt); // Blender-Animation (idle), falls vorhanden
       const dx = pp.x - n.position.x, dz = pp.z - n.position.z;
       // Schmied und Hexe arbeiten weiter und drehen sich erst um, wenn man ganz nah ist
-      const busy = (n.id === 'smith' || n.id === 'witch') && this.villageLife;
+      const busy = n.id === 'apprentice' && !this.interior;
       if (busy && n.workTarget && Math.hypot(dx, dz) >= 3.2) {
         const want = Math.atan2(n.workTarget.x - n.position.x, n.workTarget.z - n.position.z);
         let d = want - g.rotation.y;
@@ -585,6 +606,7 @@ export class Game {
         while (d < -Math.PI) d += Math.PI * 2;
         g.rotation.y += d * Math.min(1, dt * 5);
       } else if (Math.hypot(dx, dz) < (busy ? 3.2 : 7)) {
+        // (im Haus und draußen) zur Figur drehen
         const want = Math.atan2(dx, dz);
         let d = want - g.rotation.y;
         while (d > Math.PI) d -= Math.PI * 2;
@@ -594,7 +616,7 @@ export class Game {
     }
     const v = this.village;
     // Nach dem Sieg: Feuerwerk über dem Dorf
-    if (this.quest.bossDefeated && this.state === 'play') {
+    if (this.quest.bossDefeated && this.state === 'play' && !this.interior) {
       this._fw = (this._fw ?? 1) - dt;
       if (this._fw <= 0) {
         this._fw = 0.8 + Math.random() * 1.6;
@@ -603,9 +625,10 @@ export class Game {
         this.audio.play('firework');
       }
     }
-    v.brew.material.emissiveIntensity = 0.6 + Math.sin(this.time * 4) * 0.3;
+    if (v.brew) v.brew.material.emissiveIntensity = 0.6 + Math.sin(this.time * 4) * 0.3;
     if (v.water) v.water.position.y = 0.65 + Math.sin(this.time * 2) * 0.02;
-    this.villageLife?.update(dt, this.time, this.player);
+    if (!this.interior) this.villageLife?.update(dt, this.time, this.player);
+    else this._updateInterior(dt);
   }
 
   // =====================================================================
@@ -826,13 +849,192 @@ export class Game {
     this.hud.root.classList.add('hidden-hud');
     this.hud.setPrompt(null);
     this.shopScreen.open(mode, this.player, mode === 'smith' ? this.shopStock : this.stash);
-    if (mode === 'stash') this.stashChest.opened = true;
+    if (mode === 'stash') if (this.stashChest) this.stashChest.opened = true;
   }
 
   _talkTo(id) {
     if (id === 'smith') this._openShop('smith');
     else if (id === 'witch') this._openWitch();
-    else this._talkElder();
+    else if (id === 'elder') this._talkElder();
+    else if (id === 'apprentice') this._say('🔨', 'Geselle Kurt', '„Ich übe hier draußen am Amboss! Meister Bruno ist drinnen in der Schmiede und verkauft Ausrüstung. Geh einfach durch die Tür!“');
+    else if (id === 'host') this._showMenu({
+      icon: '🍄', title: 'Wirtin Rosi',
+      text: '„Willkommen im <b>Fröhlichen Pilz</b>! Setz dich, wärm dich am Kamin. Meine Gäste wissen viel über den Funkelwald – frag sie ruhig!“',
+      options: [
+        { label: '🥛 Einen Pilzkakao, bitte! <small>(+Leben)</small>', action: () => {
+          const p = this.player; p.health = p.stats.maxHealth; this.effects.sparkleUp?.(p.position, 0xff7fae);
+          this.audio.play('drink'); this.hud.toast('Mmmh! Du fühlst dich topfit ❤️'); this.menu.close(); } },
+        { label: '💡 Hast du einen Tipp?', action: () => { this._leaveMenu(); this._say('🍄', 'Wirtin Rosi', this._tip()); } },
+        { label: '👋 Tschüss!', action: () => this.menu.close() },
+      ] });
+    else {
+      const n = this.interior?.npcs.find((q) => q.id === id);
+      this._say(n?.icon || '🙂', n?.name || 'Gast', this._tip());
+    }
+  }
+
+  // =====================================================================
+  //  Begehbare Häuser
+  // =====================================================================
+
+  /** Tür öffnen → abblenden → Innenraum aufbauen → aufblenden */
+  _enterHouse(b) {
+    if (this.state !== 'play') return;
+    this.state = 'door';
+    this.hud.setPrompt(null);
+    this.audio.play('door');
+    const kind = b.def.model.replace('house_', '');
+    this.doorInfo = { b, t: 0, enter: true, ready: false, built: false };
+    Interior.prepare(kind).then(() => { this.doorInfo.ready = true; }, () => { this.doorInfo.ready = true; });
+  }
+
+  _exitHouse() {
+    if (this.state !== 'play' || !this.interior) return;
+    this.state = 'door';
+    this.hud.setPrompt(null);
+    this.audio.play('door');
+    this.doorInfo = { b: this.interior.building, t: 0, enter: false, ready: true, built: false };
+  }
+
+  /** Türflügel eines Hauses drehen (0 = zu, 1 = offen) */
+  _swingDoor(b, k) {
+    const e = k * k * (3 - 2 * k);
+    for (const d of b.marks.door || []) { d.userData.y0 ??= d.rotation.y; d.rotation.y = d.userData.y0 - 1.6 * e; }
+    for (const d of b.marks.door_r || []) { d.userData.y0 ??= d.rotation.y; d.rotation.y = d.userData.y0 + 1.6 * e; }
+  }
+
+  _tickDoor(dt) {
+    const di = this.doorInfo;
+    di.t += dt;
+    const open = 0.35, fade = 0.35;
+    if (di.enter) {
+      this._swingDoor(di.b, Math.min(1, di.t / open));
+      // Spieler geht ein Stück auf die Tür zu
+      const door = di.b.marks.door?.[0] || di.b.marks.door_spot?.[0];
+      if (door && di.t < open + fade) {
+        const to = door.getWorldPosition(new THREE.Vector3());
+        this.player.position.lerp(new THREE.Vector3(to.x, 0, to.z), Math.min(1, dt * 1.6));
+      }
+    }
+    const tDark = (di.enter ? open : 0) + fade;
+    if (!di.built && di.t >= tDark && di.ready) {
+      di.built = true;
+      if (di.enter) this._openInterior(di.b); else this._leaveInterior();
+      di.tBuilt = di.t;
+    }
+    if (!di.built) this.hud.setFade(Math.min(1, (di.t - (di.enter ? open : 0)) / fade));
+    else {
+      const k = (di.t - di.tBuilt) / fade;
+      this.hud.setFade(Math.max(0, 1 - k));
+      if (!di.enter) this._swingDoor(di.b, Math.max(0, 1 - k));
+      if (k >= 1) { this.hud.setFade(0); this.state = 'play'; if (!di.enter) this._swingDoor(di.b, 0); }
+    }
+    this.rig.update(dt, this.player.position);
+  }
+
+  _openInterior(b) {
+    const interior = new Interior(this.scene, this, b);
+    this.villageWorld = this.world;
+    this.villageWorld.root.visible = false;
+    this.world = interior;
+    this.interior = interior;
+    this.enemies.world = interior;
+    this.villageInteractables = this.interactables;
+    this.interactables = [];
+    for (const n of interior.npcs) {
+      this.interactables.push({ pos: n.position, range: 2.4, label: `Sprechen: ${n.name}`, npc: n,
+        action: () => (n.talk === 'guest' ? this._say(n.icon, n.name, this._tip()) : this._talkTo(n.talk)) });
+    }
+    const exit = interior.exit;
+    this.interactables.push({ pos: exit, range: 1.1, label: 'Hinausgehen', exit: true, action: () => this._exitHouse() });
+    // Lagertruhe im Lagerhaus, versteckte Schatztruhe in einem Wohnhaus
+    const cs = interior.chestSpot;
+    if (cs && interior.kind === 'barn') {
+      const stash = new Chest(interior.root, 'silver', 0, 0);
+      stash.position.copy(cs.pos); stash.mesh.position.copy(interior.root.worldToLocal(cs.pos.clone()));
+      stash.mesh.rotation.y = cs.yaw;
+      if (stash.glow) stash.glow.visible = false; // Lagertruhe leuchtet nicht wie eine Schatztruhe
+      interior.obstacles.push({ x: cs.pos.x, z: cs.pos.z, r: 0.6 });
+      this.stashChest = stash;
+      this.interactables.push({ pos: stash.position, range: 2.2, label: 'Öffnen: Lagertruhe 📦', action: () => this._openShop('stash') });
+    } else if (cs && !this.quest.hiddenChest) {
+      const chest = new Chest(interior.root, 'gold', 0, 0);
+      chest.position.copy(cs.pos); chest.mesh.position.copy(interior.root.worldToLocal(cs.pos.clone()));
+      chest.mesh.rotation.y = cs.yaw;
+      chest.level = this.player.level;
+      interior.obstacles.push({ x: cs.pos.x, z: cs.pos.z, r: 0.6 });
+      this.loot.chests = [chest];
+      this.hiddenChest = chest;
+    }
+    // Spieler steht direkt hinter der Tür, Blick ins Haus
+    const p = this.player;
+    p.position.set(exit.x, 0, exit.z - 1.9);
+    p.facing = Math.PI;
+    if (p.mesh) p.mesh.rotation.y = Math.PI;
+    this.rig.zoomTarget = 0.62; this.rig.zoom = 0.62;
+    this.rig.snapTo(p.position);
+    this.music.setBirds(null);
+    this.hud.setArea(`🏠 ${b.def.name}`);
+    this._refreshLabels();
+  }
+
+  /** Innenraum abbauen (ohne Überblendung, z. B. beim Reisen) */
+  _closeInterior() {
+    const it = this.interior;
+    if (!it) return;
+    // Liegengebliebene Beute aus der Schatztruhe einsammeln
+    for (const d of [...this.loot.drops]) {
+      if (d.kind === 'item' && this.player.inventory.add(d.item)) this.loot._remove(d);
+    }
+    this.loot.clear();
+    this.hiddenChest = null;
+    this.stashChest = null;
+    it.dispose();
+    this.interior = null;
+    this.world = this.villageWorld;
+    this.villageWorld = null;
+    this.world.root.visible = true;
+    this.enemies.world = this.world;
+    this.interactables = this.villageInteractables || [];
+    this.villageInteractables = null;
+    this._refreshLabels();
+  }
+
+  _leaveInterior() {
+    const b = this.interior.building;
+    this._closeInterior();
+    const spot = b.marks.door_spot?.[0];
+    const p = this.player;
+    if (spot) {
+      const sp = spot.getWorldPosition(new THREE.Vector3());
+      const door = (b.marks.door?.[0] || spot).getWorldPosition(new THREE.Vector3());
+      const out = new THREE.Vector3(sp.x - door.x, 0, sp.z - door.z).normalize();
+      p.position.set(sp.x + out.x * 0.6, 0, sp.z + out.z * 0.6);
+      p.facing = Math.atan2(out.x, out.z);
+      if (p.mesh) p.mesh.rotation.y = p.facing;
+    }
+    this.rig.zoomTarget = 1; this.rig.zoom = 1;
+    this.rig.snapTo(p.position);
+    this.music.setBirds('village');
+    this.hud.setArea(AREAS.village.name);
+    this._save(false);
+  }
+
+  /** Im Haus: Truhe merken, durch die Tür hinauslaufen */
+  _updateInterior() {
+    const it = this.interior;
+    if (this.hiddenChest?.opened && !this.quest.hiddenChest) {
+      this.quest.hiddenChest = true;
+      this.hud.toast('Eine versteckte Schatztruhe! 🌟');
+    }
+    if (this.state === 'play' && this.player.position.z > it.exit.z + 0.4) this._exitHouse();
+  }
+
+  _tip() { return TAVERN_TIPS[Math.floor(Math.random() * TAVERN_TIPS.length)]; }
+
+  /** Einfache Sprechblase mit „Tschüss“ */
+  _say(icon, title, text) {
+    this._showMenu({ icon, title, text, options: [{ label: '👋 Tschüss!', action: () => this.menu.close() }] });
   }
 
   /** Kräuterhexe Hilde: Tränke und Vergessenstrank (Skilltree zurücksetzen) */
@@ -908,7 +1110,7 @@ export class Game {
       ['🏃', 'Laufen & Kämpfen', `${b('move')} Laufen<br>${b('attack')} Angreifen – du zielst automatisch auf das nächste Monster!<br>${b('dodge')} Ausweichrolle – rolle aus der Gefahr!`],
       ['✨', 'Fähigkeiten', `${b('skill1')} ${b('skill2')} ${b('skill3')} Fähigkeiten (kosten Mana 💧)<br>Bei jedem Level bekommst du einen Skillpunkt.<br>${b('inventory')} öffnet Rucksack & Skilltree.`],
       ['🧪', 'Tränke', `${b('potionHealth')} Lebenstrank ❤️ · ${b('potionMana')} Manatrank 💧<br>Neue Tränke verkauft Kräuterhexe Hilde 🧪.`],
-      ['💎', 'Beute', `Gold sammelst du einfach ein. Gegenstände hebst du mit ${b('interact')} auf.<br>Farben: <span class="r-common">weiß</span> · <span class="r-magic">blau</span> · <span class="r-rare">gelb</span> · <span class="r-legendary">orange (legendär!)</span><br>Schmied Bruno ⚒️ kauft und verkauft Ausrüstung. Die Lagertruhe 📦 hebt Sachen auf.`],
+      ['💎', 'Beute', `Gold sammelst du einfach ein. Gegenstände hebst du mit ${b('interact')} auf.<br>Farben: <span class="r-common">weiß</span> · <span class="r-magic">blau</span> · <span class="r-rare">gelb</span> · <span class="r-legendary">orange (legendär!)</span><br>Schmied Bruno ⚒️ in der Schmiede kauft und verkauft Ausrüstung. Die Lagertruhe 📦 im Lagerhaus hebt Sachen auf. Häuser betrittst du einfach an der Tür.`],
       ['🌀', 'Portale', `Durch das große Portal geht es in den Funkelwald.<br>${b('townPortal')} öffnet jederzeit ein Portal zurück ins Dorf.<br>${b('pause')} Pausenmenü – dort kannst du auch speichern. Im Dorf wird automatisch gespeichert.`],
       ['🕷️', 'Deine Aufgabe', '„Am Ende des Funkelwalds hat sich <b>Königin Kribbelbein</b> eingenistet und erschreckt alle Tiere. Bitte hilf uns und vertreibe sie! Aber werde erst stark genug.“'],
     ];

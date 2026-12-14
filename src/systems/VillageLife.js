@@ -38,7 +38,7 @@ export class VillageLife {
     this._collectBuildingMarks();
     // Wohin Schmied und Hexe beim Arbeiten schauen
     for (const n of village.npcs) {
-      if (n.id === 'smith' && this.marks.sparks[0]) n.workTarget = this.marks.sparks[0];
+      if (n.id === 'apprentice' && this.marks.sparks[0]) n.workTarget = this.marks.sparks[0];
       if (n.id === 'witch' && this.marks.steam[0]) n.workTarget = this.marks.steam[0];
     }
     this._buildDecor();
@@ -683,7 +683,7 @@ export class VillageLife {
   _updateNpcWork(dt, t, pp) {
     for (const n of this.village.npcs) {
       const arm = n.parts.arm;
-      if (n.id === 'smith' && this.marks.sparks.length) {
+      if (n.id === 'apprentice' && this.marks.sparks.length) {
         // Hammer heben und schlagen; beim Aufprall Funken
         const cycle = (this.time * 1.25 + 0.3) % 1;
         const up = cycle < 0.7 ? cycle / 0.7 : 1 - (cycle - 0.7) / 0.3;
