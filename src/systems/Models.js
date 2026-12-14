@@ -110,7 +110,13 @@ export const Models = {
 
   async _loadOne(key, cfg) {
     try {
-      const gltf = await (this._loader ||= new GLTFLoader()).loadAsync(urlFor(cfg.file));
+      const loader = (this._loader ||= new GLTFLoader());
+      const url = urlFor(cfg.file);
+      // Im Build sind die Modelle als data:-Adresse ins Skript eingebettet. Manche Seiten (z. B. der
+      // geteilte Link) verbieten fetch() auf data:-Adressen → selbst dekodieren und direkt einlesen.
+      const gltf = url.startsWith('data:')
+        ? await loader.parseAsync(decodeDataUrl(url), '')
+        : await loader.loadAsync(url);
       const scene = gltf.scene;
       // Materialien einmal umwandeln, Schatten setzen
       scene.traverse((o) => {
@@ -308,4 +314,12 @@ function mergeSkinned(inner, mats) {
   mesh.castShadow = true; mesh.frustumCulled = false;
   for (const p of parts) p.parent.remove(p);
   mats.push(mat);
+}
+
+/** data:…;base64,… → ArrayBuffer (ohne fetch) */
+function decodeDataUrl(url) {
+  const bin = atob(url.slice(url.indexOf(',') + 1));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
 }
