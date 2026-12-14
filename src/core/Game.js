@@ -28,7 +28,7 @@ import { AREAS, VILLAGE } from '../data/areas.js';
 import { Settings } from '../systems/Settings.js';
 import { RESPEC_GOLD_PER_POINT } from '../data/progression.js';
 import { buildVillage } from '../systems/VillageBuilder.js';
-import { VillageLife } from '../systems/VillageLife.js';
+import { VillageLife, PuffSystem } from '../systems/VillageLife.js';
 import { Interior } from '../systems/Interior.js';
 import { TAVERN_TIPS } from '../data/interiors.js';
 
@@ -84,6 +84,9 @@ export class Game {
     this.player = new Player(this.scene);
     this.hud = new Hud(hudRoot);
     this.effects = new Effects(this.scene, this.rig.camera, hudRoot);
+    // Staubwölkchen beim Laufen/Rollen (weiche Cartoon-Puffs, nicht leuchtend)
+    this.dust = new PuffSystem(this.scene, 160);
+    this._dustT = 0; this._dustLast = new THREE.Vector3(); this._wasDodging = false;
     this.enemies = new EnemyManager(this.scene, this.world, this.effects);
     this.projectiles = new Projectiles(this.scene, this);
     this.companions = new Companions(this.scene, this);
@@ -196,6 +199,7 @@ export class Game {
     else this._tickPlay(dt);
     this.world.update(dt, this.time, this.rig.camera);
     this._updateAreaObjects(dt);
+    this._updateDust(dt);
     this.effects.update(dt);
     this.music.setDuck(['inventory', 'skills', 'shop', 'menu'].includes(this.state) && this.state !== 'title');
     this.music.update(dt);
@@ -595,8 +599,17 @@ export class Game {
       const g = n.parts.group, body = n.parts.body;
       body.position.y = Math.sin(n.time * 2) * 0.03;
       body.scale.y = 1 + Math.sin(n.time * 2) * 0.015;
-      n.parts.anim?.update(dt); // Blender-Animation (idle), falls vorhanden
       const dx = pp.x - n.position.x, dz = pp.z - n.position.z;
+      const anim = n.parts.anim;
+      if (anim && n.id !== 'apprentice') {
+        // Kommt die Figur näher, winkt der Bewohner einmal zur Begrüßung
+        const dd = Math.hypot(dx, dz);
+        if (dd < 3.6 && !n.greeted) { n.greeted = true; n.waveT = 1.6; }
+        else if (dd > 6) n.greeted = false;
+        n.waveT = (n.waveT || 0) - dt;
+        anim.play(n.waveT > 0 ? 'wave' : 'idle');
+      }
+      anim?.update(dt); // Blender-Animation, falls vorhanden
       // Schmied und Hexe arbeiten weiter und drehen sich erst um, wenn man ganz nah ist
       const busy = n.id === 'apprentice' && !this.interior;
       if (busy && n.workTarget && Math.hypot(dx, dz) >= 3.2) {
@@ -871,6 +884,34 @@ export class Game {
       const n = this.interior?.npcs.find((q) => q.id === id);
       this._say(n?.icon || '🙂', n?.name || 'Gast', this._tip());
     }
+  }
+
+  /** Laufstaub hinter den Füßen; beim Ausweichen eine kleine Wolke */
+  _updateDust(dt) {
+    const p = this.player;
+    if (!p || dt <= 0) return;
+    const speed = p.position.distanceTo(this._dustLast) / dt;
+    this._dustLast.copy(p.position);
+    const col = this.interior ? 0xe8d2b0 : this.forest ? 0xd9c9a3 : 0xeadbb8;
+    const at = p.position;
+    if (p.isDodging && !this._wasDodging) {
+      for (let i = 0; i < 9; i++) {
+        const a = Math.random() * Math.PI * 2;
+        this.dust.emit(at.x + Math.cos(a) * 0.3, at.y + 0.12, at.z + Math.sin(a) * 0.3, { vx: Math.cos(a) * 1.6, vy: 0.5, vz: Math.sin(a) * 1.6,
+          drag: 3, life: 0.55, size: 0.45, grow: 1.1, color: col, alpha: 0.65 });
+      }
+    }
+    this._wasDodging = p.isDodging;
+    if (this.state === 'play' && speed > 2 && speed < 30 && !p.fainted) {
+      this._dustT -= dt * (p.isDodging ? 2.5 : 1);
+      if (this._dustT <= 0) {
+        this._dustT = 0.11;
+        const side = (Math.random() - 0.5) * 0.3;
+        this.dust.emit(at.x + side, at.y + 0.08, at.z + side, { vx: (Math.random() - 0.5) * 0.4, vy: 0.35, vz: (Math.random() - 0.5) * 0.4,
+          drag: 2, life: 0.5, size: 0.3, grow: 1.2, color: col, alpha: 0.5 });
+      }
+    }
+    this.dust.update(dt);
   }
 
   // =====================================================================

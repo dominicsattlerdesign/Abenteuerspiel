@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { Settings } from './Settings.js';
+import { GRAPHICS } from '../data/settings.js';
 
 const ORB_GEO = new THREE.IcosahedronGeometry(1, 1);
 const ARROW_GEO = new THREE.BoxGeometry(0.06, 0.06, 0.7);
@@ -12,11 +14,37 @@ export class Projectiles {
     this.scene = scene; this.game = game;
     this.list = [];
     this.zones = [];
+    // Zauberlicht: wenige feste Punktlichter, die Zaubern folgen und bei Explosionen aufblitzen.
+    // Sie bleiben immer in der Szene (Intensität 0 = aus), damit keine Shader neu gebaut werden.
+    this.lights = [];
+    if (GRAPHICS[Settings.get('graphics')]?.post) {
+      for (let i = 0; i < 3; i++) {
+        const l = new THREE.PointLight(0xffffff, 0, 6, 1.6);
+        scene.add(l);
+        this.lights.push({ l, owner: null, flash: 0 });
+      }
+    }
+  }
+
+  /** Freies Licht holen (oder das älteste Blitzlicht) */
+  _light(owner) {
+    const L = this.lights.find((x) => !x.owner && x.flash <= 0) || this.lights.find((x) => !x.owner);
+    if (L) L.owner = owner;
+    return L;
+  }
+
+  /** Kurzer heller Lichtblitz (Explosion) */
+  flash(at, color, power = 14) {
+    const L = this.lights.find((x) => !x.owner && x.flash <= 0) || this.lights.find((x) => !x.owner);
+    if (!L) return;
+    L.l.color.setHex(color); L.l.position.copy(at).setY(Math.max(at.y, 0.8));
+    L.flash = 0.35; L.power = power;
   }
 
   /** Alle Geschosse & Flächen entfernen (Gebietswechsel, Ohnmacht) */
   clear() {
     for (const p of this.list) this.scene.remove(p.mesh);
+    for (const L of this.lights) { L.owner = null; L.flash = 0; L.l.intensity = 0; }
     for (const z of this.zones) this.scene.remove(z.mesh, z.fill);
     this.list = []; this.zones = [];
   }
@@ -26,13 +54,21 @@ export class Projectiles {
     if (def.arrow) {
       mesh = new THREE.Mesh(ARROW_GEO, new THREE.MeshBasicMaterial({ color: def.color }));
     } else {
-      mesh = new THREE.Mesh(ORB_GEO, new THREE.MeshBasicMaterial({ color: def.color }));
+      // Überhell (>1), damit das Bloom die Zauberkugel leuchten lässt
+      const m = new THREE.MeshBasicMaterial({ color: def.color });
+      m.color.multiplyScalar(2.2);
+      mesh = new THREE.Mesh(ORB_GEO, m);
       mesh.scale.setScalar(def.size);
     }
     mesh.position.copy(origin);
     mesh.lookAt(origin.clone().add(dir));
     this.scene.add(mesh);
-    this.list.push({ mesh, dir: dir.clone(), def, owner, travelled: 0, trail: 0, hitSet: new Set() });
+    const pr = { mesh, dir: dir.clone(), def, owner, travelled: 0, trail: 0, hitSet: new Set() };
+    if (!def.arrow) {
+      pr.light = this._light(pr);
+      if (pr.light) { pr.light.l.color.setHex(def.color); pr.light.l.intensity = 5; }
+    }
+    this.list.push(pr);
   }
 
   /** Flächenangriff: Leuchtkreis am Boden, nach def.delay Sekunden Schaden */
@@ -51,12 +87,17 @@ export class Projectiles {
 
   update(dt) {
     const { enemies, effects, world } = this.game;
+    for (const L of this.lights) if (!L.owner && L.flash > 0) {
+      L.flash -= dt;
+      L.l.intensity = Math.max(0, L.flash / 0.35) * L.power;
+    }
     for (let i = this.list.length - 1; i >= 0; i--) {
       const pr = this.list[i];
       const step = pr.def.speed * dt;
       pr.mesh.position.addScaledVector(pr.dir, step);
       pr.travelled += step;
       if (!pr.def.arrow) pr.mesh.rotation.x += dt * 10;
+      if (pr.light) pr.light.l.position.copy(pr.mesh.position);
       // Leuchtspur
       pr.trail -= dt;
       if (pr.trail <= 0) { pr.trail = 0.03; effects.trail(pr.mesh.position, pr.def.color); }
@@ -75,7 +116,9 @@ export class Projectiles {
       const blocked = world.obstacles.some((o) =>
         Math.hypot(o.x - pr.mesh.position.x, o.z - pr.mesh.position.z) < o.r);
       if (hit || blocked || pr.travelled > pr.def.range) {
+        if (pr.light) { pr.light.owner = null; pr.light.l.intensity = 0; pr.light = null; }
         if (pr.def.explode) {
+          this.flash(pr.mesh.position, pr.def.color);
           enemies.hitArea(pr.mesh.position, null, pr.def.explode, Math.PI, pr.def, pr.owner);
           effects.ring(pr.mesh.position, pr.def.explode, pr.def.color);
           effects.puff(pr.mesh.position, [pr.def.color, 0xffe14d, 0xffffff]);

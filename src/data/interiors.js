@@ -1,6 +1,7 @@
 import { PALETTE as P } from './palette.js';
 import * as THREE from 'three';
 import { toon } from '../systems/Materials.js';
+import { attachTool } from '../entities/PlayerModel.js';
 
 /** Licht in den Häusern: warm und gemütlich, etwas dunkler als draußen (Lampen & Kamin leuchten) */
 export const INTERIOR_LIGHT = {
@@ -10,14 +11,6 @@ export const INTERIOR_LIGHT = {
 };
 
 /** Hand mit Gegenstand an den Arm hängen (statt der festen Hand) */
-function holdInHand(parts, skin, build) {
-  parts.body.traverse((o) => { if (o.isMesh && Math.abs(o.position.x - 0.44) < 0.01 && Math.abs(o.position.y - 0.72) < 0.01) o.visible = false; });
-  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), toon(skin));
-  hand.position.set(0, -0.18, 0.08);
-  parts.arm.add(hand);
-  build?.(parts.arm);
-}
-
 /**
  * Bewohner in den Häusern (Schlüssel = Name der Markierung „spot_<schlüssel>“ im Blender-Raum).
  * talk = was beim Ansprechen passiert (siehe Game._talkInside)
@@ -26,6 +19,7 @@ export const INTERIOR_NPCS = {
   smith: { id: 'smith', name: 'Schmied Bruno', icon: '⚒️', model: 'smith', talk: 'smith',
     look: { hat: null, weapon: null }, colors: { skin: 0xd9a273, hair: 0x3b2516, cloth: 0x8a5a32 },
     extra: (p) => {
+      if (p.custom) return;   // Blender-Figur hat Schürze und Bart schon
       const apron = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.1), toon(0x5a3a22));
       apron.position.set(0, 0.75, 0.36); p.body.add(apron);
       const beard = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), toon(0x3b2516));
@@ -35,17 +29,20 @@ export const INTERIOR_NPCS = {
     look: { hat: 'wizard', weapon: 'staff', orb: 0x7dff6a, longHair: true }, colors: { skin: 0xc8e8b0, hair: 0xff7ab8, cloth: 0x6a4bd8 } },
   elder: { id: 'elder', name: 'Oma Linde', icon: '👵', model: 'elder', talk: 'elder',
     look: { hat: 'wreath', weapon: 'staff', orb: 0xffe58a, longHair: true }, colors: { skin: 0xf5c49c, hair: 0xf4f4f8, cloth: 0x3f8f5a } },
-  host: { id: 'host', name: 'Wirtin Rosi', icon: '🍄', talk: 'host',
+  host: { id: 'host', name: 'Wirtin Rosi', icon: '🍄', model: 'host', talk: 'host',
     look: { hat: null, weapon: null, longHair: true }, colors: { skin: 0xf2c29b, hair: 0xd4553f, cloth: P.roofOrange },
-    extra: (p) => holdInHand(p, 0xf2c29b, (arm) => {
-      const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.18, 8), toon(P.cream));
-      mug.position.set(0, -0.25, 0.12); arm.add(mug);
+    extra: (p) => attachTool(p, (g) => {
+      const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.2, 8), toon(P.cream));
+      mug.position.set(0, 0.02, 0.1);
+      const foam = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.05, 8), toon(0xffffff));
+      foam.position.set(0, 0.14, 0.1);
+      g.add(mug, foam);
     }) },
-  guest1: { id: 'guest1', name: 'Holzfäller Hannes', icon: '🪓', talk: 'guest',
+  guest1: { id: 'guest1', model: 'villager_m', name: 'Holzfäller Hannes', icon: '🪓', talk: 'guest',
     look: { hat: 'hood', weapon: null }, colors: { skin: 0xc98d62, hair: 0x6e4126, cloth: P.roofRed } },
-  guest2: { id: 'guest2', name: 'Fischerin Frida', icon: '🎣', talk: 'guest',
+  guest2: { id: 'guest2', model: 'villager_f', name: 'Fischerin Frida', icon: '🎣', talk: 'guest',
     look: { hat: null, weapon: null, longHair: true }, colors: { skin: 0xe8b48a, hair: 0x2b1d36, cloth: P.roofBlue } },
-  guest3: { id: 'guest3', name: 'Opa Gustav', icon: '👴', talk: 'guest',
+  guest3: { id: 'guest3', model: 'villager_m', name: 'Opa Gustav', icon: '👴', talk: 'guest',
     look: { hat: 'wreath', weapon: 'staff', orb: P.gold }, colors: { skin: 0xf5c49c, hair: 0xf4f4f8, cloth: P.roofGreen } },
 };
 

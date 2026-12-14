@@ -29,6 +29,8 @@ const CHAR_ANIMS = {
   dodge: ['dodge', 'Dodge', 'roll', 'Roll'], faint: ['faint', 'Faint', 'death', 'Death'],
   cheer: ['cheer', 'Cheer', 'cast', 'Cast'],
 };
+/** Dorfbewohner: zusätzlich Winken und Arbeiten (Hämmern / Umrühren / Fegen) */
+const VILLAGER_ANIMS = { ...CHAR_ANIMS, wave: ['wave', 'Wave'], work: ['work', 'Work'] };
 const ENEMY_ANIMS = {
   idle: ['idle', 'Idle'], walk: ['walk', 'Walk', 'run', 'Run'],
   windup: ['windup', 'Windup', 'attack', 'Attack'], attack: ['attack', 'Attack'],
@@ -43,9 +45,13 @@ export const MODELS = {
   druid:     { file: 'druidin.glb',    height: 1.95, anims: CHAR_ANIMS },
 
   // --- Bewohner im Dorf ---
-  smith: { file: 'schmied.glb',      height: 1.8, anims: CHAR_ANIMS },
-  witch: { file: 'kraeuterhexe.glb', height: 2.3, anims: CHAR_ANIMS },
-  elder: { file: 'oma_linde.glb',    height: 1.9, anims: CHAR_ANIMS },
+  // (aus blender/build_characters.py, im Spiel-Maßstab gebaut → scale 1)
+  smith: { file: 'schmied.glb',      scale: 1, anims: VILLAGER_ANIMS },
+  witch: { file: 'kraeuterhexe.glb', scale: 1, anims: VILLAGER_ANIMS },
+  elder: { file: 'oma_linde.glb',    scale: 1, anims: VILLAGER_ANIMS },
+  host:  { file: 'wirtin.glb',       scale: 1, anims: VILLAGER_ANIMS },
+  villager_m: { file: 'dorf_mann.glb', scale: 1, anims: VILLAGER_ANIMS },
+  villager_f: { file: 'dorf_frau.glb', scale: 1, anims: VILLAGER_ANIMS },
 
   // --- Gegner (Name = Schlüssel aus src/data/enemies.js) ---
   grummelpilz:   { file: 'grummelpilz.glb',   height: 1.3, anims: ENEMY_ANIMS },

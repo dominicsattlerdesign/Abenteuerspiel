@@ -246,3 +246,32 @@ export function disposeObject(obj) {
     if (o.material) [].concat(o.material).forEach((m) => { if (!m.userData.isOutline) m.dispose(); }); // Kontur-Material ist geteilt
   });
 }
+
+/**
+ * Werkzeug in die rechte Hand geben (Hammer, Besen, Krug …).
+ * `build(g)` baut das Werkzeug um den Griffpunkt (0,0,0): +Z = nach vorne, +Y = nach oben.
+ * Blender-Figur: hängt am Knochen „hand_R“ und bewegt sich mit den Animationen.
+ * Platzhalter-Figur: hängt am schwingenden Arm.
+ * Muss direkt nach buildCharacter aufgerufen werden (Figur noch im Ursprung, ungedreht).
+ */
+export function attachTool(parts, build) {
+  const g = new THREE.Group();
+  build(g);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  addOutline(g);
+  const hand = parts.custom?.find('hand_r');
+  if (hand) {
+    parts.group.updateMatrixWorld(true);
+    hand.getWorldPosition(g.position);
+    parts.group.worldToLocal(g.position);
+    parts.group.add(g);
+    hand.attach(g);           // Weltlage bleibt, ab jetzt folgt es der Hand
+  } else {
+    g.position.set(0, -0.18, 0.1);
+    parts.arm.add(g);
+  }
+  return g;
+}
+
+/** Bewohner-Modell (Blender) wählen: Frauen/Männer, falls kein eigenes Modell */
+export function villagerModel(look) { return look?.longHair ? 'villager_f' : 'villager_m'; }

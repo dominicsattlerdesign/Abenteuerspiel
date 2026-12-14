@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ToonMaterial } from './Materials.js';
 import { VILLAGE } from '../data/areas.js';
 import { PALETTE } from '../data/palette.js';
-import { buildCharacter } from '../entities/PlayerModel.js';
+import { buildCharacter, attachTool } from '../entities/PlayerModel.js';
 import { Models } from './Models.js';
 import { addOutline } from './Materials.js';
 
@@ -107,9 +107,9 @@ export function buildVillage(world) {
 
   // --- Bewohner ---
   const npc = (id, name, icon, look, colors, pos, extra) => {
-    const parts = buildCharacter(look, colors, {}, id); // Blender-Modell: schmied.glb, kraeuterhexe.glb, oma_linde.glb
+    const parts = buildCharacter(look, colors, {}, look.model || id); // Blender-Modell (models.js)
     parts.ring.visible = false;
-    if (extra && !parts.custom) extra(parts);
+    if (extra) extra(parts);
     parts.group.position.set(pos.x, 0, pos.z);
     parts.group.rotation.y = Math.atan2(-pos.x, -pos.z) * 0.6; // leicht zum Platz gedreht
     root.add(parts.group);
@@ -119,20 +119,21 @@ export function buildVillage(world) {
     return n;
   };
   // Draußen am Amboss übt Geselle Kurt; Bruno, Hilde und Oma Linde sind in ihren Häusern
-  npc('apprentice', 'Geselle Kurt', '🔨', { hat: null, weapon: null, shield: false },
+  npc('apprentice', 'Geselle Kurt', '🔨', { hat: null, weapon: null, shield: false, model: 'villager_m' },
     { skin: 0xf0b98a, hair: 0xc8642c, cloth: 0x5c7fa8 }, V.smith, (p) => {
-      // Lederschürze
-      const apron = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.1), lam(0x5a3a22));
-      apron.position.set(0, 0.75, 0.36); p.body.add(apron);
-            // Schmiedehammer in der rechten Hand (Arm schwingt beim Arbeiten)
-      p.body.traverse((o) => { if (o.isMesh && Math.abs(o.position.x - 0.44) < 0.01 && Math.abs(o.position.y - 0.72) < 0.01) o.visible = false; });
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), lam(0xd9a273));
-      hand.position.set(0, -0.18, 0.1);
-      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 5), lam(PALETTE.wood));
-      handle.rotation.x = Math.PI / 2; handle.position.set(0, -0.18, 0.38);
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.3), lam(PALETTE.stoneDark));
-      head.rotation.x = Math.PI / 2; head.position.set(0, -0.12, 0.66);
-      p.arm.add(hand, handle, head);
+      // Lederschürze (nur Platzhalter-Figur)
+      if (!p.custom) {
+        const apron = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.1), lam(0x5a3a22));
+        apron.position.set(0, 0.75, 0.36); p.body.add(apron);
+      }
+      // Schmiedehammer in der rechten Hand (schwingt mit der Arbeits-Animation)
+      attachTool(p, (g) => {
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 5), lam(PALETTE.wood));
+        handle.rotation.x = Math.PI / 2; handle.position.set(0, 0, 0.22);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.3), lam(PALETTE.stoneDark));
+        head.rotation.x = Math.PI / 2; head.position.set(0, 0.06, 0.5);
+        g.add(handle, head);
+      });
     });
 
   return { npcs, water, brew, cauldron, buildings, fountainMarks };

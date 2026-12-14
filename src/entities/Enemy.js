@@ -373,6 +373,7 @@ export class Enemy {
     if (this.dead) return;
     this.health -= amount;
     this.flash = 0.15;
+    this.hitSq = 0.3;      // Quetschen & Federn (Squash & Stretch)
     this.hpBar.visible = true;
     if (this.state !== 'action') {
       const away = this.position.clone().sub(fromPos).setY(0).normalize();
@@ -619,6 +620,12 @@ export class Enemy {
       this.targetFill.material.opacity = show ? 0.12 + k * 0.18 : Math.max(0, this.targetFill.material.opacity - dt * 3);
       this.targetFill.scale.setScalar(d.leap.radius * (show ? Math.min(1, 0.2 + k * 0.8) : 1));
       if (this.state === 'windup') sq = 1 - windupK * 0.3;
+    }
+    // Getroffen: erst platt gedrückt, dann federnd gestreckt (wie Gummi)
+    if (this.hitSq > 0) {
+      this.hitSq = Math.max(0, this.hitSq - dt);
+      const k = this.hitSq / 0.3;
+      sq *= 1 - Math.sin((1 - k) * Math.PI * 2.5) * k * 0.28;
     }
     this.bodyGroup.scale.set(1 + (1 - sq) * 0.6, sq, 1 + (1 - sq) * 0.6);
 

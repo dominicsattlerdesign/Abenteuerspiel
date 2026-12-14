@@ -5,7 +5,7 @@ import { Models } from './Models.js';
 import { scanMarks } from './VillageBuilder.js';
 import { waterMaterial } from './Terrain.js';
 import { glowTexture } from './World.js';
-import { buildCharacter } from '../entities/PlayerModel.js';
+import { buildCharacter, attachTool, villagerModel } from '../entities/PlayerModel.js';
 import { PALETTE as P } from '../data/palette.js';
 import { DECOR, BUNTING, BUNTING_COLORS, LAUNDRY, VILLAGERS, ANIMALS } from '../data/villageLife.js';
 import { GRAPHICS } from '../data/settings.js';
@@ -344,20 +344,23 @@ export class VillageLife {
   // ---------------------------------------------------------------------------
   _buildVillagers() {
     this.villagers = VILLAGERS.map((def) => {
-      const parts = buildCharacter(def.look, def.colors, {}, null);
+      const parts = buildCharacter(def.look, def.colors, {}, villagerModel(def.look));
       parts.ring.visible = false;
-      // Die rechte Hand hängt am Arm (zum Winken/Arbeiten); feste rechte Hand ausblenden
-      parts.body.traverse((o) => { if (o.isMesh && Math.abs(o.position.x - 0.44) < 0.01 && Math.abs(o.position.y - 0.72) < 0.01) o.visible = false; });
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), toon(def.colors.skin));
-      hand.position.set(0, -0.18, 0.08);
-      parts.arm.add(hand);
-      if (def.work === 'sweep') {
-        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 5), toon(P.wood));
-        stick.position.set(0, -0.3, 0.35); stick.rotation.x = 0.9;
-        const brush = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.35, 6), toon(P.gold));
-        brush.position.set(0, -0.78, 0.92); brush.rotation.x = 0.9 + Math.PI;
-        parts.arm.add(stick, brush);
+      if (!parts.custom) {
+        // Platzhalter: die rechte Hand hängt am Arm (zum Winken/Arbeiten); feste rechte Hand ausblenden
+        parts.body.traverse((o) => { if (o.isMesh && Math.abs(o.position.x - 0.44) < 0.01 && Math.abs(o.position.y - 0.72) < 0.01) o.visible = false; });
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), toon(def.colors.skin));
+        hand.position.set(0, -0.18, 0.08);
+        parts.arm.add(hand);
       }
+      if (def.work === 'sweep') attachTool(parts, (g) => {
+        // Besen: Stiel schräg nach vorne unten
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 5), toon(P.wood));
+        stick.position.set(0, -0.28, 0.35); stick.rotation.x = -0.9;
+        const brush = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.35, 6), toon(P.gold));
+        brush.position.set(0, -0.74, 0.94); brush.rotation.x = -0.9;
+        g.add(stick, brush);
+      });
       const s = def.scale || 1;
       parts.group.scale.setScalar(s);
       const start = def.at || def.route[0];
@@ -669,6 +672,14 @@ export class VillageLife {
           moving = true;
         }
       }
+      if (P.anim) {
+        // Blender-Figur: Animation passend zum Tun
+        P.anim.play(v.wave > 0 ? 'wave' : d.work === 'sweep' ? 'work' : moving ? 'walk' : 'idle');
+        if (P.anim.current) P.anim.current.timeScale = moving ? (d.speed || 1.4) / 1.4 : 1;
+        P.anim.update(dt);
+        P.group.rotation.y = v.yaw;
+        continue;
+      }
       if (moving) v.leg += dt * 9 * (d.speed || 1.4) / 1.4;
       else v.leg *= 0.85;
       const sw = Math.sin(v.leg);
@@ -685,14 +696,24 @@ export class VillageLife {
       const arm = n.parts.arm;
       if (n.id === 'apprentice' && this.marks.sparks.length) {
         // Hammer heben und schlagen; beim Aufprall Funken
-        const cycle = (this.time * 1.25 + 0.3) % 1;
-        const up = cycle < 0.7 ? cycle / 0.7 : 1 - (cycle - 0.7) / 0.3;
-        arm.rotation.x = -0.4 - up * 1.6;
         const near = Math.hypot(pp.x - n.position.x, pp.z - n.position.z) < 3.2;
-        if (near) arm.rotation.x = 0;
-        const hit = Math.floor(this.time * 1.25 + 0.3);
-        if (hit !== this._lastHit && !near) {
+        const anim = n.parts.anim;
+        let hitNow;
+        if (anim) {
+          // Blender-Animation „Work“: 0,8 s, Aufprall bei 60 %
+          anim.play(near ? 'idle' : 'work');
+          const ph = anim.current && anim.state === 'work' ? (anim.current.time % 0.8) / 0.8 : 0;
+          hitNow = !near && this._lastPh < 0.6 && ph >= 0.6;
+          this._lastPh = ph;
+        } else {
+          const cycle = (this.time * 1.25 + 0.3) % 1;
+          const up = cycle < 0.7 ? cycle / 0.7 : 1 - (cycle - 0.7) / 0.3;
+          arm.rotation.x = near ? 0 : -0.4 - up * 1.6;
+          const hit = Math.floor(this.time * 1.25 + 0.3);
+          hitNow = hit !== this._lastHit && !near;
           this._lastHit = hit;
+        }
+        if (hitNow) {
           const s = this.marks.sparks[0];
           for (let i = 0; i < 14; i++) this.game.effects._emit(s.x, s.y + 0.05, s.z,
             { vx: rnd(-2, 2), vy: rnd(1.5, 3.2), vz: rnd(-2, 2), life: rnd(0.35, 0.7), size: rnd(0.07, 0.12), color: i % 3 ? P.gold : P.ember, grav: -9, drag: 1.2 });
@@ -729,7 +750,7 @@ function lerpAngle(a, b, k) {
  * Weiche Cartoon-Wolken (Rauch, Dampf, Wassertropfen): runde Punkte mit klarem Rand,
  * normale (nicht leuchtende) Mischung. Ein Draw-Call für alle.
  */
-class PuffSystem {
+export class PuffSystem {
   constructor(root, max) {
     this.max = max;
     this.pos = new Float32Array(max * 3);
