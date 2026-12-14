@@ -108,3 +108,11 @@ export const CHEST_SPOTS = [
 ];
 
 export const INVENTORY = { columns: 8, rows: 5, maxPotions: 9 };
+
+/** Läden im Dorf */
+export const SHOP = {
+  buyFactor: 3.5,                    // Kaufpreis = Wert × buyFactor (Verkauf bringt den Wert)
+  stockSize: 10,
+  potionPrice: { health: 15, mana: 15 },
+  stashSize: 40,                     // Felder in der Lagertruhe
+};

@@ -9,6 +9,10 @@ import { CLASSES, CLASS_ORDER } from '../data/classes.js';
  * Ein Gegenstand ist ein einfaches Objekt (gut für localStorage in Phase 6).
  */
 let nextId = 1;
+/** Nach dem Laden: neue Gegenstände bekommen IDs hinter den geladenen */
+export function ensureNextId(items) {
+  for (const it of items) if (it && it.id >= nextId) nextId = it.id + 1;
+}
 const rand = (a, b) => a + Math.random() * (b - a);
 const randInt = (a, b) => Math.floor(rand(a, b + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -80,6 +84,19 @@ export function starterWeapon(classId) {
   it.damage = [...WEAPON.baseDamage];
   it.name = CLASSES[classId].weapon;
   return it;
+}
+
+/** Angebot des Schmieds: Ausrüstung um das Level der Figur, selten auch Seltenes */
+export function shopStock(level, classId, count = 10) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const lvl = Math.max(1, level + Math.floor(Math.random() * 3) - 1);
+    const r = Math.random();
+    const rarity = r < 0.45 ? 'common' : r < 0.85 ? 'magic' : r < 0.98 ? 'rare' : 'legendary';
+    const slot = i < 3 ? 'weapon' : ['helm', 'body', 'gloves', 'boots'][i % 4];
+    out.push(generateItem({ level: lvl, rarity, slot, classId: slot === 'weapon' ? classId : null }));
+  }
+  return out;
 }
 
 /** Zufällige Beute passend zur Klasse: Waffen meist für die eigene Klasse */

@@ -243,6 +243,35 @@ export class Player {
     return spent;
   }
 
+  /** Spielstand der Figur als einfaches Objekt (für localStorage) */
+  serialize() {
+    return {
+      name: this.name, classId: this.classId, colors: this.colors,
+      level: this.level, xp: this.xp, skillPoints: this.skillPoints,
+      allocated: [...this.allocated], unlocked: [...this.unlocked], skillSlots: this.skillSlots,
+      potions: this.potions,
+      inventory: { bag: this.inventory.bag, equipment: this.inventory.equipment, gold: this.inventory.gold },
+    };
+  }
+
+  /** Spielstand laden */
+  restore(d) {
+    this.setup(d.classId, d.colors, d.name);
+    Object.assign(this, { level: d.level, xp: d.xp, skillPoints: d.skillPoints });
+    this.allocated = new Set(d.allocated);
+    this.unlocked = new Set(d.unlocked);
+    this.skillSlots = d.skillSlots;
+    this.potions = { ...d.potions };
+    const inv = this.inventory;
+    inv.bag = d.inventory.bag.slice(0, inv.size);
+    while (inv.bag.length < inv.size) inv.bag.push(null);
+    inv.equipment = { ...inv.equipment, ...d.inventory.equipment };
+    inv.gold = d.inventory.gold;
+    this.recalcStats();
+    this.health = this.maxHealth; this.mana = this.maxMana;
+    this.refreshModel();
+  }
+
   /** Fähigkeit auf eine Taste (0 = X, 1 = Y, 2 = B) legen; tauscht, falls schon belegt */
   assignSkill(id, slot) {
     if (!this.unlocked.has(id)) return;

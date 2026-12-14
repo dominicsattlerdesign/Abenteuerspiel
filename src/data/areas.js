@@ -1,0 +1,38 @@
+/**
+ * Gebiete des Spiels: das sichere Dorf und der Funkelwald.
+ * Licht, Größe, Deko-Mengen und wichtige Orte lassen sich hier anpassen.
+ */
+export const AREAS = {
+  village: {
+    name: 'Dorf Sonnental',
+    size: 46,
+    spawn: { x: 0, z: 6 },          // Startpunkt bei neuem Spiel / nach Ohnmacht
+    arrive: { x: 0, z: -13 },       // Ankunft durch das Portal
+    portal: { x: 0, z: -17 },       // Portal in den Funkelwald
+    light: { sky: 0xcde8ff, ground: 0x5f9a45, hemi: 1.4, sun: 0xfff1cc, sunPower: 2.9, fog: 0x9fd0ea, fogNear: 38, fogFar: 85 },
+    decor: { trees: 34, pines: 10, bushes: 26, flowers: 320, grass: 900, rocks: 8, fireflies: 0, edgeOnly: true },
+  },
+  forest: {
+    name: 'Funkelwald',
+    size: 80,
+    spawn: { x: 0, z: 4 },
+    arrive: { x: 0, z: 4.5 },
+    portal: { x: -4.5, z: 3 },      // Rückweg ins Dorf (gleich neben dem Startpunkt)
+    light: { sky: 0xb7d3ff, ground: 0x2f4a26, hemi: 1.15, sun: 0xffcf8a, sunPower: 2.6, fog: 0x5f8a8f, fogNear: 26, fogFar: 62 },
+    decor: { trees: 70, pines: 35, bushes: 45, flowers: 260, grass: 1800, rocks: 25, fireflies: 120, edgeOnly: false },
+  },
+};
+
+/** Wo im Dorf die Bewohner, Häuser und die Lagertruhe stehen */
+export const VILLAGE = {
+  smith: { x: -10, z: -3, house: { x: -15, z: -8, roof: 0xc0503a, wall: 0xf0dcb8 } },
+  witch: { x: 10, z: -3, house: { x: 15, z: -8, roof: 0x7a4ab8, wall: 0xd8c8f0 } },
+  elder: { x: -6, z: 9, house: { x: -14, z: 12, roof: 0x3f8f5a, wall: 0xf5e6c8 } },
+  stash: { x: 5, z: 5 },
+  townPortal: { x: 6, z: -15 },   // hier erscheint dein Portal zurück in den Wald
+  extraHouses: [{ x: 14, z: 12, roof: 0xe0902a, wall: 0xfff0d0 }, { x: 4, z: 17, roof: 0x3a7ad0, wall: 0xf0e8e0 }],
+  fountain: { x: 0, z: 0 },
+};
+
+/** Was beim Ohnmächtigwerden passiert */
+export const FAINT_GOLD_LOSS = 0.1; // 10 % des Golds gehen verloren (keine Gegenstände!)

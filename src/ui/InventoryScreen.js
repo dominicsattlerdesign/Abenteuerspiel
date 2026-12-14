@@ -12,7 +12,8 @@ const EQUIP_ORDER = ['helm', 'weapon', 'body', 'gloves', 'boots'];
  * Tooltip zeigt Werte und den Vergleich zur angelegten Ausrüstung (▲ grün besser, ▼ rot schlechter).
  */
 export class InventoryScreen {
-  constructor(root, input, hud, { onChange, onDrop, onClose, onTab }) {
+  constructor(root, input, hud, { onChange, onDrop, onClose, onTab, canSell }) {
+    this.canSell = canSell || (() => true);
     this.input = input; this.hud = hud; this.onTab = onTab;
     this.onChange = onChange; this.onDrop = onDrop; this.onClose = onClose;
     this.nav = new FocusNav(input);
@@ -126,37 +127,7 @@ export class InventoryScreen {
     tip.innerHTML = item ? this._tooltipHtml(item, compare) : '<div class="tt-empty">Leeres Feld</div>';
   }
 
-  _tooltipHtml(item, compare) {
-    const r = RARITIES[item.rarity];
-    const p = this.player;
-    const lines = [];
-    if (item.damage) lines.push(`<div class="tt-main">Schaden: <b>${item.damage[0]}–${item.damage[1]}</b></div>`);
-    if (item.armor) lines.push(`<div class="tt-main">Rüstung: <b>${item.armor}</b></div>`);
-    for (const a of item.affixes) lines.push(`<div class="tt-affix">${affixText(a)}</div>`);
-    if (item.special) lines.push(`<div class="tt-special">✨ ${specialText(item)}</div>`);
-    let cmp = '';
-    if (compare) {
-      if (!p.inventory.canEquip(item, p.classId)) {
-        cmp = `<div class="tt-cmp"><div class="tt-no">🚫 Nur für ${CLASSES[item.classId].name} – kannst du verkaufen</div></div>`;
-      } else {
-        const a = itemStats(item), b = itemStats(compare.other);
-        const rows = [];
-        for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-          const d = Math.round(((a[k] || 0) - (b[k] || 0)) * 10) / 10;
-          if (!d) continue;
-          rows.push(`<div class="${d > 0 ? 'better' : 'worse'}">${d > 0 ? '▲ +' : '▼ '}${d} ${STAT_LABELS[k]}</div>`);
-        }
-        if (item.special && compare.other?.special !== item.special) rows.push('<div class="better">▲ Spezialeffekt</div>');
-        if (!item.special && compare.other?.special) rows.push('<div class="worse">▼ Spezialeffekt fehlt</div>');
-        cmp = `<div class="tt-cmp"><div class="tt-cmp-title">Im Vergleich zu ${compare.other ? compare.other.name : '„nichts angelegt“'}:</div>
-          ${rows.join('') || '<div>gleich gut</div>'}</div>`;
-      }
-    }
-    return `<div class="tt-col"><div class="tt-name" style="color:${r.color}">${item.name}</div>
-      <div class="tt-type">${item.type} · Stufe ${item.level} · <span style="color:${r.color}">${r.name}</span></div>
-      ${lines.join('')}
-      <div class="tt-value">Wert: ${item.value} 🪙</div></div>${cmp}`;
-  }
+  _tooltipHtml(item, compare) { return itemTooltipHtml(item, compare, this.player); }
 
   // --- Aktionsmenü --------------------------------------------------------
   _openMenu(target, btn) {
@@ -167,7 +138,7 @@ export class InventoryScreen {
     const opts = [];
     if (target.where === 'bag') {
       if (p.inventory.canEquip(item, p.classId)) opts.push(['equip', '✅ Ausrüsten']);
-      opts.push(['sell', `🪙 Verkaufen (+${item.value})`]);
+      if (this.canSell()) opts.push(['sell', `🪙 Verkaufen (+${item.value})`]); // nur im Dorf
       opts.push(['drop', '🗑️ Wegwerfen']);
     } else if (target.slot !== 'weapon') opts.push(['unequip', '⬇️ Ablegen']);
     opts.push(['cancel', '↩️ Zurück']);
@@ -221,4 +192,40 @@ export class InventoryScreen {
     if (this.input.pressed('tabL') || this.input.pressed('tabR') || this.input.pressed('skilltree')) this.onTab('skills');
     else if (this.input.pressed('inventory')) this.close();
   }
+}
+
+/**
+ * Tooltip eines Gegenstands mit Vergleich zur angelegten Ausrüstung.
+ * Wird auch vom Schmied und der Lagertruhe benutzt.
+ * @param compare { other } oder null; extra = zusätzliche Zeile (z. B. Preis)
+ */
+export function itemTooltipHtml(item, compare, p, extra = '') {
+  const r = RARITIES[item.rarity];
+  const lines = [];
+  if (item.damage) lines.push(`<div class="tt-main">Schaden: <b>${item.damage[0]}–${item.damage[1]}</b></div>`);
+  if (item.armor) lines.push(`<div class="tt-main">Rüstung: <b>${item.armor}</b></div>`);
+  for (const a of item.affixes) lines.push(`<div class="tt-affix">${affixText(a)}</div>`);
+  if (item.special) lines.push(`<div class="tt-special">✨ ${specialText(item)}</div>`);
+  let cmp = '';
+  if (compare) {
+    if (!p.inventory.canEquip(item, p.classId)) {
+      cmp = `<div class="tt-cmp"><div class="tt-no">🚫 Nur für ${CLASSES[item.classId].name} – kannst du verkaufen</div></div>`;
+    } else {
+      const a = itemStats(item), b = itemStats(compare.other);
+      const rows = [];
+      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        const d = Math.round(((a[k] || 0) - (b[k] || 0)) * 10) / 10;
+        if (!d) continue;
+        rows.push(`<div class="${d > 0 ? 'better' : 'worse'}">${d > 0 ? '▲ +' : '▼ '}${d} ${STAT_LABELS[k]}</div>`);
+      }
+      if (item.special && compare.other?.special !== item.special) rows.push('<div class="better">▲ Spezialeffekt</div>');
+      if (!item.special && compare.other?.special) rows.push('<div class="worse">▼ Spezialeffekt fehlt</div>');
+      cmp = `<div class="tt-cmp"><div class="tt-cmp-title">Im Vergleich zu ${compare.other ? compare.other.name : '„nichts angelegt“'}:</div>
+        ${rows.join('') || '<div>gleich gut</div>'}</div>`;
+    }
+  }
+  return `<div class="tt-col"><div class="tt-name" style="color:${r.color}">${item.name}</div>
+    <div class="tt-type">${item.type} · Stufe ${item.level} · <span style="color:${r.color}">${r.name}</span></div>
+    ${lines.join('')}
+    ${extra || `<div class="tt-value">Wert: ${item.value} 🪙</div>`}</div>${cmp}`;
 }

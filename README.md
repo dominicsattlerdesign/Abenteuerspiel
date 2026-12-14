@@ -39,7 +39,27 @@ Skilltree freigeschaltet. Welche Fähigkeit auf X/□, Y/△ und B/○ liegt, w�
   - Große Knoten: neue Fähigkeit oder Verbesserung (mit „+“), z. B. „Feuerball +40 % Schaden“.
   - Lernbar ist ein Knoten, wenn er mit einem gelernten verbunden ist (pulsierender Rand).
 
-## Steuerung (Stand Phase 5)
+## Dorf Sonnental, Speichern & Reisen
+
+- **Neues Spiel** beginnt im Dorf. Beim nächsten Start erscheint ein Titelbildschirm mit
+  „Weiterspielen“ (zeigt Name, Klasse und Level) und „Neues Spiel“.
+- **Oma Linde 👵** (gelbes ❗) erklärt in 7 Seiten alles – mit den Tastensymbolen deines Controllers –
+  und gibt dir die Aufgabe: *Besiege Königin Kribbelbein*. Die Aufgabe steht oben rechts.
+- **Schmied Bruno ⚒️**: kauft (Preis = Wert × 3,5) und verkauft Ausrüstung. Neue Ware nach jedem Ausflug in den Wald.
+  Verkauftes kann man zurückkaufen, bis die Ware wechselt.
+- **Kräuterhexe Hilde 🧪**: Lebens- und Manatränke (je 15 Gold) und der **Vergessenstrank** –
+  gibt alle Skillpunkte zurück (10 Gold pro verteiltem Punkt).
+- **Lagertruhe 📦**: 40 Felder; A/✕ verschiebt einen Gegenstand sofort zwischen Truhe und Rucksack.
+- **Portal** nördlich des Platzes führt in den Funkelwald, im Wald steht gleich daneben das Portal zurück.
+- **Eigenes Portal** (Steuerkreuz ▼ / T, oder im Pausenmenü): öffnet überall im Wald ein Portal ins Dorf.
+  Im Dorf erscheint dann ein zweites Portal „Dein Portal“, das dich genau dorthin zurückbringt.
+- **Speichern**: automatisch bei jeder Ankunft im Dorf, von Hand im Pausenmenü (Start/Esc).
+  Gespeichert wird im Browser (localStorage): Figur, Level, Skilltree, Rucksack, Ausrüstung, Gold,
+  Tränke, Lagertruhe, Schmied-Ware und Aufgaben.
+- **Ohnmacht**: Du wachst im Dorf auf und verlierst 10 % deines Golds – nie Gegenstände.
+- Verkaufen im Rucksack geht nur im Dorf (beim Schmied oder direkt im Inventar).
+
+## Steuerung (Stand Phase 6)
 
 | Aktion        | Xbox     | PlayStation | Tastatur/Maus      |
 |---------------|----------|-------------|--------------------|
@@ -49,7 +69,9 @@ Skilltree freigeschaltet. Welche Fähigkeit auf X/□, Y/△ und B/○ liegt, w�
 | Ausweichrolle (kurz unverwundbar) | RB | R1 | Shift          |
 | Lebenstrank   | LB       | L1          | Q                  |
 | Manatrank     | LT       | L2          | E                  |
-| Aufheben / Truhe öffnen | RT | R2       | F                  |
+| Aufheben / Truhe öffnen / Sprechen / Reisen | RT | R2 | F            |
+| Portal ins Dorf | Steuerkreuz ▼ | Steuerkreuz ▼ | T              |
+| Pausenmenü    | Start (☰) | Options    | Esc / P            |
 | Inventar & Skilltree | Select (⧉) | Share | I / Tab, K = Skilltree |
 | Menü-Reiter wechseln | LB / RB | L1 / R1 | Q / E            |
 | Menü: wählen / bestätigen / zurück | Steuerkreuz, A, B | Steuerkreuz, ✕, ○ | Pfeile, Enter, Esc |
@@ -66,9 +88,11 @@ Der rechte Stick hat bewusst keine Funktion.
 ```
 assets/models/   .glb-Modelle aus Blender (kommen in Phase 9, bis dahin Platzhalter)
 src/core/        Spielschleife, Eingabe, Kamera
-src/entities/    Spielfigur (+ Modell), Gegner, Tierfreund, Truhe
-src/systems/     Welt, Gegner, Fähigkeiten, Geschosse, Fähigkeits-Objekte, Effekte, Sound, Gegenstände, Inventar, Beute
-src/ui/          HUD, Charaktererstellung, Inventar, Skilltree, Menü-Navigation (FocusNav), Stylesheet
+src/entities/    Spielfigur (+ Modell), Gegner, Tierfreund, Truhe, Portal
+src/systems/     Welt, Gegner, Fähigkeiten, Geschosse, Fähigkeits-Objekte, Effekte, Sound, Gegenstände, Inventar, Beute,
+                 Dorf-Aufbau (VillageBuilder), Speichern (SaveGame)
+src/ui/          HUD, Charaktererstellung, Inventar, Skilltree, Schmied/Lagertruhe (ShopScreen),
+                 Dialoge/Pause/Titel (MenuScreen), Menü-Navigation (FocusNav), Stylesheet
 src/data/        Alle anpassbaren Spielwerte
 ```
 
@@ -95,7 +119,11 @@ src/data/        Alle anpassbaren Spielwerte
 | Gegnerwerte (Leben, Tempo, Schaden, XP)    | `src/data/enemies.js` → `ENEMIES`    |
 | Wo Gegnergruppen stehen, Wiederkehr-Zeit   | `src/data/enemies.js` → `SPAWN_GROUPS`, `RESPAWN_DELAY` |
 | Kamerawinkel/-abstand                      | `src/data/config.js` → `CAMERA`      |
-| Bäume, Gras, Blumen, Glühwürmchen          | `src/data/config.js` → `WORLD`       |
+| Bäume, Gras, Blumen, Licht je Gebiet       | `src/data/areas.js` → `AREAS`        |
+| Wo im Dorf Häuser, Bewohner, Truhe stehen  | `src/data/areas.js` → `VILLAGE`      |
+| Goldverlust bei Ohnmacht                   | `src/data/areas.js` → `FAINT_GOLD_LOSS` |
+| Kaufpreise, Trankpreise, Ware, Truhengröße | `src/data/items.js` → `SHOP`         |
+| Preis des Vergessenstranks                 | `src/data/progression.js` → `RESPEC_GOLD_PER_POINT` |
 | Ohnmachtsdauer                             | `src/data/config.js` → `FAINT`       |
 | Tastenbelegung                             | `src/core/Input.js` (`PAD_BUTTONS`, `KEYS`) |
 
@@ -106,7 +134,7 @@ src/data/        Alle anpassbaren Spielwerte
 - [x] Phase 3: Charaktererstellung (4 Klassen, je 3 Fähigkeiten)
 - [x] Phase 4: Loot (4 Seltenheiten), Ausrüstung, Inventar, Gold, Truhen
 - [x] Phase 5: XP, Level-Up, Skilltree (+ 5 neue Fähigkeiten pro Klasse, Sound-Effekte)
-- [ ] Phase 6: Dorf, Shops, Speichern
+- [x] Phase 6: Dorf, Shops, Speichern
 - [ ] Phase 7: Level „Funkelwald"
 - [ ] Phase 8: Endboss Königin Kribbelbein
 - [ ] Phase 9: Blender-Modelle, Sound, Feinschliff

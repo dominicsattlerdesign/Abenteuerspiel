@@ -20,12 +20,24 @@ export class Loot {
   constructor(scene, game, hudRoot) {
     this.scene = scene; this.game = game;
     this.drops = [];   // { kind: 'gold'|'potion'|'item', mesh, pos, vel, ... }
-    this.chests = CHEST_SPOTS.map((c) => new Chest(scene, c.type, c.x, c.z));
-    for (const c of this.chests) game.world.obstacles.push({ x: c.position.x, z: c.position.z, r: 0.6 });
+    this.chests = [];
     this.labelLayer = document.createElement('div');
     this.labelLayer.className = 'loot-labels';
     hudRoot.prepend(this.labelLayer);
     this.focus = null; // was gerade per Taste aufgehoben/geöffnet werden kann
+  }
+
+  /** Truhen des Funkelwalds aufstellen (sie hängen an der Welt und verschwinden mit ihr) */
+  placeForestChests(world) {
+    this.chests = CHEST_SPOTS.map((c) => new Chest(world.root, c.type, c.x, c.z));
+    for (const c of this.chests) world.obstacles.push({ x: c.position.x, z: c.position.z, r: 0.6 });
+  }
+
+  /** Alles vom Boden entfernen (Gebietswechsel) */
+  clear() {
+    for (const d of [...this.drops]) this._remove(d);
+    this.chests = [];
+    this.focus = null;
   }
 
   /** Gegenstand oder Gold aus Position `at` herausspringen lassen */

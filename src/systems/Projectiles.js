@@ -14,6 +14,13 @@ export class Projectiles {
     this.zones = [];
   }
 
+  /** Alle Geschosse & Flächen entfernen (Gebietswechsel, Ohnmacht) */
+  clear() {
+    for (const p of this.list) this.scene.remove(p.mesh);
+    for (const z of this.zones) this.scene.remove(z.mesh, z.fill);
+    this.list = []; this.zones = [];
+  }
+
   spawn(origin, dir, def, owner) {
     let mesh;
     if (def.arrow) {

@@ -8,17 +8,17 @@ export const BUTTON_LABELS = {
   xbox: {
     attack: ['A', '#3cb44b'], skill1: ['X', '#2f7bff'], skill2: ['Y', '#e0b000'], skill3: ['B', '#e6353b'],
     dodge: ['RB', '#4a4a5a'], potionHealth: ['LB', '#4a4a5a'], potionMana: ['LT', '#4a4a5a'],
-    move: ['L', '#4a4a5a'], pause: ['☰', '#4a4a5a'], tabL: ['LB', '#4a4a5a'], tabR: ['RB', '#4a4a5a'], confirm: ['A', '#3cb44b'], interact: ['RT', '#4a4a5a'], inventory: ['⧉', '#4a4a5a'], y: ['Y', '#e0b000'], back: ['B', '#e6353b'], nav: ['✚', '#4a4a5a'],
+    move: ['L', '#4a4a5a'], pause: ['☰', '#4a4a5a'], tabL: ['LB', '#4a4a5a'], tabR: ['RB', '#4a4a5a'], confirm: ['A', '#3cb44b'], interact: ['RT', '#4a4a5a'], inventory: ['⧉', '#4a4a5a'], y: ['Y', '#e0b000'], back: ['B', '#e6353b'], nav: ['✚', '#4a4a5a'], townPortal: ['✚▼', '#4a4a5a'],
   },
   playstation: {
     attack: ['✕', '#5b8cff'], skill1: ['□', '#e86fc4'], skill2: ['△', '#2fbf8f'], skill3: ['○', '#ff5a5a'],
     dodge: ['R1', '#4a4a5a'], potionHealth: ['L1', '#4a4a5a'], potionMana: ['L2', '#4a4a5a'],
-    move: ['L', '#4a4a5a'], pause: ['OPT', '#4a4a5a'], tabL: ['L1', '#4a4a5a'], tabR: ['R1', '#4a4a5a'], confirm: ['✕', '#5b8cff'], interact: ['R2', '#4a4a5a'], inventory: ['Share', '#4a4a5a'], y: ['△', '#2fbf8f'], back: ['○', '#ff5a5a'], nav: ['✚', '#4a4a5a'],
+    move: ['L', '#4a4a5a'], pause: ['OPT', '#4a4a5a'], tabL: ['L1', '#4a4a5a'], tabR: ['R1', '#4a4a5a'], confirm: ['✕', '#5b8cff'], interact: ['R2', '#4a4a5a'], inventory: ['Share', '#4a4a5a'], y: ['△', '#2fbf8f'], back: ['○', '#ff5a5a'], nav: ['✚', '#4a4a5a'], townPortal: ['✚▼', '#4a4a5a'],
   },
   keyboard: {
     attack: ['Leer', '#4a4a5a'], skill1: ['1', '#4a4a5a'], skill2: ['2', '#4a4a5a'], skill3: ['3', '#4a4a5a'],
     dodge: ['⇧', '#4a4a5a'], potionHealth: ['Q', '#4a4a5a'], potionMana: ['E', '#4a4a5a'],
-    move: ['WASD', '#4a4a5a'], pause: ['Esc', '#4a4a5a'], tabL: ['Q', '#4a4a5a'], tabR: ['E', '#4a4a5a'], confirm: ['Enter', '#4a4a5a'], interact: ['F', '#4a4a5a'], inventory: ['I', '#4a4a5a'], y: ['V', '#4a4a5a'], back: ['Esc', '#4a4a5a'], nav: ['Pfeile', '#4a4a5a'],
+    move: ['WASD', '#4a4a5a'], pause: ['Esc', '#4a4a5a'], tabL: ['Q', '#4a4a5a'], tabR: ['E', '#4a4a5a'], confirm: ['Enter', '#4a4a5a'], interact: ['F', '#4a4a5a'], inventory: ['I', '#4a4a5a'], y: ['V', '#4a4a5a'], back: ['Esc', '#4a4a5a'], nav: ['Pfeile', '#4a4a5a'], townPortal: ['T', '#4a4a5a'],
   },
 };
 BUTTON_LABELS.generic = BUTTON_LABELS.xbox;
@@ -33,9 +33,12 @@ export class Hud {
     this.root = root;
     root.innerHTML = `
       <div class="vignette"></div>
+      <div class="world-labels"></div>
       <div class="hud-device"></div>
       <div class="hud-fps"></div>
       <div class="hud-player"></div>
+      <div class="hud-area"></div>
+      <div class="hud-quest"></div>
       <div class="hud-counter">🍄 <span class="defeated">0</span> besiegt</div>
       <div class="hud-gold">🪙 <span class="gold">0</span></div>
       <div class="hud-bagbtn"></div>
@@ -55,7 +58,8 @@ export class Hud {
       </div>
       <div class="toast"></div>
       <div class="banner"><div class="b-big"></div><div class="b-small"></div></div>
-      <div class="faint"><div>💫 Du bist ohnmächtig geworden …</div><small>Du wachst gleich am Startpunkt wieder auf.</small></div>`;
+      <div class="faint"><div>💫 Du bist ohnmächtig geworden …</div><small>Du wachst gleich im Dorf wieder auf. Ein bisschen Gold ist verloren gegangen.</small></div>
+      <div class="fade"></div>`;
     const q = (s) => root.querySelector(s);
     this.el = {
       device: q('.hud-device'), fps: q('.hud-fps'), hotbar: q('.hotbar'),
@@ -64,6 +68,7 @@ export class Hud {
       hpBar: q('.bar-health'), player: q('.hud-player'),
       gold: q('.gold'), prompt: q('.prompt'), bagBtn: q('.hud-bagbtn'),
       banner: q('.banner'), xpFill: q('.xp-fill'), xpText: q('.xp-text'), points: q('.hud-points'), toast: q('.toast'), faint: q('.faint'), defeated: q('.defeated'),
+      area: q('.hud-area'), quest: q('.hud-quest'), fade: q('.fade'), labels: q('.world-labels'),
     };
     this.frames = 0; this.fpsTime = 0; this.toastTime = 0; this.lag = 1;
     this.device = 'keyboard';
@@ -111,6 +116,45 @@ export class Hud {
       const el = this.el.hotbar.querySelector(`[data-a="skill${i}"]`);
       return { el, cd: el.querySelector('.slot-cd'), txt: el.querySelector('.slot-cdtext') };
     });
+  }
+
+  /** Gebietsname oben links */
+  setArea(name) { this.el.area.textContent = name ? `📍 ${name}` : ''; }
+
+  /** Aktuelle Aufgabe (Quest) oben rechts */
+  setQuest(html) {
+    this.el.quest.innerHTML = html || '';
+    this.el.quest.classList.toggle('show', !!html);
+  }
+
+  /** Schwarze Überblendung beim Reisen (0 = durchsichtig, 1 = schwarz) */
+  setFade(v) { this.el.fade.style.opacity = v; }
+
+  /**
+   * Namensschilder über Bewohnern & Portalen.
+   * @param list [{ pos: Vector3, height, html }]
+   */
+  setWorldLabels(list) {
+    this.el.labels.innerHTML = '';
+    this.worldLabels = list.map((l) => {
+      const el = document.createElement('div');
+      el.className = 'world-label';
+      el.innerHTML = l.html;
+      this.el.labels.appendChild(el);
+      return { ...l, el };
+    });
+  }
+
+  updateWorldLabels(camera, playerPos) {
+    if (!this.worldLabels) return;
+    const v = this._v || (this._v = camera.position.clone());
+    for (const l of this.worldLabels) {
+      v.set(l.pos.x, l.height, l.pos.z).project(camera);
+      const far = Math.hypot(l.pos.x - playerPos.x, l.pos.z - playerPos.z) > 22;
+      if (far || v.z > 1) { l.el.style.display = 'none'; continue; }
+      l.el.style.display = '';
+      l.el.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px, ${(1 - v.y) / 2 * innerHeight}px) translate(-50%, -100%)`;
+    }
   }
 
   /** Kurze Meldung in der Bildschirmmitte */

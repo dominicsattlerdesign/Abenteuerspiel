@@ -17,7 +17,8 @@ import { INPUT } from '../data/config.js';
  *   7 = RT / R2        -> interact (aufheben, Truhe öffnen)
  *   9 = Start          -> pause
  *   8 = Select / Share -> inventory
- *  12–15 = Steuerkreuz -> up/down/left/right
+ *  12–15 = Steuerkreuz -> up/down/left/right (in Menüs)
+ *  13 = Steuerkreuz unten -> townPortal (im Spiel: Portal ins Dorf öffnen)
  */
 const PAD_BUTTONS = {
   attack: 0, skill1: 2, skill2: 3, skill3: 1,
@@ -27,6 +28,7 @@ const PAD_BUTTONS = {
   tabL: 4, tabR: 5, skilltree: -1, // skilltree: nur Tastatur (K)             // in Menüs: Reiter wechseln (LB/RB)
   confirm: 0, back: 1,          // in Menüs: A/Kreuz = bestätigen, B/Kreis = zurück
   up: 12, down: 13, left: 14, right: 15,
+  townPortal: 13,               // im Spiel: Steuerkreuz unten = Portal ins Dorf
 };
 
 // Tastatur-Alternative
@@ -39,6 +41,7 @@ const KEYS = {
   confirm: ['Enter', 'NumpadEnter'], back: ['Escape'], interact: ['KeyF'],
   tabL: ['KeyQ'], tabR: ['KeyE'], skilltree: ['KeyK'],
   up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
+  townPortal: ['KeyT'],
 };
 
 export const ACTIONS = Object.keys(PAD_BUTTONS);

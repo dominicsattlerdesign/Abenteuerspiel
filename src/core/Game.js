@@ -16,12 +16,26 @@ import { SkillObjects } from '../systems/SkillObjects.js';
 import { Audio } from '../systems/Audio.js';
 import { LEVELS } from '../data/progression.js';
 import { Loot } from '../systems/Loot.js';
-import { RARITIES } from '../data/items.js';
+import { RARITIES, SHOP, INVENTORY } from '../data/items.js';
 import { FAINT } from '../data/config.js';
+import { AREAS, VILLAGE, FAINT_GOLD_LOSS } from '../data/areas.js';
+import { RESPEC_GOLD_PER_POINT } from '../data/progression.js';
+import { buildVillage } from '../systems/VillageBuilder.js';
+import { Portal } from '../entities/Portal.js';
+import { Chest } from '../entities/Chest.js';
+import { shopStock as makeShopStock } from '../systems/Items.js';
+import { SaveGame } from '../systems/SaveGame.js';
+import { MenuScreen } from '../ui/MenuScreen.js';
+import { ShopScreen } from '../ui/ShopScreen.js';
 
 /**
  * Hauptklasse: Renderer, Szene, Spielschleife.
- * Zustände: 'create' (Charaktererstellung) -> 'play'
+ * Zustände:
+ *   'title'   Titelbildschirm (Weiterspielen / Neues Spiel)
+ *   'create'  Charaktererstellung
+ *   'play'    Spielen
+ *   'travel'  Überblendung beim Reisen zwischen Dorf und Funkelwald
+ *   'inventory' | 'skills' | 'shop' | 'menu'   Menüs (Spiel pausiert)
  */
 export class Game {
   constructor(container, hudRoot) {
@@ -39,7 +53,7 @@ export class Game {
     this.scene = new THREE.Scene();
     this.rig = new CameraRig();
     this.input = new Input(this.renderer.domElement);
-    this.world = new World(this.scene);
+    this.world = new World(this.scene, 'village');
     this.player = new Player(this.scene);
     this.hud = new Hud(hudRoot);
     this.effects = new Effects(this.scene, this.rig.camera, hudRoot);
@@ -56,6 +70,7 @@ export class Game {
       onDrop: (item) => this.loot.dropItem(item, this.player.position),
       onClose: closeMenu,
       onTab: () => this._openMenu('skills'),
+      canSell: () => this.world.areaId === 'village', // verkaufen nur im Dorf
     });
     this.skillTreeScreen = new SkillTreeScreen(hudRoot, this.input, this.hud, {
       onChange: () => this._equipmentChanged(),
@@ -63,6 +78,13 @@ export class Game {
       onTab: () => this._openMenu('inventory'),
       sound: (n) => this.audio.play(n),
     });
+    this.shopScreen = new ShopScreen(hudRoot, this.input, this.hud, {
+      onChange: () => this._equipmentChanged(),
+      onClose: closeMenu,
+      sound: (n) => this.audio.play(n),
+    });
+    this.menu = new MenuScreen(hudRoot, this.input, this.hud);
+    this._closeMenu = closeMenu;
     this.input.onDeviceChange = (d) => { this.hud.setDevice(d); this._updateCreationHint(); };
 
     this.clock = new THREE.Clock();
@@ -70,7 +92,17 @@ export class Game {
     this.faintTimer = 0;
     this.shake = 0;
 
-    this._startCreation(hudRoot);
+    // Spielstand-Daten außerhalb der Figur
+    this.stash = new Array(SHOP.stashSize).fill(null);   // Lagertruhe
+    this.shopStock = [];                                 // Angebot des Schmieds
+    this.quest = { talkedToElder: false, bossDefeated: false };
+    this.townPortalPos = null;  // wo im Wald das Rückkehr-Portal steht
+    this.portals = []; this.interactables = []; this.village = null;
+
+    this._buildArea('village', AREAS.village.spawn);
+    this.hudRoot = hudRoot;
+    if (SaveGame.has()) this._showTitle();
+    else this._startCreation(hudRoot);
 
     addEventListener('resize', () => {
       this.rig.resize();
@@ -86,12 +118,18 @@ export class Game {
       onDone: (c) => {
         this.player.setup(c.classId, c.colors, c.name);
         this.creation = null;
-        this.state = 'play';
-        this.hud.root.classList.remove('hidden-hud');
-        this.hud.setPlayer(this.player);
-        this.rig.snapTo(this.player.position);
+        // Neues Spiel: leere Truhe, frische Ware, Aufgaben zurücksetzen
+        this.stash = new Array(SHOP.stashSize).fill(null);
+        this.quest = { talkedToElder: false, bossDefeated: false };
+        this.enemies.defeated = 0;
+        this.townPortalPos = null;
+        this.shopStock = makeShopStock(1, c.classId, SHOP.stockSize);
+        this._placePlayer(AREAS.village.spawn);
+        this._refreshLabels();
+        this._startPlaying();
         this.effects.puff(this.player.position, [0xffe14d, 0xffffff, 0xff9ad0]);
-        this.hud.toast(`Willkommen im Funkelwald, ${this.player.name}! ✨`);
+        this.hud.showBanner(`Willkommen, ${this.player.name}! ✨`, '🏡 Dorf Sonnental – sprich zuerst mit Oma Linde ❗', 3.5);
+        this._save(false);
       },
     });
     this.hud.setDevice(this.input.device);
@@ -114,10 +152,15 @@ export class Game {
     this.time += dt;
     this.input.update();
     if (this.state === 'create') this._tickCreation(dt);
+    else if (this.state === 'title') this._tickTitle(dt);
+    else if (this.state === 'travel') this._tickTravel(dt);
     else if (this.state === 'inventory') this.inventoryScreen.update(dt); // Spiel pausiert
     else if (this.state === 'skills') this.skillTreeScreen.update(dt);
+    else if (this.state === 'shop') this.shopScreen.update(dt);
+    else if (this.state === 'menu') this.menu.update(dt);
     else this._tickPlay(dt);
     this.world.update(dt, this.time);
+    this._updateAreaObjects(dt);
     this.effects.update(dt);
     this.renderer.render(this.scene, this.rig.camera);
   }
@@ -146,6 +189,8 @@ export class Game {
       this._openMenu(tree ? 'skills' : 'inventory');
       return;
     }
+    if (!p.fainted && this.input.pressed('pause')) { this._openPause(); return; }
+    if (!p.fainted && this.input.pressed('townPortal')) this._openTownPortal();
 
     // Auto-Zielerkennung: nächster Gegner in Reichweite der Klasse
     const target = this.enemies.nearest(p.position, p.stats.autoTargetRange);
@@ -188,6 +233,7 @@ export class Game {
       this.rig.camera.position.y += (Math.random() - 0.5) * s;
     }
     this.hud.update(dt, p, this.enemies.defeated);
+    this.hud.updateWorldLabels(this.rig.camera, p.position);
   }
 
   _openMenu(which) {
@@ -223,8 +269,19 @@ export class Game {
   }
 
   _updateInteraction() {
-    const f = this.loot.focus, h = this.hud;
-    if (!f || this.player.fainted) { h.setPrompt(null); return; }
+    const f = this.loot.focus, h = this.hud, p = this.player;
+    // Bewohner, Portale, Lagertruhe haben Vorrang vor Beute
+    let near = null, nearD = Infinity;
+    for (const it of this.interactables) {
+      const d = Math.hypot(it.pos.x - p.position.x, it.pos.z - p.position.z);
+      if (d < it.range && d < nearD) { near = it; nearD = d; }
+    }
+    if (near && !p.fainted) {
+      h.setPrompt(`${h.btn('interact')} ${near.label}`);
+      if (this.input.pressed('interact')) { this.audio.play('click'); near.action(); }
+      return;
+    }
+    if (!f || p.fainted) { h.setPrompt(null); return; }
     if (f.type === 'chest') h.setPrompt(`${h.btn('interact')} Öffnen: ${f.chest.def.name}`);
     else {
       const it = f.drop.item;
@@ -263,7 +320,7 @@ export class Game {
     p.events.length = 0;
   }
 
-  /** Bei 0 Leben: kurz ohnmächtig umkippen, dann am Startpunkt aufwachen */
+  /** Bei 0 Leben: kurz ohnmächtig umkippen, dann im Dorf aufwachen (etwas Gold weg, keine Gegenstände) */
   _updateFaint(dt) {
     const p = this.player;
     if (!p.fainted) { this.faintTimer = 0; return; }
@@ -272,9 +329,419 @@ export class Game {
     p.mesh.rotation.z = Math.min(Math.PI / 2, this.faintTimer * 4); // umkippen
     if (this.faintTimer >= FAINT.duration) {
       p.wakeUp();
-      this.rig.snapTo(p.position);
-      this.effects.sparkleUp(p.position, 0xfff3b0);
-      this.hud.toast('Ausgeschlafen! Weiter geht’s ✨');
+      const lost = Math.floor(p.inventory.gold * FAINT_GOLD_LOSS);
+      p.inventory.gold -= lost;
+      this.townPortalPos = null;
+      this.travel('village', AREAS.village.spawn, () => {
+        this.effects.sparkleUp(p.position, 0xfff3b0);
+        this.hud.toast(lost > 0 ? `Ausgeschlafen! Leider ${lost} 🪙 verloren.` : 'Ausgeschlafen! Weiter geht’s ✨');
+      });
     }
   }
+
+
+  // =====================================================================
+  //  Gebiete & Reisen (Phase 6)
+  // =====================================================================
+
+  /** Mit Überblendung in ein Gebiet reisen. `then` läuft nach der Ankunft. */
+  travel(areaId, arrive, then) {
+    this.state = 'travel';
+    this.travelInfo = { areaId, arrive, then, t: 0, built: false };
+    this.hud.setPrompt(null);
+    this.audio.play('unlock');
+  }
+
+  _tickTravel(dt) {
+    const tr = this.travelInfo;
+    tr.t += dt;
+    const half = 0.4;
+    if (!tr.built && tr.t >= half) {
+      tr.built = true;
+      const from = this.world.areaId;
+      this._buildArea(tr.areaId, tr.arrive);
+      this._arrived(from, tr.areaId);
+    }
+    this.hud.setFade(tr.t < half ? tr.t / half : Math.max(0, 1 - (tr.t - half) / half));
+    if (tr.t >= half * 2 + 0.05) {
+      this.hud.setFade(0);
+      this.state = 'play';
+      tr.then?.();
+    }
+    this.rig.update(dt, this.player.position);
+  }
+
+  /** Nach der Ankunft: Im Dorf neue Ware & automatisch speichern */
+  _arrived(from, to) {
+    const A = AREAS[to];
+    this.hud.showBanner(to === 'village' ? `🏡 ${A.name}` : `🌲 ${A.name}`,
+      to === 'village' ? 'Hier bist du sicher.' : 'Pass gut auf dich auf!', 2.2);
+    if (to === 'village') {
+      if (from === 'forest') this.shopStock = makeShopStock(this.player.level, this.player.classId, SHOP.stockSize);
+      this._save(true);
+    }
+  }
+
+  /** Gebiet neu aufbauen (altes komplett entfernen) */
+  _buildArea(areaId, arrive) {
+    this.companions.clear(); this.skillObjects.clear(); this.projectiles.clear();
+    this.loot.clear(); this.enemies.clear();
+    this.world.dispose();
+    this.world = new World(this.scene, areaId);
+    this.enemies.world = this.world;
+    this.portals = []; this.interactables = []; this.village = null;
+    const A = AREAS[areaId], root = this.world.root;
+
+    if (areaId === 'village') {
+      this.village = buildVillage(this.world);
+      // Bewohner: mit RT/F ansprechen
+      for (const n of this.village.npcs) {
+        this.interactables.push({ pos: n.position, range: 2.6, label: `Sprechen: ${n.name}`,
+          action: () => this._talkTo(n.id), npc: n });
+      }
+      // Lagertruhe
+      const stash = new Chest(root, 'silver', VILLAGE.stash.x, VILLAGE.stash.z);
+      this.world.obstacles.push({ x: stash.position.x, z: stash.position.z, r: 0.6 });
+      this.stashChest = stash;
+      this.interactables.push({ pos: stash.position, range: 2.4, label: 'Öffnen: Lagertruhe 📦',
+        action: () => this._openShop('stash') });
+      // Portal in den Funkelwald (Anfang)
+      this._addPortal(A.portal, 0x8a6bff, '🌲 Funkelwald', 'Reisen: Funkelwald (Anfang)',
+        () => this.travel('forest', AREAS.forest.arrive));
+      // Dein eigenes Portal zurück zu der Stelle, an der du es geöffnet hast
+      if (this.townPortalPos) {
+        const tp = this.townPortalPos;
+        this._addPortal(VILLAGE.townPortal, 0x6fe0ff, '✨ Dein Portal', 'Reisen: zurück zu deinem Portal',
+          () => this.travel('forest', { x: tp.x, z: tp.z + 1.6 }));
+      }
+    } else {
+      this.enemies.spawnForest(this.world);
+      this.loot.placeForestChests(this.world);
+      this._addPortal(A.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental', () => this.travel('village', AREAS.village.arrive));
+      if (this.townPortalPos) this._addTownPortalInForest();
+    }
+    this._placePlayer(arrive);
+    this.hud.setArea(A.name);
+    this._refreshLabels();
+  }
+
+  _addPortal(pos, color, name, label, action, range = 2.4) {
+    const portal = new Portal(this.world.root, pos.x, pos.z, color, name);
+    this.world.obstacles.push({ x: pos.x - 1.6, z: pos.z, r: 0.4 }, { x: pos.x + 1.6, z: pos.z, r: 0.4 });
+    this.portals.push(portal);
+    const it = { pos: new THREE.Vector3(pos.x, 0, pos.z + 0.8), range, label, action, portal };
+    this.interactables.push(it);
+    return it;
+  }
+
+  _addTownPortalInForest() {
+    const tp = this.townPortalPos;
+    this.townPortalIt = this._addPortal(tp, 0x6fe0ff, '✨ Dein Portal', 'Reisen: Dorf Sonnental',
+      () => this.travel('village', AREAS.village.arrive));
+  }
+
+  /** Steuerkreuz unten / T: Portal ins Dorf öffnen (nur im Wald) */
+  _openTownPortal() {
+    if (this.world.areaId === 'village') { this.hud.toast('Du bist schon im Dorf 🏡'); return; }
+    const p = this.player;
+    // Altes Portal entfernen
+    if (this.townPortalIt) {
+      const old = this.townPortalIt;
+      this.world.root.remove(old.portal.mesh);
+      this.portals.splice(this.portals.indexOf(old.portal), 1);
+      this.interactables.splice(this.interactables.indexOf(old), 1);
+    }
+    // Hinter der Figur (Richtung Bildschirm oben), damit es sie nicht verdeckt
+    const at = new THREE.Vector3(p.position.x, 0, p.position.z - 2.6);
+    this.world.resolveCollision(at, 1.4);
+    this.townPortalPos = { x: at.x, z: at.z };
+    this._addTownPortalInForest();
+    this.effects.puff(new THREE.Vector3(this.townPortalPos.x, 0.5, this.townPortalPos.z), [0x6fe0ff, 0xffffff, 0xb08aff]);
+    this.audio.play('unlock');
+    this.input.rumble(0.3, 150);
+    this.hud.toast('Portal ins Dorf geöffnet ✨');
+    this._refreshLabels();
+  }
+
+  _placePlayer(at) {
+    const p = this.player;
+    p.position.set(at.x, 0, at.z);
+    p.spawn.set(AREAS.village.spawn.x, 0, AREAS.village.spawn.z);
+    if (p.mesh) p.mesh.position.copy(p.position);
+    this.rig.snapTo(p.position);
+    this.world.followTarget(p.position);
+  }
+
+  /** Namensschilder über Bewohnern, Portalen & Truhe */
+  _refreshLabels() {
+    const list = [];
+    for (const it of this.interactables) {
+      if (it.npc) {
+        const mark = it.npc.id === 'elder' && !this.quest.talkedToElder ? '<span class="mark">❗</span>' : '';
+        list.push({ pos: it.npc.position, height: 2.9, html: `${mark}${it.npc.icon} ${it.npc.name}` });
+      } else if (it.portal) list.push({ pos: it.portal.position, height: 3.6, html: it.portal.label });
+    }
+    if (this.village) list.push({ pos: this.stashChest.position, height: 1.6, html: '📦 Lagertruhe' });
+    this.hud.setWorldLabels(list);
+    this._updateQuestHud();
+  }
+
+  _updateQuestHud() {
+    const q = this.quest;
+    let html = '';
+    if (!q.talkedToElder) html = '📜 <b>Aufgabe:</b> Sprich mit Oma Linde im Dorf';
+    else if (!q.bossDefeated) html = '📜 <b>Aufgabe:</b> Besiege Königin Kribbelbein am Ende des Funkelwalds 🕷️';
+    else html = '🏆 <b>Geschafft!</b> Der Funkelwald ist gerettet!';
+    this.hud.setQuest(html);
+  }
+
+  /** Portale drehen sich, Bewohner atmen und schauen zur Figur */
+  _updateAreaObjects(dt) {
+    for (const p of this.portals) p.update(dt, this.time);
+    if (this.stashChest && this.village) this.stashChest.update?.(dt, this.time);
+    if (!this.village) return;
+    const pp = this.player.position;
+    for (const n of this.village.npcs) {
+      n.time += dt;
+      const g = n.parts.group, body = n.parts.body;
+      body.position.y = Math.sin(n.time * 2) * 0.03;
+      body.scale.y = 1 + Math.sin(n.time * 2) * 0.015;
+      const dx = pp.x - n.position.x, dz = pp.z - n.position.z;
+      if (Math.hypot(dx, dz) < 7) {
+        const want = Math.atan2(dx, dz);
+        let d = want - g.rotation.y;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        g.rotation.y += d * Math.min(1, dt * 5);
+      }
+    }
+    const v = this.village;
+    v.brew.material.emissiveIntensity = 0.6 + Math.sin(this.time * 4) * 0.3;
+    v.water.position.y = 0.65 + Math.sin(this.time * 2) * 0.02;
+  }
+
+  // =====================================================================
+  //  Menüs im Dorf, Pause, Titel
+  // =====================================================================
+
+  _showMenu(opts) {
+    this.state = 'menu';
+    this.hud.root.classList.add('hidden-hud');
+    this.hud.setPrompt(null);
+    this.menu.onClose = this._closeMenu;
+    this.menu.show(opts);
+  }
+
+  /** Menü ohne „zurück ins Spiel“ schließen (weil gleich ein anderes Menü kommt) */
+  _leaveMenu() { this.menu.onClose = null; this.menu.close(); }
+
+  _openShop(mode) {
+    this.state = 'shop';
+    this.hud.root.classList.add('hidden-hud');
+    this.hud.setPrompt(null);
+    this.shopScreen.open(mode, this.player, mode === 'smith' ? this.shopStock : this.stash);
+    if (mode === 'stash') this.stashChest.opened = true;
+  }
+
+  _talkTo(id) {
+    if (id === 'smith') this._openShop('smith');
+    else if (id === 'witch') this._openWitch();
+    else this._talkElder();
+  }
+
+  /** Kräuterhexe Hilde: Tränke und Vergessenstrank (Skilltree zurücksetzen) */
+  _openWitch(focus = 0) {
+    const p = this.player, inv = p.inventory, h = this.hud;
+    const spent = p.allocated.size - 1;
+    const respec = spent * RESPEC_GOLD_PER_POINT;
+    const buyPotion = (kind) => {
+      const cost = SHOP.potionPrice[kind];
+      if (p.potions[kind] >= INVENTORY.maxPotions) { h.toast('Mehr passen nicht in deine Tasche!'); this.audio.play('error'); }
+      else if (inv.gold < cost) { h.toast('Nicht genug Gold! 🪙'); this.audio.play('error'); }
+      else { inv.gold -= cost; p.potions[kind]++; this.audio.play('coin'); }
+      this._openWitch(kind === 'health' ? 0 : 1);
+    };
+    this._showMenu({
+      icon: '🧪', title: 'Kräuterhexe Hilde', focus,
+      text: `„Hihi! Frische Tränke aus meinem Kessel, mein Schatz!“<br>
+        <small>Du hast 🪙 <b>${inv.gold}</b> · ❤️ ${p.potions.health}/${INVENTORY.maxPotions} · 💧 ${p.potions.mana}/${INVENTORY.maxPotions}</small>`,
+      options: [
+        { label: '🧪 Lebenstrank', note: `${SHOP.potionPrice.health} 🪙`, action: () => buyPotion('health') },
+        { label: '🫙 Manatrank', note: `${SHOP.potionPrice.mana} 🪙`, action: () => buyPotion('mana') },
+        { label: '🌀 Vergessenstrank <small>(Skillpunkte zurück)</small>', note: spent ? `${respec} 🪙` : '—',
+          disabled: spent === 0, action: () => this._confirmRespec(respec) },
+        { label: '👋 Tschüss!', action: () => this.menu.close() },
+      ],
+    });
+  }
+
+  _confirmRespec(cost) {
+    const p = this.player;
+    this._showMenu({
+      icon: '🌀', title: 'Vergessenstrank',
+      text: `Alle Skillpunkte kommen zurück und du kannst sie neu verteilen.<br>Das kostet <b>${cost} 🪙</b>. Sicher?`,
+      focus: 1,
+      onBack: () => this._openWitch(2),
+      options: [
+        { label: '✅ Ja, trinken!', action: () => {
+          if (p.inventory.gold < cost) { this.hud.toast('Nicht genug Gold! 🪙'); this.audio.play('error'); this._openWitch(2); return; }
+          p.inventory.gold -= cost;
+          const n = p.resetTree();
+          this._equipmentChanged();
+          this.effects.levelUp(p.position);
+          this.audio.play('levelUp');
+          this._leaveMenu();
+          this._openMenu('skills');
+          this.hud.toast(`${n} Skillpunkte zurück! ✨`);
+        } },
+        { label: '↩️ Lieber nicht', action: () => this._openWitch(2) },
+      ],
+    });
+  }
+
+  /** Oma Linde: Einführung (mehrere Seiten) und die große Aufgabe */
+  _talkElder() {
+    if (!this.quest.talkedToElder) { this._tutorial(0); return; }
+    this._showMenu({
+      icon: '👵', title: 'Oma Linde',
+      text: this.quest.bossDefeated
+        ? '„Du hast Königin Kribbelbein besiegt! Das ganze Dorf ist stolz auf dich!“'
+        : '„Schön, dich zu sehen! Königin Kribbelbein wartet am Ende des Funkelwalds. Werde stärker und sammle gute Ausrüstung!“',
+      options: [
+        { label: '📖 Erklär mir alles nochmal', action: () => this._tutorial(0) },
+        { label: '👋 Bis bald!', action: () => this.menu.close() },
+      ],
+    });
+  }
+
+  _tutorial(page) {
+    const h = this.hud, b = (a) => h.btn(a);
+    const pages = [
+      ['👵', 'Willkommen!', `„Hallo ${this.player.name}! Ich bin Oma Linde. Schön, dass du da bist! Lass mich dir zeigen, wie alles funktioniert.“`],
+      ['🏃', 'Laufen & Kämpfen', `${b('move')} Laufen<br>${b('attack')} Angreifen – du zielst automatisch auf das nächste Monster!<br>${b('dodge')} Ausweichrolle – rolle aus der Gefahr!`],
+      ['✨', 'Fähigkeiten', `${b('skill1')} ${b('skill2')} ${b('skill3')} Fähigkeiten (kosten Mana 💧)<br>Bei jedem Level bekommst du einen Skillpunkt.<br>${b('inventory')} öffnet Rucksack & Skilltree.`],
+      ['🧪', 'Tränke', `${b('potionHealth')} Lebenstrank ❤️ · ${b('potionMana')} Manatrank 💧<br>Neue Tränke verkauft Kräuterhexe Hilde 🧪.`],
+      ['💎', 'Beute', `Gold sammelst du einfach ein. Gegenstände hebst du mit ${b('interact')} auf.<br>Farben: <span class="r-common">weiß</span> · <span class="r-magic">blau</span> · <span class="r-rare">gelb</span> · <span class="r-legendary">orange (legendär!)</span><br>Schmied Bruno ⚒️ kauft und verkauft Ausrüstung. Die Lagertruhe 📦 hebt Sachen auf.`],
+      ['🌀', 'Portale', `Durch das große Portal geht es in den Funkelwald.<br>${b('townPortal')} öffnet jederzeit ein Portal zurück ins Dorf.<br>${b('pause')} Pausenmenü – dort kannst du auch speichern. Im Dorf wird automatisch gespeichert.`],
+      ['🕷️', 'Deine Aufgabe', '„Am Ende des Funkelwalds hat sich <b>Königin Kribbelbein</b> eingenistet und erschreckt alle Tiere. Bitte hilf uns und vertreibe sie! Aber werde erst stark genug.“'],
+    ];
+    const [icon, title, text] = pages[page];
+    const last = page === pages.length - 1;
+    this._showMenu({
+      icon, title: `${title} <small style="opacity:.6;font-size:18px">(${page + 1}/${pages.length})</small>`, text,
+      onBack: () => (page > 0 ? this._tutorial(page - 1) : this.menu.close()),
+      options: [
+        last ? { label: '⚔️ Ich mache mich auf den Weg!', action: () => {
+          const first = !this.quest.talkedToElder;
+          this.quest.talkedToElder = true;
+          this.menu.close();
+          this._refreshLabels();
+          if (first) { this.hud.showBanner('📜 Neue Aufgabe!', 'Besiege Königin Kribbelbein 🕷️', 3); this.audio.play('unlock'); }
+        } } : { label: 'Weiter ▶', action: () => this._tutorial(page + 1) },
+        ...(page > 0 ? [{ label: '◀ Zurück', action: () => this._tutorial(page - 1) }] : []),
+      ],
+    });
+  }
+
+  /** Start / Esc: Pausenmenü */
+  _openPause(focus = 0) {
+    const inVillage = this.world.areaId === 'village';
+    this._showMenu({
+      icon: '⏸️', title: 'Pause', focus, closeOn: ['pause'],
+      options: [
+        { label: '▶️ Weiterspielen', action: () => this.menu.close() },
+        { label: '🎒 Rucksack', action: () => { this._leaveMenu(); this._openMenu('inventory'); } },
+        { label: '🌟 Skilltree', action: () => { this._leaveMenu(); this._openMenu('skills'); } },
+        { label: '💾 Speichern', action: () => { this._save(true); this._openPause(3); } },
+        { label: '🌀 Portal ins Dorf', disabled: inVillage, note: inVillage ? '' : this.hud.btn('townPortal'),
+          action: () => { this.menu.close(); this._openTownPortal(); } },
+        { label: '🎮 Steuerung', action: () => this._showControls() },
+        { label: '🏠 Hauptmenü', note: 'speichert', action: () => { this._save(false); location.reload(); } },
+      ],
+    });
+  }
+
+  _showControls() {
+    const b = (a) => this.hud.btn(a);
+    const rows = [
+      [b('move'), 'Laufen'], [b('attack'), 'Angreifen'],
+      [`${b('skill1')} ${b('skill2')} ${b('skill3')}`, 'Fähigkeiten'], [b('dodge'), 'Ausweichrolle'],
+      [b('potionHealth'), 'Lebenstrank'], [b('potionMana'), 'Manatrank'],
+      [b('interact'), 'Aufheben / Sprechen'], [b('townPortal'), 'Portal ins Dorf'],
+      [b('inventory'), 'Rucksack & Skilltree'], [b('pause'), 'Pause'],
+    ];
+    this._showMenu({
+      icon: '🎮', title: 'Steuerung', variant: 'wide',
+      text: `<div class="ctrl-grid">${rows.map(([k, t]) => `<div>${k}</div><div>${t}</div>`).join('')}</div>
+        <small>Gezielt wird automatisch. Der rechte Stick hat keine Funktion.</small>`,
+      onBack: () => this._openPause(5),
+      options: [{ label: '↩️ Zurück', action: () => this._openPause(5) }],
+    });
+  }
+
+  _showTitle() {
+    this.state = 'title';
+    this.hud.root.classList.add('hidden-hud');
+    this.player.mesh.visible = false;
+    const info = SaveGame.peek();
+    const cls = info && { knight: '🛡️ Ritter', sorceress: '🔮 Zauberin', ranger: '🏹 Waldläufer', druid: '🌿 Druidin' }[info.classId];
+    this.menu.onClose = null;
+    this.menu.show({
+      variant: 'title', title: '<span>✨🌲✨</span>Funkelwald-Abenteuer',
+      onBack: () => {},
+      options: [
+        { label: '▶️ Weiterspielen', note: info ? `${info.name} · ${cls} · Lv ${info.level}` : '', action: () => this._continueGame() },
+        { label: '🌟 Neues Spiel', action: () => this._newGameFromTitle() },
+      ],
+    });
+  }
+
+  _tickTitle(dt) {
+    this.menu.update(dt);
+    const cam = this.rig.camera, a = this.time * 0.06;
+    cam.position.set(Math.sin(a) * 20, 12, Math.cos(a) * 20);
+    cam.lookAt(0, 1, 0);
+    this.world.followTarget(new THREE.Vector3(0, 0, 0));
+  }
+
+  _continueGame() {
+    const d = SaveGame.load();
+    if (!d) { this.hud.toast('Spielstand konnte nicht geladen werden'); this._newGameFromTitle(); return; }
+    this.menu.close();
+    const p = this.player;
+    p.restore(d.player);
+    p.mesh.visible = true;
+    this.stash = (d.stash || []).slice(0, SHOP.stashSize);
+    while (this.stash.length < SHOP.stashSize) this.stash.push(null);
+    this.shopStock = d.shopStock?.length ? d.shopStock : makeShopStock(p.level, p.classId, SHOP.stockSize);
+    this.quest = { talkedToElder: false, bossDefeated: false, ...d.quest };
+    this.enemies.defeated = d.defeated || 0;
+    this._placePlayer(AREAS.village.spawn);
+    this._refreshLabels();
+    this._startPlaying();
+    this.effects.sparkleUp(p.position, 0xfff3b0);
+    this.hud.toast(`Willkommen zurück, ${p.name}! ✨`);
+  }
+
+  _newGameFromTitle() {
+    this.menu.close();
+    this.player.mesh.visible = true;
+    this._placePlayer(AREAS.village.spawn);
+    this._startCreation(this.hudRoot);
+  }
+
+  _startPlaying() {
+    this.state = 'play';
+    this.hud.root.classList.remove('hidden-hud');
+    this.hud.setPlayer(this.player);
+    this.rig.snapTo(this.player.position);
+  }
+
+  /** Speichern (localStorage). `loud` zeigt eine Meldung. */
+  _save(loud) {
+    const ok = SaveGame.save(this);
+    if (loud) this.hud.toast(ok ? 'Spiel gespeichert 💾' : 'Speichern hat nicht geklappt 😕');
+    return ok;
+  }
+
 }

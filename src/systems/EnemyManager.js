@@ -7,10 +7,25 @@ export class EnemyManager {
   constructor(scene, world, effects) {
     this.scene = scene; this.world = world; this.effects = effects;
     this.enemies = [];
-    this.groups = SPAWN_GROUPS.map((g) => ({ ...g, alive: [], respawn: 0 }));
-    this.groups.forEach((g) => this._spawnGroup(g));
+    this.groups = [];
     this.defeated = 0;
     this.hits = 0; // Treffer seit dem letzten Frame (für Vibration)
+  }
+
+  /** Alle Gegnergruppen des Funkelwalds erzeugen (beim Betreten) */
+  spawnForest(world) {
+    this.clear();
+    this.world = world;
+    this.groups = SPAWN_GROUPS.map((g) => ({ ...g, alive: [], respawn: 0 }));
+    this.groups.forEach((g) => this._spawnGroup(g));
+  }
+
+  /** Alle Gegner entfernen (Gebietswechsel, z. B. ins Dorf) */
+  clear(world) {
+    for (const e of this.enemies) e.dispose();
+    this.enemies = [];
+    this.groups = [];
+    if (world) this.world = world;
   }
 
   _spawnGroup(g) {
