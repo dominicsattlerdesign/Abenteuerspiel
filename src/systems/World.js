@@ -3,6 +3,8 @@ import { ToonMaterial } from './Materials.js';
 import { AREAS, VILLAGE } from '../data/areas.js';
 import { FOREST, forestPathX, forestClearings, zoneAt } from '../data/forest.js';
 import { Sky } from './Sky.js';
+import { Terrain } from './Terrain.js';
+import { Vegetation, WIND } from './Vegetation.js';
 import { Settings } from './Settings.js';
 import { GRAPHICS } from '../data/settings.js';
 
@@ -42,16 +44,15 @@ export class World {
     if (areaId === 'village') {
       // Dorf: Platz für Häuser, Bewohner, Brunnen und Lagertruhe freihalten
       const V = VILLAGE;
-      for (const h of [V.smith.house, V.witch.house, V.elder.house, ...V.extraHouses]) this.reserve(h.x, h.z, 5);
-      for (const q of [V.smith, V.witch, V.elder, V.stash, V.fountain]) this.reserve(q.x, q.z, 3.5);
-      this.reserve(V.elder.x - 3, V.elder.z + 1.5, 3);
+      for (const b of V.buildings) this.reserve(b.x, b.z, Math.max(b.w, b.d) * 0.75 + 1);
+      for (const q of [V.smith, V.witch, V.elder, V.stash, V.townPortal]) this.reserve(q.x, q.z, 2.5);
+      this.reserve(0, 0, V.plaza.r + 1);
     }
-    this._buildGround();
+    this.terrain = new Terrain(this);
+    this.heightAt = (x, z) => this.terrain.heightAt(x, z);
     this._buildTrees();
     this._buildPines();
-    this._buildBushes();
-    this._buildRocks();
-    this._buildGrassAndFlowers();
+    this.vegetation = new Vegetation(this, this.terrain, GRAPHICS[Settings.get('graphics')]?.decor ?? 1);
     this._buildFireflies();
   }
 
@@ -81,60 +82,6 @@ export class World {
       sunDir: SUN_OFFSET.clone().normalize(), shadows: this.areaId === 'village' ? 6 : 10 });
   }
 
-  _buildGround() {
-    // Unterteilte Fläche mit Farbvariation (Vertex-Farben) statt Textur
-    const gw = this.w + 50, gl = this.l + 50;
-    const geo = new THREE.PlaneGeometry(gw, gl, Math.ceil(gw / 1.6), Math.ceil(gl / 1.6));
-    geo.rotateX(-Math.PI / 2);
-    geo.translate(this.cx, 0, this.cz);
-    const pos = geo.attributes.position;
-    const colors = new Float32Array(pos.count * 3);
-    const grassA = new THREE.Color(0x4f9a3c), grassB = new THREE.Color(0x6fb84a);
-    const moss = new THREE.Color(0x3c7a3a), sand = new THREE.Color(0xd9b97e), sandDark = new THREE.Color(0xb99660);
-    const c = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
-      const n = noise(x * 0.12, z * 0.12);
-      c.copy(grassA).lerp(grassB, n);
-      if (noise(x * 0.05 + 7, z * 0.05) > 0.68) c.lerp(moss, 0.6);
-      // Wege: weicher Übergang von Gras zu Sand
-      const pathD = this._pathDist(x, z);
-      const p = 1 - smooth(1.6, 2.8, pathD);
-      if (p > 0) {
-        if (this.areaId === 'village') {
-          // Pflastersteine: helles Grau-Beige mit Fleckenmuster
-          const stone = new THREE.Color(0xd8cdb8).lerp(new THREE.Color(0xb3a892), noise(x * 1.3, z * 1.3));
-          c.lerp(stone, p);
-        } else c.lerp(sand.clone().lerp(sandDark, noise(x * 0.4, z * 0.4)), p);
-      }
-      // Ränder dunkler (Waldrand-Gefühl)
-      const edge = smooth(-8, 6, -this._insideDist(x, z));
-      c.multiplyScalar(1 - edge * (this.areaId === 'village' ? 0.2 : 0.45));
-      colors.set([c.r, c.g, c.b], i * 3);
-      pos.setY(i, (noise(x * 0.3, z * 0.3) - 0.5) * 0.12 * (1 - p)); // minimale Unebenheit
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geo.computeVertexNormals();
-    const ground = new THREE.Mesh(geo, new ToonMaterial({ vertexColors: true }));
-    ground.receiveShadow = true;
-    this.root.add(ground);
-  }
-
-  /** Abstand zum nächsten Weg (Wege sind im Dorf anders als im Wald) */
-  _pathDist(x, z) {
-    if (this.areaId === 'village') {
-      const plaza = Math.max(0, Math.hypot(x, z) - 8);              // runder Dorfplatz
-      const north = Math.abs(x + Math.sin(z * 0.2) * 0.6) + (z > 0 ? 99 : 0); // Weg zum Portal
-      const cross = Math.abs(z + 3 + Math.sin(x * 0.2) * 0.6);      // Weg zu Schmied & Hexe
-      const south = Math.abs(x + 3 + Math.sin(z * 0.25)) + (z < 0 ? 99 : 0);
-      return Math.min(plaza, north, cross, south);
-    }
-    // Funkelwald: ein langer, gewundener Hauptweg + Lichtungen
-    let d = Math.abs(x - forestPathX(z));
-    for (const c of this.clearings) d = Math.min(d, Math.hypot(x - c.x, z - c.z) - c.r);
-    return d;
-  }
-
   /** Wie weit innen (positiv) bzw. außerhalb (negativ) des Gebiets ein Punkt liegt */
   _insideDist(x, z) {
     const b = this.bounds;
@@ -147,7 +94,14 @@ export class World {
     return [b.minX - pad + Math.random() * (this.w + pad * 2), b.minZ - pad + Math.random() * (this.l + pad * 2)];
   }
 
-  _isOnPath(x, z) { return this._pathDist(x, z) < 3; }
+  /** Abstand zur Wegmitte (für ForestBuilder) */
+  _pathDist(x, z) { return this.terrain.pathDist(x, z) + 1.6; }
+
+  /** Auf/an einem Weg, im Bach oder auf dem Feld? (dort wächst nichts Großes) */
+  _isOnPath(x, z) {
+    const T = this.terrain;
+    return T.pathDist(x, z) < 1.4 || T.isWet(x, z, 0.6) || T.inField(x, z, 1);
+  }
 
   /** Zufallsposition abseits der Wege und des Startpunkts */
   _randomSpot(margin = 2, ring = false) {
@@ -204,7 +158,7 @@ export class World {
       tree.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       if (inside) this._makeFadeable(tree, x, z, 2.2 * s);
       tree.scale.setScalar(s);
-      tree.position.set(x, 0, z);
+      tree.position.set(x, this.heightAt(x, z) - 0.05, z);
       this.root.add(tree);
       this._addObstacle(x, z, 0.5 * s, inside);
     }
@@ -241,94 +195,10 @@ export class World {
       }
       g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       if (inside) this._makeFadeable(g, x, z, 1.6 * s);
-      g.scale.setScalar(s); g.position.set(x, 0, z); g.rotation.y = Math.random() * 3;
+      g.scale.setScalar(s); g.position.set(x, this.heightAt(x, z) - 0.05, z); g.rotation.y = Math.random() * 3;
       this.root.add(g);
       this._addObstacle(x, z, 0.45 * s, inside);
     }
-  }
-
-  _buildBushes() {
-    const geo = new THREE.IcosahedronGeometry(0.6, 0);
-    const mats = [lambert(0x3f8f3a), lambert(0x4a9e44)];
-    const berryGeo = new THREE.SphereGeometry(0.08, 6, 4);
-    const berryMat = lambert(0xff5c8a, { emissive: 0x5a0a20 });
-    for (let i = 0; i < this.cfg.bushes; i++) {
-      const { x, z } = this._randomSpot();
-      const g = new THREE.Group();
-      for (let k = 0; k < 3; k++) {
-        const b = new THREE.Mesh(geo, mats[k % 2]);
-        b.position.set((k - 1) * 0.45, 0.35 + (k === 1 ? 0.15 : 0), (Math.random() - 0.5) * 0.3);
-        b.scale.set(1, 0.8, 1);
-        b.castShadow = true;
-        g.add(b);
-      }
-      if (i % 3 === 0) for (let k = 0; k < 5; k++) {
-        const berry = new THREE.Mesh(berryGeo, berryMat);
-        berry.position.set((Math.random() - 0.5) * 1.2, 0.4 + Math.random() * 0.4, 0.45);
-        g.add(berry);
-      }
-      g.position.set(x, 0, z); g.rotation.y = Math.random() * 6;
-      this.root.add(g);
-    }
-  }
-
-  _buildRocks() {
-    const geo = new THREE.DodecahedronGeometry(0.7, 0);
-    const mat = lambert(0x9aa3ad);
-    const mossMat = lambert(0x5d8f45);
-    for (let i = 0; i < this.cfg.rocks; i++) {
-      const { x, z } = this._randomSpot();
-      const s = 0.6 + Math.random() * 0.8;
-      const rock = new THREE.Mesh(geo, mat);
-      rock.scale.set(s, s * 0.7, s);
-      rock.position.set(x, 0.25 * s, z);
-      rock.rotation.set(Math.random(), Math.random() * 3, 0);
-      rock.castShadow = rock.receiveShadow = true;
-      this.root.add(rock);
-      if (i % 2 === 0) { // Moospolster obendrauf
-        const m = new THREE.Mesh(geo, mossMat);
-        m.scale.set(s * 0.7, s * 0.25, s * 0.7);
-        m.position.set(x, 0.55 * s, z);
-        this.root.add(m);
-      }
-      this.obstacles.push({ x, z, r: 0.6 * s });
-    }
-  }
-
-  _buildGrassAndFlowers() {
-    // InstancedMesh: tausende Halme/Blumen in je einem Draw-Call
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-    const e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
-
-    const grassGeo = new THREE.ConeGeometry(0.06, 0.45, 3);
-    grassGeo.translate(0, 0.22, 0);
-    const grass = new THREE.InstancedMesh(grassGeo, new ToonMaterial({ color: 0xffffff }), this.cfg.grass);
-    const greens = [0x5aa845, 0x4c9a3d, 0x6dbb4f, 0x3f8a38];
-    for (let i = 0; i < this.cfg.grass; i++) {
-      // Grasbüschel: mehrere Halme dicht beieinander
-      const [cx, cz] = this._randXZ(4);
-      if (this._isOnPath(cx, cz)) { i--; continue; }
-      p.set(cx, 0, cz);
-      e.set((Math.random() - 0.5) * 0.5, Math.random() * 6, (Math.random() - 0.5) * 0.5);
-      const s = 0.7 + Math.random() * 0.8;
-      m.compose(p, q.setFromEuler(e), sc.set(s, s, s));
-      grass.setMatrixAt(i, m);
-      grass.setColorAt(i, c.setHex(greens[i % greens.length]));
-    }
-    this.root.add(grass);
-
-    const petalGeo = new THREE.IcosahedronGeometry(0.13, 0);
-    const flowers = new THREE.InstancedMesh(petalGeo, new ToonMaterial({ color: 0xffffff }), this.cfg.flowers);
-    const fc = [0xff6fa8, 0xffd84d, 0xf4f0ff, 0xb784ff, 0xff8f3d, 0x6fc8ff];
-    for (let i = 0; i < this.cfg.flowers; i++) {
-      let x, z, tries = 0;
-      do { [x, z] = this._randXZ(2); } // nicht auf Wege/Plätze
-      while (++tries < 20 && (this._isOnPath(x, z) || this._nearReserved(x, z)));
-      m.makeTranslation(x, 0.2, z);
-      flowers.setMatrixAt(i, m);
-      flowers.setColorAt(i, c.setHex(fc[i % fc.length]));
-    }
-    this.root.add(flowers);
   }
 
   _buildFireflies() {
@@ -339,7 +209,7 @@ export class World {
     for (let i = 0; i < n; i++) {
       const [x, z] = this._randXZ(0);
       pos[i * 3] = x;
-      pos[i * 3 + 1] = 0.6 + Math.random() * 2.5;
+      pos[i * 3 + 1] = this.heightAt(x, z) + 0.6 + Math.random() * 2.5;
       pos[i * 3 + 2] = z;
     }
     this._fireBase.set(pos);
@@ -354,6 +224,8 @@ export class World {
 
   update(dt, t, camera) {
     if (camera) this.sky.update(dt, camera);
+    WIND.value = t;
+    this.terrain.update(t);
     const p = this.fireflies.geometry.attributes.position, b = this._fireBase;
     for (let i = 0; i < p.count; i++) {
       p.array[i * 3] = b[i * 3] + Math.sin(t * 0.7 + i) * 0.6;
@@ -433,14 +305,6 @@ export class World {
 /** Richtung zur Sonne (relativ zur Figur): tief von links vorne -> lange, weiche Schatten */
 const SUN_OFFSET = new THREE.Vector3(-17, 17, 11);
 
-/** Einfaches, glattes Pseudo-Rauschen (0..1) ohne externe Bibliothek */
-function noise(x, z) {
-  return (Math.sin(x * 1.7 + Math.sin(z * 1.3)) * Math.cos(z * 1.1 + Math.sin(x * 0.7)) + 1) / 2;
-}
-function smooth(a, b, v) {
-  const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
 let _glow = null;
 /** Runder, weicher Leuchtpunkt als Textur (für Glühwürmchen und Funken) */
 export function glowTexture() {

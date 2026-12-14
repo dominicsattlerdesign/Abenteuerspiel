@@ -1,0 +1,417 @@
+import * as THREE from 'three';
+import { ToonMaterial, toon } from './Materials.js';
+import { PALETTE as P } from '../data/palette.js';
+import { VILLAGE, doorOf, streamZ } from '../data/areas.js';
+import { forestPathX } from '../data/forest.js';
+
+/**
+ * Boden eines Gebiets:
+ *  - innerhalb des Spielfelds fast flach (Figuren laufen auf y = 0),
+ *    außerhalb sanfte Hügel, die das Gebiet wie ein Tal einrahmen
+ *  - Farben per Vertex-Farbe: sonniges/schattiges Gras, Erdwege, Ränder
+ *  - Dorf: gepflasterter Platz (gezeichnete Pflaster-Textur), Bach mit
+ *    animiertem Wasser (Schaum, Glitzern) und Holzbrücke
+ */
+export class Terrain {
+  constructor(world) {
+    this.world = world;
+    this.village = world.areaId === 'village';
+    this.root = world.root;
+    this._buildPathGraph();
+    this._buildGround();
+    if (this.village) {
+      this._buildPlaza();
+      this._buildStream();
+      this._buildBridge();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  //  Wege
+  // ---------------------------------------------------------------------------
+
+  /** Dorf: Wege als Liniensegmente vom Platz zu jeder Haustür, zum Portal und zur Brücke */
+  _buildPathGraph() {
+    this.segments = [];
+    if (!this.village) return;
+    const seg = (a, b, w = 1.5) => this.segments.push({ a, b, w });
+    const V = VILLAGE, portal = this.world.area.portal;
+    for (const b of V.buildings) {
+      const d = doorOf(b, 0.3), out = doorOf(b, 2.2);
+      seg(d, out, 1.1);
+      // Weg knickt zum Platz hin ab (sieht natürlicher aus als eine Gerade)
+      const dir = Math.hypot(out.x, out.z) || 1;
+      const edge = { x: (out.x / dir) * (V.plaza.r - 0.5), z: (out.z / dir) * (V.plaza.r - 0.5) };
+      seg(out, edge, 1.3);
+    }
+    seg({ x: 0, z: -V.plaza.r + 0.5 }, { x: portal.x, z: portal.z }, 1.6);   // Nordweg zum Portal
+    seg({ x: 0, z: V.plaza.r - 0.5 }, { x: V.stream.bridgeX, z: streamZ(0) - 2 }, 1.6); // Südweg zur Brücke
+    const fz = V.fields.z, south = streamZ(0) + 2;
+    seg({ x: V.stream.bridgeX, z: south }, { x: 0, z: 26 }, 1.4);
+    seg({ x: 0, z: fz - V.fields.d / 2 - 1 }, { x: V.fields.x + V.fields.w / 2, z: fz - V.fields.d / 2 - 1 }, 1.1);
+    seg({ x: 0, z: 22 }, { x: 14, z: 23 }, 1.1);
+  }
+
+  /** Abstand zum nächsten Weg (Dorf: Wege + Platz; Wald: gewundener Hauptweg + Lichtungen) */
+  pathDist(x, z) {
+    if (this.village) {
+      let d = Math.hypot(x, z) - VILLAGE.plaza.r;
+      for (const s of this.segments) d = Math.min(d, segDist(x, z, s.a, s.b) - s.w);
+      return d;
+    }
+    let d = Math.abs(x - forestPathX(z)) - 1.6;
+    for (const c of this.world.clearings || []) d = Math.min(d, Math.hypot(x - c.x, z - c.z) - c.r);
+    return d;
+  }
+
+  /** Abstand zur Mitte des Bachs (nur Dorf) */
+  streamDist(x, z) { return this.village ? Math.abs(z - streamZ(x)) : 99; }
+
+  /** Liegt der Punkt im/am Wasser? (keine Deko, kein Gras) */
+  isWet(x, z, pad = 0) { return this.streamDist(x, z) < VILLAGE.stream.width / 2 + 0.5 + pad; }
+
+  /** Feld-Rechteck im Dorf */
+  inField(x, z, pad = 0) {
+    if (!this.village) return false;
+    const F = VILLAGE.fields;
+    return Math.abs(x - F.x) < F.w / 2 + pad && Math.abs(z - F.z) < F.d / 2 + pad;
+  }
+
+  // ---------------------------------------------------------------------------
+  //  Höhe
+  // ---------------------------------------------------------------------------
+
+  /** Bodenhöhe an (x, z). Im Spielfeld ≈ 0, außerhalb sanft ansteigende Hügel. */
+  heightAt(x, z) {
+    const out = -this.world._insideDist(x, z); // > 0 außerhalb
+    let h = (fbm(x * 0.08, z * 0.08) - 0.5) * 0.08;
+    if (out > -2) {
+      const k = smooth(-2, 16, out);
+      h += k * k * (3.5 + fbm(x * 0.05 + 3, z * 0.05 - 2) * 5);
+    }
+    if (this.village) {
+      // Bachbett: Ufer fallen zum Wasser hin ab
+      const sd = this.streamDist(x, z), hw = VILLAGE.stream.width / 2;
+      const bank = 1 - smooth(hw - 0.4, hw + 1.1, sd);
+      h = h * (1 - bank) - bank * 0.7;
+    }
+    return h;
+  }
+
+  // ---------------------------------------------------------------------------
+  //  Boden-Mesh
+  // ---------------------------------------------------------------------------
+
+  _buildGround() {
+    const w = this.world, pad = 44;
+    const gw = w.w + pad * 2, gl = w.l + pad * 2;
+    const res = this.village ? 0.7 : 1.1;
+    const geo = new THREE.PlaneGeometry(gw, gl, Math.ceil(gw / res), Math.ceil(gl / res));
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(w.cx, 0, w.cz);
+    const pos = geo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    const C = (hex) => new THREE.Color(hex);
+    const gLight = C(P.grassLight), gMid = C(P.grass), gDark = C(P.grassDark);
+    const dirt = C(P.dirt), dirtDark = C(P.dirtDark), mud = C(P.dirtDark).lerp(C(P.stoneDark), 0.4);
+    const furrowA = C(P.dirtDark), furrowB = C(P.dirt).lerp(C(P.dirtDark), 0.4);
+    const c = new THREE.Color(), t = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      // Gras: große sonnige/schattige Flecken + feine Sprenkel
+      const n1 = fbm(x * 0.07, z * 0.07), n2 = fbm(x * 0.35 + 9, z * 0.35);
+      c.copy(gMid).lerp(gLight, smooth(0.45, 0.75, n1) * 0.85);
+      c.lerp(gDark, smooth(0.55, 0.85, 1 - n1) * 0.55);
+      c.lerp(n2 > 0.5 ? gLight : gDark, Math.abs(n2 - 0.5) * 0.35);
+      // Erdwege mit weichem, leicht ausgefranstem Rand
+      const pd = this.pathDist(x, z) + (n2 - 0.5) * 0.7;
+      const p = 1 - smooth(-0.2, 0.6, pd);
+      if (p > 0) {
+        t.copy(dirt).lerp(dirtDark, smooth(0.3, 0.8, fbm(x * 0.5, z * 0.5)) * 0.45);
+        c.lerp(t, p);
+      }
+      if (this.village) {
+        // Ufer: feuchte Erde
+        const sd = this.streamDist(x, z), hw = VILLAGE.stream.width / 2;
+        c.lerp(mud, 1 - smooth(hw, hw + 0.9 + n2 * 0.5, sd));
+        // Feld: Furchen
+        if (this.inField(x, z)) {
+          const F = VILLAGE.fields, rows = Math.sin((z - F.z) * 3.4) * 0.5 + 0.5;
+          c.copy(furrowA).lerp(furrowB, rows);
+        }
+      }
+      // Rand des Spielfelds etwas dunkler/kühler (Hügel im Abendlicht)
+      const out = -w._insideDist(x, z);
+      c.lerp(gDark, smooth(0, 14, out) * 0.45);
+      colors.set([c.r, c.g, c.b], i * 3);
+      pos.setY(i, this.heightAt(x, z));
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    const ground = new THREE.Mesh(geo, new ToonMaterial({ vertexColors: true }));
+    ground.receiveShadow = true;
+    ground.name = 'ground';
+    this.root.add(ground);
+  }
+
+  // ---------------------------------------------------------------------------
+  //  Dorfplatz
+  // ---------------------------------------------------------------------------
+
+  _buildPlaza() {
+    const R = VILLAGE.plaza.r;
+    const tex = cobbleTexture();
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(R / 1.3, R / 1.3);
+    const geo = new THREE.CircleGeometry(R, 48);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new ToonMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const plaza = new THREE.Mesh(geo, mat);
+    plaza.position.y = 0.02;
+    plaza.receiveShadow = true;
+    this.root.add(plaza);
+    // Randsteine rund um den Platz
+    const n = Math.round(R * Math.PI * 2 / 0.42);
+    const curb = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.24, 0), toon(0xffffff), n);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
+    const col = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      p.set(Math.cos(a) * R, 0.02, Math.sin(a) * R);
+      e.set(Math.random(), Math.random() * 6, Math.random());
+      s.set(0.9 + Math.random() * 0.4, 0.45, 0.9 + Math.random() * 0.3);
+      curb.setMatrixAt(i, m.compose(p, q.setFromEuler(e), s));
+      curb.setColorAt(i, col.setHex(P.stone).lerp(col.clone().setHex(P.stoneDark), Math.random() * 0.3));
+    }
+    curb.receiveShadow = true;
+    this.root.add(curb);
+  }
+
+  // ---------------------------------------------------------------------------
+  //  Bach + Brücke
+  // ---------------------------------------------------------------------------
+
+  _buildStream() {
+    const S = VILLAGE.stream, b = this.world.bounds;
+    const x0 = b.minX - 40, x1 = b.maxX + 40, steps = 160;
+    const pos = [], uv = [], idx = [];
+    const hw = S.width / 2 + 0.25;
+    for (let i = 0; i <= steps; i++) {
+      const x = x0 + (x1 - x0) * (i / steps), z = streamZ(x);
+      // Normale der Mittellinie (Bach bleibt gleich breit, auch in Kurven)
+      const dz = streamZ(x + 0.1) - streamZ(x - 0.1), len = Math.hypot(0.2, dz);
+      const nx = -dz / len, nz = 0.2 / len;
+      pos.push(x - nx * hw, 0, z - nz * hw, x + nx * hw, 0, z + nz * hw);
+      uv.push(x * 0.25, 0, x * 0.25, 1);
+      if (i < steps) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    this.waterMat = waterMaterial();
+    const water = new THREE.Mesh(geo, this.waterMat);
+    water.position.y = -0.32;
+    water.receiveShadow = false;
+    this.root.add(water);
+    // Kollision: Kreise entlang des Bachs, Lücke an der Brücke
+    for (let x = b.minX - 1; x <= b.maxX + 1; x += 0.9) {
+      if (Math.abs(x - S.bridgeX) < 1.7) continue;
+      this.world.obstacles.push({ x, z: streamZ(x), r: S.width / 2 + 0.15 });
+    }
+    // Ufersteine
+    const rocks = [];
+    for (let x = b.minX - 6; x < b.maxX + 6; x += 0.7 + Math.random() * 1.4) {
+      if (Math.abs(x - S.bridgeX) < 2.4) continue;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      rocks.push({ x, z: streamZ(x) + side * (S.width / 2 + Math.random() * 0.4), s: 0.2 + Math.random() * 0.35 });
+    }
+    const inst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), toon(P.stone), rocks.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+    const col = new THREE.Color();
+    rocks.forEach((r, i) => {
+      p.set(r.x, this.heightAt(r.x, r.z) + r.s * 0.2, r.z);
+      e.set(Math.random(), Math.random() * 6, 0);
+      inst.setMatrixAt(i, m.compose(p, q.setFromEuler(e), sc.set(r.s * 1.3, r.s * 0.7, r.s)));
+      inst.setColorAt(i, col.setHex(P.stone).lerp(col.clone().setHex(P.stoneDark), 0.2 + Math.random() * 0.6));
+    });
+    inst.castShadow = inst.receiveShadow = true;
+    this.root.add(inst);
+  }
+
+  _buildBridge() {
+    const S = VILLAGE.stream, x = S.bridgeX, z = streamZ(x);
+    const g = new THREE.Group();
+    const len = S.width + 2.8, wid = 2.6, n = 11;
+    const plankC = [P.wood, 0xc0824a, 0xa8683a];
+    // Gewölbte Planken quer zum Bach
+    for (let i = 0; i < n; i++) {
+      const k = i / (n - 1) - 0.5;
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(wid, 0.12, len / n - 0.04), toon(plankC[i % 3]));
+      plank.position.set((Math.random() - 0.5) * 0.08, 0.05 + (1 - (k * 2) ** 2) * 0.32, k * len);
+      plank.rotation.x = -k * 0.55;
+      plank.rotation.y = (Math.random() - 0.5) * 0.04;
+      g.add(plank);
+    }
+    // Tragbalken + Geländer
+    const beamMat = toon(P.woodDark);
+    for (const sx of [-1, 1]) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, len + 0.2), beamMat);
+      beam.position.set(sx * (wid / 2 - 0.15), -0.05, 0);
+      g.add(beam);
+      const posts = [-0.5, -0.17, 0.17, 0.5];
+      for (const k of posts) {
+        const y = 0.05 + (1 - (k * 2) ** 2) * 0.32;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.16), beamMat);
+        post.position.set(sx * (wid / 2 + 0.02), y + 0.45, k * len);
+        g.add(post);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 4), toon(P.wood));
+        cap.position.set(sx * (wid / 2 + 0.02), y + 0.95, k * len);
+        g.add(cap);
+      }
+      // Geländer als gebogene Latten zwischen den Pfosten
+      for (let j = 0; j < posts.length - 1; j++) {
+        const a = posts[j], b = posts[j + 1];
+        const ya = 0.05 + (1 - (a * 2) ** 2) * 0.32 + 0.78, yb = 0.05 + (1 - (b * 2) ** 2) * 0.32 + 0.78;
+        const dl = (b - a) * len;
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, Math.hypot(dl, yb - ya) + 0.1), toon(P.wood));
+        rail.position.set(sx * (wid / 2 + 0.02), (ya + yb) / 2, ((a + b) / 2) * len);
+        rail.rotation.x = -Math.atan2(yb - ya, dl);
+        g.add(rail);
+      }
+    }
+    g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+    g.position.set(x, 0, z);
+    this.root.add(g);
+    // Geländer: Kollision, damit man nicht seitlich ins Wasser läuft
+    for (const sx of [-1, 1]) for (const k of [-0.5, 0, 0.5]) {
+      this.world.obstacles.push({ x: x + sx * (wid / 2 + 0.25), z: z + k * len, r: 0.3 });
+    }
+  }
+
+  update(t) { if (this.waterMat) this.waterMat.uniforms.uTime.value = t; }
+}
+
+// -----------------------------------------------------------------------------
+//  Wasser-Shader: Strömung, heller Schaum am Ufer, Glitzerpunkte im Sonnenlicht
+// -----------------------------------------------------------------------------
+function waterMaterial() {
+  return new THREE.ShaderMaterial({
+    fog: true,
+    transparent: true,
+    depthWrite: false,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+      uTime: { value: 0 },
+      uDeep: { value: new THREE.Color(P.waterDeep) },
+      uShallow: { value: new THREE.Color(P.water) },
+      uFoam: { value: new THREE.Color(P.cream) },
+    }]),
+    vertexShader: /* glsl */`
+      #include <common>
+      #include <fog_pars_vertex>
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        vec4 mvPosition = viewMatrix * wp;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: /* glsl */`
+      #include <common>
+      #include <fog_pars_fragment>
+      uniform float uTime;
+      uniform vec3 uDeep, uShallow, uFoam;
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+      }
+      void main() {
+        float edge = abs(vUv.y - 0.5) * 2.0;             // 0 Mitte .. 1 Ufer
+        vec2 flow = vec2(vWorld.x * 0.9 - uTime * 0.9, vWorld.z * 1.6);
+        float n = vnoise(flow) * 0.6 + vnoise(flow * 2.3 + 7.0) * 0.4;
+        vec3 col = mix(uDeep, uShallow, smoothstep(0.1, 0.95, edge) * 0.8 + n * 0.25);
+        // Hellere Strömungsstreifen (Cartoon-Stufen)
+        float band = step(0.62, vnoise(vec2(vWorld.x * 0.6 - uTime * 1.2, vWorld.z * 3.0)));
+        col = mix(col, uShallow * 1.15, band * 0.35);
+        // Schaum am Ufer, leicht wabernd
+        float foamLine = 0.78 + (vnoise(vec2(vWorld.x * 1.5 - uTime * 0.8, uTime * 0.3)) - 0.5) * 0.18;
+        float foam = step(foamLine, edge);
+        col = mix(col, uFoam, foam * 0.9);
+        // Glitzern: kleine Punkte, die auf- und abblitzen
+        vec2 sp = vec2(vWorld.x * 4.0 - uTime * 2.2, vWorld.z * 4.0);
+        float sparkle = step(0.965, h21(floor(sp))) * step(0.5, sin(uTime * 6.0 + h21(floor(sp) + 3.0) * 30.0));
+        col += vec3(1.0, 0.95, 0.8) * sparkle * (1.0 - foam) * 1.4;
+        gl_FragColor = vec4(col, 0.92);
+        #include <fog_fragment>
+      }`,
+  });
+}
+
+// -----------------------------------------------------------------------------
+//  Pflaster-Textur (Canvas): runde, leicht unregelmäßige Steine mit Fugen
+// -----------------------------------------------------------------------------
+function cobbleTexture() {
+  const S = 256, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d');
+  const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+  g.fillStyle = hex(0xa58f78); // Fugen (warmes Graubraun)
+  g.fillRect(0, 0, S, S);
+  const base = new THREE.Color(P.stone), dark = new THREE.Color(P.stoneDark), warm = new THREE.Color(P.dirt);
+  const rows = 6, size = S / rows;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * size * 0.5;
+    for (let k = -1; k <= rows; k++) {
+      const cx = k * size + off + (rnd() - 0.5) * 4, cy = r * size + size / 2 + (rnd() - 0.5) * 4;
+      const c = base.clone().lerp(dark, rnd() * 0.35).lerp(warm, rnd() * 0.25);
+      const w = size * (0.42 + rnd() * 0.04), h = size * (0.4 + rnd() * 0.05);
+      for (const dx of [-S, 0, S]) {
+        g.fillStyle = hex(c.getHex());
+        roundRect(g, cx + dx - w, cy - h, w * 2, h * 2, size * 0.22);
+        g.fill();
+        // Licht oben links, Schatten unten rechts → leichte Wölbung
+        g.fillStyle = 'rgba(255,248,230,0.22)';
+        roundRect(g, cx + dx - w * 0.8, cy - h * 0.85, w * 1.2, h * 0.7, size * 0.15);
+        g.fill();
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+// --- Helfer ---------------------------------------------------------------------
+function segDist(x, z, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l2));
+  return Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+}
+export function smooth(a, b, v) {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+function hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
+function vnoise(x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+  const a = hash(ix, iz), b = hash(ix + 1, iz), c = hash(ix, iz + 1), d = hash(ix + 1, iz + 1);
+  return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+}
+/** Weiches Wert-Rauschen 0..1 (zwei Oktaven) */
+export function fbm(x, z) { return vnoise(x, z) * 0.65 + vnoise(x * 2.1 + 5.2, z * 2.1 - 1.3) * 0.35; }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ToonMaterial } from './Materials.js';
 import { VILLAGE } from '../data/areas.js';
+import { PALETTE } from '../data/palette.js';
 import { buildCharacter } from '../entities/PlayerModel.js';
 
 const lam = (c, extra) => new ToonMaterial({ color: c, flatShading: true, ...extra });
@@ -13,38 +14,38 @@ export function buildVillage(world) {
   const root = world.root;
   const npcs = [];
 
-  // --- Häuser ---
-  const house = (x, z, wallC, roofC, rotY = 0, size = 1) => {
+  // --- Häuser (vorläufig einfache Formen; Schritt 3 ersetzt sie durch den Blender-Baukasten) ---
+  const P = PALETTE;
+  const house = (b) => {
     const g = new THREE.Group();
-    const w = 5 * size, d = 4 * size, h = 2.8 * size;
-    const walls = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(wallC));
+    const side = b.door === 'e' || b.door === 'w';
+    const w = side ? b.d : b.w, d = side ? b.w : b.d, h = 3;
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(P[b.wall]));
     walls.position.y = h / 2;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 2.2 * size, 4), lam(roofC));
-    roof.position.y = h + 1.1 * size; roof.rotation.y = Math.PI / 4; roof.scale.z = d / w;
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.1), lam(0x8a5a32));
-    door.position.set(0, 0.8, d / 2 + 0.02);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 2.4, 4), lam(P[b.roof]));
+    roof.position.y = h + 1.2; roof.rotation.y = Math.PI / 4; roof.scale.z = d / w;
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1, 1.8, 0.1), lam(P.woodDark));
+    door.position.set(0, 0.9, d / 2 + 0.02);
     g.add(walls, roof, door);
-    for (const sx of [-1.4, 1.4]) { // Fenster mit warmem Licht
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.1), lam(0xffe9a0, { emissive: 0xffc850, emissiveIntensity: 0.5 }));
-      win.position.set(sx * size, 1.7 * size, d / 2 + 0.02);
+    for (const sx of [-1, 1]) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.1), lam(0xffe9a0, { emissive: P.glow, emissiveIntensity: 0.9 }));
+      win.position.set(sx * w * 0.3, 1.8, d / 2 + 0.02);
       g.add(win);
     }
-    const chim = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.4, 0.5), lam(0x9a6a5a));
-    chim.position.set(w * 0.25, h + 1.4 * size, 0);
-    g.add(chim);
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    g.position.set(x, 0, z); g.rotation.y = rotY;
+    g.position.set(b.x, 0, b.z);
+    g.rotation.y = { s: 0, e: Math.PI / 2, w: -Math.PI / 2 }[b.door];
     root.add(g);
-    // Kollision: mehrere Kreise entlang des Hauses
-    for (let i = -1; i <= 1; i++) world.obstacles.push({ x: x + i * 1.6 * size * Math.cos(rotY), z: z - i * 1.6 * size * Math.sin(rotY), r: 2.1 * size });
-    world.reserve(x, z, 4.5 * size);
+    // Kollision: Kreise entlang der längeren Seite
+    const long = Math.max(b.w, b.d), short = Math.min(b.w, b.d), alongX = b.w >= b.d;
+    for (let k = -1; k <= 1; k++) {
+      const o = k * (long - short) / 2;
+      world.obstacles.push({ x: b.x + (alongX ? o : 0), z: b.z + (alongX ? 0 : o), r: short / 2 + 0.2 });
+    }
     return g;
   };
   const V = VILLAGE;
-  house(V.smith.house.x, V.smith.house.z, V.smith.house.wall, V.smith.house.roof, 0.3);
-  house(V.witch.house.x, V.witch.house.z, V.witch.house.wall, V.witch.house.roof, -0.3, 0.9);
-  house(V.elder.house.x, V.elder.house.z, V.elder.house.wall, V.elder.house.roof, Math.PI - 0.5);
-  for (const h of V.extraHouses) house(h.x, h.z, h.wall, h.roof, Math.PI + (h.x > 0 ? 0.4 : -0.2), 0.85);
+  for (const b of V.buildings) house(b);
 
   // --- Brunnen in der Mitte ---
   const f = V.fountain;
@@ -106,30 +107,6 @@ export function buildVillage(world) {
     { skin: 0xc8e8b0, hair: 0xff7ab8, cloth: 0x6a4bd8 }, V.witch);
   npc('elder', 'Oma Linde', '👵', { hat: 'wreath', weapon: 'staff', orb: 0xffe58a, longHair: true },
     { skin: 0xf5c49c, hair: 0xf4f4f8, cloth: 0x3f8f5a }, V.elder);
-
-  // Großer Baum neben Oma Linde
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 3, 7), lam(0x7a5032));
-  trunk.position.set(V.elder.x - 3, 1.5, V.elder.z + 1.5);
-  const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(2.6, 1), lam(0x4fae4c));
-  crown.position.set(V.elder.x - 3, 4.2, V.elder.z + 1.5);
-  trunk.castShadow = crown.castShadow = true;
-  root.add(trunk, crown);
-  world.obstacles.push({ x: V.elder.x - 3, z: V.elder.z + 1.5, r: 0.9 });
-
-  // Zaun-Abschnitte rund um den Dorfplatz für Gemütlichkeit
-  const post = new THREE.CylinderGeometry(0.08, 0.1, 0.9, 5), rail = new THREE.BoxGeometry(1.5, 0.08, 0.06);
-  const wood = lam(0xb07a4a);
-  for (const [cx, cz, rot] of [[-6, -14, 0], [6, -14, 0], [12, 4, Math.PI / 2], [-12, 4, Math.PI / 2]]) {
-    for (let i = -2; i <= 2; i++) {
-      const px = cx + Math.cos(rot) * i * 1.5, pz = cz + Math.sin(rot) * i * 1.5;
-      const p = new THREE.Mesh(post, wood); p.position.set(px, 0.45, pz); root.add(p);
-      if (i < 2) {
-        const r = new THREE.Mesh(rail, wood);
-        r.position.set(px + Math.cos(rot) * 0.75, 0.6, pz + Math.sin(rot) * 0.75); r.rotation.y = -rot;
-        root.add(r);
-      }
-    }
-  }
 
   return { npcs, water, brew, cauldron };
 }

@@ -8,13 +8,13 @@ import { PALETTE as P } from './palette.js';
 export const AREAS = {
   village: {
     name: 'Dorf Sonnental',
-    bounds: { minX: -23, maxX: 23, minZ: -23, maxZ: 23 },
+    bounds: { minX: -28, maxX: 28, minZ: -26, maxZ: 27 },
     spawn: { x: 0, z: 6 },          // Startpunkt bei neuem Spiel / nach Ohnmacht
-    arrive: { x: 0, z: -13 },       // Ankunft durch das Portal
-    portal: { x: 0, z: -17 },       // Portal in den Funkelwald
+    arrive: { x: 0, z: -15 },       // Ankunft durch das Portal
+    portal: { x: 0, z: -20 },       // Portal in den Funkelwald
     // Späte Nachmittagssonne + bläuliches Himmelslicht (ART_STYLE.md)
     light: { sky: P.skyFill, ground: P.grassDark, hemi: 0.95, sun: P.sunlight, sunPower: 2.4, fog: P.skyHorizon, skyTop: P.skyTop, fogNear: 40, fogFar: 95 },
-    decor: { trees: 34, pines: 10, bushes: 26, flowers: 320, grass: 900, rocks: 8, fireflies: 0, edgeOnly: true },
+    decor: { trees: 40, pines: 12, bushes: 30, flowers: 420, grass: 3200, rocks: 10, fireflies: 0, edgeOnly: true },
   },
   forest: {
     name: 'Funkelwald',
@@ -28,16 +28,48 @@ export const AREAS = {
   },
 };
 
-/** Wo im Dorf die Bewohner, Häuser und die Lagertruhe stehen */
+/**
+ * Aufbau des Dorfs Sonnental (Bildschirm oben = Norden = −z, Kamera schaut von Süden).
+ * Hohe Häuser stehen im Norden, Westen und Osten, damit sie die Figur nicht verdecken.
+ *
+ * buildings: x/z = Mitte, door = Richtung der Haustür ('s' Süden/zur Kamera, 'e' Osten, 'w' Westen),
+ *            w/d = Breite/Tiefe in Metern, wall/roof = Palettenfarben
+ */
 export const VILLAGE = {
-  smith: { x: -10, z: -3, house: { x: -15, z: -8, roof: 0xc0503a, wall: 0xf0dcb8 } },
-  witch: { x: 10, z: -3, house: { x: 15, z: -8, roof: 0x7a4ab8, wall: 0xd8c8f0 } },
-  elder: { x: -6, z: 9, house: { x: -14, z: 12, roof: 0x3f8f5a, wall: 0xf5e6c8 } },
-  stash: { x: 5, z: 5 },
-  townPortal: { x: 6, z: -15 },   // hier erscheint dein Portal zurück in den Wald
-  extraHouses: [{ x: 14, z: 12, roof: 0xe0902a, wall: 0xfff0d0 }, { x: 4, z: 17, roof: 0x3a7ad0, wall: 0xf0e8e0 }],
+  plaza: { x: 0, z: 0, r: 8.5 },         // gepflasterter Dorfplatz
   fountain: { x: 0, z: 0 },
+  buildings: [
+    { id: 'smithy', kind: 'smithy', name: 'Schmiede', x: -16, z: -2, door: 'e', w: 6.5, d: 5.5, wall: 'stone', roof: 'roofRed' },
+    { id: 'witch', kind: 'witch', name: 'Hexenhütte', x: 16, z: -3, door: 'w', w: 5.5, d: 5, wall: 'plasterPink', roof: 'roofPurple' },
+    { id: 'tavern', kind: 'tavern', name: 'Taverne „Zum Fröhlichen Pilz“', x: -11, z: -16, door: 's', w: 7.5, d: 6, wall: 'plaster', roof: 'roofOrange' },
+    { id: 'elder', kind: 'elder', name: 'Haus von Oma Linde', x: 11, z: -16.5, door: 's', w: 7, d: 6, wall: 'plaster', roof: 'roofGreen' },
+    { id: 'barn', kind: 'barn', name: 'Lagerhaus', x: 18.5, z: 8.5, door: 'w', w: 7, d: 6, wall: 'wood', roof: 'roofRed' },
+    { id: 'home1', kind: 'home', name: 'Wohnhaus', x: -18.5, z: 9, door: 'e', w: 5.5, d: 5, wall: 'plaster', roof: 'roofBlue' },
+    { id: 'home2', kind: 'home', name: 'Wohnhaus', x: 23, z: -13, door: 'w', w: 5, d: 4.5, wall: 'plasterPink', roof: 'roofOrange' },
+  ],
+  // Bach im Süden (von West nach Ost) mit Holzbrücke; dahinter Felder
+  stream: { z: 17, amp: 1.4, freq: 0.17, width: 2.6, bridgeX: 0 },
+  fields: { x: -12, z: 22.5, w: 14, d: 5 },
+  // Bewohner (bis sie in ihre Häuser umziehen) und Lagertruhe
+  smith: { x: -11.5, z: -0.5 },
+  witch: { x: 11.8, z: -1.5 },
+  elder: { x: 7.5, z: -11.5 },
+  stash: { x: 13.5, z: 10.5 },
+  townPortal: { x: 5, z: -9 },   // hier erscheint dein Portal zurück in den Wald
 };
+
+/** Tür eines Hauses (Weltposition) – dorthin führen die Wege */
+export function doorOf(b, extra = 0) {
+  const off = (b.door === 'e' || b.door === 'w' ? b.w : b.d) / 2 + extra;
+  const dir = { s: [0, 1], e: [1, 0], w: [-1, 0] }[b.door];
+  return { x: b.x + dir[0] * off, z: b.z + dir[1] * off };
+}
+
+/** Bach-Mittellinie: z an der Stelle x */
+export function streamZ(x) {
+  const S = VILLAGE.stream;
+  return S.z + Math.sin(x * S.freq) * S.amp;
+}
 
 /** Was beim Ohnmächtigwerden passiert */
 // Wie viel Gold beim Ohnmächtigwerden verloren geht, hängt von der Schwierigkeit ab (src/data/settings.js)
