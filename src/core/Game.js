@@ -107,7 +107,11 @@ export class Game {
     this.postfx.setLevel(Settings.get('graphics'));
     this.perf = { slow: 0 };
     this.debug = /[?&]debug/.test(location.search);
-    addEventListener('keydown', (e) => { if (e.code === 'F3') { this.debug = !this.debug; e.preventDefault(); } });
+    addEventListener('keydown', (e) => {
+      if (e.code === 'F3') { this.debug = !this.debug; e.preventDefault(); }
+      // F9 im Debug-Modus: Gegner-Galerie öffnen
+      if (e.code === 'F9' && this.debug && !this.gallery) location.search = '?galerie&debug';
+    });
     this.input = new Input(this.renderer.domElement);
     this.world = new World(this.scene, 'village');
     this.player = new Player(this.scene);
@@ -179,7 +183,11 @@ export class Game {
     this._buildArea('village', AREAS.village.spawn);
     this._preloadAreas();
     this.hudRoot = hudRoot;
-    if (SaveGame.has()) this._showTitle();
+    if (/[?&]galerie/.test(location.search)) {
+      // Gegner-Galerie (src/debug/Gallery.js) – wird nur hier geladen
+      this.state = 'gallery';
+      import('../debug/Gallery.js').then((m) => { this.gallery = new m.Gallery(this); });
+    } else if (SaveGame.has()) this._showTitle();
     else this._startCreation(hudRoot);
 
     addEventListener('resize', () => {
@@ -248,6 +256,7 @@ export class Game {
     else if (this.state === 'map') this.mapScreen.update(dt);
     else if (this.state === 'worldmap') this.worldMap.update(dt);
     else if (this.state === 'dialog') this.questDialog.update(dt);
+    else if (this.state === 'gallery') this.gallery?.update(dt);
     else this._tickPlay(dt);
     this.quests.updateArrow(dt);
     this.world.update(dt, this.time, this.rig.camera);

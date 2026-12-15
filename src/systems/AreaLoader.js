@@ -34,3 +34,10 @@ export function loadArea(id) {
 
 /** Schon geladenes Gebiet (oder undefined) */
 export const loadedArea = (id) => cache.get(id);
+
+/** Ein Gebiet ohne Eintrag auf der Weltkarte direkt anmelden (z. B. die Gegner-Galerie) */
+export function registerArea(id, area) {
+  AREAS[id] = { ...area.scene, id };
+  registerWaypoints(id, area.waypoints || []);
+  cache.set(id, area);
+}
