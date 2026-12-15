@@ -347,8 +347,8 @@ def clip(ctx, bm, seams, cuts):
     bm.verts.ensure_lookup_table()
     old_w = H.WT.get(id(bm), [])
     kd = KDTree(len(bm.verts))
-    for v in bm.verts:
-        kd.insert(v.co, v.index)
+    for i, v in enumerate(bm.verts):
+        kd.insert(v.co, i)
     kd.balance()
     old = [dict(old_w[i]) if i < len(old_w) else None for i in range(len(bm.verts))]
     for x in seams:
@@ -448,27 +448,53 @@ def piece_dress_knee(ctx, M, bm):
 
 
 def piece_shawl(ctx, M, bm):
-    """Dreieckstuch: vorne und an den Armen gerade Kante, hinten Spitze."""
+    """Schultertuch: rundum über Schultern und Oberarmansatz gelegt, hinten mit Spitze, vorne ein Knoten.
+    Ringe von außen auf den Körper geschossen (der äußerste Treffer zählt) – so liegt das Tuch
+    glatt auch über den Armen, statt den unruhigen Körperflächen an Hals und Schulter zu folgen."""
     h = heights(ctx)
-    a = h['arm'] - 0.07
-    # nur der Rumpf: Teile am Oberarm würden beim Hängen der Arme zu Zacken auseinandergezogen
-    H.shell(ctx, ['torso'], 0.04, M('cloth2'), keep=lambda c, n: c.z > a - 0.3, bm=bm)
-    w = 0.12                                               # Spitze hinten: von ±w bis zur Mitte
-    back = lambda c: c.y > ctx.cy and abs(c.x) < w
-    clip(ctx, bm, [0.0, w, -w], [
-        (Vector((0, 0, a)), Vector((0, 0, -1)), lambda c: not back(c)),
-        (Vector((0, 0, a - 0.26)), Vector((0.26 / w, 0, -1)), lambda c: back(c) and c.x >= 0),
-        (Vector((0, 0, a - 0.26)), Vector((-0.26 / w, 0, -1)), lambda c: back(c) and c.x < 0),
-    ])
-    s_ = A.surf(ctx, 0.0, a + 0.01, off=0.04)
-    if s_:                                                 # Knoten vorne
-        n0 = len(bm.verts)
-        v = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.03)['verts']
-        for x in v:
-            x.co = s_[0] + Vector((x.co.x * 1.2, x.co.y * 0.7, x.co.z))
-        for f in {f for x in v for f in x.link_faces}:
-            f.material_index = M('cloth2')
-        H.add_weights_near(ctx, bm, n0)
+    bvh = H.part_bvh(ctx.body, [P + n for n in ('Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder',
+                                                'LeftArm', 'RightArm')], ctx.W)
+    top, base = h['neck'] - 0.015, h['arm'] - 0.1
+    segs, rings, n0 = 40, 7, len(bm.verts)
+    grid = []
+    for k in range(rings + 1):
+        t = k / rings
+        row, last = [], 0.1
+        for j in range(segs):
+            th = 2 * math.pi * j / segs                       # 0 = vorne, π = hinten
+            d = Vector((math.sin(th), -math.cos(th), 0))
+            back = max(0.0, 1 - abs(th - math.pi) / 1.0)       # Spitze hinten
+            z = top + (base - 0.22 * back - top) * t
+            o = Vector((0, ctx.cy, z))
+            hit = bvh.ray_cast(o + d * 0.7, -d, 0.7)
+            r = (hit[0] - o).length if hit[0] is not None else last
+            last = r
+            row.append(bm.verts.new(o + d * (r + 0.026 + 0.022 * t)))
+        grid.append(row)
+    mi = M('cloth2')
+    for k in range(rings):
+        for j in range(segs):
+            q = (grid[k][j], grid[k][(j + 1) % segs], grid[k + 1][(j + 1) % segs], grid[k + 1][j])
+            f = bm.faces.new(q)
+            f.material_index = mi
+            if f.normal.dot(f.calc_center_median() - Vector((0, ctx.cy, f.calc_center_median().z))) < 0:
+                f.normal_flip()
+    # Glätten: Ausreißer (z. B. Schlüsselbeinkante) mit den Nachbarn mitteln, ohne die Größe zu ändern
+    for _ in range(2):
+        for k in range(1, rings + 1):
+            row = grid[k]
+            cos = [v.co.copy() for v in row]
+            for j, v in enumerate(row):
+                v.co.xy = (cos[j - 1].xy + cos[j].xy * 2 + cos[(j + 1) % segs].xy) / 4
+    H.add_weights_near(ctx, bm, n0)
+    s_ = grid[rings][0].co                                   # Knoten vorne unten
+    n1 = len(bm.verts)
+    v = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.032)['verts']
+    for x in v:
+        x.co = s_ + Vector((x.co.x * 1.2, x.co.y * 0.7 - 0.01, x.co.z))
+    for f in {f for x in v for f in x.link_faces}:
+        f.material_index = mi
+    H.add_weights_near(ctx, bm, n1)
 
 
 def piece_cloak(ctx, M, bm):
