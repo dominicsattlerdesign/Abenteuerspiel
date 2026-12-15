@@ -55,7 +55,12 @@ import { SaveGame } from '../systems/SaveGame.js';
 import { buildForest, forestChestSpots, setGate } from '../systems/ForestBuilder.js';
 import { BOSS } from '../data/boss.js';
 import { generateItem } from '../systems/Items.js';
-import { FOREST, WAYPOINTS, zoneAt, forestPathX } from '../data/forest.js';
+import { FOREST, zoneAt, forestPathX } from '../data/forest.js';
+import { WAYPOINT_LIST, waypointById, arrivalAt, START_WAYPOINTS } from '../data/waypoints.js';
+import { buildWaypointStone, setWaypointLit, updateWaypointStone } from '../systems/Waypoints.js';
+import { MapData } from '../systems/MapData.js';
+import { MapScreen } from '../ui/MapScreen.js';
+import { Minimap } from '../ui/Minimap.js';
 import { TIERS } from '../data/enemies.js';
 import { MenuScreen } from '../ui/MenuScreen.js';
 import { ShopScreen } from '../ui/ShopScreen.js';
@@ -141,8 +146,14 @@ export class Game {
     this.shopStock = [];                                 // Angebot des Schmieds
     this.quest = { talkedToElder: false, bossDefeated: false };
     this.townPortalPos = null;  // wo im Wald das Rückkehr-Portal steht
-    this.waypoints = ['lichtung']; // aktivierte Wegsteine (Schnellreise)
+    this.waypoints = [...START_WAYPOINTS]; // aktivierte Wegsteine (Schnellreise)
+    this.lastWaypoint = 'dorf';  // hier wacht man nach einer Ohnmacht auf
+    this.waypointStones = [];
     this.portals = []; this.interactables = []; this.village = null;
+    this.mapData = new MapData();
+    this.mapScreen = new MapScreen(hudRoot, this.input, this.hud);
+    this.minimap = new Minimap(this.hud.root);
+    this.mapData.preload('forest', AREAS.forest.bounds);
 
     this._buildArea('village', AREAS.village.spawn);
     this.hudRoot = hudRoot;
@@ -169,7 +180,10 @@ export class Game {
         this.quest = { talkedToElder: false, bossDefeated: false };
         this.enemies.defeated = 0;
         this.townPortalPos = null;
-        this.waypoints = ['lichtung'];
+        this.waypoints = [...START_WAYPOINTS];
+        this.lastWaypoint = 'dorf';
+        this.mapData.reset();
+        this.mapData.revealAll('village');
         this.shopStock = makeShopStock(1, c.classId, SHOP.stockSize);
         this._placePlayer(AREAS.village.spawn);
         this._refreshLabels();
@@ -207,12 +221,13 @@ export class Game {
     else if (this.state === 'skills') this.skillTreeScreen.update(dt);
     else if (this.state === 'shop') this.shopScreen.update(dt);
     else if (this.state === 'menu') this.menu.update(dt);
+    else if (this.state === 'map') this.mapScreen.update(dt);
     else this._tickPlay(dt);
     this.world.update(dt, this.time, this.rig.camera);
     this._updateAreaObjects(dt);
     this._updateDust(dt);
     this.effects.update(dt);
-    this.music.setDuck(['inventory', 'skills', 'shop', 'menu'].includes(this.state) && this.state !== 'title');
+    this.music.setDuck(['inventory', 'skills', 'shop', 'menu', 'map'].includes(this.state) && this.state !== 'title');
     this.music.update(dt);
     this.renderer.info.reset();
     this.postfx.render();
@@ -245,6 +260,7 @@ export class Game {
     }
     if (!p.fainted && this.input.pressed('pause')) { this._openPause(); return; }
     if (!p.fainted && this.input.pressed('townPortal')) this._openTownPortal();
+    if (!p.fainted && this.input.pressed('map') && !this.interior) { this._openMap(); return; }
 
     // Auto-Zielerkennung: nächster Gegner in Reichweite der Klasse
     const target = this.enemies.nearest(p.position, p.stats.autoTargetRange);
@@ -279,6 +295,8 @@ export class Game {
     this.loot.update(dt, this.time, this.rig.camera);
     this._updateInteraction();
 
+    this._updateWaypoints();
+    this._updateMap(dt);
     this._updateFaint(dt);
     this.world.followTarget(p.position);
     this.world.updateFading(dt, p.position);
@@ -395,25 +413,77 @@ export class Game {
     p.events.length = 0;
   }
 
-  /** Bei 0 Leben: kurz ohnmächtig umkippen, dann im Dorf aufwachen (etwas Gold weg, keine Gegenstände) */
+  /**
+   * Bei 0 Leben: umkippen, Sterne kreisen über dem Kopf, das Bild wird langsam dunkel.
+   * Aufwachen am zuletzt besuchten Wegstein mit vollem Leben/Mana; 10 % Gold sind weg
+   * (Schwierigkeit), die Gegner sind wieder da. Im Bosskampf: vor der Arena aufwachen,
+   * die Königin hat sich wieder ganz erholt.
+   */
   _updateFaint(dt) {
     const p = this.player;
     if (!p.fainted) { this.faintTimer = 0; return; }
-    if (this.faintTimer === 0) { this.input.rumble(1, 400); this.companions.clear(); this.skillObjects.clear(); }
+    if (this.faintTimer === 0) {
+      this.input.rumble(1, 400); this.companions.clear(); this.skillObjects.clear();
+      this.audio.play('faint');
+      this._faintStars = this._makeFaintStars();
+      this.scene.add(this._faintStars);
+      this._faintInBoss = this.bossFight?.state === 'fighting';
+    }
     this.faintTimer += dt;
     p.mesh.rotation.z = Math.min(Math.PI / 2, this.faintTimer * 4); // umkippen
+    if (this._faintStars) {   // über dem Kopf der liegenden Figur
+      const k = Math.min(1, this.faintTimer * 4);
+      const off = new THREE.Vector3(-1.45 * k, 0, 0).applyAxisAngle(THREE.Object3D.DEFAULT_UP, p.mesh.rotation.y);
+      this._faintStars.position.copy(p.position).add(off);
+      this._faintStars.position.y = 0.75 + (1 - k) * 1.2 + Math.sin(this.faintTimer * 4) * 0.05;
+      this._faintStars.rotation.y += dt * 3;
+    }
+    // langsam abdunkeln (ab der Hälfte)
+    const half = FAINT.duration * 0.45;
+    if (this.faintTimer > half) this.hud.setFade(Math.min(1, (this.faintTimer - half) / (FAINT.duration - half)));
     if (this.faintTimer >= FAINT.duration) {
+      const boss = this._faintInBoss;
+      this.scene.remove(this._faintStars); this._faintStars = null;
       p.wakeUp();
       const lost = Math.floor(p.inventory.gold * Settings.difficulty.goldLoss);
       p.inventory.gold -= lost;
       this.townPortalPos = null;
-      this.travel('village', AREAS.village.spawn, () => {
+      // Ziel: im Bosskampf der Wegstein vor der Arena, sonst der zuletzt besuchte
+      const wpId = boss ? 'arena' : (this.waypoints.includes(this.lastWaypoint) ? this.lastWaypoint : 'dorf');
+      if (boss && !this.waypoints.includes('arena')) this.waypoints.push('arena');
+      const w = waypointById(wpId);
+      this.lastWaypoint = w.id;
+      this.travel(w.area, arrivalAt(w), () => {
         this.effects.sparkleUp(p.position, 0xfff3b0);
-        this.hud.toast(lost > 0 ? `Ausgeschlafen! Leider ${lost} 🪙 verloren.` : 'Ausgeschlafen! Weiter geht’s ✨');
+        const goldTxt = lost > 0 ? ` Leider sind ${lost} 🪙 aus der Tasche gefallen.` : '';
+        this.hud.showBanner('☀️ Ausgeschlafen!', `${w.icon} ${w.name}`, 2.4);
+        this.hud.toast(boss ? `Kribbelbein hat sich erholt – versuch’s nochmal!${goldTxt}` : `Wieder ganz fit!${goldTxt}`);
       });
+      this.travelInfo.t = 0.4;   // schon dunkel: gleich umbauen, dann aufblenden
+      this.travelInfo.slow = true;
     }
   }
 
+  /** Kleiner Sternenkranz über dem Kopf (während der Ohnmacht) */
+  _makeFaintStars() {
+    const g = new THREE.Group();
+    const shape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 0.08 : 0.19, a = (i / 10) * Math.PI * 2;
+      if (i) shape.lineTo(Math.cos(a) * r, Math.sin(a) * r); else shape.moveTo(r, 0);
+    }
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false });
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffe27a });
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(geo, mat);
+      const a = (i / 4) * Math.PI * 2;
+      m.position.set(Math.cos(a) * 0.38, 0, Math.sin(a) * 0.38);
+      m.rotation.y = -a;
+      g.add(m);
+    }
+    for (const m of g.children) m.rotation.x = 0;
+    return g;
+  }
 
   // =====================================================================
   //  Gebiete & Reisen (Phase 6)
@@ -437,8 +507,9 @@ export class Game {
       this._buildArea(tr.areaId, tr.arrive);
       this._arrived(from, tr.areaId);
     }
-    this.hud.setFade(tr.t < half ? tr.t / half : Math.max(0, 1 - (tr.t - half) / half));
-    if (tr.t >= half * 2 + 0.05) {
+    const back = tr.slow ? 1.4 : half;   // nach Ohnmacht langsam aufblenden
+    this.hud.setFade(tr.t < half ? tr.t / half : Math.max(0, 1 - (tr.t - half) / back));
+    if (tr.t >= half + back + 0.05) {
       this.hud.setFade(0);
       this.state = 'play';
       tr.then?.();
@@ -495,7 +566,7 @@ export class Game {
       }
       // Portal in den Funkelwald (Anfang)
       this._addPortal(A.portal, 0x8a6bff, '🌲 Funkelwald', 'Reisen: Funkelwald',
-        () => this._travelMenu());
+        () => this.travel('forest', AREAS.forest.arrive));
       // Dein eigenes Portal zurück zu der Stelle, an der du es geöffnet hast
       if (this.townPortalPos) {
         const tp = this.townPortalPos;
@@ -508,20 +579,25 @@ export class Game {
       this.loot.placeForestChests(this.world, forestChestSpots(this.world));
       this._addPortal(A.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental', () => this.travel('village', AREAS.village.arrive));
       if (this.townPortalPos) this._addTownPortalInForest();
-      // Wegsteine: mit RT/F Schnellreise-Menü öffnen
-      for (const w of this.forest.waypoints) {
-        w.active = this.waypoints.includes(w.id);
-        this._lightWaypoint(w);
-        this.interactables.push({ pos: w.pos, range: 2.6, label: `Wegstein: ${w.name}`, action: () => this._travelMenu(w.id), wp: w });
-      }
       // Spinnennetz-Tor zur Boss-Arena
       const gate = this.forest.gate;
       this.gateIt = { pos: gate.pos, range: 3.5, label: '🕸️ Spinnennetz-Tor', gate: true, action: () => this._gateMenu() };
       this.interactables.push(this.gateIt);
       this.bossFight = { state: 'closed', boss: null };
     }
+    // Wegsteine: vorbeilaufen aktiviert, RT/F (A) öffnet die Karte zum Reisen
+    this.waypointStones = [];
+    for (const def of WAYPOINT_LIST.filter((w) => w.area === areaId)) {
+      const w = buildWaypointStone(this.world, def);
+      setWaypointLit(w, this.waypoints.includes(w.id), true);
+      this.waypointStones.push(w);
+      this.interactables.push({ pos: w.pos, range: 2.4, label: `Wegstein: ${w.name}`, action: () => this._openMap(w.id), wp: w });
+    }
     this.zone = null;
     this._placePlayer(arrive);
+    // Karte: Gebiet einmal von oben abfotografieren (passiert hinter der Überblendung)
+    this.mapData.capture(areaId, this.world, this.renderer, this.scene);
+    if (areaId === 'village') this.mapData.revealAll('village');
     this.hud.setArea(A.name);
     this._refreshLabels();
   }
@@ -610,6 +686,7 @@ export class Game {
   /** Portale drehen sich, Bewohner atmen und schauen zur Figur */
   _updateAreaObjects(dt) {
     for (const p of this.portals) p.update(dt, this.time);
+    for (const w of this.waypointStones) updateWaypointStone(w, dt, this.time);
     if (this.stashChest) this.stashChest.update?.(dt, this.time);
     if (!this.village) return;
     const pp = this.player.position;
@@ -680,50 +757,111 @@ export class Game {
         this.audio.play('unlock');
       }
     }
-    // Wegsteine aktivieren, wenn man vorbeiläuft
-    for (const w of this.forest.waypoints) {
-      if (w.active || w.pos.distanceTo(p.position) > 4) continue;
-      w.active = true;
-      if (!this.waypoints.includes(w.id)) this.waypoints.push(w.id);
-      this._lightWaypoint(w);
-      this.effects.sparkleUp(w.pos, 0x6fe0ff);
-      this.effects.ring(w.pos, 3, 0x6fe0ff);
-      this.audio.play('levelUp');
-      this.hud.showBanner('🗿 Wegstein aktiviert!', `${w.icon} ${w.name} – ab jetzt per Portal erreichbar`, 2.8);
-      this._refreshLabels();
-    }
-    for (const w of this.forest.waypoints) if (w.active) w.rune.rotation.y += 0.02, w.rune.position.y = 2.85 + Math.sin(this.time * 2) * 0.1;
     this._updateBossFight();
     // Fortschritt: vom Start (z=4) bis zur Arena
     const t = (4 - p.position.z) / (4 - FOREST.arena.z);
     this.hud.setProgress(Math.max(0, Math.min(1, t)));
   }
 
-  _lightWaypoint(w) {
-    w.runeMat.color.setHex(w.active ? 0x8af0ff : 0x6a7a9a);
-    w.runeMat.emissive.setHex(w.active ? 0x3ad8ff : 0x223355);
-    w.runeMat.emissiveIntensity = w.active ? 1.2 : 0.5;
+  /** Wegsteine: beim Vorbeilaufen aktivieren; wer darauf steht, wacht nach Ohnmacht hier auf */
+  _updateWaypoints() {
+    const p = this.player;
+    for (const w of this.waypointStones) {
+      const d = w.pos.distanceTo(p.position);
+      if (d > 4) continue;
+      if (this.lastWaypoint !== w.id && d < 3) this.lastWaypoint = w.id;
+      if (w.active) continue;
+      setWaypointLit(w, true);
+      if (!this.waypoints.includes(w.id)) this.waypoints.push(w.id);
+      this.lastWaypoint = w.id;
+      this.effects.sparkleUp(w.pos, 0xffc46a);
+      this.effects.ring(w.pos, 3, 0xffb050);
+      this.audio.play('waypoint');
+      this.input.rumble(0.4, 250);
+      this.hud.showBanner('🗿 Wegstein aktiviert!', `${w.icon} ${w.name} – hierher kannst du jetzt reisen`, 2.8);
+      this._refreshLabels();
+      this._save(false);
+    }
   }
 
-  /** Wohin reisen? (Dorf-Portal & Wegsteine) */
-  _travelMenu(currentWp) {
-    const inVillage = this.world.areaId === 'village';
-    const dests = WAYPOINTS.filter((w) => this.waypoints.includes(w.id) && w.id !== currentWp);
-    const goWp = (w) => {
-      const arrive = w.id === 'lichtung' ? AREAS.forest.arrive : { x: forestPathX(w.z), z: w.z + 1.5 };
-      this.travel('forest', arrive);
-    };
-    if (inVillage && dests.length === 1) { goWp(dests[0]); return; } // nur der Anfang: direkt los
-    const options = [];
-    if (!inVillage) options.push({ label: '🏡 Dorf Sonnental', action: () => { this._leaveMenu(); this._closeMenu(); this.travel('village', AREAS.village.arrive); } });
-    for (const w of dests) {
-      const zone = FOREST.zones.find((z) => z.id === w.id);
-      options.push({ label: `${w.icon} ${w.name}`, note: `Stufe ${zone.level[0]}–${zone.level[1]}`,
-        action: () => { this._leaveMenu(); this._closeMenu(); goWp(w); } });
+  /** Große Karte öffnen. Mit `fromWaypoint`: Reise-Modus (Ziel wählen, A = hinreisen) */
+  _openMap(fromWaypoint = null) {
+    const p = this.player;
+    this.state = 'map';
+    this.hud.root.classList.add('hidden-hud');
+    this.hud.setPrompt(null);
+    const travel = fromWaypoint ? {
+      from: fromWaypoint,
+      dests: WAYPOINT_LIST.filter((w) => this.waypoints.includes(w.id)),
+      onPick: (w) => {
+        this._closeMap();
+        this.lastWaypoint = w.id;
+        this.travel(w.area, arrivalAt(w), () => this.effects.sparkleUp(this.player.position, 0xffc46a));
+      },
+    } : null;
+    this.mapScreen.open({
+      areaId: this.world.areaId,
+      areaName: (id) => AREAS[id].name,
+      getArea: (id) => this.mapData.areas[id],
+      symbols: (id) => this._mapSymbols(id, false),
+      player: { x: p.position.x, z: p.position.z, angle: p.mesh.rotation.y, areaId: this.world.areaId },
+      travel,
+      sound: (n) => this.audio.play(n),
+      onClose: () => this._closeMap(),
+    });
+    this.audio.play(fromWaypoint ? 'portal' : 'paper');
+  }
+
+  _closeMap() {
+    this.mapScreen.close();
+    this._closeMenu();
+  }
+
+  /** Symbole für Karte (mini = false) und Minikarte (mini = true) */
+  _mapSymbols(areaId, mini) {
+    const out = [];
+    for (const w of WAYPOINT_LIST) {
+      if (w.area !== areaId) continue;
+      const on = this.waypoints.includes(w.id);
+      out.push({ x: w.x, z: w.z, icon: '🗿', wpId: w.id, dim: !on, ring: on ? 'rgba(255,200,110,.95)' : null,
+        label: on ? w.name : 'Wegstein' });
     }
-    options.push({ label: '↩️ Hierbleiben', action: () => this.menu.close() });
-    this._showMenu({ icon: '🌀', title: 'Wohin möchtest du reisen?',
-      text: inVillage ? 'Aktivierte Wegsteine im Funkelwald:' : 'Der Wegstein summt leise …', options });
+    if (areaId === this.world.areaId) {
+      for (const pt of this.portals) out.push({ x: pt.position.x, z: pt.position.z, icon: '🌀', label: (pt.label || '').replace(/^\S+\s/, '') });
+    } else if (areaId === 'village') {
+      out.push({ x: AREAS.village.portal.x, z: AREAS.village.portal.z, icon: '🌀', label: 'Funkelwald' });
+    }
+    if (areaId === 'village' && !mini) {
+      for (const b of VILLAGE.buildings) {
+        const sign = DOOR_SIGNS[b.id];
+        out.push({ x: b.x, z: b.z, icon: sign ? sign.split(' ')[0] : '🏠', label: b.name.replace(/„.*“/, '').trim() });
+      }
+    }
+    if (areaId === 'forest') {
+      const a = FOREST.arena;
+      out.push({ x: forestPathX(a.z), z: a.z, icon: '🕷️', label: 'Kribbelbeins Reich' });
+    }
+    out.push(...this._questSymbols(areaId, mini));
+    // Minikarte: Gegner in der Nähe als rote Punkte
+    if (mini && areaId === this.world.areaId) {
+      for (const e of this.enemies.enemies) {
+        if (e.dead || e.position.distanceTo(this.player.position) > 32) continue;
+        out.push({ x: e.position.x, z: e.position.z, dot: e.isBoss ? '#a02a8a' : '#d8432f', size: e.isBoss ? 10 : 5 });
+      }
+    }
+    return out;
+  }
+
+  /** Auftragssymbole (füllt das Auftragssystem) */
+  _questSymbols() { return []; }
+
+  /** Karte aufdecken + Minikarte zeichnen (jedes Bild im Spiel) */
+  _updateMap(dt) {
+    const p = this.player, id = this.world.areaId;
+    if (!this.interior) this.mapData.reveal(id, p.position.x, p.position.z);
+    this.minimap.show(!this.interior);
+    this.minimap.update(dt, this.mapData.areas[id], this._mapSymbols(id, true),
+      { x: p.position.x, z: p.position.z, angle: p.mesh.rotation.y });
   }
 
   // =====================================================================
@@ -1356,7 +1494,12 @@ export class Game {
     this.shopStock = d.shopStock?.length ? d.shopStock : makeShopStock(p.level, p.classId, SHOP.stockSize);
     this.quest = { talkedToElder: false, bossDefeated: false, ...d.quest };
     this.enemies.defeated = d.defeated || 0;
-    this.waypoints = d.waypoints?.length ? d.waypoints : ['lichtung'];
+    // ältere Stände: Dorf-Wegstein ist immer aktiv
+    this.waypoints = [...new Set([...START_WAYPOINTS, ...(d.waypoints || [])])];
+    this.lastWaypoint = this.waypoints.includes(d.lastWaypoint) ? d.lastWaypoint : 'dorf';
+    this.mapData.restore(d.mapReveal);
+    this.mapData.revealAll('village');
+    for (const w of this.waypointStones) setWaypointLit(w, this.waypoints.includes(w.id), true);
     this._placePlayer(AREAS.village.spawn);
     this._refreshLabels();
     this._startPlaying();

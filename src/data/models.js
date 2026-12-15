@@ -84,6 +84,8 @@ export const MODELS = {
   interior_home_b: { file: 'interior_home_b.glb', scale: 1, lazy: true },
 
   // --- Truhen (eigene Datei pro Sorte, sonst die gemeinsame „truhe.glb“) ---
+  // Wegstein (blender/build_waypoint.py)
+  waypoint:     { file: 'wegstein.glb',     scale: 1 },
   chest:        { file: 'truhe.glb',        height: 1.0 },
   chest_wood:   { file: 'truhe_holz.glb',   height: 1.0 },
   chest_silver: { file: 'truhe_silber.glb', height: 1.0 },

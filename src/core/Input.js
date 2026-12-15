@@ -20,6 +20,7 @@ import { Settings } from '../systems/Settings.js';
  *   8 = Select / Share -> inventory
  *  12–15 = Steuerkreuz -> up/down/left/right (in Menüs)
  *  13 = Steuerkreuz unten -> townPortal (im Spiel: Portal ins Dorf öffnen)
+ *  12 = Steuerkreuz oben  -> map (große Karte)
  */
 const PAD_BUTTONS = {
   attack: 0, skill1: 2, skill2: 3, skill3: 1,
@@ -30,6 +31,8 @@ const PAD_BUTTONS = {
   confirm: 0, back: 1,          // in Menüs: A/Kreuz = bestätigen, B/Kreis = zurück
   up: 12, down: 13, left: 14, right: 15,
   townPortal: 13,               // im Spiel: Steuerkreuz unten = Portal ins Dorf
+  map: 12,                      // im Spiel: Steuerkreuz oben = große Karte
+  legend: 2,                    // auf der Karte: X/Viereck = Legende ein/aus
 };
 
 // Tastatur-Alternative
@@ -43,6 +46,7 @@ const KEYS = {
   tabL: ['KeyQ'], tabR: ['KeyE'], skilltree: ['KeyK'],
   up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
   townPortal: ['KeyT'],
+  map: ['KeyM'], legend: ['KeyL'],
 };
 
 export const ACTIONS = Object.keys(PAD_BUTTONS);

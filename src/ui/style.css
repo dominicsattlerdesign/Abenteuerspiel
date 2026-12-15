@@ -425,3 +425,45 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
   background: radial-gradient(ellipse at 50% 85%, #6a4e3388, transparent 65%); }
 .char-preview { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
 .prev-hint { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-size: 12px; opacity: .6; z-index: 1; pointer-events: none; }
+
+/* ---------- Minikarte (oben rechts, Holzrahmen) ---------- */
+.minimap { position: absolute; top: 12px; right: 16px; width: 168px; height: 168px; pointer-events: none; }
+.minimap canvas { position: absolute; inset: 10px; width: 148px; height: 148px; border-radius: 50%; }
+.minimap .mm-frame { position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle, transparent 73px, #2a1a0e 74px, #7a5634 76px, #9b7044 80px, #6b4a2e 82px, #4a3220 84px);
+  box-shadow: 0 4px 12px #0009, inset 0 0 0 1px #2a1a0e; }
+.minimap .mm-frame::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; box-shadow: inset 0 0 14px #3b2a1e99; }
+.minimap .mm-n { position: absolute; top: -2px; left: 50%; transform: translateX(-50%); width: 22px; height: 22px; border-radius: 50%;
+  background: var(--brass); color: #2a1a0e; font: bold 13px Georgia, serif; text-align: center; line-height: 22px; border: 2px solid #4a3220; }
+.minimap .mm-hint { position: absolute; bottom: -8px; right: -2px; font-size: 12px; }
+#hud.hidden-hud .minimap { display: none; }
+/* Platz für die Minikarte: Geräte-Anzeige, Rucksack und Auftrag rücken nach links/unten */
+.hud-device { right: 196px !important; }
+.hud-bagbtn { right: 196px !important; }
+.hud-quest { top: 196px !important; }
+
+/* ---------- Große Karte (Pergament) ---------- */
+.bigmap { position: absolute; inset: 0; background: #0b0806cc; display: flex; align-items: center; justify-content: center; z-index: 30; }
+.bm-sheet { width: min(1220px, 94vw); height: min(820px, 92vh); display: flex; flex-direction: column; padding: 18px 22px 12px;
+  background: radial-gradient(ellipse at center, #efe0bd 0%, #e2cfa3 70%, #c9ae7c 100%); color: var(--ink-brown);
+  border: 6px solid var(--wood); border-radius: 10px; box-shadow: inset 0 0 0 2px var(--wood-dark), inset 0 0 40px #8a6a3a88, 0 18px 50px #000a;
+  font-family: Georgia, 'Times New Roman', serif; }
+.bm-title { font-size: 30px; font-weight: bold; text-align: center; letter-spacing: 1px; margin-bottom: 8px; }
+.bm-body { flex: 1; display: flex; gap: 16px; min-height: 0; }
+.bm-canvas-wrap { position: relative; flex: 1; min-width: 0; border: 3px solid #6b4a2e; border-radius: 6px; overflow: hidden;
+  box-shadow: inset 0 0 30px #6b4a2e66; }
+.bm-canvas-wrap canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+.bm-compass { position: absolute; top: 10px; right: 12px; font: bold 18px Georgia, serif; text-align: center; line-height: 1;
+  color: #5a3d22; background: #f2e4c4cc; border: 2px solid #6b4a2e; border-radius: 50%; width: 44px; height: 44px; padding-top: 4px; box-sizing: border-box; }
+.bm-side { width: 260px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.bm-h { font-size: 20px; font-weight: bold; border-bottom: 2px solid #6b4a2e88; margin-bottom: 6px; padding-bottom: 2px; }
+.bm-dest { font-size: 18px; padding: 6px 10px; border-radius: 8px; margin: 3px 0; border: 2px solid transparent; }
+.bm-dest.sel { background: #fff3d0; border-color: #c8902a; box-shadow: 0 0 10px #e0a04a88; }
+.bm-dest.here { opacity: .7; }
+.bm-small { font-size: 14px; margin-top: 8px; opacity: .85; }
+.bm-leg { font-size: 16px; margin: 4px 0; display: flex; align-items: center; gap: 8px; }
+.bm-sym { display: inline-block; width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; background: #fff6de; border: 1.5px solid #5a3d22; font-size: 16px; }
+.bm-arrow { display: inline-block; width: 28px; text-align: center; color: #d23c2a; font-size: 20px; }
+.bm-help { text-align: center; font-size: 15px; margin-top: 8px; font-family: inherit; }
+.bm-help .btn, .bm-small .btn { color: #fff; }
+.bm-sheet, .bm-sheet * { text-shadow: none; }

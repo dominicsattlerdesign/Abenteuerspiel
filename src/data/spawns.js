@@ -31,7 +31,7 @@ export const SPAWNS = {
   /** Nur Gruppenmitglieder so nah am Kampf kommen zu Hilfe (Meter) */
   helpRange: 9,
   /** Wächter-Gruppe kurz vor dem Ende einer Zone (immer mit Elite-Gegner) */
-  guardian: { count: 3, before: 8 },
+  guardian: { count: 3, before: 12 },
   /**
    * Pro Zone: Zahl der Lager, Gruppengröße [erstes Lager, letztes Lager],
    * Chance pro Gegner auf „stark“, Chance pro Gruppe auf einen Elite-Gegner, Wächter am Zonenende.

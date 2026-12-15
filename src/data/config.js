@@ -35,5 +35,5 @@ export const INPUT = {
 
 /** Was passiert, wenn die Figur ohnmächtig wird */
 export const FAINT = {
-  duration: 2.8,         // Sekunden bis zum Aufwachen
+  duration: 3.6,         // Sekunden bis zum Aufwachen (Sterne, langsam dunkel)
 };

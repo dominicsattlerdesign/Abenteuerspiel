@@ -55,9 +55,15 @@ export function zoneAt(z) {
  * danach kann man vom Dorf-Portal direkt dorthin reisen.
  */
 export const WAYPOINTS = FOREST.zones.map((zn, i) => {
-  const z = i === 0 ? 4 : zn.from - 5;
-  return { id: zn.id, name: zn.name, icon: zn.icon, x: forestPathX(z) + (i === 0 ? 0 : 3.2), z };
+  const z = i === 0 ? 1 : zn.from - 5;
+  return { id: zn.id, name: zn.name, icon: zn.icon, x: forestPathX(z) + (i === 0 ? 4.2 : 3.6), z };
 });
+
+/** Letzter Wegstein direkt vor dem Spinnennetz-Tor (Boss-Arena) */
+export const ARENA_WAYPOINT = (() => {
+  const z = FOREST.arena.gateZ + 5;
+  return { id: 'arena', name: 'Vor Kribbelbeins Reich', icon: '🕷️', x: forestPathX(z) + 4.2, z };
+})();
 
 /** Freie Lichtungen (für Deko-Freiraum): Wegsteine, Kampfplätze, Arena */
 export function forestClearings() {
@@ -66,6 +72,7 @@ export function forestClearings() {
     const z = (zn.from + zn.to) / 2;
     list.push({ x: forestPathX(z), z, r: 7 });
   }
+  list.push({ x: ARENA_WAYPOINT.x, z: ARENA_WAYPOINT.z, r: 4 });
   const a = FOREST.arena;
   list.push({ x: forestPathX(a.z), z: a.z, r: a.radius });
   return list;

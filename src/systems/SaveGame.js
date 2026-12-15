@@ -26,6 +26,8 @@ export const SaveGame = {
       shopStock: game.shopStock,
       quest: game.quest,
       waypoints: game.waypoints,
+      lastWaypoint: game.lastWaypoint,
+      mapReveal: game.mapData?.serialize(),
       defeated: game.enemies.defeated,
     };
     try {

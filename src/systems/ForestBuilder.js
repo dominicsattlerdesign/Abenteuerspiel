@@ -36,7 +36,7 @@ const webMat = () => new THREE.MeshBasicMaterial({ map: webTexture(), transparen
  *  - Wegsteine (Schnellreise) am Anfang der Zonen 2–4
  *  - Zonen-Deko: Leuchtpilze (Pilzhain), Dornenranken (Dornendickicht), Spinnweben (Spinnenweg)
  *  - Boss-Arena am Ende mit Spinnennetz-Tor
- * @returns {{ waypoints: Array, gate: object, arenaCenter: THREE.Vector3 }}
+ * @returns {{ gate: object, arenaCenter: THREE.Vector3 }}
  */
 export function buildForest(world) {
   const root = world.root;
@@ -49,25 +49,6 @@ export function buildForest(world) {
     }
     return null;
   };
-
-  // --- Wegsteine ---
-  const stoneMat = lam(0x9aa0b8);
-  const waypoints = WAYPOINTS.slice(1).map((w) => {
-    const g = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.35, 6), stoneMat);
-    base.position.y = 0.17;
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 2.2, 6), stoneMat);
-    pillar.position.y = 1.4;
-    const runeMat = new ToonMaterial({ color: 0x6a7a9a, emissive: 0x223355, emissiveIntensity: 0.5 });
-    const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.32), runeMat);
-    rune.position.y = 2.85;
-    g.add(base, pillar, rune);
-    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    g.position.set(w.x, 0, w.z);
-    root.add(g);
-    world.obstacles.push({ x: w.x, z: w.z, r: 0.8 });
-    return { ...w, pos: new THREE.Vector3(w.x, 0, w.z), rune, runeMat, active: false };
-  });
 
   // --- Zonen-Deko ---
   const [, pilz, dornen, spinnen] = FOREST.zones;
@@ -175,7 +156,7 @@ export function buildForest(world) {
   }
   const gate = { pos: new THREE.Vector3(gx, 0, gz + 1.6), web: gateWeb, obstacles: gateObs, open: false };
 
-  return { waypoints, gate, arenaCenter };
+  return { gate, arenaCenter };
 }
 
 /** Beute-Truhen im Funkelwald: je Zone laut FOREST.zones[].chests, abseits des Wegs */

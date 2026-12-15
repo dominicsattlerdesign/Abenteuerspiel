@@ -155,6 +155,23 @@ export class Audio {
       case 'purr': // Katze schnurrt
         for (let i = 0; i < 6; i++) this._tone(55, t + i * 0.09, 0.08, { type: 'sawtooth', vol: 0.05 });
         break;
+      case 'waypoint': // Wegstein erwacht: tiefer Steinklang + aufsteigendes, warmes Glockenspiel
+        this._tone(98, t, 0.9, { type: 'sine', vol: 0.3, slide: 1.02 });
+        this._tone(147, t, 0.8, { type: 'triangle', vol: 0.12 });
+        [587, 740, 880, 1175, 1480].forEach((f, i) => this._tone(f, t + 0.15 + i * 0.09, 0.6, { type: 'sine', vol: 0.18 }));
+        this._noiseSweep(t, 0.4, 300, 120, 0.08);
+        break;
+      case 'faint': // Ohnmacht: absteigendes „wuuu“ und Sternchen-Klingeln
+        this._tone(440, t, 0.9, { type: 'triangle', vol: 0.2, slide: 0.45 });
+        [1568, 1319, 1760].forEach((f, i) => this._tone(f, t + 0.35 + i * 0.16, 0.25, { type: 'sine', vol: 0.1 }));
+        break;
+      case 'paper': // Karte/Pergament aufrollen
+        this._noiseSweep(t, 0.18, 3200, 1600, 0.08);
+        this._noiseSweep(t + 0.1, 0.14, 2400, 1400, 0.05);
+        break;
+      case 'nope': // geht nicht
+        this._tone(220, t, 0.12, { type: 'square', vol: 0.06, slide: 0.8 });
+        break;
       case 'levelUp': // fröhliche Fanfare: C-E-G-C
         [523, 659, 784, 1047].forEach((f, i) => this._tone(f, t + i * 0.11, 0.35, { type: 'triangle', vol: 0.4 }));
         [1319, 1568].forEach((f, i) => this._tone(f, t + 0.5 + i * 0.08, 0.5, { type: 'sine', vol: 0.25 }));
