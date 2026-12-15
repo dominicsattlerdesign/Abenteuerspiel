@@ -496,18 +496,18 @@ def piece_hood(ctx, M, bm):
 def piece_cap(ctx, M, bm):
     eye_z, eye_y, ctr, bvh, ext = A.head_info(ctx)
     cl = M('cloth2')
-    A.head_shell(ctx, bm, cl, lats=[18, 30, 45, 60, 75, 90], lons=24,
-                 radius=lambda d, r: r + 0.022 + 0.035 * max(0.0, d.z - 0.3) + 0.02 * max(0.0, -d.y))
+    A.head_shell(ctx, bm, cl, lats=[34, 45, 58, 72, 90], lons=24,
+                 radius=lambda d, r: r + 0.018 + 0.03 * max(0.0, d.z - 0.55) + 0.012 * max(0.0, -d.y))
     A.fill(bm, 'Head')
     # Schirm vorne
     pts = []
     for k in range(-4, 5):
         a = D(k * 16)
-        d = Vector((math.sin(a), -math.cos(a), math.sin(D(18))))
+        d = Vector((math.sin(a), -math.cos(a), math.sin(D(34)) / math.cos(D(34))))
         hit = bvh.ray_cast(ctr, d.normalized(), 0.4)
         r = (hit[0] - ctr).length if hit[0] is not None else 0.12
         pts.append(ctr + d.normalized() * (r + 0.02))
-    outer = [p + Vector((p.x - ctr.x, p.y - ctr.y, 0)).normalized() * 0.05 + Vector((0, 0, -0.012)) for p in pts]
+    outer = [p + Vector((p.x - ctr.x, p.y - ctr.y, 0)).normalized() * 0.045 + Vector((0, 0, -0.008)) for p in pts]
     vi = [bm.verts.new(p) for p in pts]
     vo = [bm.verts.new(p) for p in outer]
     for i in range(len(pts) - 1):
