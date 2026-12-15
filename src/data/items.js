@@ -97,7 +97,7 @@ export const ITEM_TYPES = [
   ...armorRow('knight', 'boots',  [['lederstiefel', 'Lederstiefel'], ['beinschienen', 'Stiefel mit Beinschienen'], ['sabatons', 'Eisensabatons'], ['prunksabatons', 'Verzierte Sabatons']]),
 
   ...armorRow('sorceress', 'body',   [['leinenkleid', 'Leinenkleid mit Wollumhang'], ['robe', 'Taubenblaue Robe'], ['sternenrobe', 'Sternenrobe'], ['samtrobe', 'Samtrobe']]),
-  ...armorRow('sorceress', 'helm',   [['stoffkapuze', 'Stoffkapuze'], ['filzhut', 'Spitzer Filzhut'], ['reifkapuze', 'Kapuze mit Reif'], ['diadem', 'Kristalldiadem']]),
+  ...armorRow('sorceress', 'helm',   [['stoffkapuze', 'Spitzhut aus Stoff'], ['filzhut', 'Spitzer Filzhut'], ['reifkapuze', 'Kapuze mit Reif'], ['diadem', 'Kristalldiadem']]),
   ...armorRow('sorceress', 'gloves', [['fingerlinge', 'Fingerlose Handschuhe'], ['lederhandschuhe', 'Lederhandschuhe'], ['stickhandschuhe', 'Bestickte Handschuhe'], ['zierhandschuhe', 'Verzierte Handschuhe']]),
   ...armorRow('sorceress', 'boots',  [['stoffschuhe', 'Stoffschuhe'], ['lederstiefel', 'Weiche Lederstiefel'], ['schnallenstiefel', 'Stiefel mit Messingschnallen'], ['zierstiefel', 'Verzierte Stiefel']]),
 

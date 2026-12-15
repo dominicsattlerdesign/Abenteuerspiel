@@ -192,8 +192,12 @@ def sword_3(bm, M):
 
 def axe_0(bm, M):
     """Bartaxt: Holzstiel, Eisenkopf mit langem Bart, Nieten."""
-    lathe(bm, [(-0.16, 0.0), (-0.155, 0.017), (0.5, 0.016), (0.52, 0.0)], segs=7, mi=M('woodOak'))
-    grip_wrap(bm, M('leatherNut'), -0.06, 0.06, 0.0165, bands=3)
+    lathe(bm, [(-0.16, 0.0), (-0.155, 0.017), (0.1, 0.0165), (0.3, 0.015), (0.5, 0.016), (0.52, 0.0)], segs=10,
+          mi=M('woodOak'))
+    grip_wrap(bm, M('leatherNut'), -0.07, 0.07, 0.0165, bands=5)
+    lathe(bm, [(-0.172, 0.0), (-0.168, 0.016), (-0.152, 0.02), (-0.142, 0.0165)], segs=10, mi=M('iron'))  # Stielkappe
+    lathe(bm, [(-0.205, 0.004), (-0.17, 0.004)], segs=5, mi=M('leatherChestnut'))              # Schlaufe
+    lathe(bm, [(-0.228, 0.0), (-0.22, 0.012), (-0.205, 0.006)], segs=8, mi=M('leatherChestnut'), sz=0.35)
     # Kopf: Bartaxt-Umriss in der XY-Ebene (Schneide bei −X), zur Schneide hin dünner
     prof = [(0.03, 0.41), (0.03, 0.51), (-0.02, 0.505), (-0.065, 0.495), (-0.11, 0.545), (-0.15, 0.565),
             (-0.162, 0.5), (-0.158, 0.42), (-0.145, 0.35), (-0.128, 0.31), (-0.11, 0.335), (-0.085, 0.39),
@@ -204,7 +208,8 @@ def axe_0(bm, M):
     edge = [(-0.15, 0.565), (-0.162, 0.5), (-0.158, 0.42), (-0.145, 0.35), (-0.128, 0.31)]
     sweep(bm, [Vector((x - 0.002, y, 0)) for x, y in edge], [(0.007, 0.0028), (-0.007, 0.0028),
           (-0.007, -0.0028), (0.007, -0.0028)], up=Z, mi=M('steel'))
-    lathe(bm, [(0.38, 0.021), (0.52, 0.021)], segs=7, mi=M('iron'))  # Tülle
+    lathe(bm, [(0.38, 0.021), (0.52, 0.021)], segs=10, mi=M('iron'))  # Tülle
+    box(bm, Vector((0.004, 0.522, 0)), (0.012, 0.006, 0.006), mi=M('steel'), bevel=0.002)  # Keil oben
     for y in (0.42, 0.48):
         for s in (1, -1):
             rivet(bm, Vector((0.0, y, s * 0.021)), Vector((0, 0, s)), r=0.006, mi=M('steel'))
@@ -236,8 +241,18 @@ def scabbard(t):
 
     def make(bm, M):
         sec = [(w * 1.0, 0), (w * 0.7, 0.012), (-w * 0.7, 0.012), (-w * 1.0, 0), (-w * 0.7, -0.012), (w * 0.7, -0.012)]
-        pts = [Vector((0, L * u, 0)) for u in (0, 0.3, 0.7, 0.92, 1.0)]
-        sweep(bm, pts, sec, up=Z, mi=M(leather), scale=[1.0, 0.97, 0.86, 0.72, 0.5])
+        us = (0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.74, 0.84, 0.92, 0.97, 1.0)
+        pts = [Vector((0, L * u, 0)) for u in us]
+        sweep(bm, pts, sec, up=Z, mi=M(leather), scale=[1.0 - 0.28 * u ** 3 - (0.22 if u > 0.99 else 0) for u in us])
+        # Naht auf der Rückseite (kleine Stiche)
+        for k in range(14):
+            y = L * (0.08 + 0.8 * k / 13)
+            box(bm, Vector((0, y, -0.0125)), (0.0025, 0.007, 0.0012), mi=M('linen'))
+        # Gürtelschlaufen mit kleinen Ringen
+        for y in (0.06, 0.2):
+            box(bm, Vector((w * 1.15, y, 0)), (0.006, 0.014, 0.016), mi=M('leatherChestnut'), bevel=0.002)
+            lathe(bm, [(-0.003, 0.011), (0.003, 0.011)], segs=8, mi=M(metal), center=Vector((w * 1.15 + 0.012, y, 0)),
+                  rot=Matrix.Rotation(math.pi / 2, 3, 'Z'))
         sweep(bm, [Vector((0, -0.002, 0)), Vector((0, 0.05, 0))], [(x * 1.12, z * 1.25) for x, z in sec], up=Z,
               mi=M(metal))                                                   # Mundblech
         sweep(bm, [Vector((0, L * 0.86, 0)), Vector((0, L * 1.005, 0))], [(x * 0.82, z * 1.2) for x, z in sec], up=Z,
@@ -462,11 +477,16 @@ def nocks(bm, mi, pts, r=0.009):
 
 def bow_0(bm, M):
     """Einfacher Holzbogen mit Hanfsehne."""
-    pts = bow_body(bm, M('woodOak'), 0.6, 0.1)
+    pts = bow_body(bm, M('woodOak'), 0.6, 0.1, n=25)
     bow_string(bm, M('hemp'), pts[0], pts[-1])
-    lathe(bm, [(-0.045, 0.0175), (0.045, 0.0175)], segs=8, mi=M('hemp'), sx=0.75)
-    for y in (-0.045, 0.045):
-        lathe(bm, [(y - 0.004, 0.019), (y + 0.004, 0.019)], segs=8, mi=M('hemp'), sx=0.75)
+    nocks(bm, M('woodWalnut'), pts, r=0.008)                      # geschnitzte Enden
+    lathe(bm, [(-0.045, 0.0175), (0.045, 0.0175)], segs=10, mi=M('hemp'), sx=0.75)
+    for y in (-0.045, -0.015, 0.015, 0.045):                     # Wicklung am Griff
+        lathe(bm, [(y - 0.004, 0.019), (y + 0.004, 0.019)], segs=10, mi=M('hemp'), sx=0.75)
+    # Pfeilauflage (kleiner Lederkeil) und Mittelwicklung der Sehne
+    box(bm, Vector((-0.006, 0.052, 0)), (0.008, 0.006, 0.01), mi=M('leatherNut'), bevel=0.002)
+    s0 = pts[0] + Vector((-0.004, 0, 0))
+    lathe(bm, [(-0.03, 0.0032), (0.03, 0.0032)], segs=6, mi=M('linen'), center=Vector((s0.x, 0, 0)))
 
 
 def bow_1(bm, M):

@@ -138,7 +138,18 @@ export function buildVillage(world) {
   npc('paul', 'Dorfkind Paul', '🧒', { hat: null, weapon: null, shield: false, model: { npc: 'paul' } },
     { skin: 0xf2c29b, hair: 0xc8642c, cloth: 0xe8d8b0 }, V.paul);
   npc('konrad', 'Wache Konrad', '🛡️', { hat: null, weapon: null, shield: false, model: { npc: 'konrad' } },
-    { skin: 0xe0a47a, hair: 0x4a3020, cloth: 0x4a5a78 }, V.konrad);
+    { skin: 0xe0a47a, hair: 0x4a3020, cloth: 0x4a5a78 }, V.konrad, (p) => {
+      // Wachspeer in der rechten Hand (steht senkrecht neben ihm)
+      attachTool(p, (g) => {
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 2.1, 6), lam(PALETTE.wood));
+        shaft.position.y = 0.15;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.32, 4), lam(0x9aa0a8));
+        tip.position.y = 1.36;
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.08, 6), lam(0xb39350));
+        band.position.y = 1.17;
+        g.add(shaft, tip, band);
+      });
+    });
 
   return { npcs, water, brew, cauldron, buildings, fountainMarks };
 }
