@@ -1,5 +1,6 @@
 import { FOREST } from '../data/forest.js';
 import { CLASS_NAMES, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
+import { meetsNeeds } from '../systems/Loadout.js';
 
 /**
  * HUD: Lebens- und Manabalken, Aktionsleiste mit passenden Tastensymbolen,
@@ -247,7 +248,9 @@ export class Hud {
       player.skillSlots.forEach((id, i) => {
         if (!id) return;
         const s = player.skill(id), ui = this.el.skillSlots[i], cd = player.cooldown(id);
-        ui.el.classList.toggle('disabled', player.mana < player.manaCost(s));
+        const noWeapon = !meetsNeeds(s.needs, player.inventory.equipment);   // falsche Waffe: rot durchgestrichen
+        ui.el.classList.toggle('disabled', player.mana < player.manaCost(s) || noWeapon);
+        ui.el.classList.toggle('noweapon', noWeapon);
         ui.cd.style.height = `${Math.min(1, cd / s.cooldown) * 100}%`;
         ui.txt.textContent = cd > 0 ? Math.ceil(cd) : '';
       });

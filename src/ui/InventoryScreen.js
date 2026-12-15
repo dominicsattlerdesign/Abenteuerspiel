@@ -2,11 +2,12 @@ import { iconHtml } from './Icons.js';
 import { CharacterPreview } from './CharacterPreview.js';
 import { FocusNav } from './FocusNav.js';
 import { tabsHtml } from './SkillTreeScreen.js';
-import { RARITIES, SLOTS, INVENTORY, slotUsable } from '../data/items.js';
+import { RARITIES, INVENTORY, EQUIP_SLOTS, EQUIP_ORDER } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
+import { ARROWS, BLOCK, FAMILIARITY, WEAPON_FAMILIES } from '../data/combat.js';
 import { affixText, specialText, itemStats, itemScore, STAT_LABELS } from '../systems/Items.js';
-
-const EQUIP_ORDER = ['helm', 'weapon', 'body', 'shield', 'gloves', 'boots'];
+import { handsOf, offhandHint, quiverArrows, shieldBlock, isFamiliar, isFreeItem } from '../systems/Loadout.js';
+import { familyOf } from '../data/items.js';
 
 /**
  * Inventar & Ausrüstung. Öffnen mit Select/Share (oder I/Tab).
@@ -67,7 +68,7 @@ export class InventoryScreen {
       const p = this.player;
       if (!p.inventory.canEquip(item, p.classId)) arrow = '<span class="arrow no">🚫</span>';
       else {
-        const cur = p.inventory.equipment[item.slot];
+        const cur = p.inventory.equipment[p.inventory.targetSlot(item)];
         const diff = itemScore(item) - itemScore(cur);
         if (!cur || diff > 0.5) arrow = '<span class="arrow up">▲</span>';
         else if (diff < -0.5) arrow = '<span class="arrow down">▼</span>';
@@ -79,9 +80,13 @@ export class InventoryScreen {
 
   _render() {
     const p = this.player, inv = p.inventory, st = p.stats;
-    const eq = EQUIP_ORDER.filter((slot) => slotUsable(slot, p.classId)).map((slot) => `<div class="eq-cell eq-${slot}">
-        <div class="eq-label">${SLOTS[slot].name}</div>
-        ${this._slotHtml(inv.equipment[slot], `data-eq="${slot}"`, 'eq', SLOTS[slot].icon || '⚔️')}</div>`).join('');
+    // Nebenhand: leeres Feld zeigt, was gerade erlaubt ist (Schild/Einhandwaffe, Köcher zum Bogen, frei bei Stab)
+    const hint = offhandHint(inv.equipment.weapon);
+    const locked = !inv.equipment.offhand && handsOf(inv.equipment.weapon) === 2 && familyOf(inv.equipment.weapon) !== 'bow';
+    const eq = EQUIP_ORDER.map((slot) => `<div class="eq-cell eq-${slot}${slot === 'offhand' && locked ? ' locked' : ''}">
+        <div class="eq-label">${EQUIP_SLOTS[slot].name}</div>
+        ${this._slotHtml(inv.equipment[slot], `data-eq="${slot}"`, 'eq', EQUIP_SLOTS[slot].icon)}
+        ${slot === 'offhand' && !inv.equipment.offhand ? `<div class="eq-hint">${hint}</div>` : ''}</div>`).join('');
     const bag = inv.bag.map((it, i) => this._slotHtml(it, `data-bag="${i}"`, 'bag')).join('');
     const pct = (v) => Math.round(v * 100);
     this.el.innerHTML = `
@@ -98,6 +103,10 @@ export class InventoryScreen {
             <div>⚡ Angriffstempo <b>${pct(st.attackSpeed)} %</b></div>
             <div>🎯 Krit. Treffer <b>${pct(st.critChance)} %</b></div>
             <div>🛡️ Rüstung <b>${st.armor}</b> <small>(−${pct(p.armorReduction)} % Schaden)</small></div>
+            <div>🔰 Blocken <b>${st.block} %</b> <small>${st.block ? '(mit Schild)' : st.dual ? '(beidhändig: kein Blocken)' : '(nur mit Schild)'}</small></div>
+            ${st.dual ? `<div>⚔️⚔️ Beidhändig <b>+15 %</b> <small>Angriffstempo</small></div>` : ''}
+            ${st.arrows?.kind ? `<div>${ARROWS[st.arrows.kind].icon} ${ARROWS[st.arrows.kind].name} <b>${st.arrows.chance} %</b></div>` : ''}
+            ${st.familiarMain ? '' : '<div class="tt-unfamiliar">⚠️ Waffe nicht vertraut <small>(kein +20 % Schaden)</small></div>'}
             <div>👟 Lauftempo <b>${st.moveSpeed.toFixed(1)}</b></div>
           </div>
         </div>
@@ -127,7 +136,7 @@ export class InventoryScreen {
     const inv = this.player.inventory;
     if (btn.dataset.bag !== undefined) {
       item = inv.bag[+btn.dataset.bag];
-      if (item) compare = { other: inv.equipment[item.slot] };
+      if (item) compare = { other: inv.equipment[inv.targetSlot(item)] };
     } else if (btn.dataset.eq) item = inv.equipment[btn.dataset.eq];
     tip.innerHTML = item ? this._tooltipHtml(item, compare) : '<div class="tt-empty">Leeres Feld</div>';
   }
@@ -142,7 +151,10 @@ export class InventoryScreen {
     this.menuTarget = target; this.menuBtn = btn;
     const opts = [];
     if (target.where === 'bag') {
-      if (p.inventory.canEquip(item, p.classId)) opts.push(['equip', '✅ Ausrüsten']);
+      if (p.inventory.canEquip(item, p.classId)) {
+        opts.push(['equip', item.slot === 'weapon' ? '✅ In Haupthand' : '✅ Ausrüsten']);
+        if (p.inventory.canDual(item)) opts.push(['equipOff', '🤚 In Nebenhand']);   // zweite Einhandwaffe
+      }
       if (this.canSell()) opts.push(['sell', `🪙 Verkaufen (+${item.value})`]); // nur im Dorf
       opts.push(['drop', '🗑️ Wegwerfen']);
     } else if (target.slot !== 'weapon') opts.push(['unequip', '⬇️ Ablegen']);
@@ -171,11 +183,12 @@ export class InventoryScreen {
   _menuAction(kind) {
     const p = this.player, inv = p.inventory, t = this.menuTarget;
     const item = this._itemAt(t);
-    if (kind === 'equip') {
-      inv.equipFromBag(t.index);
-      this.hud.toast(`${item.name} angelegt!`);
-      this.onChange();
-      this.preview.setPlayer(p);
+    if (kind === 'equip' || kind === 'equipOff') {
+      if (inv.equipFromBag(t.index, kind === 'equipOff' ? 'offhand' : undefined)) {
+        this.hud.toast(`${item.name} angelegt!`);
+        this.onChange();
+        this.preview.setPlayer(p);
+      } else this.hud.toast(`${inv.lastProblem} 🤔`);
     } else if (kind === 'unequip') {
       if (!inv.unequip(t.slot)) this.hud.toast('Dein Rucksack ist voll! 🎒');
       else { this.onChange(); this.preview.setPlayer(p); }
@@ -211,12 +224,15 @@ export function itemTooltipHtml(item, compare, p, extra = '') {
   const lines = [];
   if (item.damage) lines.push(`<div class="tt-main">Schaden: <b>${item.damage[0]}–${item.damage[1]}</b></div>`);
   if (item.armor) lines.push(`<div class="tt-main">Rüstung: <b>${item.armor}</b></div>`);
+  lines.push(...combatLines(item, p));
   for (const a of item.affixes) lines.push(`<div class="tt-affix">${affixText(a)}</div>`);
   if (item.special) lines.push(`<div class="tt-special">✨ ${specialText(item)}</div>`);
   let cmp = '';
   if (compare) {
     if (!p.inventory.canEquip(item, p.classId)) {
       cmp = `<div class="tt-cmp"><div class="tt-no">🚫 Nur für ${CLASSES[item.classId].name} – kannst du verkaufen</div></div>`;
+    } else if (p.inventory.problem(item)) {
+      cmp = `<div class="tt-cmp"><div class="tt-no">✋ ${p.inventory.problem(item)}</div></div>`;
     } else {
       const a = itemStats(item), b = itemStats(compare.other);
       const rows = [];
@@ -236,4 +252,38 @@ export function itemTooltipHtml(item, compare, p, extra = '') {
     <div class="tt-type">${item.type} · Stufe ${item.level} · <span style="color:${r.ink}">${r.name}</span></div></div></div>
     ${lines.join('')}
     ${extra || `<div class="tt-value">Wert: ${item.value} 🪙</div>`}</div>${cmp}`;
+}
+
+/**
+ * Kampf-Zeilen im Tooltip: Ein-/Zweihand, Vertrautheit, Blockchance (Schild), Pfeiltyp (Köcher).
+ */
+function combatLines(item, p) {
+  const out = [];
+  if (!isFreeItem(item)) return out;
+  const fam = WEAPON_FAMILIES[familyOf(item)];
+  if (item.slot === 'weapon') {
+    out.push(`<div class="tt-hands">${handsOf(item) === 2 ? '✋✋ Zweihandwaffe' : '✋ Einhandwaffe – auch für die Nebenhand'}</div>`);
+  }
+  if (item.slot === 'shield') {
+    const b = shieldBlock(item);
+    out.push(`<div class="tt-main">Blockchance: <b>${b} %</b></div>`,
+      `<div class="tt-small">Gegen starke Gegner seltener (Elite ×${BLOCK.vsTier.elite}, Boss ×${BLOCK.vsTier.boss}). Sprung- und Bodenangriffe kann man nicht blocken.</div>`);
+  }
+  if (item.slot === 'quiver') {
+    const q = quiverArrows(item);
+    out.push(`<div class="tt-main">Bogenschaden: <b>+${q.bonus} %</b></div>`);
+    if (q.kind) {
+      const A = ARROWS[q.kind];
+      const what = { fire: 'Gegner brennen und rauchen', frost: `verlangsamt; ${A.freezeHits} Treffer frieren ein`,
+        spark: `Blitz springt auf ${q.jumps} Gegner` }[q.kind];
+      out.push(`<div class="tt-arrow tt-arrow-${q.kind}">${A.icon} ${A.name}: <b>${q.chance} %</b> – ${what}</div>`);
+    } else out.push('<div class="tt-small">Normale Pfeile (kein Pfeiltyp)</div>');
+    out.push('<div class="tt-small">Nur zusammen mit einem Bogen</div>');
+  }
+  if (p && fam && !isFamiliar(item, p.familiar)) {
+    out.push(`<div class="tt-unfamiliar">Weniger Schaden: Waffe nicht vertraut <small>(${fam.name} geben dir kein +${FAMILIARITY.bonus} %)</small></div>`);
+  } else if (p && fam && item.slot === 'weapon') {
+    out.push(`<div class="tt-familiar">Vertraut: +${FAMILIARITY.bonus} % Schaden</div>`);
+  }
+  return out;
 }

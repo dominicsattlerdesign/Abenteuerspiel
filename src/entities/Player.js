@@ -7,6 +7,8 @@ import { Inventory } from '../systems/Inventory.js';
 import { starterWeapon, starterGear, upgradeItem } from '../systems/Items.js';
 import { WEAPON } from '../data/items.js';
 import { LEVELS, xpToNext, buildSkillTree } from '../data/progression.js';
+import { FAMILIARITY, DUAL_WIELD, BLOCK } from '../data/combat.js';
+import { loadout, shieldBlock, blockChanceVs, quiverArrows, classFamiliar, isFamiliar, meetsNeeds } from '../systems/Loadout.js';
 
 const SKILL_ACTIONS = ['skill1', 'skill2', 'skill3'];
 
@@ -50,6 +52,7 @@ export class Player {
     this.skillSlots = [this.def.skills[0].id, null, null]; // X, Y, B
     this.cooldownById = {};
     this.inventory = new Inventory();
+    this.familiar = classFamiliar(classId);   // vertraute Waffenfamilien (+20 % Schaden)
     this.inventory.equipment.weapon = starterWeapon(classId);
     Object.assign(this.inventory.equipment, starterGear(classId));
     this.potions = { ...PLAYER.potions };
@@ -73,6 +76,7 @@ export class Player {
     const rot = this.mesh ? this.mesh.rotation.y : this.facing;
     if (this.mesh) { this.scene.remove(this.mesh); disposeObject(this.mesh); }
     this.parts = buildCharacter(this.def.look, this.colors, this.inventory.equipment, { hero: this.classId });
+    this.loadoutKey = this._loadoutKey();
     this.equipSeen = { ...this.inventory.equipment };   // für Klang/Glitzern beim nächsten Anlegen
     this.holstered = null;
     this.mesh = this.parts.group;
@@ -87,7 +91,7 @@ export class Player {
    */
   recalcStats() {
     const s = this.def.stats;
-    const sum = { damage: 0, attackSpeed: 0, health: 0, mana: 0, crit: 0, moveSpeed: 0, manaRegen: 0, armor: 0 };
+    const sum = { damage: 0, attackSpeed: 0, health: 0, mana: 0, crit: 0, moveSpeed: 0, manaRegen: 0, armor: 0, block: 0 };
     const specials = {};
     // Kleine Skilltree-Knoten
     for (const n of this.tree.nodes) {
@@ -101,8 +105,19 @@ export class Player {
       for (const a of it.affixes) sum[a.id] += a.value;
       if (it.special) specials[it.special] = true;
     }
-    const w = this.inventory.equipment.weapon;
-    const weaponAvg = w ? (w.damage[0] + w.damage[1]) / 2 : WEAPON.referenceAvg;
+    const eq = this.inventory.equipment;
+    const w = eq.weapon;
+    const L = loadout(eq);
+    this.loadout = L;
+    const avg = (it) => (it?.damage ? (it.damage[0] + it.damage[1]) / 2 : WEAPON.referenceAvg);
+    const fam = (it) => (isFamiliar(it, this.familiar) ? 1 + FAMILIARITY.bonus / 100 : 1);
+    const weaponAvg = avg(w) * fam(w);
+    // Zweite Waffe: eigener Schaden (abwechselnde Hiebe), +15 % Angriffstempo
+    if (L.dual) sum.attackSpeed += DUAL_WIELD.attackSpeed;
+    const offMult = L.dual ? (avg(eq.offhand) * fam(eq.offhand)) / weaponAvg : 1;
+    // Köcher: kleiner Bogenschaden-Bonus + Pfeiltyp
+    const arrows = quiverArrows(L.quiver);
+    if (arrows) sum.damage += arrows.bonus;
     const oldMaxH = this.stats?.maxHealth, oldMaxM = this.stats?.maxMana;
     this.stats = {
       maxHealth: s.maxHealth + sum.health,
@@ -118,6 +133,10 @@ export class Player {
       attackSpeed: 1 + sum.attackSpeed / 100,
       armor: sum.armor,
       weaponDamage: w ? w.damage : WEAPON.baseDamage,
+      // Blocken nur mit Schild (Grundwert des Schilds + Fertigkeitsbaum), höchstens BLOCK.max
+      block: L.shield ? Math.min(BLOCK.max, shieldBlock(L.shield) + (sum.block || 0)) : 0,
+      dual: L.dual, offMult, arrows,
+      familiarMain: isFamiliar(w, this.familiar),
     };
     this.specials = specials;
     // Leben/Mana nicht über das neue Maximum, bei mehr Maximum anteilig auffüllen
@@ -145,12 +164,13 @@ export class Player {
 
   /** Startet Standardangriff (slot = -1) oder Fähigkeit 0..2, falls möglich */
   _tryUse(slot) {
-    let def = this.def.basic;
+    let def = this.basicAttack();
     if (slot >= 0) {
       const id = this.skillSlots[slot];
       if (!id) { this.events.push({ type: 'emptySlot' }); return; }
       def = this.skill(id);
       if (this.cooldown(id) > 0) return;
+      if (!meetsNeeds(def.needs, this.inventory.equipment)) { this.events.push({ type: 'needsWeapon', needs: def.needs, name: def.name }); return; }
       const cost = this.manaCost(def);
       if (this.mana < cost) { this.events.push({ type: 'noMana' }); return; }
       this.mana -= cost;
@@ -158,11 +178,45 @@ export class Player {
     }
     // Angriffstempo macht den Standardangriff schneller
     const duration = slot < 0 ? def.duration / this.stats.attackSpeed : def.duration;
-    this.action = { def, timer: 0, duration, cast: false };
+    // Pfeile aus dem Köcher: Standardangriff und Bogen-Fähigkeiten
+    if (this.stats.arrows?.kind && def.arrow && (slot < 0 || def.needs === 'bow')) def = { ...def, quiverArrow: this.stats.arrows };
+    this.action = { def, timer: 0, duration, cast: false, basic: slot < 0 };
     this.combatT = 5;
   }
 
   cooldown(id) { return this.cooldownById[id] || 0; }
+
+  /**
+   * Standardangriff nach Waffe (nicht nach Klasse): Nahkampfwaffe → Hieb, Bogen → Pfeil, Stab → Zauberkugel.
+   * Beidhändig: abwechselnd rechte und linke Hand, die linke mit dem Schaden der zweiten Waffe.
+   */
+  basicAttack() {
+    const L = this.loadout;
+    const base = (CLASSES[L.basicClass] || this.def).basic;
+    if (!L.dual) return base;
+    this.dualLeft = !this.dualLeft;
+    return this.dualLeft ? { ...base, handMult: this.stats.offMult, hand: 'L' } : { ...base, hand: 'R' };
+  }
+
+  /** Bauteile der Ausrüstung, die Haltung/Animation ändern (Neuaufbau des Modells nötig) */
+  _loadoutKey() {
+    const e = this.inventory.equipment;
+    return `${e.weapon?.modelId}|${e.offhand?.modelId}`;
+  }
+
+  /**
+   * Automatisch blocken (nur mit Schild). tierId: Stufe des Angreifers (normal/strong/elite/boss).
+   * @returns {boolean} true = geblockt, kein Schaden
+   */
+  tryBlock(tierId) {
+    if (!this.stats.block || this.fainted || this.isDodging) return false;
+    if (Math.random() >= blockChanceVs(this.stats.block, tierId)) return false;
+    this.blockT = 0.35;
+    this.invulnerable = Math.max(this.invulnerable, BLOCK.pause);
+    this.combatT = 5;
+    this.events.push({ type: 'block' });
+    return true;
+  }
 
   /**
    * Fähigkeit mit allen gelernten Verbesserungen (große Skilltree-Knoten).
@@ -271,9 +325,10 @@ export class Player {
     inv.bag = d.inventory.bag.slice(0, inv.size);
     while (inv.bag.length < inv.size) inv.bag.push(null);
     inv.equipment = { ...inv.equipment, ...d.inventory.equipment };
-    // Ältere Spielstände: Datenmodell nachtragen, Ritter ohne Schild bekommen einen
+    // Ältere Spielstände: Datenmodell nachtragen, Schild-Platz → Nebenhand
     for (const it of [...inv.bag, ...Object.values(inv.equipment)]) upgradeItem(it, d.classId);
-    for (const [slot, it] of Object.entries(starterGear(d.classId))) if (!inv.equipment[slot]) inv.equipment[slot] = it;
+    inv.migrate();
+    if (!inv.equipment.body) inv.equipment.body = starterGear(d.classId).body;
     inv.gold = d.inventory.gold;
     this.recalcStats();
     this.health = this.maxHealth; this.mana = this.maxMana;
@@ -397,14 +452,18 @@ export class Player {
     // Blender-Animationen (nur wenn ein Modell mit Animationen geladen ist)
     if (P.anim) {
       const act = this.action, a = act?.def.anim;
-      const basic = act && act.def === this.def.basic;
+      const basic = act?.basic;
+      const swing = act?.def.hand === 'L' ? 'attackL' : 'attack';
+      this.blockT = Math.max(0, (this.blockT || 0) - dt);
       const state = this.dash ? 'attack' : this.dodgeTimer > 0 ? 'dodge'
-        : a === 'shoot' ? 'shoot' : a === 'cast' ? (basic ? 'attack' : 'cast') : a === 'cheer' ? 'cheer' : a ? 'attack'
-        : moving ? 'walk' : 'idle';
-      P.anim.play(state, state === 'dodge');
+        : a === 'shoot' ? 'shoot' : a === 'cast' ? (basic ? 'attack' : 'cast') : a === 'cheer' ? 'cheer'
+        : a === 'spin' ? 'spin' : a ? swing
+        : this.blockT > 0 ? 'block' : moving ? 'walk' : 'idle';
+      P.anim.play(state, state === 'dodge' || state === 'block');
       // Tempo: Angriffe passen in ihre Dauer, Laufen passt zur Geschwindigkeit
       if (act && !this.dash && state !== 'dodge') P.anim.setSpeed(Math.min(3, P.anim.duration(state) / Math.max(0.25, act.def.duration)));
       else if (state === 'dodge') P.anim.setSpeed(P.anim.duration('dodge') / PLAYER.dodgeDuration);
+      else if (state === 'block') P.anim.setSpeed(P.anim.duration('block') / 0.35);
       else if (state === 'walk') P.anim.setSpeed(Math.max(0.5, mv.length() * (this.buffs.speed ? this.buffs.speed.value : 1)));
       else P.anim.setSpeed(1);
       P.anim.update(dt);
@@ -495,9 +554,11 @@ export class Player {
   }
 
   /** Schaden abbekommen. Gibt den tatsächlichen Schaden zurück (0 = ausgewichen/geschützt). */
-  takeDamage(amount) {
+  takeDamage(amount, info = {}) {
     if (this.fainted || this.isDodging || this.invulnerable > 0) return 0;
     this.combatT = 5;
+    // Schild: Nahkampf und Geschosse können geblockt werden, Sprung- und Bodenangriffe nicht
+    if (!info.unblockable && this.tryBlock(info.tier || 'normal')) return 0;
     if (this.buffs.armor) amount *= 1 - this.buffs.armor.value;
     // Schutzschild fängt Schaden ab, bis er aufgebraucht ist
     if (this.buffs.shield) {

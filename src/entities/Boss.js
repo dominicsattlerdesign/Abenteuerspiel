@@ -41,6 +41,8 @@ export class Boss {
     this.def = { name: BOSS.name, radius: BOSS.radius, puff: [0x8e7298, 0xc9a24e, 0xe0c27a, 0xf0ecdf] };
     this.name = BOSS.name;
     this.tierId = 'elite';
+    this.blockTier = 'boss';         // Schild blockt den Boss seltener (combat.js → BLOCK.vsTier)
+    this.hitUnblockable = false;     // Sprung und Bodenangriff kann kein Schild abhalten
     this.radius = BOSS.radius;
     this.group = null;
     this.minions = { alive: [] };   // gerufene Spinnchen
@@ -378,6 +380,7 @@ export class Boss {
       const to = player.position.clone().sub(this.position).setY(0);
       const fwd = new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing));
       if (to.length() < BOSS.sweep.range + 0.4 && fwd.angleTo(to) < BOSS.sweep.arc / 2 + 0.1) dmg = this._dmg('sweep');
+      this.hitUnblockable = false;
       this.events.push({ type: 'sweep', at: this.position.clone(), facing: this.facing });
       this._afterAttack(0.6);
     } else if (a === 'leap') {
@@ -402,6 +405,7 @@ export class Boss {
         if (Math.hypot(player.position.x - p.x, player.position.z - p.z) < BOSS.rain.radius + 0.3) dmg = this._dmg('rain');
       }
       this.events.push({ type: 'rain', at, radius: BOSS.rain.radius });
+      this.hitUnblockable = true;
       this._afterAttack(0.6);
     }
     return dmg;
@@ -428,6 +432,7 @@ export class Boss {
     }
     const d = Math.hypot(player.position.x - this.target.x, player.position.z - this.target.z);
     this._afterAttack(0.9);
+    this.hitUnblockable = true;
     return d < BOSS.leap.radius + 0.3 ? this._dmg('leap') : 0;
   }
 

@@ -257,7 +257,7 @@ export class Loot {
 export function itemModel(item, flat = true) {
   const m = item?.modelId && Gear.create(item.modelId, { legendary: item.rarity === 'legendary' });
   if (!m) return null;
-  const lying = flat && /^(sword|axe|mace|shield|bow|staff|nature)/.test(item.modelId);
+  const lying = flat && /^(sword|axe|mace|shield|bow|staff|nature|quiver)/.test(item.modelId);
   if (lying) m.rotation.x = -Math.PI / 2;
   const box = new THREE.Box3().setFromObject(m);
   const c = box.getCenter(new THREE.Vector3());

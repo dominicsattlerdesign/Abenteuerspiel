@@ -88,4 +88,8 @@ export const ITEM_PALETTE = {
   blossom:         0xc08a90, // gedämpftes Rosenrot (Blüten)
   night:           0x3c4459, // Nachtblau (Sternenrobe)
   plum:            0x5a3e55, // Pflaumen-Samt
+  // --- Köcher: Federn je Pfeiltyp (gedämpft) ---
+  featherFire:     0xb8643a, // Brandpfeile: rostrote Federn
+  featherFrost:    0xa9c3cc, // Frostpfeile: reifblaue Federn
+  featherSpark:    0xcdb25a, // Blitzpfeile: strohgelbe Federn
 };

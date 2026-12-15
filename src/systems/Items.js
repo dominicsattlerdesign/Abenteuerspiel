@@ -4,6 +4,8 @@ import {
   WEAPON, ARMOR_GROWTH, TIER_TINTS, SLOTS, SLOT_ORDER, STUFEN, WEAPON_KIND, ITEM_TYPES, itemTypesFor, slotUsable,
 } from '../data/items.js';
 import { CLASSES, CLASS_ORDER } from '../data/classes.js';
+import { WEAPON_FAMILIES } from '../data/combat.js';
+import { shieldBlock, quiverArrows } from './Loadout.js';
 
 /**
  * Erzeugt zufällige Gegenstände und berechnet ihre Werte.
@@ -23,8 +25,9 @@ function applyType(item, t) {
   Object.assign(item, {
     typ: t.typ, klasse: [...t.klasse], stufe: STUFEN[item.rarity], modelId: t.modelId, iconId: t.iconId,
     type: t.art, baseName: t.name,
-    icon: t.slot === 'weapon' ? WEAPON_KIND[t.klasse[0]]?.icon || '⚔️' : SLOTS[t.slot].icon,
+    icon: t.slot === 'weapon' ? WEAPON_FAMILIES[t.modelId.split('_')[0]]?.icon || WEAPON_KIND[t.klasse[0]]?.icon || '⚔️' : SLOTS[t.slot].icon,
   });
+  if (t.arrow) item.arrow = t.arrow; else delete item.arrow;   // Köcher: Pfeiltyp
   item.classId = t.klasse[0]; // Klasse, für die das Modell gebaut ist
 }
 
@@ -48,7 +51,7 @@ export function generateItem({ level = 1, rarity = 'common', slot = null, classI
     const g = 1 + WEAPON.growth * (level - 1);
     const roll = rand(0.9, 1.1) * R.power * g;
     item.damage = [Math.round(WEAPON.baseDamage[0] * roll), Math.round(WEAPON.baseDamage[1] * roll)];
-  } else {
+  } else if (t.armor) {
     item.armor = Math.round(rand(t.armor[0], t.armor[1]) * (1 + ARMOR_GROWTH * (level - 1)) * R.power);
   }
 
@@ -87,15 +90,18 @@ export function starterWeapon(classId) {
   return it;
 }
 
-/** Startausrüstung neben der Waffe: Schild für Klassen mit Schild, sonst nichts */
+/**
+ * Startausrüstung neben der Waffe (Schlüssel = Platz am Körper):
+ * Startkleidung, beim Ritter ein Brett-Rundschild, beim Waldläufer ein Lederköcher.
+ */
 export function starterGear(classId) {
-  // Startkleidung der Klasse (gewöhnlich) und beim Ritter ein Brett-Rundschild
   const out = {};
-  for (const slot of ['body', 'shield']) {
+  for (const slot of ['body', 'shield', 'quiver']) {
     if (!slotUsable(slot, classId)) continue;
     const s = generateItem({ level: 1, rarity: 'common', slot, classId });
-    s.affixes = []; s.armor = slot === 'shield' ? 4 : 5; s.name = s.baseName;
-    out[slot] = s;
+    s.affixes = []; s.name = s.baseName;
+    if (slot === 'shield') s.armor = 4; else if (slot === 'body') s.armor = 5;
+    out[slot === 'body' ? 'body' : 'offhand'] = s;
   }
   return out;
 }
@@ -106,7 +112,9 @@ export function starterGear(classId) {
  */
 export function upgradeItem(item, classId) {
   if (!item || item.modelId) return item;
-  const cls = item.slot === 'weapon' ? item.classId || classId : classId;
+  const free = ['weapon', 'shield', 'quiver'].includes(item.slot);
+  const cls = free ? item.classId || ITEM_TYPES.find((t) => t.slot === item.slot && t.klasse.includes(classId))?.klasse[0]
+    || ITEM_TYPES.find((t) => t.slot === item.slot).klasse[0] : classId;
   const types = itemTypesFor(item.slot, cls, item.rarity);
   if (!types.length) return item;
   const oldName = item.name;
@@ -115,15 +123,17 @@ export function upgradeItem(item, classId) {
   return item;
 }
 
-/** Angebot des Schmieds: Ausrüstung um das Level der Figur, selten auch Seltenes */
+/** Angebot des Schmieds: Waffen, Schilde, Köcher und Rüstung um das Level der Figur, selten auch Seltenes */
 export function shopStock(level, classId, count = 10) {
   const out = [];
   for (let i = 0; i < count; i++) {
     const lvl = Math.max(1, level + Math.floor(Math.random() * 3) - 1);
     const r = Math.random();
     const rarity = r < 0.45 ? 'common' : r < 0.85 ? 'magic' : r < 0.98 ? 'rare' : 'legendary';
-    const armorSlots = ['helm', 'body', 'gloves', 'boots', 'shield'].filter((s) => slotUsable(s, classId));
+    const armorSlots = ['helm', 'body', 'gloves', 'boots', 'shield', 'quiver'];
     const slot = i < 3 ? 'weapon' : armorSlots[i % armorSlots.length];
+    // Schild/Köcher bekommt jeder; die Waffe ab und zu auch aus einer anderen Familie
+    if (i === 2) { out.push(generateItem({ level: lvl, rarity, slot, classId: pick(CLASS_ORDER) })); continue; }
     out.push(generateItem({ level: lvl, rarity, slot, classId }));
   }
   return out;
@@ -133,7 +143,7 @@ export function shopStock(level, classId, count = 10) {
 export function randomLoot(level, rarity, classId) {
   // meist etwas, das die eigene Klasse gut nutzen kann (OWN_CLASS_CHANCE in loot.js), sonst Zufall
   const cls = Math.random() * 100 < OWN_CLASS_CHANCE ? classId : pick(CLASS_ORDER);
-  const slots = ['weapon', 'weapon', 'helm', 'body', 'gloves', 'boots', 'shield'].filter((s) => slotUsable(s, cls));
+  const slots = ['weapon', 'weapon', 'helm', 'body', 'gloves', 'boots', 'shield', 'quiver'].filter((s) => slotUsable(s, cls));
   return generateItem({ level, rarity, slot: pick(slots), classId: cls });
 }
 
@@ -150,6 +160,8 @@ export function itemStats(item) {
   if (!item) return s;
   if (item.damage) s.weaponDamage = (item.damage[0] + item.damage[1]) / 2;
   if (item.armor) s.armor = item.armor;
+  if (item.slot === 'shield') s.block = shieldBlock(item);
+  if (item.slot === 'quiver') { const q = quiverArrows(item); s.arrowBonus = q.bonus; if (q.kind) s.arrowChance = q.chance; }
   for (const a of item.affixes) s[a.id] = (s[a.id] || 0) + a.value;
   return s;
 }
@@ -158,6 +170,7 @@ export function itemStats(item) {
 export const STAT_LABELS = {
   weaponDamage: 'Waffenschaden', armor: 'Rüstung', damage: '% Schaden', attackSpeed: '% Angriffstempo',
   health: 'Leben', mana: 'Mana', crit: '% Krit. Treffer', moveSpeed: '% Lauftempo', manaRegen: 'Mana/s',
+  block: '% Blocken', arrowBonus: '% Bogenschaden', arrowChance: '% Pfeil-Effekt',
 };
 
 /** Grobe Gesamtbewertung (für den Pfeil auf dem Rucksack-Feld) */
@@ -165,7 +178,7 @@ export function itemScore(item) {
   if (!item) return 0;
   const s = itemStats(item);
   const w = { weaponDamage: 3, armor: 1, damage: 1.2, attackSpeed: 1.2, health: 0.4, mana: 0.3,
-    crit: 1.5, moveSpeed: 1, manaRegen: 2 };
+    crit: 1.5, moveSpeed: 1, manaRegen: 2, block: 1, arrowBonus: 1.5, arrowChance: 0.6 };
   let total = 0;
   for (const k in s) total += s[k] * (w[k] || 1);
   if (item.special) total += 15;

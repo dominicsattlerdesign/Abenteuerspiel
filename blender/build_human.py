@@ -755,6 +755,9 @@ HOLDS = {
     'Sword': {'RightArm@': (-0.3, -0.25, -0.92), 'RightForeArm@': (-0.1, -0.85, -0.5), 'curlR': (0.55, 0, 0)},
     'Staff': {'RightArm@': (-0.22, -0.12, -0.97), 'RightForeArm@': (-0.08, -1, 0.0), 'curlR': (0.55, 0, 0)},
     'Bow':   {'LeftArm@': (0.25, -0.1, -0.96), 'LeftForeArm@': (0.12, -1, -0.15), 'curlL': (0.55, 0, 0)},
+    # Zwei Einhandwaffen: beide Hände wie beim Schwert, links gespiegelt
+    'Dual':  {'RightArm@': (-0.3, -0.25, -0.92), 'RightForeArm@': (-0.1, -0.85, -0.5), 'curlR': (0.55, 0, 0),
+              'LeftArm@': (0.3, -0.25, -0.92), 'LeftForeArm@': (0.1, -0.85, -0.5), 'curlL': (0.55, 0, 0)},
 }
 FINGERS = ('Index', 'Middle', 'Ring', 'Pinky')
 
@@ -777,6 +780,23 @@ def add(*ds):
                 continue
             a = out.get(k, (0, 0, 0))
             out[k] = (a[0] + v[0], a[1] + v[1], a[2] + v[2])
+    return out
+
+
+def mirror_pose(p):
+    """Pose links ↔ rechts spiegeln (Figur schaut nach −Y, links = +X)."""
+    out = {}
+    for k, v in p.items():
+        if k == 'loc':
+            out[k] = (-v[0], v[1], v[2])
+            continue
+        at = k.endswith('@')
+        n = k[:-1] if at else k
+        if n.startswith('curl'):
+            out['curl' + ('R' if n[-1] == 'L' else 'L')] = v
+            continue
+        n2 = 'Right' + n[4:] if n.startswith('Left') else 'Left' + n[5:] if n.startswith('Right') else n
+        out[n2 + ('@' if at else '')] = (-v[0], v[1], v[2]) if at else (v[0], -v[1], -v[2])
     return out
 
 
@@ -886,6 +906,28 @@ def animate(rig):
            'Spine1': (14, 0, -32), 'Spine2': (6, 0, -12), 'LeftArm@': (0.6, 0.3, -0.8), 'LeftForeArm@': (0.3, -0.3, -1),
            'LeftUpLeg': (-22, 0, 0), 'LeftLeg': (20, 0, 0), 'RightUpLeg': (14, 0, 0), 'loc': (0, 0, -0.04)}
     action(rig, 'Attack_Sword', [(0, ready), (6, wind), (9, hit), (13, hit), (20, ready)], cyclic=False)
+
+    # Zwei Waffen: rechts und links abwechselnd zuschlagen, die andere Klinge bleibt bereit
+    left_ready = {k: v for k, v in HOLDS['Dual'].items() if k.startswith(('Left', 'curlL'))}
+    hit_r = {k: v for k, v in hit.items() if not k.startswith('Left')}
+    wind_r = {k: v for k, v in wind.items() if not k.startswith('Left')}
+    dual_r = [(0, add(ready, left_ready)), (5, add(wind_r, left_ready)), (8, add(hit_r, left_ready)),
+              (11, add(hit_r, left_ready)), (17, add(ready, left_ready))]
+    action(rig, 'Attack_Dual_R', dual_r, cyclic=False)
+    action(rig, 'Attack_Dual_L', [(f, mirror_pose(p)) for f, p in dual_r], cyclic=False)
+
+    # Wirbelschlag mit zwei Klingen: beide Arme weit zur Seite, Klingen waagerecht (das Spiel dreht die Figur)
+    spread = {'RightArm@': (-1, -0.25, 0.05), 'RightForeArm@': (-0.85, -0.5, 0.05), 'curlR': (0.55, 0, 0),
+              'LeftArm@': (1, -0.25, 0.05), 'LeftForeArm@': (0.85, -0.5, 0.05), 'curlL': (0.55, 0, 0),
+              'Spine1': (8, 0, 0), 'LeftUpLeg': (-14, 0, 6), 'RightUpLeg': (-14, 0, -6),
+              'LeftLeg': (24, 0, 0), 'RightLeg': (24, 0, 0), 'loc': (0, 0, -0.07)}
+    action(rig, 'Spin_Dual', [(0, HOLDS['Dual']), (4, spread), (16, spread), (20, HOLDS['Dual'])], cyclic=False)
+
+    # Blocken: Schildarm (links) kurz vor die Brust reißen, Oberkörper weicht leicht zurück
+    guard = {'LeftArm@': (0.45, -0.85, 0.05), 'LeftForeArm@': (-0.75, -0.55, 0.25), 'curlL': (0.55, 0, 0),
+             'Spine1': (-8, 0, -10), 'Spine2': (-4, 0, 0), 'Head': (-6, 0, 0),
+             'LeftUpLeg': (-10, 0, 0), 'RightUpLeg': (10, 0, 0), 'loc': (0, 0.03, -0.03)}
+    action(rig, 'Block', [(0, {}), (3, guard), (9, guard), (14, {})], cyclic=False)
 
     # Bogen: linke Schulter zum Ziel, linker Arm gestreckt, rechte Hand zieht zur Wange
     aim = {'LeftArm@': (0.12, -1, 0.08), 'LeftForeArm@': (0.08, -1, 0.1), 'Spine1': (0, 0, -22),

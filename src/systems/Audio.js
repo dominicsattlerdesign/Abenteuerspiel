@@ -126,6 +126,12 @@ export class Audio {
         this._tone(1870, t, 0.35, { type: 'sine', vol: 0.12 });
         this._tone(2730, t, 0.2, { type: 'sine', vol: 0.06 });
         break;
+      case 'block': // Schild fängt den Hieb ab: dumpfes Metall-„Klonk“
+        this._tone(330, t, 0.18, { type: 'square', vol: 0.07 });
+        this._tone(520, t, 0.3, { type: 'triangle', vol: 0.12 });
+        this._tone(1240, t + 0.01, 0.16, { type: 'sine', vol: 0.05 });
+        this._noiseSweep(t, 0.06, 2600, 900, 0.08);
+        break;
       case 'equipMetal': // Rüstung/Waffe aus Metall anlegen: helles Klirren
         this._tone(1480, t, 0.18, { type: 'triangle', vol: 0.1 });
         this._tone(2210, t + 0.05, 0.22, { type: 'sine', vol: 0.08 });

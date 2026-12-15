@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Settings } from './Settings.js';
 import { GRAPHICS } from '../data/settings.js';
+import { ARROWS } from '../data/combat.js';
 
 const ORB_GEO = new THREE.IcosahedronGeometry(1, 1);
 const ARROW_GEO = new THREE.BoxGeometry(0.06, 0.06, 0.7);
@@ -51,8 +52,13 @@ export class Projectiles {
 
   spawn(origin, dir, def, owner) {
     let mesh;
+    // Köcher-Pfeile: Farbe und Leuchtspur nach Pfeiltyp (Brand orange, Frost eisblau, Blitz gelb)
+    const kind = def.arrow && def.quiverArrow?.kind;
+    if (kind) def = { ...def, color: ARROWS[kind].color, glowArrow: true };
     if (def.arrow) {
-      mesh = new THREE.Mesh(ARROW_GEO, new THREE.MeshBasicMaterial({ color: def.color }));
+      const m = new THREE.MeshBasicMaterial({ color: def.color });
+      if (kind) m.color.multiplyScalar(1.8);   // überhell → leuchtet im Bloom
+      mesh = new THREE.Mesh(ARROW_GEO, m);
     } else {
       // Überhell (>1), damit das Bloom die Zauberkugel leuchten lässt
       const m = new THREE.MeshBasicMaterial({ color: def.color });
@@ -64,7 +70,7 @@ export class Projectiles {
     mesh.lookAt(origin.clone().add(dir));
     this.scene.add(mesh);
     const pr = { mesh, dir: dir.clone(), def, owner, travelled: 0, trail: 0, hitSet: new Set() };
-    if (!def.arrow) {
+    if (!def.arrow || kind) {
       pr.light = this._light(pr);
       if (pr.light) { pr.light.l.color.setHex(def.color); pr.light.l.intensity = 5; }
     }
@@ -100,7 +106,11 @@ export class Projectiles {
       if (pr.light) pr.light.l.position.copy(pr.mesh.position);
       // Leuchtspur
       pr.trail -= dt;
-      if (pr.trail <= 0) { pr.trail = 0.03; effects.trail(pr.mesh.position, pr.def.color); }
+      if (pr.trail <= 0) {
+        pr.trail = pr.def.glowArrow ? 0.015 : 0.03;
+        effects.trail(pr.mesh.position, pr.def.color);
+        if (pr.def.quiverArrow?.kind === 'fire' && Math.random() < 0.4) effects.trail(pr.mesh.position, 0x5a5550);   // Rauch
+      }
 
       let hit = null;
       for (const e of enemies.enemies) {

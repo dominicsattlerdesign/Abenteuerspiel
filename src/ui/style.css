@@ -39,6 +39,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
   border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center;
   box-shadow: 0 3px 8px #0006; }
 .slot.disabled { opacity: .45; }
+.slot.noweapon::after { content: "⚔️"; position: absolute; right: 2px; top: 0; font-size: 14px; filter: grayscale(1); }
+.ti-needs { margin-top: 4px; color: #6a5a3a; font-weight: 600; }
+.ti-needs.bad, .tt-unfamiliar { color: #a8423a; }
 .slot-icon { font-size: 28px; line-height: 1; margin-bottom: 4px; }
 .slot .btn { position: absolute; top: -12px; left: -10px; }
 .slot-label { font-size: 12px; font-weight: bold; text-align: center; }
@@ -71,6 +74,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .num-heal { color: #7dff8a; }
 .num-mana { color: #8fd0ff; }
 .num-info { color: #fff; font-size: 22px; }
+.num-block { color: #f2dc9a; font-size: 26px; text-shadow: 0 2px 0 #5a4630, 0 0 8px rgba(0,0,0,.6); }
 
 /* --- Abklingzeit-Anzeige in der Aktionsleiste --- */
 .slot-cd { position: absolute; left: 0; right: 0; bottom: 0; background: #0009; border-radius: 0 0 13px 13px; }
@@ -167,7 +171,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
   gap: 8px; justify-items: center; }
 .eq-cell { display: flex; flex-direction: column; align-items: center; }
 .eq-helm { grid-area: helm; } .eq-weapon { grid-area: weapon; } .eq-body { grid-area: body; }
-.eq-gloves { grid-area: gloves; } .eq-boots { grid-area: boots; } .eq-shield { grid-area: shield; }
+.eq-gloves { grid-area: gloves; } .eq-boots { grid-area: boots; } .eq-offhand { grid-area: shield; }
+.eq-hint { font-size: 11px; opacity: .7; max-width: 92px; text-align: center; line-height: 1.15; margin-top: 2px; }
+.eq-cell.locked .slot-btn { opacity: .45; }
 .eq-label { font-size: 14px; opacity: .85; margin-bottom: 2px; }
 .slot-btn { position: relative; width: 64px; height: 64px; border-radius: 14px; background: #ffffff12;
   border: 3px solid var(--rc, #ffffff44); padding: 0; }
@@ -506,3 +512,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .hud-quest .qt.main b { color: #ffd36a; }
 .hud-quest .qt.ready small { color: #9fe08a; }
 .world-label .mark.ready { color: #9fe08a; text-shadow: 0 0 10px #4fd04f; }
+
+/* Tooltip: Kampf-Zeilen (Hände, Vertrautheit, Pfeiltyp) */
+.tt-hands { font-size: 14px; opacity: .85; }
+.tt-small { font-size: 13px; opacity: .75; }
+.tt-familiar { color: #4f6b35; font-size: 14px; }
+.tt-unfamiliar { font-weight: 600; }
+.tt-arrow { font-size: 15px; }
+.tt-arrow-fire { color: #9a4818; } .tt-arrow-frost { color: #2f6a80; } .tt-arrow-spark { color: #7d6417; }

@@ -19,7 +19,8 @@ import { Models } from './Models.js';
 const FILES = import.meta.glob('/assets/models/weapons/*.glb', { eager: true, query: '?url', import: 'default' });
 const METALS = new Set(['iron', 'steel', 'bronze', 'brass', 'oldGold']);
 /** Leuchtfarben (wie blender/itemkit.py) */
-const GLOW = { glowRune: 0xe0a85a, glowGem: 0x9fc2e0, glowAmber: 0xe8a64a, glowSeed: 0xf0c060, glowtrim: 0xc9a24e };
+const GLOW = { glowRune: 0xe0a85a, glowGem: 0x9fc2e0, glowAmber: 0xe8a64a, glowSeed: 0xf0c060, glowtrim: 0xc9a24e,
+  glowEmber: 0xe8783a, glowIce: 0x9fd4e8, glowSpark: 0xf0d860 };
 const templates = {};   // modelId → [{ geometry, kind, color, float }]
 let loading = null;
 

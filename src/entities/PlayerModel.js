@@ -252,12 +252,12 @@ function useHeroModel(parts, classId, look, colors, equip, glow) {
   const body = colors.body || def.body;
   const hairStyle = colors.hairStyle || def.hairStyle;
   useCustomModel(parts, [`hero_${body}`, 'hero_m', 'hero_w'], { ...colors, orb: look.orb }, equip, glow,
-    { parts: heroPartFilter(classId, { hairStyle }, equip || {}), anims: heroAnims(classId) });
+    { parts: heroPartFilter(classId, { hairStyle }, equip || {}), anims: heroAnims(classId, equip || {}) });
   // Waffe, Schild, Köcher und Scheide an die Andockpunkte hängen
   parts.gear = {};
   if (parts.custom) {
     for (const g of heroGear(classId, equip || {})) {
-      const sock = parts.custom.find(`socket_${gearSocket(g.id)}`);
+      const sock = parts.custom.find(`socket_${g.socket || gearSocket(g.id)}`);
       const obj = sock && Gear.create(g.id, { legendary: g.legendary });
       if (!obj) continue;
       sock.add(obj);
@@ -267,7 +267,7 @@ function useHeroModel(parts, classId, look, colors, equip, glow) {
   }
   // Legendäre Waffe: Funken um die Waffenhand
   if (parts.custom && equip?.weapon?.rarity === 'legendary') {
-    const hand = parts.custom.find(classId === 'ranger' ? 'mixamorigLeftHand' : 'mixamorigRightHand');
+    const hand = parts.custom.find(equip.weapon.modelId?.startsWith('bow_') ? 'mixamorigLeftHand' : 'mixamorigRightHand');
     if (hand) hand.add(makeSparkles(look.orb ?? 0xffd25a));
   }
 }
@@ -275,6 +275,7 @@ function useHeroModel(parts, classId, look, colors, equip, glow) {
 /**
  * Waffen wegstecken (true) oder in die Hand nehmen (false).
  * Schwert/Axt/Kolben → Gürtel (Schwert in die Scheide), Stab und Bogen → Rücken, Schild → Rücken.
+ * Zweite Einhandwaffe → rechte Hüfte. Der Köcher bleibt immer auf dem Rücken.
  */
 const HOLSTER = {
   sword: ['hip', [0, -0.065, 0], [0, 0, 0]], axe: ['hip', [0.03, 0.12, 0], [0, 0, Math.PI]], mace: ['hip', [0.03, 0.1, 0], [0, 0, Math.PI]],
@@ -284,11 +285,12 @@ const HOLSTER = {
 export function holsterGear(parts, holster) {
   const c = parts?.custom;
   if (!c || !parts.gear) return;
-  for (const slot of ['weapon', 'shield']) {
+  for (const slot of ['weapon', 'offhand']) {
     const obj = parts.gear[slot];
     if (!obj) continue;
     const kind = obj.name.replace(/^gear_/, '').split('_')[0];
-    const h = HOLSTER[kind];
+    let h = HOLSTER[kind];
+    if (slot === 'offhand' && h?.[0] === 'hip') h = ['hip_r', h[1], h[2]];
     const sock = holster && h ? c.find(`socket_${h[0]}`) : obj.userData.hand;
     if (!sock) continue;
     // Bogen auf dem Rücken, wenn schon ein Köcher hängt: etwas versetzt

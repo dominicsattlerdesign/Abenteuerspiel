@@ -61,7 +61,7 @@ export class ShopScreen {
     let arrow = '';
     if (!p.inventory.canEquip(item, p.classId)) arrow = '<span class="arrow no">🚫</span>';
     else {
-      const diff = itemScore(item) - itemScore(p.inventory.equipment[item.slot]);
+      const diff = itemScore(item) - itemScore(p.inventory.equipment[p.inventory.targetSlot(item)]);
       if (diff > 0.5) arrow = '<span class="arrow up">▲</span>';
       else if (diff < -0.5) arrow = '<span class="arrow down">▼</span>';
     }
@@ -109,7 +109,7 @@ export class ShopScreen {
         ? `<div class="tt-value">Preis: ${this.price(item)} 🪙</div>`
         : `<div class="tt-value">Verkaufen für: ${item.value} 🪙</div>`;
     }
-    tip.innerHTML = itemTooltipHtml(item, { other: this.player.inventory.equipment[item.slot] }, this.player, extra);
+    tip.innerHTML = itemTooltipHtml(item, { other: this.player.inventory.equipment[this.player.inventory.targetSlot(item)] }, this.player, extra);
   }
 
   /** A auf einem Feld */

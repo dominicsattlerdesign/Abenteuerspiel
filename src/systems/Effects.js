@@ -154,6 +154,15 @@ export class Effects {
     }
   }
 
+  /** Geblockt: Metallfunken spritzen vom Schild (Punkt `at`, Höhe y) */
+  blockSpark(at, y = 1.1) {
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI * 2, s = 4 + Math.random() * 4;
+      this._emit(at.x, y, at.z, { life: 0.35, vx: Math.cos(a) * s, vy: 1 + Math.random() * 4, vz: Math.sin(a) * s,
+        size: 0.22, color: i % 3 ? 0xffe6a8 : 0xffffff, drag: 5, grav: -14 });
+    }
+  }
+
   /** Heil-/Mana-Glitzer, der an der Figur hochsteigt */
   sparkleUp(at, color) {
     for (let i = 0; i < 24; i++) {

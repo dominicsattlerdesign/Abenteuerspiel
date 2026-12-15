@@ -432,7 +432,7 @@ export class Enemy {
     // Betäubt: nichts tun, nur Sternchen über dem Kopf (ein Sprung/Rollen läuft aber zu Ende)
     this.stunTimer = Math.max(0, this.stunTimer - dt);
     const dizzy = this.state === 'recover' && this.def.ai === 'charge' && this.stateTimer > 0.3;
-    this.stars.visible = this.stunTimer > 0 || dizzy;
+    this.stars.visible = (this.stunTimer > 0 && !(this.frozenT > 0)) || dizzy;   // im Eisblock keine Sternchen
     if (this.stars.visible) this.stars.rotation.y += dt * 5;
     if (this.stunTimer > 0 && this.state !== 'action') {
       this.stateTimer = Math.max(this.stateTimer, 0.1);
@@ -648,6 +648,8 @@ export class Enemy {
     this.flash = Math.max(0, this.flash - dt);
     const tint = this._tint ||= new THREE.Color();
     if (this.flash > 0) tint.setRGB(0.8, 0.8, 0.8);
+    else if (this.frozenT > 0) tint.setRGB(0.25, 0.42, 0.55);              // eingefroren: eisblau
+    else if (this.burnT > 0) tint.setRGB(0.5 + Math.sin(this.time * 18) * 0.12, 0.17, 0.02);   // brennt: orange Glut
     else if (this.stunTimer > 0) tint.setRGB(0.35, 0.3, 0.05);
     else if (this.rootTimer > 0) tint.setRGB(0.05, 0.35, 0.05);
     else if (this.slowTimer > 0) tint.setRGB(0.1, 0.25, 0.5);

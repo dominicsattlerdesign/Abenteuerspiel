@@ -84,8 +84,9 @@ def weapon_icon(wid, path):
     # Klinge (+Y im Modell) zeigt nach dem Import in diese Richtung:
     up = (base.to_3x3() @ Vector((0, 1, 0))).normalized()
     to_z = up.rotation_difference(Vector((0, 0, 1))).to_matrix().to_4x4()
-    if wid.startswith('shield'):
-        rot = Matrix.Rotation(D(-14), 4, 'Z') @ to_z
+    if wid.startswith(('shield', 'quiver')):
+        # Köcher: schräg wie auf dem Rücken, Abzeichen (+Z) zur Kamera
+        rot = Matrix.Rotation(D(-14 if wid.startswith('shield') else -32), 4, 'Y' if wid.startswith('quiver') else 'Z') @ to_z
         # Vorderseite (+Z im Modell) zur Kamera (−Y)
         front = (rot.to_3x3() @ base.to_3x3() @ Vector((0, 0, 1)))
         if front.y > 0:
@@ -204,8 +205,9 @@ def build_atlas(files, names):
 
 
 def all_ids():
-    weapons = sorted(f[:-4] for f in os.listdir(WEAPONS) if f.endswith('.glb') and not f.startswith(('scabbard', 'quiver')))
-    order = ['sword', 'axe', 'mace', 'shield', 'bow', 'staff', 'nature']
+    weapons = sorted(f[:-4] for f in os.listdir(WEAPONS) if f.endswith('.glb')
+                     and not f.startswith('scabbard') and f != 'quiver.glb')
+    order = ['sword', 'axe', 'mace', 'shield', 'bow', 'quiver', 'staff', 'nature']
     weapons.sort(key=lambda w: (order.index(w.split('_')[0]) if w.split('_')[0] in order else 99, w))
     armor = [f'{c}_{s}_{t}' for c in CLASSES for s in SLOTS for t in range(4)]
     return weapons + armor

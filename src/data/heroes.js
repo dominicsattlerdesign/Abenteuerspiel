@@ -1,3 +1,5 @@
+import { loadout } from '../systems/Loadout.js';
+
 /**
  * Spielfiguren aus Blender (blender/build_heroes.py → held_m.glb / held_w.glb).
  *
@@ -47,26 +49,21 @@ export const CLASS_LOOK_DEFAULTS = {
  * Startausrüstung je Klasse.
  *  hides      Körperzonen unter der Kleidung
  *  hideBase   Grundkleidung, die das Outfit ersetzt
- *  extras     Zubehör ohne Gegenstand: quiver (Köcher), scabbard (Scheide, passend zum Schwert)
- *  hold       Haltung beim Stehen/Laufen (Idle_<hold>, Run_<hold>)
- *  attack     Angriffs-Animation des Standardangriffs
+ *  (Haltung und Angriff folgen der Waffe: heroAnims; Köcher und Scheide: heroGear)
  */
+
 export const CLASS_OUTFITS = {
   knight: {
     hides: ['torso', 'upperarm', 'forearm', 'hips'], hideBase: ['belt', 'collar', 'cuffs'],
-    extras: ['scabbard'], hold: 'Sword', attack: 'Attack_Sword',
   },
   sorceress: {
     hides: ['torso', 'upperarm', 'forearm', 'hips', 'thigh', 'shin'], hideBase: ['belt', 'collar', 'cuffs', 'boots'],
-    extras: [], hold: 'Staff', attack: 'Attack_Staff',
   },
   ranger: {
     hides: ['torso', 'hips'], hideBase: ['belt', 'collar'],
-    extras: ['quiver'], hold: 'Bow', attack: 'Attack_Bow',
   },
   druid: {
     hides: ['torso', 'hips', 'thigh'], hideBase: ['belt', 'collar'],
-    extras: [], hold: 'Staff', attack: 'Attack_Staff',
   },
 };
 
@@ -123,29 +120,36 @@ export function heroPartFilter(classId, look = {}, equip = {}) {
 
 /**
  * Welche Modelle (assets/models/weapons) an welchen Andockpunkt des Helden kommen.
- * @returns [{ id: modelId, socket, legendary }]
+ * Haupthand: Schwert/Axt/Kolben rechts, Stab rechts, Bogen links.
+ * Nebenhand: Schild am linken Unterarm, zweite Einhandwaffe in der linken Hand, Köcher auf dem Rücken.
+ * Mit Schwert in der Haupthand hängt die passende Scheide am Gürtel.
+ * @returns [{ id: modelId, slot, socket?, legendary }]
  */
 export function heroGear(classId, equip = {}) {
-  const o = CLASS_OUTFITS[classId] || CLASS_OUTFITS.knight;
   const out = [];
-  const w = equip.weapon, sh = equip.shield;
+  const w = equip.weapon, off = equip.offhand;
   if (w?.modelId) out.push({ id: w.modelId, slot: 'weapon', legendary: w.rarity === 'legendary' });
-  if (sh?.modelId) out.push({ id: sh.modelId, slot: 'shield', legendary: sh.rarity === 'legendary' });
-  if (o.extras.includes('quiver')) out.push({ id: 'quiver', slot: 'extra' });
-  if (o.extras.includes('scabbard')) {
-    const t = w?.modelId?.startsWith('sword_') ? w.modelId.slice(6) : '0';
-    out.push({ id: `scabbard_${t}`, slot: 'extra' });
+  if (off?.modelId) {
+    const socket = off.slot === 'shield' ? 'shield' : off.slot === 'quiver' ? 'quiver' : 'sword_l';
+    out.push({ id: off.modelId, slot: 'offhand', socket, legendary: off.rarity === 'legendary' });
   }
+  if (w?.modelId?.startsWith('sword_')) out.push({ id: `scabbard_${w.modelId.slice(6)}`, slot: 'extra' });
   return out;
 }
 
-/** Animationen je Klasse: Spielzustand → Blender-Aktionen (erste vorhandene gewinnt) */
-export function heroAnims(classId) {
-  const o = CLASS_OUTFITS[classId] || CLASS_OUTFITS.knight;
-  const h = o.hold;
+/** Angriffs-Animation je Waffenfamilie */
+const FAMILY_ATTACK = { sword: 'Attack_Sword', axe: 'Attack_Sword', mace: 'Attack_Sword', bow: 'Attack_Bow',
+  staff: 'Attack_Staff', nature: 'Attack_Staff' };
+
+/** Animationen nach Ausrüstung: Spielzustand → Blender-Aktionen (erste vorhandene gewinnt) */
+export function heroAnims(classId, equip = {}) {
+  const L = loadout(equip);
+  const h = L.hold;
+  const attack = L.dual ? 'Attack_Dual_R' : FAMILY_ATTACK[L.family] || 'Attack_Sword';
   return {
     idle: [`Idle_${h}`, 'Idle'], walk: [`Run_${h}`, 'Run', 'Walk'], stroll: [`Walk_${h}`, 'Walk'],
-    attack: [o.attack, 'Attack_Sword'], shoot: ['Attack_Bow', o.attack], cast: ['Cast'], dodge: ['Roll'], faint: ['Faint'],
+    attack: [attack, 'Attack_Sword'], attackL: ['Attack_Dual_L', attack], spin: L.dual ? ['Spin_Dual', attack] : [attack],
+    shoot: ['Attack_Bow', attack], cast: ['Cast'], dodge: ['Roll'], faint: ['Faint'], block: ['Block', 'Hit'],
     cheer: ['Cheer'], hit: ['Hit'], wave: ['Wave'], work: ['Work'],
   };
 }

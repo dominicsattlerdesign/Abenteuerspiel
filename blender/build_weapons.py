@@ -536,18 +536,64 @@ def bow_3(bm, M):
         gem(bm, pts[i] + Vector((0.009, 0, 0)), 0.008, 0.012, M('gemBlue'), n=5, up=Vector((1, 0, 0)))
 
 
-def quiver(bm, M):
-    """Köcher aus Leder mit Pfeilen (Naturfedern). Ursprung in der Mitte, Öffnung nach +Y."""
-    lathe(bm, [(-0.3, 0), (-0.3, 0.045), (-0.28, 0.05), (0.2, 0.056), (0.22, 0.058)], segs=10,
-          mi=M('leatherSaddle'), sz=0.75)
-    lathe(bm, [(0.2, 0.06), (0.23, 0.063)], segs=10, mi=M('leatherChestnut'), sz=0.75)  # Rand
-    lathe(bm, [(-0.3, 0.048), (-0.26, 0.052)], segs=10, mi=M('leatherChestnut'), sz=0.75)
-    for y in (-0.1, 0.1):
-        lathe(bm, [(y - 0.012, 0.059), (y + 0.012, 0.059)], segs=10, mi=M('leatherNut'), sz=0.8)
-        box(bm, Vector((0.0, y, 0.048)), (0.012, 0.011, 0.004), mi=M('bronze'), bevel=0.002)  # Schnalle
-    rnd = random.Random(3)
-    for k in range(7):
-        a = 2 * math.pi * k / 7
+# Köcher: je Seltenheit ein eigener Körper; ab „magisch“ zeigt der Köcher seinen Pfeiltyp
+# (Federfarbe, Pfeilspitzen, leuchtendes Abzeichen vorne).  Pfeiltyp: fire | frost | spark
+QUIVER_TIER = [  # Leder, Kante, Beschläge, Bänder
+    dict(body='leatherSaddle', rim='leatherChestnut', metal='bronze', bands=2, studs=0),
+    dict(body='leatherNut', rim='leatherChestnut', metal='bronze', bands=2, studs=4),
+    dict(body='leatherChestnut', rim='leatherNut', metal='brass', bands=3, studs=6),
+    dict(body='wine', rim='leatherChestnut', metal='oldGold', bands=3, studs=8),
+]
+ARROW_LOOK = {None: ('feather', 'iron'), 'fire': ('featherFire', 'glowEmber'),
+              'frost': ('featherFrost', 'glowIce'), 'spark': ('featherSpark', 'glowSpark')}
+
+
+def emblem(bm, M, kind, at, s):
+    """Leuchtendes Abzeichen vorn am Köcher (+Z): Flamme, Eiskristall oder Blitz."""
+    if kind == 'fire':
+        poly = [(0, -1.0), (0.5, -0.78), (0.68, -0.2), (0.52, 0.32), (0.4, 0.06), (0.24, 0.55), (0.04, 1.0),
+                (-0.12, 0.45), (-0.36, 0.66), (-0.62, 0.0), (-0.55, -0.62)]
+    elif kind == 'frost':
+        poly = []
+        for k in range(12):
+            a = math.pi / 2 + 2 * math.pi * k / 12
+            r = 1.0 if k % 2 == 0 else 0.38
+            poly.append((math.cos(a) * r, math.sin(a) * r))
+    else:  # spark
+        poly = [(0.25, 1.0), (-0.45, 0.05), (-0.02, 0.05), (-0.3, -1.0), (0.5, 0.15), (0.06, 0.15)]
+    plate(bm, [(at.x + x * s, at.y + y * s) for x, y in poly], Vector((1, 0, 0)), Y,
+          origin=Vector((0, 0, at.z)), thick=0.004, mi=M('glow' + {'fire': 'Ember', 'frost': 'Ice', 'spark': 'Spark'}[kind]))
+
+
+def quiver_body(bm, M, t, kind):
+    """Köcher (Ursprung in der Mitte, Öffnung nach +Y) mit Pfeilen. t = Stufe 0–3."""
+    L = QUIVER_TIER[t]
+    sz = 0.75
+    lathe(bm, [(-0.3, 0), (-0.3, 0.045), (-0.28, 0.05), (0.2, 0.056), (0.22, 0.058)], segs=12,
+          mi=M(L['body']), sz=sz)
+    lathe(bm, [(0.2, 0.06), (0.235, 0.064)], segs=12, mi=M(L['rim'] if t < 2 else L['metal']), sz=sz)
+    lathe(bm, [(-0.31, 0.049), (-0.26, 0.053)], segs=12, mi=M(L['rim'] if t < 1 else L['metal']), sz=sz)
+    ys = (-0.1, 0.1) if L['bands'] == 2 else (-0.15, 0.0, 0.12)
+    for y in ys:
+        lathe(bm, [(y - 0.012, 0.059), (y + 0.012, 0.059)], segs=12, mi=M('leatherNut' if t < 3 else 'leatherChestnut'),
+              sz=0.8)
+        box(bm, Vector((0.0, y, 0.048)), (0.012, 0.011, 0.004), mi=M(L['metal']), bevel=0.002)  # Schnalle
+    for k in range(L['studs']):                                   # Ziernieten am oberen Rand
+        a = 2 * math.pi * k / L['studs']
+        rivet(bm, Vector((math.cos(a) * 0.061, 0.215, math.sin(a) * 0.061 * sz)),
+              Vector((math.cos(a), 0, math.sin(a) * sz)).normalized(), r=0.006, mi=M(L['metal']))
+    if t >= 2:                                                    # Metallspitze unten
+        lathe(bm, [(-0.33, 0.0), (-0.315, 0.03), (-0.29, 0.05)], segs=12, mi=M(L['metal']), sz=sz)
+    if kind:
+        # Abzeichen in einem kleinen Metallrahmen vorne
+        lathe(bm, [(-0.004, 0.034), (0.004, 0.034)], segs=12, mi=M(L['metal']), center=Vector((0, 0.0, 0.05)),
+              rot=Matrix.Rotation(math.pi / 2, 3, 'X'))
+        emblem(bm, M, kind, Vector((0, 0.0, 0.055)), 0.026)
+    feather, tip = ARROW_LOOK[kind]
+    rnd = random.Random(3 + t)
+    n = 7 + t
+    for k in range(n):
+        a = 2 * math.pi * k / n
         base = Vector((math.cos(a) * 0.03, 0.0, math.sin(a) * 0.022))
         tilt = Vector((math.cos(a) * 0.04, 1, math.sin(a) * 0.03)).normalized()
         top = base + tilt * (0.3 + rnd.uniform(-0.02, 0.02))
@@ -555,8 +601,34 @@ def quiver(bm, M):
               rot=Y.rotation_difference(tilt).to_matrix())
         for f in range(3):
             fa = 2 * math.pi * f / 3 + a
-            n = Vector((math.cos(fa), 0, math.sin(fa)))
-            leaf(bm, top - tilt * 0.08, n.cross(tilt).normalized(), tilt, 0.075, M('feather'), fold=0.004)
+            nn = Vector((math.cos(fa), 0, math.sin(fa)))
+            leaf(bm, top - tilt * 0.08, nn.cross(tilt).normalized(), tilt, 0.075, M(feather), fold=0.004)
+    if kind:
+        # Einige Pfeile stecken andersherum: die Spitzen zeigen den Pfeiltyp
+        for k in range(3):
+            a = 2 * math.pi * (k + 0.5) / 3
+            c = Vector((math.cos(a) * 0.022, 0.27, math.sin(a) * 0.016))
+            lathe(bm, [(-0.05, 0.0035), (0.0, 0.0035)], segs=4, mi=M('woodOak'), center=c)
+            if kind == 'frost':
+                gem(bm, c + Vector((0, 0.02, 0)), 0.011, 0.05, M(tip), n=5)
+            elif kind == 'fire':
+                gem(bm, c + Vector((0, 0.016, 0)), 0.01, 0.036, M('iron'), n=4)
+                ico(bm, c + Vector((0, 0.045, 0)), 0.013, mi=M(tip), sub=1, scale=(1, 1.7, 1))   # Flämmchen
+            else:
+                gem(bm, c + Vector((0, 0.018, 0)), 0.01, 0.04, M('steel'), n=4)
+                ico(bm, c + Vector((0, 0.045, 0)), 0.008, mi=M(tip), sub=1, scale=(1, 1, 1))     # Funke
+
+
+def quiver(bm, M):
+    """Alter Name (Spielstände/Vorschau): einfacher Lederköcher"""
+    quiver_body(bm, M, 0, None)
+
+
+def _quiver_maker(t, kind):
+    return lambda bm, M: quiver_body(bm, M, t, kind)
+
+
+QUIVER_IDS = ['quiver_0'] + [f'quiver_{t}_{k}' for t in (1, 2, 3) for k in ('fire', 'frost', 'spark')]
 
 
 # ---------------------------------------------------------------------------
@@ -720,6 +792,7 @@ MAKERS = {
     'axe_0': axe_0, 'mace_1': mace_1,
     'shield_0': shield_0, 'shield_1': shield_1, 'shield_2': shield_2, 'shield_3': shield_3,
     'bow_0': bow_0, 'bow_1': bow_1, 'bow_2': bow_2, 'bow_3': bow_3, 'quiver': quiver,
+    'quiver_0': quiver, **{q: _quiver_maker(int(q.split('_')[1]), q.split('_')[2]) for q in QUIVER_IDS[1:]},
     'staff_0': staff_0, 'staff_1': staff_1, 'staff_2': staff_2, 'staff_3': staff_3,
     'nature_0': nature_0, 'nature_1': nature_1, 'nature_2': nature_2, 'nature_3': nature_3,
     **{f'scabbard_{t}': scabbard(t) for t in range(4)},
@@ -730,6 +803,7 @@ GROUPS = {
     'scabbards': [f'scabbard_{t}' for t in range(4)],
     'shields': ['shield_0', 'shield_1', 'shield_2', 'shield_3'],
     'bows': ['bow_0', 'bow_1', 'bow_2', 'bow_3', 'quiver'],
+    'quivers': QUIVER_IDS,
     'staffs': ['staff_0', 'staff_1', 'staff_2', 'staff_3'],
     'nature': ['nature_0', 'nature_1', 'nature_2', 'nature_3'],
 }

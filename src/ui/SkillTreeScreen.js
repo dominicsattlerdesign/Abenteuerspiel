@@ -1,5 +1,6 @@
 import { FocusNav } from './FocusNav.js';
 import { NODE_STAT_TEXT } from '../data/progression.js';
+import { meetsNeeds, needsText } from '../systems/Loadout.js';
 
 const SLOT_NAMES = ['skill1', 'skill2', 'skill3'];
 
@@ -144,7 +145,8 @@ export class SkillTreeScreen {
       parts.push(`Schaden ${Math.round(s.damage[0] * m)}–${Math.round(s.damage[1] * m)}`);
     }
     parts.push(`${this.player.manaCost(s)} Mana`, `${s.cooldown.toFixed(1)} s Abklingzeit`);
-    return `<div class="ti-values">${parts.join(' · ')}</div>`;
+    const need = s.needs ? `<div class="ti-needs${meetsNeeds(s.needs, this.player.inventory.equipment) ? '' : ' bad'}">⚔️ benötigt ${needsText(s.needs)}</div>` : '';
+    return `<div class="ti-values">${parts.join(' · ')}</div>${need}`;
   }
 
   _nodeAction(id, btn) {

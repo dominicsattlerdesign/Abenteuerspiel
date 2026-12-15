@@ -3,10 +3,15 @@ import { Enemy } from '../entities/Enemy.js';
 import { Boss } from '../entities/Boss.js';
 import { ENEMIES, ACTIVE_RANGE } from '../data/enemies.js';
 import { SPAWNS, forestCamps } from '../data/spawns.js';
+import { ARROWS } from '../data/combat.js';
 
 const SHOT_GEO = new THREE.IcosahedronGeometry(1, 1);
 const SHOT_MAT = new THREE.MeshBasicMaterial({ color: 0xfffbe8 });
 const WEB_MAT = new THREE.MeshBasicMaterial({ color: 0xe8dcff });
+/** Eisblock um eingefrorene Gegner (Frostpfeile) */
+const ICE_GEO = new THREE.IcosahedronGeometry(1, 0);
+const ICE_MAT = new THREE.MeshStandardMaterial({ color: 0xbfe6f2, emissive: 0x3a6a80, roughness: 0.15,
+  transparent: true, opacity: 0.55, depthWrite: false, flatShading: true });
 
 /** Gewichtete Zufallsauswahl aus { name: gewicht } */
 function pickWeighted(mix) {
@@ -41,7 +46,7 @@ export class EnemyManager {
 
   /** Alle Gegner entfernen (Gebietswechsel, z. B. ins Dorf) */
   clear(world) {
-    for (const e of this.enemies) e.dispose();
+    for (const e of this.enemies) { this._dropStatus(e); e.dispose(); }
     for (const s of this.shots) this.scene.remove(s.mesh);
     this.shots = [];
     this.enemies = [];
@@ -104,7 +109,8 @@ export class EnemyManager {
     }
     const st = owner.stats;
     const crit = Math.random() < st.critChance;
-    let dmg = (def.damage[0] + Math.random() * (def.damage[1] - def.damage[0])) * st.damageMult;
+    // handMult: Hieb der zweiten Waffe (beidhändig) mit deren eigenem Schaden
+    let dmg = (def.damage[0] + Math.random() * (def.damage[1] - def.damage[0])) * st.damageMult * (def.handMult || 1);
     if (crit) dmg *= st.critMultiplier;
     dmg = Math.max(1, Math.round(dmg));
     e.takeDamage(dmg, fromPos);
@@ -117,6 +123,98 @@ export class EnemyManager {
     // Legendäre Effekte
     if (owner.specials.heartLeech && !def.isRainbow) owner.health = Math.min(owner.maxHealth, owner.health + 2);
     if (owner.specials.rainbow && !def.isRainbow && Math.random() < 0.35) this._rainbow(e.position, dmg, owner);
+    // Köcher: Brand-, Frost- oder Blitzpfeile (Chance pro Treffer)
+    const q = def.quiverArrow;
+    if (q?.kind && !def.isArrowFx && Math.random() * 100 < q.chance) this._arrowEffect(e, q, dmg, owner);
+  }
+
+  /**
+   * Pfeil-Effekt auslösen (Werte: src/data/combat.js → ARROWS, Stärke je Köcher-Stufe).
+   *  Brand: brennt nach (Gegner glüht orange und raucht)
+   *  Frost: verlangsamt; mehrere Frost-Treffer hintereinander frieren im Eisblock ein
+   *  Blitz: springt auf weitere Gegner über
+   */
+  _arrowEffect(e, q, dmg, owner) {
+    const A = ARROWS[q.kind];
+    if (q.kind === 'fire') {
+      e.burn = { time: A.time, dps: Math.max(1, dmg * A.dps * q.power), acc: 0, owner, smoke: 0 };
+      this.effects.number(e.position, '🔥', 'info');
+    } else if (q.kind === 'frost') {
+      e.applySlow(A.slow, A.time * Math.min(1.5, q.power));
+      const now = performance.now() / 1000;
+      e.frostHits = now - (e.frostAt || 0) < A.time + 0.5 ? (e.frostHits || 0) + 1 : 1;
+      e.frostAt = now;
+      if (e.frostHits >= A.freezeHits && !e.isBoss) {
+        e.frostHits = 0;
+        this._freeze(e, A.freeze * Math.min(1.5, 0.6 + q.power * 0.4));
+      }
+    } else if (q.kind === 'spark') {
+      const hitDef = { damage: [dmg * A.damage * q.power, dmg * A.damage * q.power], isArrowFx: true, isRainbow: true };
+      const done = new Set([e]);
+      let cur = e;
+      for (let j = 0; j < q.jumps; j++) {
+        let best = null, bd = A.range;
+        for (const o of this.enemies) {
+          if (done.has(o) || o.dead) continue;
+          const d = o.position.distanceTo(cur.position);
+          if (d < bd) { bd = d; best = o; }
+        }
+        if (!best) break;
+        const from = cur.position.clone().setY(1), to = best.position.clone().setY(1);
+        this.effects.lightning(from, to, A.color);
+        done.add(best);
+        this.damage(best, hitDef, owner, cur.position, true);
+        cur = best;
+      }
+      if (done.size === 1) this.effects.hitSpark(e.position);
+    }
+  }
+
+  /** Gegner friert im Eisblock ein (bewegt sich und greift nicht an) */
+  _freeze(e, time) {
+    e.frozenT = time;
+    e.applyStun(time);
+    if (!e.ice) {
+      e.ice = new THREE.Mesh(ICE_GEO, ICE_MAT);
+      this.scene.add(e.ice);
+    }
+    const r = e.radius * 1.35;
+    e.ice.scale.set(r, r * 1.3, r);
+    e.ice.visible = true;
+    this.effects.puff(e.position, [0xffffff, 0xbfe6f2, 0x9fd4e8]);
+    this.effects.number(e.position, '❄️ Eingefroren!', 'info');
+  }
+
+  /** Nachbrennen und Eisblöcke (pro Frame für alle aktiven Gegner) */
+  _updateStatus(e, dt) {
+    if (e.burn) {
+      const b = e.burn;
+      b.time -= dt; b.acc += b.dps * dt; b.smoke -= dt;
+      if (b.acc >= 1 && !e.dead) {
+        const n = Math.floor(b.acc); b.acc -= n;
+        if (Math.random() < 0.35) this.effects.number(e.position, `${n}`, 'dmg');
+        e.takeDamage(n, e.position.clone().add(new THREE.Vector3(0, 0, 0.01)));
+      }
+      if (b.smoke <= 0) {   // Rauchwölkchen und Glut
+        b.smoke = 0.18;
+        this.effects.trail(e.position.clone().setY(1.2 + Math.random() * 0.6), Math.random() < 0.5 ? 0x5a5550 : 0xe8783a);
+      }
+      e.burnT = b.time;
+      if (b.time <= 0) { e.burn = null; e.burnT = 0; }
+    }
+    if (e.frozenT > 0) {
+      e.frozenT -= dt;
+      if (e.ice) { e.ice.position.copy(e.position).setY(e.radius * 0.9); e.ice.rotation.y += dt * 0.2; }
+      if (e.frozenT <= 0 && e.ice) {
+        e.ice.visible = false;
+        this.effects.puff(e.position, [0xffffff, 0xbfe6f2]);
+      }
+    }
+  }
+
+  /** Eisblock entfernen, wenn der Gegner verschwindet */
+  _dropStatus(e) {
+    if (e.ice) { this.scene.remove(e.ice); e.ice = null; }
   }
 
   /** Regenbogen-Funken: kleiner bunter Zusatzschaden rund um den Treffer */
@@ -160,7 +258,9 @@ export class EnemyManager {
     for (const e of active) if (e.state !== 'idle' && !e.heavy) this.engaged++;
     for (const e of active) {
       const dmg = e.update(dt, player, this.world, camera);
-      if (dmg > 0) onPlayerHit(dmg, e);
+      for (const ev of e.events) if (ev.type === 'shot') ev.tier = e.blockTier || e.tierId;
+      if (e.burn || e.frozenT > 0) this._updateStatus(e, dt);
+      if (dmg > 0) onPlayerHit(dmg, { tier: e.blockTier || e.tierId, unblockable: !!e.hitUnblockable, from: e });
       // Wer kämpft, ruft nahe Gruppenmitglieder zu Hilfe
       if (e.state !== 'idle' && e.group) {
         for (const o of e.group.alive) if (o.state === 'idle' && o.position.distanceTo(e.position) < SPAWNS.helpRange) o.alert();
@@ -197,6 +297,7 @@ export class EnemyManager {
       this.effects.puff(e.position, e.def.puff);
       if (e.tierId !== 'normal') this.effects.puff(e.position, [0xffffff, e.tierId === 'elite' ? 0xffd23a : 0x5ea8ff]);
       if (this.onDefeat) this.onDefeat(e);
+      this._dropStatus(e);
       e.dispose();
       this.enemies.splice(i, 1);
       const g = e.group;
@@ -223,7 +324,7 @@ export class EnemyManager {
       mesh.position.copy(ev.from);
       this.scene.add(mesh);
       this.shots.push({ mesh, dir: ev.dir, damage: ev.damage, travelled: 0, speed: def.speed, range: def.range,
-        radius: def.radius, slow: ev.slow || 0, t: 0 });
+        radius: def.radius, slow: ev.slow || 0, t: 0, tier: ev.tier || 'normal' });
     } else if (ev.type === 'land') {
       this.effects.ring(ev.at, ev.radius, 0xd8c8ff);
       this.effects.puff(ev.at, [0xd9c8a0, 0xffffff, 0xb8a888]);
@@ -257,7 +358,7 @@ export class EnemyManager {
       const p = player.position;
       const hit = !player.fainted && !player.isDodging && Math.hypot(p.x - s.mesh.position.x, p.z - s.mesh.position.z) < s.radius + 0.45;
       if (hit) {
-        onPlayerHit(s.damage, null);
+        onPlayerHit(s.damage, { tier: s.tier, unblockable: false, shot: true });
         if (s.slow) player.applySlow(s.slow); // Netz klebt: kurz langsamer
       }
       if (hit || s.travelled > s.range) {

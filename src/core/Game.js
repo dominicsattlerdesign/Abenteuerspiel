@@ -67,6 +67,7 @@ import { MapScreen } from '../ui/MapScreen.js';
 import { Minimap } from '../ui/Minimap.js';
 import { MenuScreen } from '../ui/MenuScreen.js';
 import { ShopScreen } from '../ui/ShopScreen.js';
+import { needsText } from '../systems/Loadout.js';
 
 /**
  * Hauptklasse: Renderer, Szene, Spielschleife.
@@ -286,8 +287,8 @@ export class Game {
     this.projectiles.update(dt);
     this.companions.update(dt);
     this.skillObjects.update(dt, this.time);
-    this.enemies.update(dt, p, this.rig.camera, (dmg) => {
-      const taken = p.takeDamage(dmg * Settings.difficulty.enemyDamage); // Schwierigkeit (Optionen)
+    this.enemies.update(dt, p, this.rig.camera, (dmg, info = {}) => {
+      const taken = p.takeDamage(dmg * Settings.difficulty.enemyDamage, info); // Schwierigkeit (Optionen)
       if (taken > 0) {
         this.audio.play('hurt');
         this.effects.number(p.position, `-${taken}`, 'hurt');
@@ -420,6 +421,16 @@ export class Game {
       } else if (ev.type === 'noMana') this.hud.toast('Nicht genug Mana! 💧');
       else if (ev.type === 'noPotion') this.hud.toast(ev.kind === 'health' ? 'Keine Lebenstränke mehr!' : 'Keine Manatränke mehr!');
       else if (ev.type === 'dodge') this.audio.play('dodge');
+      else if (ev.type === 'block') {   // Schild hat geblockt: Klonk, Funken, „Geblockt!“
+        const f = p.facing, at = p.position.clone().add(new THREE.Vector3(Math.sin(f - 0.6) * 0.5, 0, Math.cos(f - 0.6) * 0.5));
+        this.audio.play('block');
+        this.effects.blockSpark(at);
+        this.effects.number(p.position, '🛡️ Geblockt!', 'block');
+        this.input.rumble(0.4, 80);
+      } else if (ev.type === 'needsWeapon') {
+        this.audio.play('nope');
+        this.hud.toast(`${ev.name} – benötigt ${needsText(ev.needs)}`);
+      }
       else if (ev.type === 'sticky') this.effects.number(p.position, '🕸️ Klebrig!', 'info');
       else if (ev.type === 'full') this.hud.toast(ev.kind === 'health' ? 'Leben ist schon voll ❤️' : 'Mana ist schon voll 💧');
     }

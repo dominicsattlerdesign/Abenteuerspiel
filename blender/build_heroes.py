@@ -456,6 +456,9 @@ def sockets(ctx):
     out.append(socket(ctx, 'sword', 'RightHand', m @ Matrix.Rotation(D(-24 * sgn), 4, 'X')))
     m, palm = grip_frame(ctx, 'Left')
     out.append(socket(ctx, 'hand_l', 'LeftHand', m))                   # Bogen
+    # Zweite Einhandwaffe in der linken Hand (Beidhändig-Kampf), wie rechts leicht vom Körper weg gekippt
+    sgn_l = 1 if palm.dot(Vector(m.col[2][:3])) > 0 else -1
+    out.append(socket(ctx, 'sword_l', 'LeftHand', m @ Matrix.Rotation(D(-24 * sgn_l), 4, 'X')))
     # Schild am linken Unterarm, Vorderseite nach außen (Handrücken-Seite)
     fa = ctx.bone('LeftForeArm')
     out_dir = -palm
@@ -484,6 +487,10 @@ def sockets(ctx):
     w = Matrix.Translation((0.17, ctx.cy - 0.02, zh['waist'] - 0.26)) @ Matrix.Rotation(D(-14), 4, 'Y') \
         @ Matrix.Rotation(D(18), 4, 'X')
     out.append(socket(ctx, 'hip', 'Hips', w @ Matrix.Translation((0, 0, 0.29)) @ Matrix.Rotation(D(-90), 4, 'X')))
+    # Gürtel rechts (gespiegelt): zweite Einhandwaffe außerhalb des Kampfes
+    w = Matrix.Translation((-0.17, ctx.cy - 0.02, zh['waist'] - 0.26)) @ Matrix.Rotation(D(14), 4, 'Y') \
+        @ Matrix.Rotation(D(18), 4, 'X')
+    out.append(socket(ctx, 'hip_r', 'Hips', w @ Matrix.Translation((0, 0, 0.29)) @ Matrix.Rotation(D(-90), 4, 'X')))
     return out
 
 
