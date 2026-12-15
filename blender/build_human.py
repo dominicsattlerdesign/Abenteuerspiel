@@ -67,7 +67,10 @@ def srgb(h):
 COLORS = {
     'skin': 0xf2c09a, 'lips': 0xe0a08a, 'cloth': 0xd9cfb4, 'pants': 0x6b5a45,
     'belt': 0x5a3a22, 'buckle': 0xd0a850, 'shoes': 0x4a3424, 'hair': 0x7a4a26,
-    'eye_white': 0xfbf8f2, 'iris': 0x4f7fb8, 'pupil': 0x1c1a24,
+    # Gesicht (FEHLERBERICHT.md, Punkt 4): kein reines Schwarz – Pupille, Brauen und Wimpernlinie
+    # sind dunkelbraun; Brauen, Lippen und Wangen färbt das Spiel passend zu Haar und Haut nach
+    'eye_white': 0xf4efe4, 'iris': 0x4f7fb8, 'pupil': 0x3a2619, 'eye_glint': 0xffffff,
+    'brow': 0x5a3c28, 'lash': 0x46301f, 'blush': 0xe8a08c,
 }
 
 
@@ -365,6 +368,105 @@ def decimate_regions(h, tris, eyes=(), share=None):
     return sum(cnt.values())
 
 
+def paint_face(h, eyes):
+    """Wangenröte als Flächen des Körpers (Farbe passt das Spiel dem Hautton an)."""
+    me = h.data
+    names = [m.name for m in me.materials]
+    if 'blush' not in names:
+        me.materials.append(mat('blush')); names.append('blush')
+    i_blush, i_skin = names.index('blush'), names.index('skin')
+    bm = bmesh.new(); bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    n_blush = 0
+    for c, r in eyes:
+        sx = 1 if c.x > 0 else -1
+        cp = Vector((c.x + sx * r * 0.45, c.y, c.z - r * 1.9))
+        for f in bm.faces:
+            if f.material_index != i_skin:
+                continue
+            p = f.calc_center_median()
+            if p.y > c.y + r * 1.2 or f.normal.y > -0.35:     # nur vorne, zur Kamera gewandt
+                continue
+            dx, dz = (p.x - cp.x) / (r * 1.25), (p.z - cp.z) / (r * 0.85)
+            if dx * dx + dz * dz < 1.0:
+                f.material_index = i_blush; n_blush += 1
+    bm.to_mesh(me); bm.free()
+    print('Gesicht: Wangen', n_blush, 'Flächen')
+
+
+def lid_rims(h, eyes):
+    """Je Auge: Höhenwinkel des oberen Lidrands offen und geschlossen (aus dem Formziel-Versatz)."""
+    me = h.data
+    disp = me.attributes['blink'].data
+    out = []
+    for c, r in eyes:
+        best = None
+        for v in me.vertices:
+            if (v.co - c).length < r * 1.9 and v.co.y < c.y:
+                d = Vector(disp[v.index].vector)
+                if best is None or d.length > best[1].length:
+                    best = (v.co.copy(), d)
+        if best is None or best[1].length < 1e-5:
+            out.append((math.radians(28), math.radians(-12)))
+            continue
+        el = lambda p: math.atan2(p.z - c.z, -(p.y - c.y))
+        out.append((el(best[0]), el(best[0] + best[1])))
+    return out
+
+
+def make_lashes(rig, eyes, rims):
+    """Feine dunkelbraune Wimpernlinie am oberen Lid, mit eigenem Formziel „blink“:
+    sie geht beim Blinzeln mit dem Lid nach unten, es bleibt keine Lücke."""
+    bm = bmesh.new()
+    keys = []
+    for (c, r), (e_open, e_shut) in zip(eyes, rims):
+        sx = 1 if c.x > 0 else -1
+        out = Vector((0.12 * sx, -1, 0.04)).normalized()
+        side = Vector((sx, 0, 0))                                        # zur Außenseite
+        side = (side - out * side.dot(out)).normalized()
+        up = out.cross(side).normalized()
+        if up.z < 0:
+            up = -up
+        n = 9
+        def arc(e0):
+            pts, nrm = [], []
+            for i in range(n):
+                t = i / (n - 1)                              # innen → außen
+                az = math.radians(-58 + 118 * t)
+                el = e0 * (0.55 + 0.45 * math.cos(math.radians(-58 + 118 * t) * 0.9)) + math.radians(4)
+                d = (out * math.cos(az) + side * math.sin(az)) * math.cos(el) + up * math.sin(el)
+                rr = r * (1.06 + 0.03 * t)
+                p = c + d * rr
+                if t > 0.8:                                  # kleiner Schwung nach außen oben
+                    p += up * r * 0.25 * (t - 0.8) / 0.2 + side * r * 0.1 * (t - 0.8) / 0.2
+                pts.append(p); nrm.append(d)
+            return pts, nrm
+        po, no = arc(e_open)
+        ps, _ = arc(e_shut)
+        wid = [r * (0.10 + 0.12 * math.sin(math.pi * min(1, i / (n - 1) * 1.15))) for i in range(n)]
+        wid[0] *= 0.5; wid[-1] = 0
+        before = len(bm.verts)
+        tube(bm, po, wid, no, thick=0.55, ring=4)
+        bm.verts.ensure_lookup_table()
+        # Formziel: dieselbe Röhre an der geschlossenen Lidlinie (Ringe in gleicher Reihenfolge)
+        for vi in range(before, len(bm.verts)):
+            v = bm.verts[vi]
+            j = min(range(n), key=lambda k: (v.co - po[k]).length)
+            keys.append(v.co + (ps[j] - po[j]))
+    me = bpy.data.meshes.new('lashes')
+    bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new('lashes', me)
+    bpy.context.scene.collection.objects.link(ob)
+    me.materials.append(mat('lash'))
+    ob.shape_key_add(name='Basis')
+    k = ob.shape_key_add(name='blink')
+    for i, co in enumerate(keys):
+        k.data[i].co = co
+    k.value = 0.0
+    skin_to(ob, rig, [{P + 'Head': 1.0}] * len(me.vertices))
+    return ob
+
+
 def blink_key(h, strength=1.0):
     """Formziel „blink“ (Lider zu) aus dem gemerkten Versatz."""
     att = h.data.attributes['blink']
@@ -572,17 +674,19 @@ def make_eyes(rig, eyes, look):
         for f in {f for v in new for f in v.link_faces}:
             ang = (f.calc_center_median() - c).angle(out)
             f.material_index = 2 if ang < pupil_a else 1 if ang < iris_a else 0
-        gl = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r * 0.15)['verts']
-        gp = c + q @ (Vector((0.38, -0.9, 0.4)).normalized() * r * 1.0)
+        gl = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r * 0.24)['verts']
+        gp = c + q @ (Vector((0.30, -0.92, 0.36)).normalized() * r * 1.03)   # kleiner Glanzpunkt oben
         for v in gl:
-            v.co = gp + v.co * Vector((1, 0.4, 1))
+            v.co = gp + v.co * Vector((1, 0.35, 1))
+        for f in {f for v in gl for f in v.link_faces}:
+            f.material_index = 3
     me = bpy.data.meshes.new('eyes')
     bm.to_mesh(me); bm.free()
     for p in me.polygons:
         p.use_smooth = True
     ob = bpy.data.objects.new('eyes', me)
     bpy.context.scene.collection.objects.link(ob)
-    for n in ('eye_white', 'iris', 'pupil'):
+    for n in ('eye_white', 'iris', 'pupil', 'eye_glint'):
         me.materials.append(mat(n))
     skin_to(ob, rig, [{P + 'Head': 1.0}] * len(me.vertices))
     return ob
@@ -1063,19 +1167,22 @@ def build(o=None, hair='kurz', look=None):
     eyes = stylize(body, rig, eyes, o)
     paint_zones(body, rig)
     tris = decimate(body, o['tris'], eyes)
+    paint_face(body, eyes)
+    rims = lid_rims(body, eyes)
     blink_key(body, o.get('blink', 1.0))
     bvh, head_bm = surface(body)
     bm = bmesh.new()
     make_brows(bvh, eyes, bm, look)
     me = bpy.data.meshes.new('brows'); bm.to_mesh(me); bm.free()
     brows = bpy.data.objects.new('brows', me); bpy.context.scene.collection.objects.link(brows)
-    me.materials.append(mat('hair'))
+    me.materials.append(mat('brow'))
     skin_to(brows, rig, [{P + 'Head': 1.0}] * len(me.vertices))
     eye_ob = make_eyes(rig, eyes, look)
+    lashes = make_lashes(rig, eyes, rims)
     outfit = make_outfit(body, rig)
     hair_ob = make_hair(rig, bvh, head_bm, hair, body.vertex_groups['scalp'].index) if hair else None
     animate(rig)
-    parts = [body, outfit, eye_ob, brows] + ([hair_ob] if hair_ob else [])
+    parts = [body, outfit, eye_ob, brows, lashes] + ([hair_ob] if hair_ob else [])
     counts = {p.name: sum(len(f.vertices) - 2 for f in p.data.polygons) for p in parts}
     print('Dreiecke:', counts, 'gesamt', sum(counts.values()))
     return rig, parts

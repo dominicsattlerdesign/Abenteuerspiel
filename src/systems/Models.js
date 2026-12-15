@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ToonMaterial, addOutline } from './Materials.js';
+import { ToonMaterial, addOutline, FACE_PARTS } from './Materials.js';
 import { PALETTE, ITEM_PALETTE } from '../data/palette.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -24,6 +24,21 @@ const PART_RE = /^(body_|hair_|beard_|base_|outfit_|armor_|weapon_|quiver_|scabb
 /** Färbbare Materialien: genau „skin“, „hair“, „cloth“, „cloth2“, „pants“ (evtl. mit Nummer „.001“/„_1“) */
 const COLOR_RE = /^(skin|hair|cloth2|cloth|pants)(?:[._]\d+)*$/;
 
+const FACE_TMP = new THREE.Color();
+/**
+ * Gesicht passend zu Haar und Haut (FEHLERBERICHT.md, Punkt 4): Brauen sind eine dunklere,
+ * bräunliche Haarfarbe (nie reines Schwarz), Lippen und Wangen ein wärmerer Hautton.
+ */
+function faceTint(m, n, colors) {
+  if (n === 'brow' && colors.hair !== undefined) {
+    m.color.setHex(colors.hair).lerp(FACE_TMP.setHex(0x4a3222), 0.55);
+  } else if (n === 'lips' && colors.skin !== undefined) {
+    m.color.setHex(colors.skin).lerp(FACE_TMP.setHex(0xb8645a), 0.42);
+  } else if (n === 'blush' && colors.skin !== undefined) {
+    m.color.setHex(colors.skin).lerp(FACE_TMP.setHex(0xe07a70), 0.22);
+  }
+}
+
 /**
  * Blender-Material in das Spiel-Material (Toon) umwandeln: gleiche Farbe/Textur.
  * Heißt das Material wie eine Palettenfarbe (z. B. „roofRed“), kommt die Farbe aus palette.js.
@@ -38,6 +53,9 @@ function toMatte(m) {
   }
   if (/^glowtrim/i.test(base)) {   // leuchtende Goldborte legendärer Rüstungen
     return new ToonMaterial({ name: m.name, color: 0xc9a24e, emissive: 0x9a6a1e, emissiveIntensity: 0.6 });
+  }
+  if (base === 'eye_glint') {       // Glanzpunkt im Auge: immer hell, auch im Schatten
+    return new ToonMaterial({ name: m.name, color: 0xffffff, emissive: 0xfff6e8, emissiveIntensity: 0.9 });
   }
   if (/^glow/i.test(base)) {
     const col = pal ?? PALETTE.glow;
@@ -242,6 +260,7 @@ export const Models = {
         const n = (m.name || '').toLowerCase();
         const slot = COLOR_RE.exec(n)?.[1];
         if (slot && colors[slot] !== undefined) m.color.setHex(colors[slot]);
+        faceTint(m, n.replace(/([._]\d+)+$/, ''), colors);
         if (n.startsWith('orb') && colors.orb !== undefined) {
           m.color.setHex(colors.orb);
           if (m.emissive) { m.emissive.setHex(colors.orb); m.emissiveIntensity = 1.6; }
@@ -289,7 +308,7 @@ export const Models = {
       return hit;
     };
     /** Kontur in Weltgröße `width` um alle sichtbaren Teile legen */
-    const outline = (color, width = 0.05) => addOutline(object, { color, width });
+    const outline = (color, width = 0.05, push = 0) => addOutline(object, { color, width, push });
     return { key, object, anim, mats, fit: L.fit, height: L.height, find, outline };
   },
 };
@@ -345,9 +364,17 @@ function mergeSkinned(inner, mats) {
   inner.traverse((o) => {
     if (o.isSkinnedMesh && !Array.isArray(o.material) && !o.material.transparent && !/^(glow|orb)/i.test(o.material.name || '')) all.push(o);
   });
-  const withMorph = all.filter((o) => o.geometry.morphAttributes.position?.length);
-  mergeGroup(all.filter((o) => !withMorph.includes(o)), mats);
+  // Gesicht (Augen, Brauen, Wimpern) für sich: ohne Konturhülle, sonst liegt ein dunkler Rand ums Auge.
+  // Glanzpunkt (leuchtet) und Wimpern (eigenes Formziel) bleiben eigene Meshes.
+  const isFace = (o) => FACE_PARTS.test(o.material.name || '');
+  for (const o of all) if (isFace(o)) o.userData.noOutline = true;
+  const face = all.filter((o) => isFace(o) && !/^eye_glint/.test(o.material.name) && !o.geometry.morphAttributes.position?.length);
+  const rest = all.filter((o) => !isFace(o));
+  const withMorph = rest.filter((o) => o.geometry.morphAttributes.position?.length);
+  mergeGroup(rest.filter((o) => !withMorph.includes(o)), mats);
   mergeGroup(withMorph, mats);
+  const faceMesh = mergeGroup(face, mats);
+  if (faceMesh) { faceMesh.userData.noOutline = true; faceMesh.castShadow = false; }
 }
 
 function mergeGroup(parts, mats) {
@@ -368,6 +395,10 @@ function mergeGroup(parts, mats) {
   const merged = mergeGeometries(geos);
   geos.forEach((g) => g.dispose());
   if (!merged) return;
+  // mergeGeometries übernimmt das nicht: glTF-Formziele sind Verschiebungen (relativ). Ohne diese Zeile
+  // wurden sie als absolute Lagen gelesen – beim Blinzeln fiel der ganze Kopf in sich zusammen
+  // (kurz ein Loch statt Gesicht, FEHLERBERICHT.md Punkt 4)
+  merged.morphTargetsRelative = first.geometry.morphTargetsRelative;
   // Beidseitig: offene Stoffteile (Umhang, Kapuze, Rocksaum) sind auch von innen richtig beleuchtet
   const mat = new ToonMaterial({ name: 'merged', vertexColors: true, side: THREE.DoubleSide });
   const mesh = new THREE.SkinnedMesh(merged, mat);
@@ -386,6 +417,7 @@ function mergeGroup(parts, mats) {
   mesh.boundingSphere.radius *= 1.5;
   for (const p of parts) p.parent.remove(p);
   mats.push(mat);
+  return mesh;
 }
 
 /** data:…;base64,… → ArrayBuffer (ohne fetch) */

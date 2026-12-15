@@ -57,8 +57,13 @@ export function setOutlinesVisible(on) {
  * flach schattierte Kugeln) eine geschlossene Kontur ohne Lücken an den Ecken bekommen.
  * Funktioniert auch mit Skelett-Animation (die Verschiebung passiert vor dem Skinning).
  */
-export function outlineMaterial(color = OUTLINE.color, width = OUTLINE.width) {
-  const key = `${color}_${width.toFixed(4)}`;
+/** Gesichtsteile (Materialnamen aus build_human.py): bekommen keine Konturhülle */
+export const FACE_PARTS = /^(eye_white|iris|pupil|eye_glint|brow|lash)([._]\d+)*$/;
+/** Tiefenversatz der Konturhülle für Figuren mit Gesicht (Meter) */
+export const FACE_PUSH = 0.08;
+
+export function outlineMaterial(color = OUTLINE.color, width = OUTLINE.width, push = 0) {
+  const key = `${color}_${width.toFixed(4)}_${push.toFixed(3)}`;
   if (OUTLINE_MATS.has(key)) return OUTLINE_MATS.get(key);
   const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, fog: true });
   m.onBeforeCompile = (sh) => {
@@ -72,6 +77,12 @@ export function outlineMaterial(color = OUTLINE.color, width = OUTLINE.width) {
         float olScale = max(1e-4, length(modelMatrix[0].xyz));
         float olW = max(${width.toFixed(4)}, olDepth * uOutlinePx / projectionMatrix[1][1] / olScale);
         transformed += normalize(outlineNormal) * olW;`);
+    // Figuren: die Hülle nur in der Tiefe ein Stück nach hinten schieben (Bildlage bleibt gleich).
+    // Sonst sticht sie in Mulden (Augenhöhlen, Mundwinkel, Haarbüschel) durch die Oberfläche
+    // und malt dort schwarze Flecken ins Gesicht (siehe FEHLERBERICHT.md, Punkt 4).
+    if (push > 0) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        vec4 olBack = projectionMatrix * (mvPosition - vec4(0.0, 0.0, ${push.toFixed(3)}, 0.0));
+        gl_Position.z = olBack.z / olBack.w * gl_Position.w;`);
   };
   m.customProgramCacheKey = () => `outline_${key}`;
   m.userData.isOutline = true;
@@ -104,7 +115,8 @@ function ensureOutlineNormals(geo) {
 /**
  * Hängt eine Kontur an alle (sichtbaren) Meshes eines Objekts.
  * @param {THREE.Object3D} obj
- * @param {object} [o] color, width (in Metern; Objektskalierung wird ausgeglichen), skip(mesh) -> bool
+ * @param {object} [o] color, width (in Metern; Objektskalierung wird ausgeglichen), skip(mesh) -> bool,
+ *   push (Meter, Tiefenversatz der Hülle nach hinten; für Figuren mit Gesichtern)
  */
 export function addOutline(obj, o = {}) {
   const color = o.color ?? OUTLINE.color;
@@ -113,6 +125,7 @@ export function addOutline(obj, o = {}) {
   obj.traverse((m) => {
     if (!m.isMesh || m.userData.noOutline || m.material?.userData?.isOutline) return;
     if (m.material?.transparent || m.material?.isMeshBasicMaterial || m.isInstancedMesh) return; // Effekte, Augen, Ringe
+    if (FACE_PARTS.test(m.material?.name || '')) return;   // Augen, Brauen, Wimpern: keine Kontur
     if (o.skip?.(m)) return;
     meshes.push(m);
   });
@@ -121,7 +134,7 @@ export function addOutline(obj, o = {}) {
     ensureOutlineNormals(m.geometry);
     m.getWorldScale(s);
     const w = (o.width ?? OUTLINE.width) / Math.max(0.01, (s.x + s.y + s.z) / 3);
-    const mat = outlineMaterial(color, Math.round(w * 1000) / 1000);
+    const mat = outlineMaterial(color, Math.round(w * 1000) / 1000, o.push ?? 0);
     let hull;
     if (m.isSkinnedMesh) {
       hull = new THREE.SkinnedMesh(m.geometry, mat); hull.bind(m.skeleton, m.bindMatrix);

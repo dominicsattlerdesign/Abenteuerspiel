@@ -55,8 +55,8 @@ Nach jedem Schritt wird zweimal gerendert, einmal mit und einmal ohne Waffe, und
 |---|---|
 | Ritter | 18 / 18 sichtbar |
 | Waldläuferin | 18 / 18 sichtbar |
-| Zauberin | siehe Nachtrag unten |
-| Druidin | siehe Nachtrag unten |
+| Zauberin | 18 / 18 sichtbar |
+| Druidin | 18 / 18 sichtbar |
 
 ---
 
@@ -155,6 +155,42 @@ Nach jedem Schritt wird zweimal gerendert, einmal mit und einmal ohne Waffe, und
 
 ---
 
+## 4. Schwarze Stellen in den Gesichtern
+
+![Gesichter vorher und nachher](docs/fehlerbericht/gesichter_vorher_nachher.png)
+
+### Ursachen
+
+Geprüft wurden SSAO, Kontur, Normalen, Schattenversatz und reines Schwarz. Gefunden wurden drei Ursachen:
+
+1. **Konturhülle (Hauptursache).** Die dunkle Kontur ist eine aufgeblähte Rückseiten-Hülle, 3,5 cm dick. In Mulden – Augenhöhlen, Mundwinkel, zwischen Haarbüscheln, an der Kapuze – liegt diese Hülle *vor* der eigentlichen Oberfläche. Dort malt sie dunkle Dreiecke ins Gesicht. Augen, Brauen und Pupillen hatten außerdem eine eigene Hülle, die als dicker schwarzer Ring ums Auge lag.
+   - SSAO, Schatten und Normalen haben damit nichts zu tun: Mit ausgeschalteter Kontur waren die Flecken weg.
+2. **Blinzeln.** Beim Zusammenfügen der Kopfteile ging die Angabe verloren, dass das Formziel „blink“ eine *Verschiebung* ist (`morphTargetsRelative`). Bei jedem Blinzeln fiel der Kopf deshalb für einige Bilder in sich zusammen – ein dunkles Loch statt Gesicht.
+3. **Reines Schwarz.** Pupillen, Brauen und Wimpern waren fast schwarz (#1c1a24 / #1d1d2b).
+
+### Behebung
+
+| Was | Wo |
+|---|---|
+| Konturhülle der Figuren wird in der Tiefe 8 cm nach hinten geschoben, die Bildlage bleibt gleich. Außen bleibt die Kontur, in Mulden verschwindet sie hinter der Haut. | `src/systems/Materials.js` (`FACE_PUSH`), angewandt in PlayerModel, Enemy, Boss |
+| Augen, Brauen und Wimpern bekommen keine Kontur mehr und werden zu einem eigenen Mesh zusammengefasst. | `Materials.js` (`FACE_PARTS`), `Models.js` (`mergeSkinned`) |
+| `morphTargetsRelative` wird beim Zusammenfügen übernommen. | `Models.js` (`mergeGroup`) |
+| **Neue Augen:** cremeweiß, farbige Iris, dunkelbraune Pupille (#3a2619), Glanzpunkt mit eigenem, leicht leuchtendem Material | `blender/build_human.py` (`make_eyes`) |
+| **Wimpernlinie:** feines dunkelbraunes Band am oberen Lid, mit eigenem Formziel „blink“. Sie schließt sich beim Blinzeln mit dem Lid, ohne Lücke. | `build_human.py` (`lid_rims`, `make_lashes`) |
+| **Brauen** aus eigenem Material: Das Spiel färbt sie als dunklere, bräunliche Haarfarbe. | `build_human.py`, `Models.js` (`faceTint`) |
+| **Lippen und Wangenröte** passen sich dem Hautton an: wärmer und leicht rosig, auch bei dunkler Haut. | `build_human.py` (`paint_face`), `Models.js` (`faceTint`) |
+| **Gegner und Boss:** Pupillen und Brauen dunkelbraun, Gegneraugen mit Glanzpunkt. Menschliche Gegner gibt es derzeit nicht. | `src/entities/Enemy.js`, `src/entities/Boss.js` |
+
+Alle Helden (`held_m/w.glb`) und alle 8 Dorfbewohner-Körper (`npc_*.glb`) wurden neu exportiert. Animationen sind unverändert, neu ist nur das Teil „lashes“.
+
+In `build_villagers.py` ersetzte der Bewohner-Aufruf die Haltungstabelle komplett. Dadurch fehlte die neuere Haltung „Dual“ und das Skript brach ab. Das ist mitbehoben.
+
+![Auge offen, halb zu, zu; Gegneraugen](docs/fehlerbericht/augen_blinzeln.png)
+
+In der normalen Spielansicht (schräg von oben) bleiben die Umrisse der Figuren unverändert.
+
+---
+
 ## Nachtrag: Waffentest Zauberin und Druidin
 
-Siehe unten (wird nach Abschluss des Testlaufs eingetragen).
+Beide Läufe (18 Zustandswechsel wie oben) ohne Fehler: Die Waffe war in **18 / 18** Schritten sichtbar, in der Hand (`socket_hand_r`), und die Konsole meldete keine Fehler.

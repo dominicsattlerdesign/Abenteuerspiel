@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ToonMaterial, addOutline } from '../systems/Materials.js';
+import { ToonMaterial, addOutline, FACE_PUSH } from '../systems/Materials.js';
 import { Models } from '../systems/Models.js';
 import { heroPartFilter, heroAnims, heroGear, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
 import { Gear, gearSocket } from '../systems/Gear.js';
@@ -214,7 +214,8 @@ export function buildCharacter(look, colors, equip = {}, modelKey = null) {
   if (modelKey?.hero) useHeroModel(parts, modelKey.hero, look, colors, equip, glow);
   else if (modelKey?.npc) useNpcModel(parts, modelKey.npc);
   else if (modelKey) useCustomModel(parts, modelKey, colors, equip, glow);
-  addOutline(body); addOutline(footL); addOutline(footR); // dunkle Kontur (ART_STYLE.md)
+  // dunkle Kontur (ART_STYLE.md); push: Hülle bleibt hinter Gesicht und Haaren (keine schwarzen Flecken)
+  addOutline(body, { push: FACE_PUSH }); addOutline(footL); addOutline(footR);
   return parts;
 }
 

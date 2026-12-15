@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ToonMaterial, addOutline } from '../systems/Materials.js';
+import { ToonMaterial, addOutline, FACE_PUSH } from '../systems/Materials.js';
 import { OUTLINE } from '../data/palette.js';
 import { lerpAngle } from './Player.js';
 import { TIERS, LEVEL_SCALING } from '../data/enemies.js';
@@ -34,8 +34,11 @@ const GEO = {
 GEO.stick.translate(0, 0.5, 0); // Stäbe wachsen vom Ursprung nach oben
 
 const SHARED = {
-  white: new THREE.MeshBasicMaterial({ color: 0xffffff }),
-  black: new THREE.MeshBasicMaterial({ color: 0x1d1d2b }),
+  white: new THREE.MeshBasicMaterial({ color: 0xf4efe4 }),
+  // Pupillen und Brauen dunkelbraun statt Schwarz (FEHLERBERICHT.md, Punkt 4)
+  black: new THREE.MeshBasicMaterial({ color: 0x3a2619 }),
+  brow: new THREE.MeshBasicMaterial({ color: 0x4a3222 }),
+  glint: new THREE.MeshBasicMaterial({ color: 0xffffff }),
   gold: new ToonMaterial({ color: 0xffd23a, emissive: 0xa06a00, emissiveIntensity: 0.6, flatShading: true }),
   gem: new THREE.MeshBasicMaterial({ color: 0xff4d8a }),
 };
@@ -108,7 +111,7 @@ export class Enemy {
     const builders = { mushroom: this._mushroom, beetle: this._beetle, dandelion: this._dandelion, hedgehog: this._hedgehog, spider: this._spider };
     const info = builders[this.def.model].call(this);
     this.top = info.top; // Höhe des Kopfes (für Krone, Sterne, Lebensbalken)
-    this.bodyGroup.traverse((o) => { if (o.isMesh && o.material !== SHARED.white && o.material !== SHARED.black) o.castShadow = true; });
+    this.bodyGroup.traverse((o) => { if (o.isMesh && o.material !== SHARED.white && o.material !== SHARED.black && o.material !== SHARED.brow && o.material !== SHARED.glint) o.castShadow = true; });
 
     // Blender-Modell vorhanden? Dann Platzhalter ausblenden (Animationen wie Hüpfen/Stauchen
     // wirken weiter, weil das Modell im selben bodyGroup hängt)
@@ -117,14 +120,14 @@ export class Enemy {
       g.traverse((o) => { if (o.isMesh) o.visible = false; });
       this.bodyGroup.add(custom.object);
       this.mats = custom.mats.filter((m) => m.emissive);
-      custom.outline(this.tier.outline ?? OUTLINE.color, this.tier.outline ? 0.06 : OUTLINE.width);
+      custom.outline(this.tier.outline ?? OUTLINE.color, this.tier.outline ? 0.06 : OUTLINE.width, FACE_PUSH);
       this.custom = custom;
       this.anim = custom.anim;
       this.top = custom.height;
     }
 
     // Kontur: normal dunkel, starke/Elite-Gegner dick in der Stufenfarbe (blau/gelb)
-    if (!custom) addOutline(this.bodyGroup.parent, { color: this.tier.outline ?? OUTLINE.color, width: this.tier.outline ? 0.07 : OUTLINE.width });
+    if (!custom) addOutline(this.bodyGroup.parent, { color: this.tier.outline ?? OUTLINE.color, width: this.tier.outline ? 0.07 : OUTLINE.width, push: FACE_PUSH });
     // Krone für Elite-Gegner
     if (this.tierId === 'elite') {
       const crown = new THREE.Group();
@@ -212,9 +215,11 @@ export class Enemy {
     for (const sx of [-spread, spread]) {
       const e = new THREE.Mesh(GEO.eye, SHARED.white); e.position.set(sx, y, z); e.scale.setScalar(size);
       const p = new THREE.Mesh(GEO.pupil, SHARED.black); p.position.set(sx * 0.92, y - 0.01, z + 0.07 * size); p.scale.setScalar(size);
-      this.bodyGroup.add(e, p);
+      const gl = new THREE.Mesh(GEO.pupil, SHARED.glint);   // kleiner Glanzpunkt oben am Auge
+      gl.position.set(sx * 0.92 + 0.018 * size, y + 0.018 * size, z + 0.1 * size); gl.scale.setScalar(size * 0.32);
+      this.bodyGroup.add(e, p, gl);
       if (brows) {
-        const b = new THREE.Mesh(GEO.brow, SHARED.black); b.position.set(sx, y + 0.11 * size, z + 0.06);
+        const b = new THREE.Mesh(GEO.brow, SHARED.brow); b.position.set(sx, y + 0.11 * size, z + 0.06);
         b.rotation.z = sx > 0 ? 0.45 : -0.45;
         this.bodyGroup.add(b);
       }

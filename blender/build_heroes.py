@@ -544,23 +544,26 @@ def make_figure(o, tris, brow_lift=0.0):
     eyes = B.stylize(body, rig, eyes, o)
     B.paint_zones(body, rig)
     B.decimate_regions(body, tris, eyes)
+    B.paint_face(body, eyes)
+    rims = B.lid_rims(body, eyes)
     B.blink_key(body)
     bvh, head_bm = B.surface(body)
     bm = bmesh.new()
     B.make_brows(bvh, eyes, bm, {'brow_lift': brow_lift})
-    brows = new_obj('brows', bm, ['hair'])
+    brows = new_obj('brows', bm, ['brow'])
     skin_to(brows, rig, [{P + 'Head': 1.0}] * len(brows.data.vertices))
     eye_ob = B.make_eyes(rig, eyes, {'eye_r': 0.97})
-    return body, rig, eyes, bvh, head_bm, [eye_ob, brows]
+    lashes = B.make_lashes(rig, eyes, rims)
+    return body, rig, eyes, bvh, head_bm, [eye_ob, brows, lashes]
 
 
 def build_hero(g):
     spec = GENDERS[g]
     o = {**B.BODY_DEFAULT, **spec['body']}
-    body, rig, eyes, bvh, head_bm, (eye_ob, brows) = make_figure(o, 4800 if g == 'm' else 4600,
+    body, rig, eyes, bvh, head_bm, (eye_ob, brows, lashes) = make_figure(o, 4800 if g == 'm' else 4600,
                                                                  0.15 if g == 'w' else 0)
     ctx = Ctx(body, rig, eyes)
-    parts = [eye_ob, brows]
+    parts = [eye_ob, brows, lashes]
     parts += base_parts(ctx)
     import build_armor as A
     parts += A.build_all(ctx, sys.modules[__name__])
@@ -627,7 +630,7 @@ def preview_parts(cls, t, g):
     hidden = set(o['hides']) | {'hand', 'foot'} | ({'shin'} if t >= 1 else set())
     keep = [f'body_{z}' for z in ZONES if z not in hidden]
     keep += [f'base_{b}' for b in ('belt', 'collar', 'cuffs') if b not in o['hideBase']]
-    keep += ['eyes', 'brows', f'armor_body_{cls}_{t}', f'armor_helm_{cls}_{t}', f'armor_gloves_{cls}_{t}',
+    keep += ['eyes', 'brows', 'lashes', f'armor_body_{cls}_{t}', f'armor_helm_{cls}_{t}', f'armor_gloves_{cls}_{t}',
              f'armor_boots_{cls}_{t}'] + ['gear:' + (x if x == 'quiver' else x[:-1] + str(t)) for x in o['gear']]
     if not HELM_HIDES_HAIR[cls][t]:
         keep.append('hair_' + o['hair'][g])

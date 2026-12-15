@@ -62,7 +62,7 @@ OLD_POSTURE = {'Spine': (6, 0, 0), 'Spine1': (8, 0, 0), 'Spine2': (5, 0, 0), 'Ne
 def animate(rig, old, keep):
     """Grund-Animationen (build_human) mit Bewohner-Haltungen; nur benötigte bleiben."""
     holds, rest = dict(B.HOLDS), dict(B.REST)
-    B.HOLDS.clear(); B.HOLDS.update(HOLDS_V)
+    B.HOLDS.update(HOLDS_V)       # Bewohner-Haltungen ersetzen gleichnamige; Helden-Haltungen (Dual …) bleiben für B.animate
     if old:
         B.REST.update(B.add(B.REST, OLD_POSTURE))
     try:
@@ -708,7 +708,7 @@ def npc_parts(npc):
     hidden = set()
     for p in npc.get('pieces', []):
         hidden |= set(SPEC['pieces'][p]['hides'])
-    keep = [f'body_{z}' for z in H.ZONES if z not in hidden] + ['eyes', 'brows']
+    keep = [f'body_{z}' for z in H.ZONES if z not in hidden] + ['eyes', 'brows', 'lashes']
     keep += [f'outfit_{p}' for p in npc.get('pieces', [])]
     if npc.get('hair'):
         keep.append('hair_' + npc['hair'])

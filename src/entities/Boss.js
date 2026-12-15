@@ -3,7 +3,7 @@ import { ToonMaterial } from '../systems/Materials.js';
 import { BOSS } from '../data/boss.js';
 import { lerpAngle } from './Player.js';
 import { Models } from '../systems/Models.js';
-import { addOutline } from '../systems/Materials.js';
+import { addOutline, FACE_PUSH } from '../systems/Materials.js';
 import { Settings } from '../systems/Settings.js';
 
 const lam = (c, extra) => new ToonMaterial({ color: c, flatShading: true, ...extra });
@@ -97,12 +97,12 @@ export class Boss {
     hd.scale.set(1.25, 1.1, 1.15); hd.position.set(0, 2.0, 0.8);
     this.model.add(hd);
     // Riesige, freundlich-freche Augen mit Wimpern
-    const white = new THREE.MeshBasicMaterial({ color: 0xffffff }), black = new THREE.MeshBasicMaterial({ color: 0x1d1d2b });
+    const white = new THREE.MeshBasicMaterial({ color: 0xf4efe4 }), black = new THREE.MeshBasicMaterial({ color: 0x3a2619 }); // dunkelbraun statt Schwarz
     this.brows = [];
     for (const sx of [-1, 1]) {
       const eye = new THREE.Mesh(BALL, white); eye.scale.set(0.38, 0.46, 0.25); eye.position.set(sx * 0.45, 2.3, 1.78);
       const pupil = new THREE.Mesh(BALL, black); pupil.scale.set(0.2, 0.26, 0.12); pupil.position.set(sx * 0.42, 2.25, 1.98);
-      const shine = new THREE.Mesh(BALL, white); shine.scale.setScalar(0.07); shine.position.set(sx * 0.36, 2.36, 2.08);
+      const shine = new THREE.Mesh(BALL, new THREE.MeshBasicMaterial({ color: 0xffffff })); shine.scale.setScalar(0.07); shine.position.set(sx * 0.36, 2.36, 2.08);
       this.model.add(eye, pupil, shine);
       for (let k = 0; k < 3; k++) { // Wimpern
         const l = new THREE.Mesh(STICK, black); l.scale.set(0.025, 0.22, 0.025);
@@ -168,7 +168,7 @@ export class Boss {
       this.anim = custom.anim;
     }
 
-    addOutline(this.model, { width: 0.06 });
+    addOutline(this.model, { width: 0.06, push: FACE_PUSH });
 
     // Seidenfaden beim Abseilen
     this.thread = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }));
