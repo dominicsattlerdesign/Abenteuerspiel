@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { ToonMaterial, addOutline } from '../systems/Materials.js';
 import { Models } from '../systems/Models.js';
-import { heroPartFilter, heroAnims, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
+import { heroPartFilter, heroAnims, heroGear, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
+import { Gear, gearSocket } from '../systems/Gear.js';
 import { npcDef, npcModelKey, npcColors, npcPartFilter, npcAnims } from '../data/npcs.js';
 import { VILLAGER_ANIMS } from '../data/models.js';
 
@@ -229,7 +230,7 @@ function useCustomModel(parts, key, colors, equip, glow, opts = {}) {
   for (const c of body.children) if (c !== arm) c.visible = false;
   footL.visible = footR.visible = false;
   body.add(custom.object);
-  if (custom.find('weapon')) {
+  if (custom.find('weapon') || custom.find('socket_')) {
     arm.traverse((o) => { if (o.isMesh || o.isLight) o.visible = false; }); // nur die Schuss-Spitze bleibt
   } else {
     const hand = custom.find('hand_r');
@@ -252,6 +253,17 @@ function useHeroModel(parts, classId, look, colors, equip, glow) {
   const hairStyle = colors.hairStyle || def.hairStyle;
   useCustomModel(parts, [`hero_${body}`, 'hero_m', 'hero_w'], { ...colors, orb: look.orb }, equip, glow,
     { parts: heroPartFilter(classId, { hairStyle }, equip || {}), anims: heroAnims(classId) });
+  // Waffe, Schild, Köcher und Scheide an die Andockpunkte hängen
+  parts.gear = {};
+  if (parts.custom) {
+    for (const g of heroGear(classId, equip || {})) {
+      const sock = parts.custom.find(`socket_${gearSocket(g.id)}`);
+      const obj = sock && Gear.create(g.id, { legendary: g.legendary });
+      if (!obj) continue;
+      sock.add(obj);
+      parts.gear[g.slot === 'extra' ? g.id.split('_')[0] : g.slot] = obj;
+    }
+  }
   // Legendäre Waffe: Funken um die Waffenhand
   if (parts.custom && equip?.weapon?.rarity === 'legendary') {
     const hand = parts.custom.find(classId === 'ranger' ? 'mixamorigLeftHand' : 'mixamorigRightHand');

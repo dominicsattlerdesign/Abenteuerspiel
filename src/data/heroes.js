@@ -7,7 +7,7 @@
  *   hair_<frisur>   Frisur (unter Kapuze/Helm ausgeblendet)
  *   base_<teil>     Grundkleidung: belt, collar, cuffs, boots
  *   outfit_<klasse> Startkleidung der Klasse
- *   weapon_…, quiver_0, scabbard_0   Startwaffen (hängen an den Hand-/Rückenknochen)
+ *   socket_<name>   Andockpunkte für Waffe, Schild, Köcher, Scheide (Modelle: src/systems/Gear.js)
  */
 export const BODY_ZONES = ['head', 'torso', 'upperarm', 'forearm', 'hand', 'hips', 'thigh', 'shin', 'foot'];
 export const BASE_PARTS = ['belt', 'collar', 'cuffs', 'boots'];
@@ -47,26 +47,26 @@ export const CLASS_LOOK_DEFAULTS = {
  * Startausrüstung je Klasse.
  *  hides      Körperzonen unter der Kleidung
  *  hideBase   Grundkleidung, die das Outfit ersetzt
- *  gear       Waffen und Zubehör
+ *  extras     Zubehör ohne Gegenstand: quiver (Köcher), scabbard (Scheide, passend zum Schwert)
  *  hold       Haltung beim Stehen/Laufen (Idle_<hold>, Run_<hold>)
  *  attack     Angriffs-Animation des Standardangriffs
  */
 export const CLASS_OUTFITS = {
   knight: {
     hides: ['torso', 'upperarm', 'forearm', 'hips'], hideBase: ['belt', 'collar', 'cuffs'],
-    gear: ['weapon_sword_0', 'weapon_shield_0', 'scabbard_0'], hold: 'Sword', attack: 'Attack_Sword',
+    extras: ['scabbard'], hold: 'Sword', attack: 'Attack_Sword',
   },
   sorceress: {
     hides: ['torso', 'upperarm', 'forearm', 'hips', 'thigh', 'shin'], hideBase: ['belt', 'collar', 'cuffs', 'boots'],
-    gear: ['weapon_staff_0'], hold: 'Staff', attack: 'Attack_Staff',
+    extras: [], hold: 'Staff', attack: 'Attack_Staff',
   },
   ranger: {
     hides: ['torso', 'hips'], hideBase: ['belt', 'collar'],
-    gear: ['weapon_bow_0', 'quiver_0'], hold: 'Bow', attack: 'Attack_Bow',
+    extras: ['quiver'], hold: 'Bow', attack: 'Attack_Bow',
   },
   druid: {
     hides: ['torso', 'hips', 'thigh'], hideBase: ['belt', 'collar'],
-    gear: ['weapon_staff_0'], hold: 'Staff', attack: 'Attack_Staff',
+    extras: [], hold: 'Staff', attack: 'Attack_Staff',
   },
 };
 
@@ -106,11 +106,6 @@ export function heroPartFilter(classId, look = {}, equip = {}) {
     bootT >= 0 && `armor_boots_${a.family}_${bootT}`,
   ].filter(Boolean));
   const hairHidden = helmT >= 0 && a.helmHidesHair[helmT];
-  // Waffen (und der Schild des Ritters) folgen der Seltenheit der angelegten Waffe
-  const weaponT = Math.max(0, armorTier(equip.weapon));
-  const shieldT = armorTier(equip.shield);
-  const gear = new Set(o.gear.filter((g) => g.startsWith('weapon_')).map((g) => g.startsWith('weapon_shield')
-    ? (shieldT >= 0 ? `weapon_shield_${shieldT}` : '') : g.replace(/_\d+$/, `_${weaponT}`)));
   return (name) => {
     if (name.startsWith('body_')) return !hidden.has(name.slice(5));
     if (name.startsWith('base_')) {
@@ -120,10 +115,27 @@ export function heroPartFilter(classId, look = {}, equip = {}) {
     if (name.startsWith('armor_')) return show.has(name);
     if (name.startsWith('outfit_')) return false;
     if (name.startsWith('hair_')) return !hairHidden && name === hair;
-    if (name.startsWith('weapon_')) return gear.has(name);
-    if (/^(quiver_|scabbard_)/.test(name)) return o.gear.includes(name);
+    if (/^(weapon_|quiver_|scabbard_)/.test(name)) return false;   // alte Dateien: Waffen kommen aus Gear.js
     return true;
   };
+}
+
+/**
+ * Welche Modelle (assets/models/weapons) an welchen Andockpunkt des Helden kommen.
+ * @returns [{ id: modelId, socket, legendary }]
+ */
+export function heroGear(classId, equip = {}) {
+  const o = CLASS_OUTFITS[classId] || CLASS_OUTFITS.knight;
+  const out = [];
+  const w = equip.weapon, sh = equip.shield;
+  if (w?.modelId) out.push({ id: w.modelId, slot: 'weapon', legendary: w.rarity === 'legendary' });
+  if (sh?.modelId) out.push({ id: sh.modelId, slot: 'shield', legendary: sh.rarity === 'legendary' });
+  if (o.extras.includes('quiver')) out.push({ id: 'quiver', slot: 'extra' });
+  if (o.extras.includes('scabbard')) {
+    const t = w?.modelId?.startsWith('sword_') ? w.modelId.slice(6) : '0';
+    out.push({ id: `scabbard_${t}`, slot: 'extra' });
+  }
+  return out;
 }
 
 /** Animationen je Klasse: Spielzustand → Blender-Aktionen (erste vorhandene gewinnt) */

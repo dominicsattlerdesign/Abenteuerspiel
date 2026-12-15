@@ -229,6 +229,27 @@ def mace_1(bm, M):
     lathe(bm, [(0.08, 0.0175), (0.1, 0.0175)], segs=7, mi=M('iron'))
 
 
+def scabbard(t):
+    """Schwertscheide passend zum Schwert der Stufe t; Ursprung am Mundblech, Klinge geht nach +Y."""
+    L, w, leather, metal = [(0.52, 0.042, 'leatherSaddle', 'iron'), (0.69, 0.034, 'leatherChestnut', 'iron'),
+                            (0.89, 0.033, 'leatherNut', 'brass'), (0.87, 0.037, 'wine', 'oldGold')][t]
+
+    def make(bm, M):
+        sec = [(w * 1.0, 0), (w * 0.7, 0.012), (-w * 0.7, 0.012), (-w * 1.0, 0), (-w * 0.7, -0.012), (w * 0.7, -0.012)]
+        pts = [Vector((0, L * u, 0)) for u in (0, 0.3, 0.7, 0.92, 1.0)]
+        sweep(bm, pts, sec, up=Z, mi=M(leather), scale=[1.0, 0.97, 0.86, 0.72, 0.5])
+        sweep(bm, [Vector((0, -0.002, 0)), Vector((0, 0.05, 0))], [(x * 1.12, z * 1.25) for x, z in sec], up=Z,
+              mi=M(metal))                                                   # Mundblech
+        sweep(bm, [Vector((0, L * 0.86, 0)), Vector((0, L * 1.005, 0))], [(x * 0.82, z * 1.2) for x, z in sec], up=Z,
+              mi=M(metal), scale=[1.0, 0.6])                                 # Ortband
+        for y in (0.1, 0.22):
+            lathe(bm, [(y - 0.012, w * 1.08), (y + 0.012, w * 1.08)], segs=6, mi=M('leatherChestnut'), sz=0.4)
+        if t >= 2:
+            sweep(bm, [Vector((0, L * 0.45, 0)), Vector((0, L * 0.52, 0))], [(x * 0.98, z * 1.25) for x, z in sec],
+                  up=Z, mi=M(metal))
+    return make
+
+
 # ---------------------------------------------------------------------------
 #  Schwebende Teile (eigene Objekte „float_…“, im Spiel leicht auf und ab)
 # ---------------------------------------------------------------------------
@@ -681,10 +702,12 @@ MAKERS = {
     'bow_0': bow_0, 'bow_1': bow_1, 'bow_2': bow_2, 'bow_3': bow_3, 'quiver': quiver,
     'staff_0': staff_0, 'staff_1': staff_1, 'staff_2': staff_2, 'staff_3': staff_3,
     'nature_0': nature_0, 'nature_1': nature_1, 'nature_2': nature_2, 'nature_3': nature_3,
+    **{f'scabbard_{t}': scabbard(t) for t in range(4)},
 }
 GROUPS = {
     'swords': ['sword_0', 'sword_1', 'sword_2', 'sword_3'],
     'extra': ['axe_0', 'mace_1'],
+    'scabbards': [f'scabbard_{t}' for t in range(4)],
     'shields': ['shield_0', 'shield_1', 'shield_2', 'shield_3'],
     'bows': ['bow_0', 'bow_1', 'bow_2', 'bow_3', 'quiver'],
     'staffs': ['staff_0', 'staff_1', 'staff_2', 'staff_3'],

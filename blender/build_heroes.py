@@ -12,8 +12,7 @@ Jede Datei enthält ALLE Teile; das Spiel blendet ein, was gebraucht wird
   base_<teil>        Grundkleidung: belt, collar, cuffs, boots
   armor_…            Rüstungen in 4 Stufen (build_armor.py); Stufe 0 von Körper und Kopf ist die
                      Startkleidung der Klasse (Gambeson, Robe, Lederwams + Kapuze, Kleid + Blätterkranz)
-  weapon_<art>_<t>   Waffen in 4 Stufen (build_weapons.py): sword, shield, bow, staff;
-                     dazu quiver_0 (Rücken) und scabbard_0 (Hüfte)
+  socket_<name>      Andockpunkte für Waffen, Schild, Köcher, Scheide (Modelle: build_weapons.py)
 
 Materialien „skin“, „hair“, „cloth…“ färbt das Spiel um, „orb“ bekommt die Klassenfarbe.
 
@@ -416,83 +415,73 @@ def attach(ctx, ob, bone, world):
     skin_to(ob, ctx.rig, [{P + bone: 1.0}] * len(ob.data.vertices))
 
 
-def make_quiver(bm):
-    q = bmesh.ops.create_cone(bm, segments=10, radius1=0.045, radius2=0.055, depth=0.46, cap_ends=True)['verts']
-    for f in {f for v in q for f in v.link_faces}:
-        f.material_index = 0
-    for k in range(5):                      # Pfeile mit Federn
-        x, z = (k % 3 - 1) * 0.022, (k // 3 - 0.5) * 0.024
-        sh = bmesh.ops.create_cone(bm, segments=4, radius1=0.004, radius2=0.004, depth=0.12, cap_ends=True)['verts']
-        for v in sh:
-            v.co += Vector((x, z, 0.28))
-        for f in {f for v in sh for f in v.link_faces}:
-            f.material_index = 1
-        fe = bmesh.ops.create_cone(bm, segments=3, radius1=0.014, radius2=0.002, depth=0.06, cap_ends=True)['verts']
-        for v in fe:
-            v.co += Vector((x, z, 0.33))
-        for f in {f for v in fe for f in v.link_faces}:
-            f.material_index = 2
-    box(bm, Vector((0, 0.05, 0.1)), (0.02, 0.01, 0.3), mat_index=3)   # Riemen
+def socket(ctx, name, bone, world):
+    """Leeres Objekt „socket_<name>“ am Knochen: Hier hängt das Spiel Waffe, Schild, Köcher und
+    Scheide an (Modelle aus assets/models/weapons/, Ursprung = Griff, Klinge entlang +Y)."""
+    e = bpy.data.objects.new('socket_' + name, None)
+    e.empty_display_size = 0.05
+    bpy.context.scene.collection.objects.link(e)
+    e.parent = ctx.rig
+    e.parent_type = 'BONE'
+    e.parent_bone = P + bone
+    bn = ctx.rig.data.bones[P + bone]
+    tail = bn.matrix_local @ Matrix.Translation((0, bn.length, 0))
+    e.matrix_parent_inverse = Matrix.Identity(4)
+    e.matrix_basis = tail.inverted() @ world
+    return e
 
 
-def make_scabbard(bm):
-    s = bmesh.ops.create_cone(bm, segments=6, radius1=0.016, radius2=0.03, depth=0.6, cap_ends=True)['verts']
-    for v in s:
-        v.co = Vector((v.co.x, v.co.y * 0.45, v.co.z))
-    for f in {f for v in s for f in v.link_faces}:
-        f.material_index = 0
-    box(bm, Vector((0, 0, 0.29)), (0.07, 0.03, 0.03), mat_index=1)
-
-
-def weapons(ctx):
-    import build_weapons as Wp
-    import build_armor as A
-    out = []
-    for t in range(4):
-        for side, bone, kind in (('Right', 'RightHand', 'sword'), ('Right', 'RightHand', 'staff'),
-                                 ('Left', 'LeftHand', 'bow')):
-            bm = bmesh.new(); M = A.Mats()
-            Wp.MAKERS[kind](bm, t, M)
-            ob = new_obj(f'weapon_{kind}_{t}', bm, M.names)
-            m, palm = grip_frame(ctx, side)
-            if kind == 'sword':
-                # Klinge etwas vom Körper weg kippen (nicht quer vor den Bauch)
-                sgn = 1 if palm.dot(Vector(m.col[2][:3])) > 0 else -1
-                m = m @ Matrix.Rotation(D(-24 * sgn), 4, 'X')
-            attach(ctx, ob, bone, m)
-            out.append(ob)
-        # Schild am linken Unterarm, Vorderseite nach außen (Handrücken-Seite)
-        bm = bmesh.new(); M = A.Mats()
-        Wp.make_shield(bm, t, M)
-        ob = new_obj(f'weapon_shield_{t}', bm, M.names)
-        fa = ctx.bone('LeftForeArm')
-        m, palm = grip_frame(ctx, 'Left')
-        out_dir = -palm
-        along = (fa.tail_local - fa.head_local).normalized()
-        c = fa.head_local.lerp(fa.tail_local, 0.6) + out_dir * 0.075
-        z = out_dir
-        y = (along - z * along.dot(z)).normalized()
+def frame(x=None, y=None, z=None, o=Vector()):
+    """4×4-Rahmen aus zwei Achsen (die dritte wird ergänzt, rechtshändig)."""
+    if x is None:
         x = y.cross(z)
-        w = Matrix.Identity(4)
-        w.col[0][:3], w.col[1][:3], w.col[2][:3], w.col[3][:3] = x, y, z, c
-        attach(ctx, ob, 'LeftForeArm', w)
-        out.append(ob)
-    # Köcher auf dem Rücken (schräg), Schwertscheide an der linken Hüfte
-    bm = bmesh.new(); make_quiver(bm)
-    ob = new_obj('quiver_0', bm, ['leather', 'wood', 'feather', 'leather_dark'])
+    elif y is None:
+        y = z.cross(x)
+    elif z is None:
+        z = x.cross(y)
+    m = Matrix.Identity(4)
+    for i, v in enumerate((x, y, z)):
+        m.col[i][:3] = v.normalized()
+    m.col[3][:3] = o
+    return m
+
+
+def sockets(ctx):
+    """Andockpunkte für Ausrüstung. Die Figur schaut nach −Y, der Rücken zeigt nach +Y."""
+    out = []
+    m, palm = grip_frame(ctx, 'Right')
+    out.append(socket(ctx, 'hand_r', 'RightHand', m))                  # Stab, Naturstab
+    sgn = 1 if palm.dot(Vector(m.col[2][:3])) > 0 else -1
+    # Schwert: Klinge etwas vom Körper weg kippen (nicht quer vor den Bauch)
+    out.append(socket(ctx, 'sword', 'RightHand', m @ Matrix.Rotation(D(-24 * sgn), 4, 'X')))
+    m, palm = grip_frame(ctx, 'Left')
+    out.append(socket(ctx, 'hand_l', 'LeftHand', m))                   # Bogen
+    # Schild am linken Unterarm, Vorderseite nach außen (Handrücken-Seite)
+    fa = ctx.bone('LeftForeArm')
+    out_dir = -palm
+    along = (fa.tail_local - fa.head_local).normalized()
+    c = fa.head_local.lerp(fa.tail_local, 0.6) + out_dir * 0.03
+    z = out_dir
+    y = (along - z * along.dot(z)).normalized()
+    out.append(socket(ctx, 'shield', 'LeftForeArm', frame(y=y, z=z, o=c)))
+    # Rücken: Oberfläche hinter Spine2 suchen
     s2 = ctx.bone('Spine2').head_local
-    hit = ctx.bvh_all.ray_cast(Vector((0.03, 0.6, s2.z)), Vector((0, -1, 0)), 1)
+    hit = ctx.bvh_all.ray_cast(Vector((0.0, 0.6, s2.z)), Vector((0, -1, 0)), 1)
     back = hit[0].y if hit[0] is not None else s2.y + 0.12
-    w = Matrix.Translation((0.03, back + 0.06, s2.z + 0.04)) @ Matrix.Rotation(D(-28), 4, 'Y')
-    attach(ctx, ob, 'Spine2', w)
-    out.append(ob)
-    bm = bmesh.new(); make_scabbard(bm)
-    ob = new_obj('scabbard_0', bm, ['leather', 'wood_dark'])
+    # Köcher schräg über der rechten Schulter (Öffnung oben)
+    out.append(socket(ctx, 'quiver', 'Spine2', Matrix.Translation((0.03, back + 0.07, s2.z + 0.04)) @
+                      Matrix.Rotation(D(-28), 4, 'Y') @ Matrix.Rotation(D(90), 4, 'X')))
+    # Waffe auf dem Rücken (außerhalb des Kampfes): schräg, Griff unten rechts
+    diag = Vector((-0.55, 0, 1)).normalized()
+    out.append(socket(ctx, 'back', 'Spine2', frame(y=diag, z=Vector((0, 1, 0)), o=Vector((0, back + 0.05, s2.z)))))
+    # Schild auf dem Rücken, Vorderseite nach außen
+    out.append(socket(ctx, 'back_shield', 'Spine2', frame(y=Vector((0, 0, 1)), z=Vector((0, 1, 0)),
+                                                          o=Vector((0, back + 0.09, s2.z - 0.04)))))
+    # Gürtel links: Scheide, Klinge zeigt schräg nach unten hinten
     zh = ctx.zh
     w = Matrix.Translation((0.17, ctx.cy - 0.02, zh['waist'] - 0.26)) @ Matrix.Rotation(D(-14), 4, 'Y') \
         @ Matrix.Rotation(D(18), 4, 'X')
-    attach(ctx, ob, 'Hips', w)
-    out.append(ob)
+    out.append(socket(ctx, 'hip', 'Hips', w @ Matrix.Translation((0, 0, 0.29)) @ Matrix.Rotation(D(-90), 4, 'X')))
     return out
 
 
@@ -568,7 +557,7 @@ def build_hero(g):
     parts += A.build_all(ctx, sys.modules[__name__])
     for style in spec['hairs']:
         parts.append(hair_variant(ctx, bvh, head_bm, style))
-    parts += weapons(ctx)
+    sockets(ctx)
     zones = split_body(ctx)
     parts += list(zones.values())
     B.animate(rig)
@@ -611,13 +600,13 @@ def tint(name, hexv):
 # Vorschau: gleiche Regeln wie im Spiel (src/data/heroes.js → CLASS_OUTFITS, ARMOR)
 LOOK = {
     'knight': dict(hides=['torso', 'upperarm', 'forearm', 'hips'], hideBase=['belt', 'collar', 'cuffs'],
-                   gear=['weapon_sword_0', 'weapon_shield_0', 'scabbard_0'], hold='Sword', hair={'m': 'kurz', 'w': 'zopf'}),
+                   gear=['sword_0', 'shield_0', 'scabbard_0'], hold='Sword', hair={'m': 'kurz', 'w': 'zopf'}),
     'sorceress': dict(hides=['torso', 'upperarm', 'forearm', 'hips', 'thigh', 'shin'],
-                      hideBase=['belt', 'collar', 'cuffs', 'boots'], gear=['weapon_staff_0'], hold='Staff',
+                      hideBase=['belt', 'collar', 'cuffs', 'boots'], gear=['staff_0'], hold='Staff',
                       hair={'m': 'wuschel', 'w': 'lang'}),
-    'ranger': dict(hides=['torso', 'hips'], hideBase=['belt', 'collar'], gear=['weapon_bow_0', 'quiver_0'],
+    'ranger': dict(hides=['torso', 'hips'], hideBase=['belt', 'collar'], gear=['bow_0', 'quiver'],
                    hold='Bow', hair={'m': 'wuschel', 'w': 'zopf'}),
-    'druid': dict(hides=['torso', 'hips', 'thigh'], hideBase=['belt', 'collar'], gear=['weapon_staff_0'],
+    'druid': dict(hides=['torso', 'hips', 'thigh'], hideBase=['belt', 'collar'], gear=['nature_0'],
                   hold='Staff', hair={'m': 'lang', 'w': 'dutt'}),
 }
 HELM_HIDES_HAIR = {'knight': [1, 1, 1, 1], 'sorceress': [0, 0, 1, 0], 'ranger': [1, 1, 1, 1], 'druid': [0, 0, 1, 0]}
@@ -631,16 +620,42 @@ def preview_parts(cls, t, g):
     keep += [f'base_{b}' for b in ('belt', 'collar', 'cuffs') if b not in o['hideBase']]
     fam = 'plate' if cls == 'knight' else 'soft'
     keep += ['eyes', 'brows', f'armor_body_{cls}_{t}', f'armor_helm_{cls}_{t}', f'armor_gloves_{fam}_{t}',
-             f'armor_boots_{fam}_{t}'] + [x[:-1] + str(t) if x.startswith('weapon_') else x for x in o['gear']]
+             f'armor_boots_{fam}_{t}'] + ['gear:' + (x if x == 'quiver' else x[:-1] + str(t)) for x in o['gear']]
     if not HELM_HIDES_HAIR[cls][t]:
         keep.append('hair_' + o['hair'][g])
     return keep
+
+
+SOCKET_OF = {'sword': 'sword', 'axe': 'sword', 'mace': 'sword', 'staff': 'hand_r', 'nature': 'hand_r',
+             'bow': 'hand_l', 'shield': 'shield', 'quiver': 'quiver', 'scabbard': 'hip'}
+_GEAR = {}
+
+
+def gear_obj(wid):
+    """Waffenmodell für die Vorschau an seinen Andockpunkt hängen (einmal bauen, dann zeigen/verstecken)."""
+    if wid not in _GEAR:
+        import build_weapons as Wp
+        ob = Wp.build(wid)
+        kind = wid.split('_')[0]
+        sk = bpy.data.objects['socket_' + SOCKET_OF[kind]]
+        ob.parent = sk
+        ob.matrix_parent_inverse = Matrix.Identity(4)
+        ob.matrix_basis = Matrix.Identity(4)
+        _GEAR[wid] = Wp.parts(ob)
+    return _GEAR[wid]
 
 
 def show(parts, keep):
     for p in parts:
         hide = not any(p.name == k or p.name.startswith(k) for k in keep)
         p.hide_render = hide
+    for objs in _GEAR.values():
+        for o in objs:
+            o.hide_render = True
+    for k in keep:
+        if k.startswith('gear:'):
+            for o in gear_obj(k[5:]):
+                o.hide_render = False
 
 
 if __name__ == '__main__':
@@ -655,9 +670,14 @@ if __name__ == '__main__':
     if '--render' in args:
         folder = args[args.index('--render') + 1]
         os.makedirs(folder, exist_ok=True)
-        B.toon_preview()
         only = os.environ.get('HERO_CLASSES')
         tiers = [int(x) for x in os.environ.get('HERO_TIERS', '0,1,2,3').split(',')]
+        for cls in LOOK:                         # Waffenmodelle vorher bauen (bekommen Toon-Look + Kontur)
+            for t in tiers:
+                for k in preview_parts(cls, t, g):
+                    if k.startswith('gear:'):
+                        gear_obj(k[5:])
+        B.toon_preview()
         views = os.environ.get('HERO_VIEWS', 'dreiviertel').split(',')
         angle = {'vorne': 0, 'dreiviertel': 35, 'hinten': 160}
         for cls in LOOK:
