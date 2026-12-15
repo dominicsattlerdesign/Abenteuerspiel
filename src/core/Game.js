@@ -31,6 +31,8 @@ import { buildVillage } from '../systems/VillageBuilder.js';
 import { VillageLife, PuffSystem } from '../systems/VillageLife.js';
 import { Interior } from '../systems/Interior.js';
 import { TAVERN_TIPS } from '../data/interiors.js';
+import { CLASSES } from '../data/classes.js';
+import { CLASS_NAMES, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
 
 /** Schilder über den Haustüren (nur Häuser, in denen jemand etwas anbietet) */
 const DOOR_SIGNS = {
@@ -1290,7 +1292,7 @@ export class Game {
     this.hud.root.classList.add('hidden-hud');
     this.player.mesh.visible = false;
     const info = SaveGame.peek();
-    const cls = info && { knight: '🛡️ Ritter', sorceress: '🔮 Zauberin', ranger: '🏹 Waldläufer', druid: '🌿 Druidin' }[info.classId];
+    const cls = info && `${CLASSES[info.classId]?.icon || ''} ${CLASS_NAMES[info.classId]?.[info.body || CLASS_LOOK_DEFAULTS[info.classId]?.body] || ''}`;
     this.menu.onClose = null;
     this.menu.show({
       variant: 'title', title: '<span>✨🌲✨</span>Funkelwald-Abenteuer',

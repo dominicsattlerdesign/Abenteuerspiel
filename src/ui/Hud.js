@@ -1,4 +1,5 @@
 import { FOREST } from '../data/forest.js';
+import { CLASS_NAMES, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
 
 /**
  * HUD: Lebens- und Manabalken, Aktionsleiste mit passenden Tastensymbolen,
@@ -82,7 +83,7 @@ export class Hud {
   /** Aktionsleiste an die Klasse der Figur anpassen */
   setPlayer(player) {
     this.player = player;
-    this.el.player.innerHTML = `${player.def.icon} ${player.name} <small>· ${player.def.name} · Level ${player.level}</small>`;
+    this.el.player.innerHTML = `${player.def.icon} ${player.name} <small>· ${CLASS_NAMES[player.classId]?.[player.colors?.body || CLASS_LOOK_DEFAULTS[player.classId]?.body] || player.def.name} · Level ${player.level}</small>`;
     this.setDevice(this.device);
   }
 

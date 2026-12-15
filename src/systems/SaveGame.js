@@ -14,7 +14,7 @@ export const SaveGame = {
   /** Kurzinfo für den Titelbildschirm */
   peek() {
     const d = this.load();
-    return d ? { name: d.player.name, classId: d.player.classId, level: d.player.level, savedAt: d.savedAt } : null;
+    return d ? { name: d.player.name, classId: d.player.classId, body: d.player.colors?.body, level: d.player.level, savedAt: d.savedAt } : null;
   },
 
   save(game) {

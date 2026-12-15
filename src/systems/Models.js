@@ -19,6 +19,8 @@ const urlFor = (file) => FILES[`/assets/models/${file}`];
 const loaded = {};  // Schlüssel -> { scene, clips, cfg, fit, y }
 const pending = {}; // Schlüssel -> laufendes Nachladen (Promise)
 const GEAR_SLOTS = ['helm', 'body', 'gloves', 'boots'];
+/** Teile der Spielfiguren-Dateien, die `opts.parts` ein-/ausblenden kann */
+const PART_RE = /^(body_|hair_|base_|outfit_|weapon_|quiver_|scabbard_)/;
 
 /**
  * Blender-Material in das Spiel-Material (Toon) umwandeln: gleiche Farbe/Textur.
@@ -52,6 +54,8 @@ export class Animator {
     this.clips = new Map(clips.map((c) => [c.name, c]));
     this.map = map;
     this.current = null; this.state = null;
+    this.blinkMeshes = [];  // Meshes mit Formziel „blink“
+    this.blinkT = 1 + Math.random() * 3;
   }
 
   _clip(state) {
@@ -83,7 +87,21 @@ export class Animator {
     this.current = action;
   }
 
-  update(dt) { this.mixer.update(dt); }
+  /** Abspieltempo der laufenden Animation (1 = normal) */
+  setSpeed(k) { if (this.current) this.current.timeScale = k; }
+
+  /** Länge (Sekunden) der Animation zu einem Zustand */
+  duration(state) { return this._clip(state)?.duration || 0; }
+
+  update(dt) {
+    this.mixer.update(dt);
+    if (!this.blinkMeshes.length) return;
+    // Blinzeln: alle 2–5 s kurz die Lider schließen (0,15 s)
+    this.blinkT -= dt;
+    const k = this.blinkT < 0.15 && this.blinkT > 0 ? Math.sin((this.blinkT / 0.15) * Math.PI) : 0;
+    if (this.blinkT <= 0) this.blinkT = 2 + Math.random() * 3;
+    for (const m of this.blinkMeshes) m.morphTargetInfluences[m.morphTargetDictionary.blink] = k;
+  }
 }
 
 export const Models = {
@@ -183,6 +201,16 @@ export const Models = {
     if (!key) return null;
     const L = loaded[key];
     const inner = cloneSkinned(L.scene);
+    // Nur gewünschte Teile behalten (Spielfiguren: Kleidung, Frisur, Waffen je Klasse)
+    if (opts.parts) {
+      const walk = (o) => {
+        for (const c of [...o.children]) {
+          if (PART_RE.test(c.name || '')) { if (!opts.parts(c.name)) c.parent.remove(c); }
+          else walk(c);
+        }
+      };
+      walk(inner);
+    }
     const object = new THREE.Group();
     object.name = `model_${key}`;
     object.add(inner);
@@ -205,6 +233,10 @@ export const Models = {
       for (const m of mats) {
         const n = (m.name || '').toLowerCase();
         for (const part of ['skin', 'hair', 'cloth']) if (n.startsWith(part) && colors[part] !== undefined) m.color.setHex(colors[part]);
+        if (n.startsWith('orb') && colors.orb !== undefined) {
+          m.color.setHex(colors.orb);
+          if (m.emissive) { m.emissive.setHex(colors.orb); m.emissiveIntensity = 1.6; }
+        }
       }
     }
     // Ausrüstungsteile: nur sichtbar, wenn ausgerüstet; in Gegenstandsfarbe
@@ -228,9 +260,18 @@ export const Models = {
       });
     }
 
-    if (L.cfg.merge) mergeSkinned(inner, mats);
-    const anim = L.clips.length ? new Animator(inner, L.clips, L.cfg.anims) : null;
-    if (anim) anim.play('idle');
+    if (L.cfg.merge) {
+      mergeSkinned(inner, mats);
+      // Waffen und Zubehör an den Knochen: je Teil ein Mesh
+      const gear = [];
+      inner.traverse((o) => { if (/^(weapon_|quiver_|scabbard_)/.test(o.name || '') && !o.isMesh) gear.push(o); });
+      for (const o of gear) mergeStatic(o, /(?!)/, mats);
+    }
+    const anim = L.clips.length ? new Animator(inner, L.clips, opts.anims || L.cfg.anims) : null;
+    if (anim) {
+      inner.traverse((o) => { if (o.morphTargetDictionary?.blink !== undefined) anim.blinkMeshes.push(o); });
+      anim.play('idle');
+    }
     const find = (name) => {
       const want = name.toLowerCase();
       let hit = null;
@@ -258,7 +299,7 @@ export function mergeStatic(root, keep = /^(door|sign)/, mats = null) {
   root.traverse((o) => {
     if (!o.isMesh || o.isSkinnedMesh || Array.isArray(o.material)) return;
     const m = o.material;
-    if (m.transparent || /^glow/i.test(m.name || '') || !m.color || m.map) return;
+    if (m.transparent || /^(glow|orb)/i.test(m.name || '') || !m.color || m.map) return;
     for (let n = o; n && n !== root; n = n.parent) if (keep.test(n.name || '')) return;
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
@@ -285,18 +326,30 @@ export function mergeStatic(root, keep = /^(door|sign)/, mats = null) {
   return mesh;
 }
 
-/** Teile einer Skelett-Figur (ein Teil pro Farbe) zu EINEM SkinnedMesh mit Vertex-Farben verbinden */
+/**
+ * Teile einer Skelett-Figur (ein Teil pro Farbe) zu EINEM SkinnedMesh mit Vertex-Farben verbinden.
+ * Teile mit Formzielen (Kopf mit „blink“) werden getrennt davon zu einem zweiten Mesh verbunden.
+ */
 function mergeSkinned(inner, mats) {
-  const parts = [];
+  const all = [];
   inner.traverse((o) => {
-    if (o.isSkinnedMesh && !Array.isArray(o.material) && !o.material.transparent && !/^glow/i.test(o.material.name || '')) parts.push(o);
+    if (o.isSkinnedMesh && !Array.isArray(o.material) && !o.material.transparent && !/^(glow|orb)/i.test(o.material.name || '')) all.push(o);
   });
+  const withMorph = all.filter((o) => o.geometry.morphAttributes.position?.length);
+  mergeGroup(all.filter((o) => !withMorph.includes(o)), mats);
+  mergeGroup(withMorph, mats);
+}
+
+function mergeGroup(parts, mats) {
   const first = parts[0];
-  if (parts.length < 2 || parts.some((p) => p.skeleton.bones[0] !== first.skeleton.bones[0] || p.parent !== first.parent)) return;
+  if (parts.length < 2) return;
+  if (parts.some((p) => p.skeleton.bones[0] !== first.skeleton.bones[0] || !p.bindMatrix.equals(first.bindMatrix))) return;
   const keepAttr = ['position', 'normal', 'skinIndex', 'skinWeight'];
+  const morph = !!first.geometry.morphAttributes.position;
   const geos = parts.map((o) => {
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     for (const k of Object.keys(g.attributes)) if (!keepAttr.includes(k)) g.deleteAttribute(k);
+    for (const k of Object.keys(g.morphAttributes)) if (!morph || k !== 'position') delete g.morphAttributes[k];
     const n = g.attributes.position.count, col = new Float32Array(n * 3), c = o.material.color;
     for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -308,9 +361,13 @@ function mergeSkinned(inner, mats) {
   const mat = new ToonMaterial({ name: 'merged', vertexColors: true });
   const mesh = new THREE.SkinnedMesh(merged, mat);
   mesh.name = first.name;
-  mesh.position.copy(first.position); mesh.quaternion.copy(first.quaternion); mesh.scale.copy(first.scale);
   first.parent.add(mesh);
+  mesh.position.copy(first.position); mesh.quaternion.copy(first.quaternion); mesh.scale.copy(first.scale);
   mesh.bind(first.skeleton, first.bindMatrix);
+  if (morph) {
+    mesh.morphTargetDictionary = { ...first.morphTargetDictionary };
+    mesh.morphTargetInfluences = [...first.morphTargetInfluences].fill(0);
+  }
   mesh.castShadow = true; mesh.frustumCulled = false;
   for (const p of parts) p.parent.remove(p);
   mats.push(mat);

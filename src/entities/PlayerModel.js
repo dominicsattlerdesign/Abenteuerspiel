@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ToonMaterial, addOutline } from '../systems/Materials.js';
 import { Models } from '../systems/Models.js';
+import { heroPartFilter, heroAnims, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
 
 /**
  * Baut die Spielfigur (oder einen Dorfbewohner). Liegt ein Blender-Modell für `modelKey`
@@ -10,7 +11,8 @@ import { Models } from '../systems/Models.js';
  * @param {object} look  Aussehen aus CLASSES[x].look
  * @param {{skin:number,hair:number,cloth:number}} colors  Hex-Farben
  * @param {object} equip  angelegte Ausrüstung (färbt Helm, Rüstung, Handschuhe, Stiefel, Waffe)
- * @param {string} [modelKey]  Schlüssel in MODELS (Klasse oder Bewohner)
+ * @param {string|{hero:string}} [modelKey]  Schlüssel in MODELS (Bewohner) oder { hero: Klasse } für die
+ *        Spielfigur aus held_m/held_w.glb (Körperform und Frisur stehen in colors.body / colors.hairStyle)
  * @returns Teile, die Player.js animiert (+ `custom`/`anim`, falls ein Blender-Modell geladen ist)
  */
 export function buildCharacter(look, colors, equip = {}, modelKey = null) {
@@ -206,7 +208,8 @@ export function buildCharacter(look, colors, equip = {}, modelKey = null) {
   g.add(aura);
 
   const parts = { group: g, body, arm, tip, footL, footR, swoosh, ring, aura, custom: null, anim: null };
-  if (modelKey) useCustomModel(parts, modelKey, colors, equip, glow);
+  if (modelKey?.hero) useHeroModel(parts, modelKey.hero, look, colors, equip, glow);
+  else if (modelKey) useCustomModel(parts, modelKey, colors, equip, glow);
   addOutline(body); addOutline(footL); addOutline(footR); // dunkle Kontur (ART_STYLE.md)
   return parts;
 }
@@ -216,8 +219,8 @@ export function buildCharacter(look, colors, equip = {}, modelKey = null) {
  * (so wirken Hüpfen, Drehen und Blinken weiter). Die Waffe bleibt die Spiel-Waffe in
  * Gegenstandsfarbe – außer das Modell bringt ein eigenes Objekt „weapon“ mit.
  */
-function useCustomModel(parts, key, colors, equip, glow) {
-  const custom = Models.create(key, { colors, equip, glow });
+function useCustomModel(parts, key, colors, equip, glow, opts = {}) {
+  const custom = Models.create(key, { colors, equip, glow, ...opts });
   if (!custom) return;
   const { body, arm, footL, footR } = parts;
   for (const c of body.children) if (c !== arm) c.visible = false;
@@ -237,6 +240,15 @@ function useCustomModel(parts, key, colors, equip, glow) {
   custom.object.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   parts.custom = custom;
   parts.anim = custom.anim;
+}
+
+/** Spielfigur: Körperform (m/w), Frisur und Klassen-Ausrüstung aus der gemeinsamen Datei */
+function useHeroModel(parts, classId, look, colors, equip, glow) {
+  const def = CLASS_LOOK_DEFAULTS[classId] || CLASS_LOOK_DEFAULTS.knight;
+  const body = colors.body || def.body;
+  const hairStyle = colors.hairStyle || def.hairStyle;
+  useCustomModel(parts, [`hero_${body}`, 'hero_m', 'hero_w'], { ...colors, orb: look.orb }, equip, glow,
+    { parts: heroPartFilter(classId, { hairStyle }), anims: heroAnims(classId) });
 }
 
 /** Gibt Geometrien/Materialien eines Modells frei (z. B. beim Klassenwechsel in der Vorschau) */

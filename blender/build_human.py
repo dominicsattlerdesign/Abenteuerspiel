@@ -21,7 +21,7 @@ Benötigt die MPFB2-Quellen (nur als Werkzeug, nicht im Spiel enthalten):
 Aufruf:
     bl/bin/python blender/build_human.py [--render ordner] [--out datei.glb]
 """
-import bpy, bmesh, math, os, sys, random
+import bpy, bmesh, collections, math, os, sys, random
 from mathutils import Vector, Quaternion, Matrix
 from mathutils.bvhtree import BVHTree
 
@@ -252,8 +252,12 @@ def stylize(h, rig, eyes, o):
     return [(tf(c, head_p, o['head']) - Vector((0, 0, zmin)), r * o['head']) for c, r in eyes]
 
 
-def decimate(h, tris, eyes=()):
-    """Low-Poly: Gesicht und Hände behalten mehr Dreiecke als Rumpf und Beine."""
+def decimate(h, tris, eyes=(), face_keep=0.85, skull_keep=None, eye_zone=2.3, eye_keep=1.0):
+    """Low-Poly: Gesicht und Hände behalten mehr Dreiecke als Rumpf und Beine.
+    face_keep schützt das Gesicht (vor den Augen), skull_keep den Hinterkopf."""
+    if skull_keep is None:
+        skull_keep = face_keep
+    eye_y = max((c.y for c, _ in eyes), default=-1e9) + 0.03
     W = weights_of(h)
     # Vertices an Materialgrenzen (Hemd/Hose, Haaransatz, Lippen …) bleiben stehen
     mats = {}
@@ -265,12 +269,13 @@ def decimate(h, tris, eyes=()):
         face = w.get(P + 'Head', 0)
         hands = sum(v for k, v in w.items() if 'Hand' in k)
         edge = len(mats.get(i, ())) > 1
-        a = 1.0 - min(1, face * 0.85 + hands * 0.5)
+        co = h.data.vertices[i].co
+        fk = face_keep if co.y < eye_y else skull_keep
+        a = 1.0 - min(1, face * fk + hands * 0.5)
         if edge and not face:
             a = min(a, 0.35)
-        co = h.data.vertices[i].co
-        if any((co - c).length < r * 2.3 for c, r in eyes):   # Augenpartie bleibt fein
-            a = 0.0
+        if any((co - c).length < r * eye_zone for c, r in eyes):   # Augenpartie bleibt fein
+            a = min(a, 1.0 - eye_keep)
         keep.add([i], a, 'REPLACE')
     now = sum(len(p.vertices) - 2 for p in h.data.polygons)
     m = h.modifiers.new('dec', 'DECIMATE')
@@ -286,6 +291,78 @@ def decimate(h, tris, eyes=()):
     for p in h.data.polygons:
         p.use_smooth = True
     return sum(len(p.vertices) - 2 for p in h.data.polygons)
+
+
+REGION_TRIS = {'head': 0.36, 'torso': 0.2, 'arm': 0.12, 'hand': 0.12, 'leg': 0.15, 'foot': 0.05}
+
+
+def region_of(bone):
+    b = bone.replace(P, '')
+    if b in ('Head', 'Neck', 'HeadTop_End'):
+        return 'head'
+    if 'Hand' in b:
+        return 'hand'
+    if 'Foot' in b or 'Toe' in b:
+        return 'foot'
+    if 'Leg' in b:
+        return 'leg'
+    if 'Arm' in b or 'Shoulder' in b:
+        return 'arm'
+    return 'torso'
+
+
+def decimate_regions(h, tris, eyes=(), share=None):
+    """Low-Poly je Körperregion mit festem Anteil am Budget (Kopf, Rumpf, Arme, Hände, Beine).
+    Nacheinander wird nur eine Region reduziert, die anderen sind geschützt."""
+    share = share or REGION_TRIS
+    bpy.context.view_layer.objects.active = h
+    eye_y = max((c.y for c, _ in eyes), default=-1e9) + 0.03
+
+    def regions():
+        W = weights_of(h)
+        reg = [region_of(max(w, key=w.get)) if w else 'torso' for w in W]
+        cnt = {k: 0 for k in share}
+        for p in h.data.polygons:
+            r = collections.Counter(reg[i] for i in p.vertices).most_common(1)[0][0]
+            cnt[r] += len(p.vertices) - 2
+        return reg, cnt
+
+    for name in sorted(share, key=lambda k: -share[k]):
+        reg, cnt = regions()
+        now = sum(cnt.values())
+        goal = tris * share[name]
+        if cnt[name] <= goal:
+            continue
+        mats = {}
+        for p in h.data.polygons:
+            for i in p.vertices:
+                mats.setdefault(i, set()).add(p.material_index)
+        g = h.vertex_groups.new(name='decimate')
+        for i, r in enumerate(reg):
+            a = 0.0
+            if r == name:
+                a = 1.0
+                co = h.data.vertices[i].co
+                if name == 'head' and co.y < eye_y:      # Gesicht feiner als Hinterkopf
+                    a = 0.45
+                if len(mats.get(i, ())) > 1:
+                    a = min(a, 0.25 if name == 'head' else 0.4)
+                if any((co - c).length < rr * 1.9 for c, rr in eyes):
+                    a = 0.05
+            g.add([i], a, 'REPLACE')
+        m = h.modifiers.new('dec', 'DECIMATE')
+        m.ratio = max(0.05, (now - cnt[name] + goal) / now)
+        m.use_symmetry = True; m.symmetry_axis = 'X'
+        m.use_collapse_triangulate = True
+        m.vertex_group = 'decimate'; m.vertex_group_factor = 1.0
+        bpy.ops.object.modifier_move_to_index(modifier='dec', index=0)
+        bpy.ops.object.modifier_apply(modifier='dec')
+        h.vertex_groups.remove(h.vertex_groups['decimate'])
+    for p in h.data.polygons:
+        p.use_smooth = True
+    reg, cnt = regions()
+    print('Regionen:', cnt)
+    return sum(cnt.values())
 
 
 def blink_key(h, strength=1.0):
@@ -576,8 +653,8 @@ def make_brows(bvh, eyes, bm, look):
 HAIR_STYLES = {
     # Länge der Büschel (m), Scheitel-Seite, Pony, Länge hinten
     'kurz':   dict(n=30, length=0.12, width=0.046, fringe=0.05, back=0.11, lift=0.012, seed=3),
-    'wuschel': dict(n=40, length=0.12, width=0.036, fringe=0.09, back=0.11, lift=0.020, seed=7, curl=0.5),
-    'lang':   dict(n=44, length=0.16, width=0.036, fringe=0.08, back=0.34, lift=0.012, seed=5, side=0.03),
+    'wuschel': dict(n=34, length=0.12, width=0.044, fringe=0.08, back=0.11, lift=0.020, seed=7, curl=0.5),
+    'lang':   dict(n=36, length=0.16, width=0.046, fringe=0.06, back=0.30, lift=0.012, seed=5, side=0.03),
     'zopf':   dict(n=38, length=0.14, width=0.034, fringe=0.06, back=0.16, lift=0.010, seed=9, braid=True),
 }
 
@@ -614,7 +691,7 @@ def make_hair(rig, bvh, head_bm, style, scalp_index):
         elif root.y > crown.y - 0.01:                 # hinten: länger nach unten
             L = s['back']
         L *= 0.85 + rnd.random() * 0.3
-        steps = 9
+        steps = 7
         p = root.copy()
         pts, nrm, wid = [], [], []
         for i in range(steps):
@@ -636,7 +713,7 @@ def make_hair(rig, bvh, head_bm, style, scalp_index):
             p = q + d * (L / steps)
         if len(pts) > 2:
             wid[-1] = 0
-            tube(bm, pts, wid, nrm, thick=0.5, ring=6)
+            tube(bm, pts, wid, nrm, thick=0.5, ring=5)
     me = bpy.data.meshes.new('hair')
     bm.to_mesh(me); bm.free()
     ob = bpy.data.objects.new('hair', me)
@@ -670,7 +747,16 @@ REST = {
     'LeftArm': (0, 30, 0), 'RightArm': (0, -30, 0),
     'LeftForeArm': (35, 0, 0), 'RightForeArm': (35, 0, 0),
     'LeftHand': (0, 0, 0), 'RightHand': (0, 0, 0),
+    'curlL': (0.45, 0, 0), 'curlR': (0.45, 0, 0),      # Finger leicht gekrümmt
 }
+
+# Haltungen mit Waffe in der Hand (überschreiben Idle/Walk/Run → Idle_Sword …)
+HOLDS = {
+    'Sword': {'RightArm@': (-0.3, -0.25, -0.92), 'RightForeArm@': (-0.1, -0.85, -0.5), 'curlR': (0.55, 0, 0)},
+    'Staff': {'RightArm@': (-0.22, -0.12, -0.97), 'RightForeArm@': (-0.08, -1, 0.0), 'curlR': (0.55, 0, 0)},
+    'Bow':   {'LeftArm@': (0.25, -0.1, -0.96), 'LeftForeArm@': (0.12, -1, -0.15), 'curlL': (0.55, 0, 0)},
+}
+FINGERS = ('Index', 'Middle', 'Ring', 'Pinky')
 
 
 def mirror(d):
@@ -699,6 +785,12 @@ def key(rig, frame, pose):
     oder {Knochen@: (x, y, z)} Zielrichtung des Knochens in Weltkoordinaten
     (Figur schaut nach −Y, ihre linke Seite ist +X)."""
     pose = add(REST, pose)
+    # Fingerkrümmung: Achse quer über die Knöchel (Zeigefinger → kleiner Finger)
+    curl_axis = {}
+    for side in ('Left', 'Right'):
+        bb = rig.data.bones
+        k = (bb[P + side + 'HandPinky1'].head_local - bb[P + side + 'HandIndex1'].head_local).normalized()
+        curl_axis[side] = (k, pose.get('curl' + side[0], (0, 0, 0))[0])
     delta = {}                                   # Welt-Drehung je Knochen gegenüber Ruhelage
     bones = sorted(rig.pose.bones, key=lambda b: len(b.parent_recursive))
     for pb in bones:
@@ -708,12 +800,19 @@ def key(rig, frame, pose):
         if n + '@' in pose:
             rest_dir = (pb.bone.tail_local - pb.bone.head_local).normalized()
             now = Dp @ rest_dir
-            D = now.rotation_difference(Vector(pose[n + '@']).normalized()) @ Dp
-            A = Dp.inverted() @ D
+            Dq = now.rotation_difference(Vector(pose[n + '@']).normalized()) @ Dp
+            A = Dp.inverted() @ Dq
         else:
             A = R @ wq(pb, *pose.get(n, (0, 0, 0))) @ R.inverted()
-            D = Dp @ A
-        delta[pb.name] = D
+            side = 'Left' if n.startswith('Left') else 'Right'
+            if any(n.startswith(side + 'Hand' + f) for f in FINGERS) and n[-1] in '123':
+                ax, amt = curl_axis[side]
+                A = Quaternion(ax if side == 'Left' else ax, D(75 * amt) * (1 if side == 'Left' else -1)) @ A
+            elif n.startswith(side + 'HandThumb') and n[-1] in '23':
+                ax, amt = curl_axis[side]
+                A = Quaternion(ax, D(30 * amt) * (1 if side == 'Left' else -1)) @ A
+            Dq = Dp @ A
+        delta[pb.name] = Dq
         pb.rotation_mode = 'QUATERNION'
         pb.rotation_quaternion = R.inverted() @ A @ R
         pb.keyframe_insert('rotation_quaternion', frame=frame)
@@ -723,7 +822,11 @@ def key(rig, frame, pose):
             pb.keyframe_insert('location', frame=frame)
 
 
-def action(rig, name, frames, cyclic=True):
+def action(rig, name, frames, cyclic=True, holds=False):
+    """Aktion aus (Bild, Pose)-Liste. holds=True: zusätzlich Varianten mit Waffe (Name_Sword …)"""
+    if holds:
+        for w, h in HOLDS.items():
+            action(rig, name + '_' + w, [(f, add(p, h)) for f, p in frames], cyclic)
     act = bpy.data.actions.new(name)
     act.use_fake_user = True
     rig.animation_data_create()
@@ -752,7 +855,7 @@ def animate(rig):
                 'Head': (0, 0, 2 * s(t * 2 * pi + 1)),
                 **mirror({'Arm': (0, -2 * b, 0), 'ForeArm': (-4 - 2 * b, 0, 0)}),
                 'loc': (0, 0, -0.004 * (1 - b))}
-    action(rig, 'Idle', cycle(50, idle))
+    action(rig, 'Idle', cycle(50, idle), holds=True)
 
     def walk(t, amp=1.0, run=False):
         a = s(t * 2 * pi)
@@ -770,8 +873,8 @@ def animate(rig):
             'LeftForeArm': (elbow - 10 * max(0, -a), 0, 0), 'RightForeArm': (elbow - 10 * max(0, a), 0, 0),
             'loc': (0, 0, (0.035 if run else 0.018) * (abs(c(t * 2 * pi)) - 0.6) - (0.06 if run else 0.0)),
         }
-    action(rig, 'Walk', cycle(26, walk))
-    action(rig, 'Run', cycle(16, lambda t: walk(t, 1.35, True)))
+    action(rig, 'Walk', cycle(26, walk), holds=True)
+    action(rig, 'Run', cycle(16, lambda t: walk(t, 1.35, True)), holds=True)
 
     # Schwerthieb: über die rechte Schulter ausholen, schräg nach vorne unten schlagen
     # (rechte Seite = −X; Richtungen in Weltkoordinaten)
@@ -907,6 +1010,8 @@ def toon_preview():
         if not m.use_nodes or m.name == 'outline':
             continue
         nt = m.node_tree
+        if 'Principled BSDF' not in nt.nodes:
+            continue
         base = nt.nodes['Principled BSDF'].inputs['Base Color'].default_value[:]
         nt.nodes.clear()
         dif = nt.nodes.new('ShaderNodeBsdfDiffuse')
@@ -927,13 +1032,15 @@ def toon_preview():
         nt.links.new(ramp.outputs['Color'], mix.inputs['B'])
         nt.links.new(mix.outputs['Result'], em.inputs[0])
         nt.links.new(em.outputs[0], out.inputs[0])
+    if bpy.data.materials.get('outline'):
+        return
     ol = bpy.data.materials.new('outline'); ol.use_nodes = True
     ol.use_backface_culling = True
     nt = ol.node_tree; nt.nodes.clear()
     em = nt.nodes.new('ShaderNodeEmission'); em.inputs[0].default_value = (0.04, 0.03, 0.05, 1)
     out = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(em.outputs[0], out.inputs[0])
     for ob in bpy.data.objects:
-        if ob.type == 'MESH' and ob.name in ('body', 'hair', 'outfit'):
+        if ob.type == 'MESH' and ob.name.split('_')[0] in ('body', 'hair', 'outfit', 'base', 'weapon', 'quiver', 'scabbard'):
             ob.data.materials.append(ol)
             sol = ob.modifiers.new('outline', 'SOLIDIFY')
             sol.thickness = -0.005; sol.use_flip_normals = True; sol.use_rim = False
@@ -943,7 +1050,10 @@ def toon_preview():
 def render_views(rig, folder, shots):
     """shots: [(Dateiname, Aktion, Bild, Blickwinkel°, Zoom)]"""
     scene = bpy.context.scene
-    toon_preview()
+    if not bpy.data.materials.get('outline'):
+        toon_preview()
+    if bpy.data.objects.get('cam'):
+        return _shoot(rig, folder, shots)
     world = bpy.data.worlds.new('w'); scene.world = world; world.use_nodes = True
     world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.32, 0.36, 0.42, 1)
     world.node_tree.nodes['Background'].inputs['Strength'].default_value = 1.0
@@ -962,6 +1072,12 @@ def render_views(rig, folder, shots):
     scene.render.resolution_x, scene.render.resolution_y = 700, 1000
     scene.render.film_transparent = False
     scene.view_settings.view_transform = 'Standard'
+    return _shoot(rig, folder, shots)
+
+
+def _shoot(rig, folder, shots):
+    scene = bpy.context.scene
+    co = bpy.data.objects['cam']; cam = co.data
     tracks = rig.animation_data.nla_tracks
     files = []
     for name, act, frame, ang, z in shots:

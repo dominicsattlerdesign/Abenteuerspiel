@@ -1,5 +1,6 @@
 import { CLASSES, CLASS_ORDER, PALETTES, RANDOM_NAMES } from '../data/classes.js';
 import { FocusNav } from './FocusNav.js';
+import { BODIES, HAIR_STYLES, CLASS_NAMES, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
 
 const MAX_NAME = 12;
 const KEY_ROWS = [
@@ -20,7 +21,7 @@ export class CharacterCreation {
     this.input = input;
     this.onChange = onChange; this.onDone = onDone;
     this.nav = new FocusNav(input);
-    this.choice = { name: '', classId: 'knight', colors: { ...CLASSES.knight.defaultColors } };
+    this.choice = { name: '', classId: 'knight', colors: { ...CLASSES.knight.defaultColors }, ...CLASS_LOOK_DEFAULTS.knight };
     this.keyboardOpen = false;
     this.upper = true;
 
@@ -38,7 +39,7 @@ export class CharacterCreation {
       const c = CLASSES[id];
       return `<button class="class-card" data-nav data-class="${id}">
         <div class="cc-icon">${c.icon}</div>
-        <div class="cc-name">${c.name}</div>
+        <div class="cc-name">${CLASS_NAMES[id]?.[this.choice?.body || 'm'] || c.name}</div>
         <div class="cc-stats">❤️ ${c.stats.maxHealth} &nbsp; 💧 ${c.stats.maxMana}</div>
       </button>`;
     }).join('');
@@ -61,6 +62,12 @@ export class CharacterCreation {
         <div class="section-title">Klasse</div>
         <div class="class-grid">${classCards}</div>
         <div class="section-title">Aussehen</div>
+        <div class="swatch-row"><div class="swatch-label">Figur</div>
+          ${BODIES.map((b) => `<button class="chip" data-nav data-body="${b.id}">${b.icon} ${b.label}</button>`).join('')}
+        </div>
+        <div class="swatch-row"><div class="swatch-label">Frisur</div>
+          ${HAIR_STYLES.map((h) => `<button class="chip" data-nav data-hairstyle="${h.id}">${h.label}</button>`).join('')}
+        </div>
         ${swatches('skin', 'Haut')}
         ${swatches('hair', 'Haare')}
         ${swatches('cloth', 'Kleidung')}
@@ -89,6 +96,8 @@ export class CharacterCreation {
       if (!b) return;
       if (b.dataset.class) this._applyClassDefaults(b.dataset.class);
       else if (b.dataset.kind) { this.choice.colors[b.dataset.kind] = +b.dataset.i; this._update(); }
+      else if (b.dataset.body) { this.choice.body = b.dataset.body; this._update(); }
+      else if (b.dataset.hairstyle) { this.choice.hairStyle = b.dataset.hairstyle; this._update(); }
       else if (b.dataset.act === 'random') this._randomName();
       else if (b.dataset.act === 'name') this._openKeyboard();
       else if (b.dataset.act === 'start') this._finish();
@@ -99,6 +108,7 @@ export class CharacterCreation {
   _applyClassDefaults(id) {
     this.choice.classId = id;
     this.choice.colors = { ...CLASSES[id].defaultColors };
+    Object.assign(this.choice, CLASS_LOOK_DEFAULTS[id]);
     this._update();
   }
 
@@ -114,11 +124,16 @@ export class CharacterCreation {
     const c = this.choice, def = CLASSES[c.classId];
     this.el.querySelectorAll('.class-card').forEach((b) => b.classList.toggle('selected', b.dataset.class === c.classId));
     this.el.querySelectorAll('.swatch').forEach((b) => b.classList.toggle('selected', c.colors[b.dataset.kind] === +b.dataset.i));
+    this.el.querySelectorAll('[data-body]').forEach((b) => b.classList.toggle('selected', b.dataset.body === c.body));
+    this.el.querySelectorAll('[data-hairstyle]').forEach((b) => b.classList.toggle('selected', b.dataset.hairstyle === c.hairStyle));
+    this.el.querySelectorAll('.class-card').forEach((b) => {
+      b.querySelector('.cc-name').textContent = CLASS_NAMES[b.dataset.class][c.body];
+    });
     this.el.querySelector('.name-text').textContent = c.name || '— Namen eingeben —';
     this.el.querySelector('.name-text').classList.toggle('empty', !c.name);
     this.el.querySelector('.osk-text').textContent = c.name;
     this.el.querySelector('.class-info').innerHTML = `
-      <div class="ci-title">${def.icon} ${def.name}</div>
+      <div class="ci-title">${def.icon} ${CLASS_NAMES[c.classId][c.body]}</div>
       <div class="ci-desc">${def.description}</div>
       <div class="ci-weapon">Startwaffe: <b>${def.weapon}</b></div>
       <div class="ci-skills"><div class="ci-skill">Startfähigkeit: <span>${def.skills[0].icon}</span> <b>${def.skills[0].name}</b></div>
@@ -132,7 +147,8 @@ export class CharacterCreation {
     return {
       name: c.name.trim() || 'Funkel',
       classId: c.classId,
-      colors: { skin: PALETTES.skin[c.colors.skin], hair: PALETTES.hair[c.colors.hair], cloth: PALETTES.cloth[c.colors.cloth] },
+      colors: { skin: PALETTES.skin[c.colors.skin], hair: PALETTES.hair[c.colors.hair], cloth: PALETTES.cloth[c.colors.cloth],
+        body: c.body, hairStyle: c.hairStyle },
     };
   }
 

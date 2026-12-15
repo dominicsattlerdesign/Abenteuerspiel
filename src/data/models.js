@@ -17,7 +17,9 @@
  *            Spiel das Modell wie bisher (Hüpfen, Stauchen, Drehen).
  *
  * Sonderfunktionen für Spielfiguren und Bewohner (siehe assets/models/README.md):
- *   Material „skin“, „hair“, „cloth“      → bekommt die Farben aus der Charaktererstellung
+ *   Material „skin“, „hair“, „cloth…“     → bekommt die Farben aus der Charaktererstellung
+ *   Material „orb“                        → Leuchtfarbe der Klasse (Kristall am Stab)
+ *   Formziel „blink“                      → die Figur blinzelt ab und zu
  *   Objekt „gear_helm/body/gloves/boots“  → nur sichtbar, wenn der Platz ausgerüstet ist, in Gegenstandsfarbe
  *   Objekt „weapon“                       → eigene Waffe im Modell (sonst bekommt die Figur die Platzhalter-Waffe)
  *   Objekt „hand_R“                       → hier wird die Platzhalter-Waffe angehängt
@@ -38,11 +40,10 @@ const ENEMY_ANIMS = {
 };
 
 export const MODELS = {
-  // --- Spielfiguren (eine Datei pro Klasse) ---
-  knight:    { file: 'ritter.glb',     height: 1.9, anims: CHAR_ANIMS },
-  sorceress: { file: 'zauberin.glb',   height: 2.3, anims: CHAR_ANIMS },
-  ranger:    { file: 'waldlaeufer.glb', height: 2.0, anims: CHAR_ANIMS },
-  druid:     { file: 'druidin.glb',    height: 1.95, anims: CHAR_ANIMS },
+  // --- Spielfiguren: eine Datei je Körperform mit allen Teilen (blender/build_heroes.py) ---
+  // Welche Teile und Animationen eine Klasse nutzt, steht in src/data/heroes.js.
+  hero_m: { file: 'held_m.glb', scale: 1.2, merge: true, anims: CHAR_ANIMS },
+  hero_w: { file: 'held_w.glb', scale: 1.2, merge: true, anims: CHAR_ANIMS },
 
   // --- Bewohner im Dorf ---
   // (aus blender/build_characters.py, im Spiel-Maßstab gebaut → scale 1)

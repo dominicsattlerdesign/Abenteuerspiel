@@ -184,7 +184,7 @@ export const CLASSES = {
     description: 'Freundin der Natur. Heilt sich selbst und ruft Tierfreunde.',
     weapon: 'Blätterstab',
     look: { hat: 'wreath', weapon: 'staff', orb: 0x6fe07a, longHair: true },
-    defaultColors: { skin: 3, hair: 5, cloth: 3 },
+    defaultColors: { skin: 3, hair: 3, cloth: 9 },
     stats: { maxHealth: 110, maxMana: 90, manaRegen: 4, healthRegen: 0.6, moveSpeed: 5.8, autoTargetRange: 10 },
     basic: { type: 'projectile', damage: [8, 12], speed: 14, range: 10, size: 0.26, color: 0x7dff8a,
       duration: 0.36, castAt: 0.5, anim: 'cast' },
@@ -235,7 +235,7 @@ export const CLASS_ORDER = ['knight', 'sorceress', 'ranger', 'druid'];
 export const PALETTES = {
   skin: [0xffe0c4, 0xf5c49c, 0xd9a273, 0xa86d45, 0x7a4b2e, 0x5a3520],
   hair: [0xf2d16b, 0x7a4a24, 0x3b2516, 0xd8642a, 0xc7c2ff, 0x2a8f5a, 0xff7ab8, 0x2b2b36],
-  cloth: [0x3f7fe0, 0xe04a4a, 0x3fae5a, 0x8a5fd6, 0xf0a030, 0x6a4bd8, 0x2fb5b5, 0xff7ab8],
+  cloth: [0x3f7fe0, 0xe04a4a, 0x3fae5a, 0x8a5fd6, 0xf0a030, 0x6a4bd8, 0x2fb5b5, 0xff7ab8, 0x7a5a3a, 0x6f8f3f],
 };
 
 /** Zufallsnamen für Kinder, die nicht tippen möchten */

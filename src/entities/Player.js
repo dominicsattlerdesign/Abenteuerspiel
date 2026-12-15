@@ -71,7 +71,7 @@ export class Player {
   refreshModel() {
     const rot = this.mesh ? this.mesh.rotation.y : this.facing;
     if (this.mesh) { this.scene.remove(this.mesh); disposeObject(this.mesh); }
-    this.parts = buildCharacter(this.def.look, this.colors, this.inventory.equipment, this.classId);
+    this.parts = buildCharacter(this.def.look, this.colors, this.inventory.equipment, { hero: this.classId });
     this.mesh = this.parts.group;
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = rot;
@@ -371,7 +371,7 @@ export class Player {
       if (moving) this.walkTime += dt * 10 * mv.length() * speedBuff;
       else this.walkTime *= 0.8;
       const sw = Math.sin(this.walkTime);
-      P.body.position.y = Math.abs(sw) * 0.08;
+      P.body.position.y = P.anim ? 0 : Math.abs(sw) * 0.08;   // Blender-Figur läuft selbst
       P.footL.position.z = sw * 0.22;
       P.footR.position.z = -sw * 0.22;
     }
@@ -385,10 +385,17 @@ export class Player {
 
     // Blender-Animationen (nur wenn ein Modell mit Animationen geladen ist)
     if (P.anim) {
-      const a = this.action?.def.anim;
-      P.anim.play(this.dash ? 'attack' : this.dodgeTimer > 0 ? 'dodge'
-        : a === 'cast' || a === 'shoot' ? 'cast' : a === 'cheer' ? 'cheer' : a ? 'attack'
-        : moving ? 'walk' : 'idle');
+      const act = this.action, a = act?.def.anim;
+      const basic = act && act.def === this.def.basic;
+      const state = this.dash ? 'attack' : this.dodgeTimer > 0 ? 'dodge'
+        : a === 'shoot' ? 'shoot' : a === 'cast' ? (basic ? 'attack' : 'cast') : a === 'cheer' ? 'cheer' : a ? 'attack'
+        : moving ? 'walk' : 'idle';
+      P.anim.play(state, state === 'dodge');
+      // Tempo: Angriffe passen in ihre Dauer, Laufen passt zur Geschwindigkeit
+      if (act && !this.dash && state !== 'dodge') P.anim.setSpeed(Math.min(3, P.anim.duration(state) / Math.max(0.25, act.def.duration)));
+      else if (state === 'dodge') P.anim.setSpeed(P.anim.duration('dodge') / PLAYER.dodgeDuration);
+      else if (state === 'walk') P.anim.setSpeed(Math.max(0.5, mv.length() * (this.buffs.speed ? this.buffs.speed.value : 1)));
+      else P.anim.setSpeed(1);
       P.anim.update(dt);
     }
   }

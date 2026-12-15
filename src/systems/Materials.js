@@ -105,6 +105,7 @@ export function addOutline(obj, o = {}) {
     let hull;
     if (m.isSkinnedMesh) { hull = new THREE.SkinnedMesh(m.geometry, mat); hull.bind(m.skeleton, m.bindMatrix); }
     else hull = new THREE.Mesh(m.geometry, mat);
+    if (m.geometry.morphAttributes.position) hull.updateMorphTargets();
     hull.userData.sharedGeometry = true;
     hull.userData.noOutline = true;
     hull.castShadow = false; hull.receiveShadow = false;
