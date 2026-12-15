@@ -36,8 +36,12 @@ export const GRAPHICS = {
   high:   { name: '✨ Hoch',    pixelRatio: 1.5,  shadows: 2048, post: true,  ao: 'half', msaa: 4, aa: null,   decor: 1 },
 };
 export const GRAPHICS_ORDER = ['low', 'medium', 'high'];
-/** Läuft das Spiel länger als `seconds` unter `fps`, wird die Grafikstufe automatisch gesenkt */
-export const AUTO_GRAPHICS = { fps: 42, seconds: 5 };
+/**
+ * Automatische Anpassung (abschaltbar in den Optionen):
+ *   target   Ziel-Bilder pro Sekunde: darunter wird die Auflösung schrittweise bis 60 % gesenkt
+ *   fps, seconds  reicht das nicht – länger als `seconds` unter `fps` → eine Grafikstufe tiefer
+ */
+export const AUTO_GRAPHICS = { target: 60, fps: 42, seconds: 5 };
 
 /** Grundeinstellungen beim allerersten Start */
 export const DEFAULT_SETTINGS = {

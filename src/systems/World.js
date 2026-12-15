@@ -9,6 +9,7 @@ import { Trees } from './Trees.js';
 import { PALETTE } from '../data/palette.js';
 import { Settings } from './Settings.js';
 import { GRAPHICS } from '../data/settings.js';
+import { chunkInstances } from './Chunks.js';
 
 /**
  * Baut eine Waldlichtung aus Three.js-Grundformen (Platzhalter,
@@ -55,6 +56,7 @@ export class World {
     if (Trees.available()) this._buildModelTrees();
     else { this._buildTrees(); this._buildPines(); }
     this.vegetation = new Vegetation(this, this.terrain, GRAPHICS[Settings.get('graphics')]?.decor ?? 1);
+    chunkInstances(this.root);   // Gras/Blumen/Steine in Kacheln: nur Sichtbares wird gezeichnet
     this._buildFireflies();
   }
 

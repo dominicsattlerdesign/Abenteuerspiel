@@ -50,9 +50,15 @@ export class Trees {
   build() {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     const pos = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
-    for (const v of TREE_VARIANTS) {
-      const list = this.items.filter((it) => it.v === v);
-      if (!list.length) continue;
+    // Je Sorte und Kachel (24 m) ein InstancedMesh: was nicht im Bild/Schattenbereich liegt, fällt weg
+    const tiles = new Map();
+    for (const it of this.items) {
+      const k = `${it.v}|${Math.floor(it.x / 24)},${Math.floor(it.z / 24)}`;
+      if (!tiles.has(k)) tiles.set(k, []);
+      tiles.get(k).push(it);
+    }
+    for (const [key, list] of tiles) {
+      const v = key.split('|')[0];
       const parts = Models.partGeometries('props', v);
       if (!parts) continue;
       for (const { material, geos } of parts) {
@@ -70,6 +76,8 @@ export class Trees {
         });
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        mesh.userData.dynamic = true;     // Ausblenden ändert aFade
+        mesh.computeBoundingSphere();
         this.root.add(mesh);
         this.meshes.push({ mesh, attr, list });
       }
@@ -90,8 +98,9 @@ export class Trees {
     }
     if (!changed) return;
     for (const m of this.meshes) {
-      m.list.forEach((it, i) => { m.attr.array[i] = it.opacity; });
-      m.attr.needsUpdate = true;
+      let dirty = false;
+      m.list.forEach((it, i) => { if (m.attr.array[i] !== it.opacity) { m.attr.array[i] = it.opacity; dirty = true; } });
+      if (dirty) m.attr.needsUpdate = true;
     }
   }
 }

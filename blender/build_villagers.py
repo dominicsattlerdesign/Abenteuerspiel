@@ -54,7 +54,7 @@ HOLDS_V = {
     'Cane':  {'RightArm@': (-0.22, -0.28, -0.93), 'RightForeArm@': (-0.06, -0.6, -0.8), 'curlR': (0.62, 0, 0)},
     # Besen: rechte Hand vor der Brust, linke tiefer am Stiel
     'Broom': {'RightArm@': (-0.3, -0.4, -0.86), 'RightForeArm@': (0.25, -0.8, 0.45), 'curlR': (0.62, 0, 0),
-              'LeftArm@': (0.25, -0.35, -0.9), 'LeftForeArm@': (-0.45, -0.85, -0.2), 'curlL': (0.62, 0, 0)},
+              'LeftArm@': (0.18, -0.3, -0.93), 'LeftForeArm@': (-0.75, -0.62, -0.05), 'curlL': (0.62, 0, 0)},
 }
 OLD_POSTURE = {'Spine': (6, 0, 0), 'Spine1': (8, 0, 0), 'Spine2': (5, 0, 0), 'Neck': (-8, 0, 0), 'Head': (-6, 0, 0)}
 
@@ -88,8 +88,8 @@ def animate(rig, old, keep):
         def sweep(t):         # Fegen: Besen schwingt von rechts nach links
             a = s(t * 2 * pi)
             base = HOLDS_V['Broom']
-            return {**base, 'RightArm@': (-0.3 + 0.1 * a, -0.4, -0.86), 'RightForeArm@': (0.25 + 0.14 * a, -0.8, 0.45),
-                    'LeftArm@': (0.25 + 0.1 * a, -0.35, -0.9), 'LeftForeArm@': (-0.45 + 0.14 * a, -0.85, -0.2),
+            # nur die Oberarme schwingen: die Hände behalten ihre Drehung, der Besen gleitet seitlich
+            return {**base, 'RightArm@': (-0.3 + 0.16 * a, -0.4, -0.86), 'LeftArm@': (0.18 + 0.16 * a, -0.3, -0.93),
                     'Spine1': (4, 0, -6 * a), 'Head': (10, 0, 6 * a), 'loc': (0, 0, -0.005)}
         B.action(rig, 'Sweep', B.cycle(32, sweep))
     finally:
@@ -174,7 +174,7 @@ TOOLS = {
     'ladle':  (tool_ladle, 'Idle_Tool', Vector((0, -0.15, 1)), False),
     'mug':    (tool_mug, 'Idle_Tool', Vector((0, 0, 1)), False),
     'cane':   (tool_cane, 'Idle_Cane', Vector((0, 0.05, 1)), True),
-    'broom':  (tool_broom, 'Idle_Broom', Vector((0, -0.25, 1)), True),
+    'broom':  (tool_broom, 'Idle_Broom', None, True),
 }
 
 
@@ -183,6 +183,10 @@ def make_tool(ctx, name):
     m_rest, palm = H.grip_frame(ctx, 'Right')
     mp = posed(ctx.rig, act, 0, 'RightHand')
     grip = mp @ m_rest.translation
+    if up is None:                                         # mit beiden Händen: Stiel durch beide Fäuste
+        mpl = posed(ctx.rig, act, 0, 'LeftHand')
+        up = (grip - mpl @ H.grip_frame(ctx, 'Left')[0].translation).normalized()
+        up = (up + Vector((0, -0.3, 1)).normalized()).normalized()   # etwas steiler als die Linie der Hände
     z = up.normalized()
     x = (Vector((0, -1, 0)) - z * z.y).normalized()          # nach vorne (Figur schaut nach −Y)
     y = z.cross(x)
@@ -333,22 +337,42 @@ def straps(ctx, bm, mi, z_front, half_w):
     A.near(ctx, bm)
 
 
+def clip(ctx, bm, seams, cuts):
+    """Gerade Stoffkanten statt Zacken: erst Nähte (Ebenen x = …) einschneiden, dann je Schnitt
+    (Punkt, Normale, Auswahl(Flächenmitte)) alles auf der Normalen-Seite wegschneiden.
+    Danach Gewichte neu vom nächsten Körperpunkt (das bmesh darf nur diese Schale enthalten)."""
+    for x in seams:
+        g = list(bm.verts) + list(bm.edges) + list(bm.faces)
+        bmesh.ops.bisect_plane(bm, geom=g, plane_co=Vector((x, 0, 0)), plane_no=Vector((1, 0, 0)))
+    for co, no, sel in cuts:
+        fs = [f for f in bm.faces if sel(f.calc_center_median())]
+        if not fs:
+            continue
+        g = list({v for f in fs for v in f.verts}) + list({e for f in fs for e in f.edges}) + fs
+        bmesh.ops.bisect_plane(bm, geom=g, plane_co=co, plane_no=no.normalized(), clear_outer=True)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    H.WT[id(bm)] = []
+    H.add_weights_near(ctx, bm, 0)
+
+
 def piece_vest(ctx, M, bm):
     h = heights(ctx)
     cl = M('cloth2')
-
-    def keep(c, n):
-        if n.y < -0.3 and abs(c.x) < 0.03 + max(0.0, c.z - (h['s2'] - 0.08)) * 0.55:
-            return False                                   # V-Ausschnitt vorne
-        return c.z < h['arm'] + 0.05
-    H.shell(ctx, ['torso'], 0.022, cl, keep=keep, bm=bm)
-    H.shell(ctx, ['hips'], 0.022, cl, bm=bm,
-            keep=lambda c, n: c.z > h['waist'] - 0.1 and not (n.y < -0.3 and abs(c.x) < 0.03))
-    xs = [A.surf(ctx, 0.045, z, off=0.028) for z in (h['s2'] - 0.12, h['s2'] - 0.05, h['waist'] - 0.0)]
+    H.shell(ctx, ['torso'], 0.022, cl, keep=lambda c, n: c.z < h['arm'] + 0.05, bm=bm)
+    H.shell(ctx, ['hips'], 0.022, cl, bm=bm, keep=lambda c, n: c.z > h['waist'] - 0.16)
+    z0, k = h['s2'] - 0.1, 0.6                              # V-Ausschnitt: unten zu, oben offen
+    front = lambda c, sx: c.y < ctx.cy and (c.x >= 0) == (sx > 0)
+    clip(ctx, bm, [0.0], [
+        (Vector((0, 0, h['waist'] - 0.1)), Vector((0, 0, -1)), lambda c: True),
+        (Vector((0.012, 0, z0)), Vector((-1, 0, k)), lambda c: front(c, 1)),
+        (Vector((-0.012, 0, z0)), Vector((1, 0, k)), lambda c: front(c, -1)),
+    ])
+    xs = [A.surf(ctx, 0.04, z, off=0.028) for z in (h['s2'] - 0.16, h['waist'] - 0.06)]
     for s_ in xs:
         if s_:
+            n0 = len(bm.verts)
             box(bm, s_[0], (0.016, 0.008, 0.016), mat_index=M('wood_dark'), bevel=0.003)
-    A.near(ctx, bm)
+            H.add_weights_near(ctx, bm, n0)
 
 
 def piece_apron_leather(ctx, M, bm):
@@ -406,16 +430,19 @@ def piece_dress_knee(ctx, M, bm):
 
 
 def piece_shawl(ctx, M, bm):
+    """Dreieckstuch: vorne und an den Armen gerade Kante, hinten Spitze."""
     h = heights(ctx)
-
-    def keep(c, n):
-        if c.z > h['arm'] - 0.07:
-            return True
-        if c.y > ctx.cy:                                   # hinten: Dreieck
-            return c.z > h['arm'] - 0.07 - 0.28 * max(0.0, 1 - abs(c.x) / 0.16)
-        return False
-    H.shell(ctx, ['torso', 'upperarm'], 0.03, M('cloth2'), keep=keep, bm=bm)
-    s_ = A.surf(ctx, 0.0, h['arm'] - 0.06, off=0.04)
+    a = h['arm'] - 0.07
+    # nur der Rumpf: Teile am Oberarm würden beim Hängen der Arme zu Zacken auseinandergezogen
+    H.shell(ctx, ['torso'], 0.032, M('cloth2'), keep=lambda c, n: c.z > a - 0.3, bm=bm)
+    w = 0.12                                               # Spitze hinten: von ±w bis zur Mitte
+    back = lambda c: c.y > ctx.cy and abs(c.x) < w
+    clip(ctx, bm, [0.0, w, -w], [
+        (Vector((0, 0, a)), Vector((0, 0, -1)), lambda c: not back(c)),
+        (Vector((0, 0, a - 0.26)), Vector((0.26 / w, 0, -1)), lambda c: back(c) and c.x >= 0),
+        (Vector((0, 0, a - 0.26)), Vector((-0.26 / w, 0, -1)), lambda c: back(c) and c.x < 0),
+    ])
+    s_ = A.surf(ctx, 0.0, a + 0.01, off=0.04)
     if s_:                                                 # Knoten vorne
         n0 = len(bm.verts)
         v = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.03)['verts']
@@ -424,7 +451,6 @@ def piece_shawl(ctx, M, bm):
         for f in {f for x in v for f in x.link_faces}:
             f.material_index = M('cloth2')
         H.add_weights_near(ctx, bm, n0)
-    A.near(ctx, bm)
 
 
 def piece_cloak(ctx, M, bm):
@@ -582,11 +608,31 @@ def body_options(spec):
     return o
 
 
+def widen(body, r):
+    """Rumpf und Hüfte rundlicher: waagrecht von der Körperachse wegschieben (Bauch etwas mehr)."""
+    W = B.weights_of(body)
+    names = {P + n: k for n, k in (('Spine', 1.0), ('Spine1', 1.0), ('Spine2', 0.6), ('Hips', 0.9))}
+    vs = body.data.vertices
+    zs = [v.co.z for v, w in zip(vs, W) if w.get(P + 'Spine', 0) > 0.5]
+    ys = [v.co.y for v, w in zip(vs, W) if w.get(P + 'Spine', 0) > 0.5]
+    cy = (min(ys) + max(ys)) / 2 if ys else 0.0
+    for v, w in zip(vs, W):
+        a = min(1.0, sum(w.get(n, 0) * k for n, k in names.items()))
+        if not a:
+            continue
+        f = 1 + r * a
+        belly = 1 + 0.6 * r * a if v.co.y < cy else 1
+        v.co.x *= f
+        v.co.y = cy + (v.co.y - cy) * f * belly
+
+
 def build_body(name):
     spec = SPEC['bodies'][name]
     npcs = {k: v for k, v in SPEC['npcs'].items() if v['body'] == name}
     o = body_options(spec)
     body, rig, eyes, bvh, head_bm, parts = H.make_figure(o, spec.get('tris', 3700), 0.15 if spec.get('female') else 0)
+    if spec.get('round'):
+        widen(body, spec['round'])
     ctx = H.Ctx(body, rig, eyes)
     keep = set(KEEP_ANIMS)
     for n in npcs.values():

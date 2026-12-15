@@ -103,7 +103,10 @@ export function addOutline(obj, o = {}) {
     const w = (o.width ?? OUTLINE.width) / Math.max(0.01, (s.x + s.y + s.z) / 3);
     const mat = outlineMaterial(color, Math.round(w * 1000) / 1000);
     let hull;
-    if (m.isSkinnedMesh) { hull = new THREE.SkinnedMesh(m.geometry, mat); hull.bind(m.skeleton, m.bindMatrix); }
+    if (m.isSkinnedMesh) {
+      hull = new THREE.SkinnedMesh(m.geometry, mat); hull.bind(m.skeleton, m.bindMatrix);
+      if (m.boundingSphere) hull.boundingSphere = m.boundingSphere.clone();
+    }
     else hull = new THREE.Mesh(m.geometry, mat);
     if (m.geometry.morphAttributes.position) hull.updateMorphTargets();
     hull.userData.sharedGeometry = true;

@@ -377,7 +377,11 @@ function mergeGroup(parts, mats) {
     mesh.morphTargetDictionary = { ...first.morphTargetDictionary };
     mesh.morphTargetInfluences = [...first.morphTargetInfluences].fill(0);
   }
-  mesh.castShadow = true; mesh.frustumCulled = false;
+  // Außerhalb von Bild und Schattenbereich weglassen: Hülle aus der Ruhehaltung, großzügig für
+  // ausgestreckte Arme, Waffen und Rolle
+  mesh.castShadow = true;
+  mesh.computeBoundingSphere();
+  mesh.boundingSphere.radius *= 1.5;
   for (const p of parts) p.parent.remove(p);
   mats.push(mat);
 }

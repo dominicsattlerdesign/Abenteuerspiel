@@ -46,6 +46,24 @@ export class PostFX {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
     this.composer = null;
     this.level = null;
+    this.scale = 1;      // dynamische Auflösung (0.6…1), siehe setScale
+  }
+
+  /** Höchste Auflösung der Stufe (Bildschirm-Pixel je CSS-Pixel) */
+  maxRatio() { return Math.min(devicePixelRatio, (GRAPHICS[this.level] || GRAPHICS.medium).pixelRatio); }
+
+  /**
+   * Dynamische Auflösung: bei zu wenig Bildern pro Sekunde etwas gröber rechnen (statt Effekte abzuschalten).
+   * k = Anteil der vollen Auflösung der Stufe.
+   */
+  setScale(k) {
+    k = Math.max(0.6, Math.min(1, k));
+    if (Math.abs(k - this.scale) < 1e-3) return;
+    this.scale = k;
+    const r = this.renderer;
+    r.setPixelRatio(this.maxRatio() * k);
+    this.composer?.setPixelRatio(r.getPixelRatio());
+    this.resize();
   }
 
   /** Grafikstufe anwenden ('low' | 'medium' | 'high') */
@@ -53,7 +71,7 @@ export class PostFX {
     const G = GRAPHICS[level] || GRAPHICS.medium;
     this.level = level;
     const r = this.renderer;
-    r.setPixelRatio(Math.min(devicePixelRatio, G.pixelRatio));
+    r.setPixelRatio(Math.min(devicePixelRatio, G.pixelRatio) * this.scale);
     r.shadowMap.enabled = G.shadows > 0;
     this.shadowSize = G.shadows;
     this.composer?.dispose();

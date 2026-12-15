@@ -5,7 +5,7 @@
     "mann":       { "tris": 3800 },
     "mann_stark": { "muscle": 0.85, "weight": 0.78, "height": 0.62, "tris": 3800 },
     "frau":       { "gender": 0.0, "muscle": 0.5, "weight": 0.5, "cupsize": 0.35, "female": true, "tris": 3700 },
-    "frau_rund":  { "gender": 0.0, "muscle": 0.45, "weight": 0.88, "cupsize": 0.5, "female": true, "tris": 3700 },
+    "frau_rund":  { "gender": 0.0, "muscle": 0.45, "weight": 0.95, "cupsize": 0.5, "female": true, "round": 0.14, "tris": 3700 },
     "opa":        { "age": 0.9, "muscle": 0.4, "weight": 0.5, "height": 0.38, "head": 1.4, "old": true, "tris": 3600 },
     "oma":        { "gender": 0.0, "age": 0.9, "muscle": 0.35, "weight": 0.62, "height": 0.25, "cupsize": 0.4,
                     "female": true, "head": 1.4, "old": true, "tris": 3600 },

@@ -1239,14 +1239,29 @@ export class Game {
   _watchPerformance() {
     const now = performance.now(), real = (now - (this.perf.last || now)) / 1000;
     this.perf.last = now;
-    if (this.debug) this.hud.setDebug(`${this.renderer.info.render.calls} Draw Calls · ${(this.renderer.info.render.triangles / 1000).toFixed(0)}k Dreiecke · ${GRAPHICS[this.postfx.level].name}`);
+    if (this.debug) this.hud.setDebug(`${this.renderer.info.render.calls} Draw Calls · ${(this.renderer.info.render.triangles / 1000).toFixed(0)}k Dreiecke · ${GRAPHICS[this.postfx.level].name} · ${Math.round(this.postfx.scale * 100)} % Auflösung`);
     else this.hud.setDebug(null);
     if (this.state !== 'play' || !Settings.get('autoGraphics') || real <= 0 || real > 0.5) return;
+    // 1. Dynamische Auflösung: alle 2 s prüfen; unter 55 FPS gröber, über 59 FPS wieder feiner
+    const pf = this.perf;
+    pf.win = (pf.win || 0) + real; pf.frames = (pf.frames || 0) + 1;
+    if (pf.win >= 2) {
+      const fps = pf.frames / pf.win;
+      pf.win = 0; pf.frames = 0;
+      const sc = this.postfx.scale;
+      if (fps < AUTO_GRAPHICS.target - 5 && sc > 0.6) this.postfx.setScale(sc - 0.1);
+      else if (fps > AUTO_GRAPHICS.target - 1 && sc < 1) pf.good = (pf.good || 0) + 1;
+      else pf.good = 0;
+      if (pf.good >= 3) { pf.good = 0; this.postfx.setScale(sc + 0.1); }
+    }
+    // 2. Reicht das nicht (schon gröbste Auflösung und immer noch langsam): Grafikstufe senken
+    if (this.postfx.scale > 0.61) { this.perf.slow = 0; return; }
     this.perf.slow = 1 / real < AUTO_GRAPHICS.fps ? this.perf.slow + real : Math.max(0, this.perf.slow - real * 0.5);
     const i = GRAPHICS_ORDER.indexOf(this.postfx.level);
     if (this.perf.slow > AUTO_GRAPHICS.seconds && i > 0) {
       this.perf.slow = 0;
       this._setGraphics(GRAPHICS_ORDER[i - 1]);
+      this.postfx.setScale(0.8);
       this.hud.toast(`Grafik auf ${GRAPHICS[GRAPHICS_ORDER[i - 1]].name} gestellt, damit es flüssig läuft`);
     }
   }
