@@ -23,8 +23,8 @@ export const SLOTS = {
 export const SLOT_ORDER = ['weapon', 'helm', 'body', 'gloves', 'boots'];
 
 /**
- * Grundtypen: Namen werden mit steigender Gegenstandsstufe besser
- * (Stufe 1–2, 3–4, 5–6, 7+). Waffen gehören immer zu einer Klasse.
+ * Grundtypen: Name und Aussehen am Helden folgen der Seltenheit
+ * (gewöhnlich, magisch, selten, legendär). Waffen gehören immer zu einer Klasse.
  */
 export const BASES = {
   weapon: {
@@ -33,13 +33,13 @@ export const BASES = {
     ranger:    { icon: '🏹', type: 'Bogen',       names: ['Kurzbogen', 'Jagdbogen', 'Langbogen', 'Elfenbogen'] },
     druid:     { icon: '🌿', type: 'Naturstab',   names: ['Blätterstab', 'Eichenstab', 'Blütenstab', 'Weltenbaumstab'] },
   },
-  helm:   { names: ['Lederkappe', 'Eisenhelm', 'Ritterhelm', 'Kronenhelm'], armor: [3, 5] },
-  body:   { names: ['Wams', 'Kettenhemd', 'Plattenrüstung', 'Sternenrüstung'], armor: [6, 10] },
-  gloves: { names: ['Lederhandschuhe', 'Eisenhandschuhe', 'Ritterstulpen', 'Glitzerhandschuhe'], armor: [2, 4] },
-  boots:  { names: ['Stoffschuhe', 'Lederstiefel', 'Eisenstiefel', 'Siebenmeilenstiefel'], armor: [2, 4] },
+  helm:   { names: ['Lederkappe', 'Kettenhaube', 'Ritterhelm', 'Kronenhelm'], armor: [3, 5] },
+  body:   { names: ['Wams', 'Kettenhemd', 'Brustpanzer', 'Prunkrüstung'], armor: [6, 10] },
+  gloves: { names: ['Lederhandschuhe', 'Kettenhandschuhe', 'Ritterstulpen', 'Glitzerhandschuhe'], armor: [2, 4] },
+  boots:  { names: ['Lederstiefel', 'Hohe Stiefel', 'Eisenstiefel', 'Siebenmeilenstiefel'], armor: [2, 4] },
 };
 
-/** Farbe des Materials je Namensstufe (wird am Charaktermodell sichtbar) */
+/** Farbe je Seltenheitsstufe (Beute am Boden, Platzhalter-Figur) */
 export const TIER_TINTS = [0x9a6b45, 0xa3adb8, 0x6f8fe0, 0xc9a8ff];
 
 /** Waffenschaden: Grundwert bei Stufe 1, wächst pro Stufe um weaponGrowth (25 %) */

@@ -33,7 +33,8 @@ export function rollRarity(min = 'common', legendaryChance = null) {
  */
 export function generateItem({ level = 1, rarity = 'common', slot = null, classId = null } = {}) {
   slot = slot || pick(SLOT_ORDER);
-  const tier = Math.min(3, Math.floor((level - 1) / 2));
+  // Aussehen und Grundname folgen der Seltenheit (gewöhnlich → legendär), die Werte der Stufe
+  const tier = Math.max(0, RARITY_ORDER.indexOf(rarity));
   const R = RARITIES[rarity];
   const item = { id: nextId++, slot, rarity, level, tier, affixes: [], tint: TIER_TINTS[tier] };
 

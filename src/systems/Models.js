@@ -20,7 +20,7 @@ const loaded = {};  // Schlüssel -> { scene, clips, cfg, fit, y }
 const pending = {}; // Schlüssel -> laufendes Nachladen (Promise)
 const GEAR_SLOTS = ['helm', 'body', 'gloves', 'boots'];
 /** Teile der Spielfiguren-Dateien, die `opts.parts` ein-/ausblenden kann */
-const PART_RE = /^(body_|hair_|base_|outfit_|weapon_|quiver_|scabbard_)/;
+const PART_RE = /^(body_|hair_|base_|outfit_|armor_|weapon_|quiver_|scabbard_)/;
 
 /**
  * Blender-Material in das Spiel-Material (Toon) umwandeln: gleiche Farbe/Textur.
@@ -31,6 +31,12 @@ function toMatte(m) {
   if (!MODEL_SETTINGS.matte || !m || m.isMeshToonMaterial || m.isMeshBasicMaterial) return m;
   const base = (m.name || '').replace(/[._]\d+$/, '');
   const pal = PALETTE[base] ?? PALETTE[base.replace(/^glow/, '').replace(/^./, (c) => c.toLowerCase())];
+  if (/^glowrune/i.test(base)) {   // Runen auf legendären Klingen
+    return new ToonMaterial({ name: m.name, color: 0x8fe8ff, emissive: 0x6fd8ff, emissiveIntensity: 1.8 });
+  }
+  if (/^glowtrim/i.test(base)) {   // leuchtende Goldborte legendärer Rüstungen
+    return new ToonMaterial({ name: m.name, color: 0xffd25a, emissive: 0xffb02a, emissiveIntensity: 0.75 });
+  }
   if (/^glow/i.test(base)) {
     const col = pal ?? PALETTE.glow;
     return new ToonMaterial({ name: m.name, color: col, emissive: col, emissiveIntensity: 2.4 });

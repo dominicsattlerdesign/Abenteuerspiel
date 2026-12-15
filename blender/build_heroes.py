@@ -10,9 +10,9 @@ Jede Datei enthält ALLE Teile; das Spiel blendet ein, was gebraucht wird
   eyes, brows        Augen (Blinzeln: Formziel „blink“ am Kopf), Brauen
   hair_<frisur>      kurz, wuschel, lang, zopf, dutt
   base_<teil>        Grundkleidung: belt, collar, cuffs, boots
-  outfit_<klasse>    Startkleidung: knight (Gambeson), sorceress (Robe, Umhang),
-                     ranger (Lederwams, Kapuze, Armschutz), druid (Kleid, Fellkragen, Blätterkranz)
-  weapon_<art>_0     Startwaffen an den Handknochen: sword, shield, bow, staff;
+  armor_…            Rüstungen in 4 Stufen (build_armor.py); Stufe 0 von Körper und Kopf ist die
+                     Startkleidung der Klasse (Gambeson, Robe, Lederwams + Kapuze, Kleid + Blätterkranz)
+  weapon_<art>_<t>   Waffen in 4 Stufen (build_weapons.py): sword, shield, bow, staff;
                      dazu quiver_0 (Rücken) und scabbard_0 (Hüfte)
 
 Materialien „skin“, „hair“, „cloth…“ färbt das Spiel um, „orb“ bekommt die Klassenfarbe.
@@ -216,6 +216,8 @@ def cape(ctx, bm, z_bot, mat_index=0, lining=None, width=1.0, segs=10, rings=8):
 
 def finish(ctx, name, bm, mats):
     w = WT.pop(id(bm))
+    if len(w) != len(bm.verts):
+        print(f'WARNUNG Gewichte {name}: {len(w)} statt {len(bm.verts)}')
     ob = new_obj(name, bm, mats)
     skin_to(ob, ctx.rig, w)
     return ob
@@ -318,189 +320,6 @@ def cuffs(ctx, bm, mat_index, width=0.05, offset=0.02, thick=0.014, at=0.04):
                   width, offset, thick, 14, mat_index)
 
 
-def outfit_knight(ctx):
-    """Gambeson: gesteppte Jacke (Klassenfarbe) bis zur Mitte der Oberschenkel, Ledergürtel."""
-    zh = ctx.zh
-    bm = bmesh.new(); WT[id(bm)] = []
-    shell(ctx, ['torso', 'upperarm', 'forearm'], 0.018, 0, bm=bm)
-    shell(ctx, ['hips'], 0.018, 0, keep=lambda c, n: c.z > zh['waist'] - 0.07, bm=bm)
-    knee = ctx.bone('LeftLeg').head_local.z
-    skirt(ctx, bm, zh['waist'] - 0.06, knee + 0.17, 0.05, mat_index=0, hem_index=1, rings=4)
-    # Steppnähte: senkrechte Streifen vorne als dunkle Leisten
-    collar(ctx, bm, 1, width=0.04, thick=0.02, offset=0.016)
-    cuffs(ctx, bm, 1, offset=0.022)
-    belt(ctx, bm, zh['waist'], 2, 3, offset=0.024)
-    return finish(ctx, 'outfit_knight', bm, ['cloth', 'cloth_light', 'leather', 'buckle'])
-
-
-def outfit_sorceress(ctx):
-    """Robe bis zu den Knöcheln, Glockenärmel, goldene Borten, Schärpe, Kragen-Kapuze, Umhang."""
-    zh = ctx.zh
-    bm = bmesh.new(); WT[id(bm)] = []
-    shell(ctx, ['torso', 'upperarm'], 0.016, 0, bm=bm)
-    shell(ctx, ['hips'], 0.016, 0, keep=lambda c, n: c.z > zh['waist'] - 0.06, bm=bm)
-    # Glockenärmel: je näher am Handgelenk, desto weiter
-    for s_ in ('Left', 'Right'):
-        fa = ctx.bone(s_ + 'ForeArm')
-        ax = (fa.tail_local - fa.head_local)
-        L = ax.length
-
-        def off(co, n, fa=fa, ax=ax, L=L):
-            t = max(0, min(1, (co - fa.head_local).dot(ax) / (L * L)))
-            return 0.016 + 0.05 * t ** 1.5
-        side = 'Left' if s_ == 'Left' else 'Right'
-        shell(ctx, ['forearm'], 0, 0, bm=bm, offset_fn=off,
-              keep=lambda c, n, side=side: (c.x > 0) == (side == 'Left'))
-    cuffs(ctx, bm, 1, width=0.03, offset=0.06, thick=0.01, at=0.02)
-    foot = ctx.bone('LeftFoot').head_local.z
-    skirt(ctx, bm, zh['waist'] - 0.05, foot + 0.02, 0.17, mat_index=0, hem_index=1, rings=7, segs=24)
-    ring_band(ctx, bm, ['Hips', 'Spine'], Vector((0, ctx.cy, zh['waist'] + 0.01)), Vector((0, 0, 1)),
-              0.06, 0.02, 0.012, 22, 1)
-    # Kapuze, zurückgeschlagen: dicker Wulst um Hals und Schultern
-    collar(ctx, bm, 0, width=0.07, thick=0.045, offset=0.02)
-    # Stern auf der Brust (Stickerei)
-    n0 = len(bm.verts)
-    s2 = ctx.bone('Spine2').head_local
-    hit = ctx.bvh_all.ray_cast(Vector((0.0, -0.5, s2.z + 0.05)), Vector((0, 1, 0)), 1)
-    if hit[0] is not None:
-        c = hit[0] + Vector((0, -0.022, 0))
-        ring = bmesh.ops.create_circle(bm, cap_ends=True, segments=10, radius=0.04)['verts']
-        for k, v in enumerate(ring):
-            r = 1.0 if k % 2 == 0 else 0.45
-            v.co = c + Matrix.Rotation(D(90), 3, 'X') @ (v.co * r)
-        for f in {f for v in ring for f in v.link_faces}:
-            f.material_index = 1
-    add_weights_near(ctx, bm, n0)
-    cape(ctx, bm, ctx.bone('LeftLeg').head_local.z - 0.12, mat_index=2)
-    return finish(ctx, 'outfit_sorceress', bm, ['cloth', 'trim', 'cloth_light'])
-
-
-def hood(ctx, bm, mat_index, offset=0.035):
-    """Kapuze: glatte Schale um den Kopf (Strahlen vom Kopfmittelpunkt), vorne ein ovales
-    Gesichtsfenster, hinten ein Zipfel. Unten läuft sie in das Schultercape aus."""
-    eye_z = sum(c.z for c, r in ctx.eyes) / 2
-    eye_y = sum(c.y for c, r in ctx.eyes) / 2
-    hb = ctx.bone('Head')
-    ctr = Vector((0, eye_y + 0.085, eye_z - 0.01))
-    bvh = part_bvh(ctx.body, [P + 'Head', P + 'Neck'], ctx.W)
-    lats = [-62, -45, -30, -15, 0, 15, 30, 45, 60, 75, 90]
-    lons = 28
-    n0 = len(bm.verts)
-    EX, EZ0, EZU, EZD = 0.62, -0.1, 0.62, 0.55     # Gesichtsfenster (Oval in Richtungs-Koordinaten)
-
-    def rho(d):
-        fz = (d.z - EZ0) / (EZU if d.z > EZ0 else EZD)
-        return math.sqrt((d.x / EX) ** 2 + fz * fz) if d.y < 0 else 9
-
-    def place(d):
-        hit = bvh.ray_cast(ctr, d, 0.4)
-        r = (hit[0] - ctr).length if hit[0] is not None else 0.12
-        # vorne/unten etwas weiter, damit nichts durch Wangen und Kinn sticht
-        extra = 0.012 * max(0, -d.y) + 0.01 * max(0, -d.z)
-        return ctr + d * (r + offset + extra)
-
-    dirs, inside = [], []
-    for la in lats:
-        row = []
-        for j in range(lons):
-            lo = 2 * math.pi * j / lons
-            row.append(Vector((math.sin(lo) * math.cos(D(la)), -math.cos(lo) * math.cos(D(la)), math.sin(D(la)))))
-        dirs.append(row); inside.append([rho(d) < 1 for d in row])
-    grid = []
-    for row, ins in zip(dirs, inside):
-        out = []
-        for d, i in zip(row, ins):
-            if i:   # auf den Fensterrand schieben → glatte Kante
-                q = rho(d)
-                fx, fz = d.x / EX / q, (d.z - EZ0) / (EZU if d.z > EZ0 else EZD) / q
-                dz = fz * (EZU if fz > 0 else EZD) + EZ0
-                dx = fx * EX
-                d = Vector((dx, -math.sqrt(max(0.0, 1 - dx * dx - dz * dz)), dz))
-            out.append(bm.verts.new(place(d)))
-        grid.append(out)
-    for i in range(len(lats) - 1):
-        for j in range(lons):
-            k = (j + 1) % lons
-            if inside[i][j] + inside[i][k] + inside[i + 1][j] + inside[i + 1][k] >= 3:
-                continue
-            f = bm.faces.new((grid[i][j], grid[i][k], grid[i + 1][k], grid[i + 1][j]))
-            f.material_index = mat_index
-    # Gewichte: oben Kopf, unterste Ringe zum Hals
-    ww = WT.setdefault(id(bm), [])
-    for la in lats:
-        t = min(1, max(0, (la + 62) / 40))
-        w = {P + 'Head': t, P + 'Neck': 1 - t} if t < 1 else {P + 'Head': 1.0}
-        ww.extend([w] * lons)
-    # Zipfel hinten
-    top = Vector((0, hb.head_local.y + 0.1, eye_z + 0.04))
-    pts = [top + Vector((0, 0.03 * i, -0.04 * i * i)) for i in range(5)]
-    tube(bm, pts, [0.06, 0.05, 0.035, 0.02, 0.0], [Vector((0, 1, 0.3)).normalized()] * 5, thick=0.6, ring=6,
-         mat_index=mat_index)
-    rigid(bm, len(WT[id(bm)]), 'Head')
-    # lose Vertices (im Fenster) entfernen – Gewichte mitführen
-    return n0
-
-
-def outfit_ranger(ctx):
-    """Lederwams mit Schößen, Kapuze mit Schultercape (Klassenfarbe), Armschutz links, Gürtel."""
-    zh = ctx.zh
-    bm = bmesh.new(); WT[id(bm)] = []
-    shell(ctx, ['torso'], 0.02, 0, bm=bm, keep=lambda c, n: c.z < ctx.bone('LeftArm').head_local.z - 0.02)
-    shell(ctx, ['hips'], 0.02, 0, keep=lambda c, n: c.z > zh['waist'] - 0.07, bm=bm)
-    skirt(ctx, bm, zh['waist'] - 0.06, zh['waist'] - 0.24, 0.06, mat_index=0, hem_index=1, rings=3, segs=20)
-    # Schultercape (Teil der Kapuze)
-    shell(ctx, ['torso', 'upperarm'], 0.032, 2, bm=bm,
-          keep=lambda c, n: c.z > ctx.bone('LeftArm').head_local.z - 0.09)
-    hood(ctx, bm, 2)
-    # Armschutz am linken Unterarm
-    fa = ctx.bone('LeftForeArm')
-    ring_band(ctx, bm, ['LeftForeArm'], fa.head_local.lerp(fa.tail_local, 0.62), fa.tail_local - fa.head_local,
-              0.13, 0.01, 0.012, 14, 1)
-    belt(ctx, bm, zh['waist'], 1, 3, offset=0.028)
-    return finish(ctx, 'outfit_ranger', bm, ['leather', 'leather_dark', 'cloth', 'buckle'])
-
-
-def outfit_druid(ctx):
-    """Leinenkleid bis zum Knie, Fellkragen, Kordelgürtel, Blätterkranz und Blätterkette."""
-    zh = ctx.zh
-    bm = bmesh.new(); WT[id(bm)] = []
-    shell(ctx, ['torso'], 0.014, 0, bm=bm)
-    shell(ctx, ['hips'], 0.014, 0, keep=lambda c, n: c.z > zh['waist'] - 0.06, bm=bm)
-    knee = ctx.bone('LeftLeg').head_local.z
-    skirt(ctx, bm, zh['waist'] - 0.05, knee - 0.05, 0.1, mat_index=0, hem_index=4, rings=5, segs=22)
-    # Fellkragen: dicker, zottiger Wulst über den Schultern
-    shell(ctx, ['torso', 'upperarm'], 0.0, 1, bm=bm,
-          keep=lambda c, n: c.z > ctx.bone('LeftArm').head_local.z - 0.06,
-          offset_fn=lambda co, n: 0.035 + 0.012 * math.sin(co.x * 90) * math.cos(co.y * 70))
-    collar(ctx, bm, 1, width=0.05, thick=0.035, offset=0.03)
-    ring_band(ctx, bm, ['Hips', 'Spine'], Vector((0, ctx.cy, zh['waist'])), Vector((0, 0, 1)), 0.025, 0.018,
-              0.014, 20, 2)
-    # Blätterkranz um den Kopf
-    n0 = len(bm.verts)
-    hb = ctx.bone('Head')
-    eye_z = sum(c.z for c, r in ctx.eyes) / 2
-    cz = eye_z + 0.085
-    center = Vector((0, hb.head_local.y + 0.015, cz))
-    for k in range(14):
-        a = 2 * math.pi * k / 14
-        d = Vector((math.sin(a), -math.cos(a), 0.0))
-        hit = ctx.bvh_all.ray_cast(center + d * 0.4, -d, 0.5)
-        p = (hit[0] if hit[0] is not None else center + d * 0.11) + d * 0.012
-        leaf(bm, p, d, Vector((0, 0, 1)).cross(d).normalized(), 0.05, 3 if k % 2 else 4)
-    rigid(bm, n0, 'Head')
-    # Blätterkette
-    n0 = len(bm.verts)
-    s2 = ctx.bone('Spine2').head_local
-    for k in range(7):
-        x = (k - 3) * 0.035
-        z = s2.z + 0.11 - 0.012 * (3 - abs(k - 3)) ** 1.4
-        hit = ctx.bvh_all.ray_cast(Vector((x, -0.5, z)), Vector((0, 1, 0)), 1)
-        if hit[0] is not None:
-            leaf(bm, hit[0] + Vector((0, -0.03, 0)), Vector((0, -1, 0)), Vector((0, 0, -1)), 0.035, 3)
-    add_weights_near(ctx, bm, n0)
-    return finish(ctx, 'outfit_druid', bm, ['cloth', 'fur', 'rope', 'leaf', 'leaf_dark'])
-
-
 def leaf(bm, p, normal, up, size, mat_index):
     """Ein Blatt (flache Raute mit Mittelknick)."""
     side = up.cross(normal).normalized()
@@ -513,7 +332,6 @@ def leaf(bm, p, normal, up, size, mat_index):
         f.material_index = mat_index
 
 
-OUTFITS = {'knight': outfit_knight, 'sorceress': outfit_sorceress, 'ranger': outfit_ranger, 'druid': outfit_druid}
 
 
 # ---------------------------------------------------------------------------
@@ -598,106 +416,6 @@ def attach(ctx, ob, bone, world):
     skin_to(ob, ctx.rig, [{P + bone: 1.0}] * len(ob.data.vertices))
 
 
-def make_sword(bm):
-    """Holzschwert: Klinge mit Hohlkehle (+Y), Parierstange, Lederwicklung, Knauf. Ursprung = Griffmitte."""
-    blade = [(0.0, 0.0), (0.024, 0.06), (0.022, 0.52), (0.0, 0.62)]
-    # Klinge als flaches Prisma: X = Breite, Z = Dicke
-    prof = [Vector((x, y, 0)) for x, y in [(-0.026, 0.07), (0.026, 0.07), (0.023, 0.56), (0.0, 0.66), (-0.023, 0.56)]]
-    top = [bm.verts.new(p + Vector((0, 0, 0.008))) for p in prof]
-    bot = [bm.verts.new(p - Vector((0, 0, 0.008))) for p in prof]
-    mid_t = [bm.verts.new(Vector((0, y, 0.012))) for y in (0.08, 0.55)]
-    mid_b = [bm.verts.new(Vector((0, y, -0.012))) for y in (0.08, 0.55)]
-    n = len(prof)
-    faces = []
-    for i in range(n):
-        j = (i + 1) % n
-        faces.append(bm.faces.new((top[i], top[j], bot[j], bot[i])))
-    faces.append(bm.faces.new((top[0], top[1], mid_t[0]))); faces.append(bm.faces.new((bot[1], bot[0], mid_b[0])))
-    faces.append(bm.faces.new((top[1], top[2], mid_t[1], mid_t[0]))); faces.append(bm.faces.new((bot[2], bot[1], mid_b[0], mid_b[1])))
-    faces.append(bm.faces.new((top[4], top[0], mid_t[0], mid_t[1]))); faces.append(bm.faces.new((bot[0], bot[4], mid_b[1], mid_b[0])))
-    faces.append(bm.faces.new((top[2], top[3], mid_t[1]))); faces.append(bm.faces.new((top[3], top[4], mid_t[1])))
-    faces.append(bm.faces.new((bot[3], bot[2], mid_b[1]))); faces.append(bm.faces.new((bot[4], bot[3], mid_b[1])))
-    for f in faces:
-        f.material_index = 0
-    box(bm, Vector((0, 0.055, 0)), (0.15, 0.022, 0.03), mat_index=1, bevel=0.006)     # Parierstange
-    g = bmesh.ops.create_cone(bm, segments=8, radius1=0.016, radius2=0.017, depth=0.1, cap_ends=True)['verts']
-    for v in g:
-        v.co = Matrix.Rotation(D(-90), 3, 'X') @ v.co
-    for f in {f for v in g for f in v.link_faces}:
-        f.material_index = 2
-    pm = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.026)['verts']
-    for v in pm:
-        v.co += Vector((0, -0.065, 0))
-    for f in {f for v in pm for f in v.link_faces}:
-        f.material_index = 1
-
-
-def make_shield(bm):
-    """Hölzerner Rundschild: Bretter, Lederrand, Metallbuckel. Vorderseite +Z."""
-    disc = bmesh.ops.create_cone(bm, segments=20, radius1=0.27, radius2=0.27, depth=0.03, cap_ends=True)['verts']
-    for f in {f for v in disc for f in v.link_faces}:
-        f.material_index = 0
-    for k in (-1, 1):                         # Brettfugen
-        box(bm, Vector((k * 0.09, 0, 0.016)), (0.012, 0.5, 0.004), mat_index=3)
-    rim = bmesh.ops.create_circle(bm, segments=20, radius=0.27)['verts']
-    ret = bmesh.ops.extrude_edge_only(bm, edges=list({e for v in rim for e in v.link_edges}))
-    for v in rim:
-        v.co.z = 0.022
-    for v in [e for e in ret['geom'] if isinstance(e, bmesh.types.BMVert)]:
-        v.co = Vector((v.co.x * 1.06, v.co.y * 1.06, -0.022))
-    for f in [e for e in ret['geom'] if isinstance(e, bmesh.types.BMFace)]:
-        f.material_index = 1
-    boss = bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=0.065)['verts']
-    for v in boss:
-        v.co = Vector((v.co.x, v.co.y, max(v.co.z, 0) * 0.7 + 0.015))
-    for f in {f for v in boss for f in v.link_faces}:
-        f.material_index = 2
-
-
-def make_bow(bm):
-    """Einfacher Bogen: Stab entlang +Y, Wölbung nach vorne (+X), Sehne hinten. Ursprung = Griff."""
-    pts, wid = [], []
-    for i in range(13):
-        t = i / 12 * 2 - 1
-        y = t * 0.6
-        x = 0.09 * (1 - t * t) - 0.02 * abs(t) ** 3
-        pts.append(Vector((x - 0.09, y, 0)))
-        wid.append(0.016 if abs(t) < 0.15 else 0.012 * (1 - 0.5 * abs(t)) + 0.004)
-    tube(bm, pts, wid, [Vector((0, 0, 1))] * len(pts), thick=1.0, ring=6, mat_index=0)
-    g = bmesh.ops.create_cone(bm, segments=6, radius1=0.02, radius2=0.02, depth=0.09, cap_ends=True)['verts']
-    for v in g:
-        v.co = Matrix.Rotation(D(-90), 3, 'X') @ v.co
-    for f in {f for v in g for f in v.link_faces}:
-        f.material_index = 1
-    s0, s1 = pts[0], pts[-1]
-    tube(bm, [s0, (s0 + s1) / 2 + Vector((-0.06, 0, 0)), s1], [0.003, 0.003, 0.003], [Vector((0, 0, 1))] * 3,
-         thick=1.0, ring=4, mat_index=2)
-
-
-def make_staff(bm):
-    """Knorriger Stab mit kleinem Leuchtkristall. Achse +Y, Ursprung = Griff."""
-    rnd = random.Random(4)
-    pts, wid = [], []
-    for i in range(10):
-        t = i / 9
-        y = -0.72 + 1.62 * t
-        pts.append(Vector((0.012 * math.sin(t * 9) + rnd.uniform(-0.006, 0.006), y, 0.01 * math.cos(t * 7))))
-        wid.append(0.022 + 0.006 * math.sin(t * 13) + (0.012 if t > 0.88 else 0))
-    wid[0] = 0.016
-    tube(bm, pts, wid, [Vector((0, 0, 1))] * len(pts), thick=1.0, ring=7, mat_index=0)
-    top = pts[-1]
-    for k in range(3):                     # Wurzelkrallen halten den Kristall
-        a = 2 * math.pi * k / 3
-        d = Vector((math.cos(a), 0, math.sin(a)))
-        claw = [top, top + d * 0.04 + Vector((0, 0.04, 0)), top + d * 0.025 + Vector((0, 0.1, 0))]
-        tube(bm, claw, [0.012, 0.009, 0.0], [Vector((0, 1, 0))] * 3, thick=1.0, ring=5, mat_index=0)
-    orb = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.042)['verts']
-    for v in orb:
-        v.co = top + Vector((0, 0.075, 0)) + Vector((v.co.x, v.co.y * 1.3, v.co.z))
-    for f in {f for v in orb for f in v.link_faces}:
-        f.material_index = 1
-
-
 def make_quiver(bm):
     q = bmesh.ops.create_cone(bm, segments=10, radius1=0.045, radius2=0.055, depth=0.46, cap_ends=True)['verts']
     for f in {f for v in q for f in v.link_faces}:
@@ -727,35 +445,38 @@ def make_scabbard(bm):
 
 
 def weapons(ctx):
+    import build_weapons as Wp
+    import build_armor as A
     out = []
-    for side, bone, name, fn, mats in (
-            ('Right', 'RightHand', 'weapon_sword_0', make_sword, ['wood', 'wood_dark', 'leather']),
-            ('Right', 'RightHand', 'weapon_staff_0', make_staff, ['wood_dark', 'orb']),
-            ('Left', 'LeftHand', 'weapon_bow_0', make_bow, ['wood', 'leather', 'string'])):
-        bm = bmesh.new(); fn(bm)
-        ob = new_obj(name, bm, mats)
-        m, palm = grip_frame(ctx, side)
-        if name.startswith('weapon_sword'):
-            # Klinge etwas vom Körper weg kippen (nicht quer vor den Bauch)
-            sgn = 1 if palm.dot(Vector(m.col[2][:3])) > 0 else -1
-            m = m @ Matrix.Rotation(D(-24 * sgn), 4, 'X')
-        attach(ctx, ob, bone, m)
+    for t in range(4):
+        for side, bone, kind in (('Right', 'RightHand', 'sword'), ('Right', 'RightHand', 'staff'),
+                                 ('Left', 'LeftHand', 'bow')):
+            bm = bmesh.new(); M = A.Mats()
+            Wp.MAKERS[kind](bm, t, M)
+            ob = new_obj(f'weapon_{kind}_{t}', bm, M.names)
+            m, palm = grip_frame(ctx, side)
+            if kind == 'sword':
+                # Klinge etwas vom Körper weg kippen (nicht quer vor den Bauch)
+                sgn = 1 if palm.dot(Vector(m.col[2][:3])) > 0 else -1
+                m = m @ Matrix.Rotation(D(-24 * sgn), 4, 'X')
+            attach(ctx, ob, bone, m)
+            out.append(ob)
+        # Schild am linken Unterarm, Vorderseite nach außen (Handrücken-Seite)
+        bm = bmesh.new(); M = A.Mats()
+        Wp.make_shield(bm, t, M)
+        ob = new_obj(f'weapon_shield_{t}', bm, M.names)
+        fa = ctx.bone('LeftForeArm')
+        m, palm = grip_frame(ctx, 'Left')
+        out_dir = -palm
+        along = (fa.tail_local - fa.head_local).normalized()
+        c = fa.head_local.lerp(fa.tail_local, 0.6) + out_dir * 0.075
+        z = out_dir
+        y = (along - z * along.dot(z)).normalized()
+        x = y.cross(z)
+        w = Matrix.Identity(4)
+        w.col[0][:3], w.col[1][:3], w.col[2][:3], w.col[3][:3] = x, y, z, c
+        attach(ctx, ob, 'LeftForeArm', w)
         out.append(ob)
-    # Schild am linken Unterarm, Vorderseite nach außen (Handrücken-Seite)
-    bm = bmesh.new(); make_shield(bm)
-    ob = new_obj('weapon_shield_0', bm, ['wood', 'leather', 'metal', 'wood_dark'])
-    fa = ctx.bone('LeftForeArm')
-    m, palm = grip_frame(ctx, 'Left')
-    out_dir = -palm
-    along = (fa.tail_local - fa.head_local).normalized()
-    c = fa.head_local.lerp(fa.tail_local, 0.6) + out_dir * 0.075
-    z = out_dir
-    y = (along - z * along.dot(z)).normalized()
-    x = y.cross(z)
-    w = Matrix.Identity(4)
-    w.col[0][:3], w.col[1][:3], w.col[2][:3], w.col[3][:3] = x, y, z, c
-    attach(ctx, ob, 'LeftForeArm', w)
-    out.append(ob)
     # Köcher auf dem Rücken (schräg), Schwertscheide an der linken Hüfte
     bm = bmesh.new(); make_quiver(bm)
     ob = new_obj('quiver_0', bm, ['leather', 'wood', 'feather', 'leather_dark'])
@@ -843,8 +564,8 @@ def build_hero(g):
     ctx = Ctx(body, rig, eyes)
     parts = [eye_ob, brows]
     parts += base_parts(ctx)
-    for name, fn in OUTFITS.items():
-        parts.append(fn(ctx))
+    import build_armor as A
+    parts += A.build_all(ctx, sys.modules[__name__])
     for style in spec['hairs']:
         parts.append(hair_variant(ctx, bvh, head_bm, style))
     parts += weapons(ctx)
@@ -887,6 +608,35 @@ def tint(name, hexv):
             nd.inputs['Base Color'].default_value = B.srgb(hexv)
 
 
+# Vorschau: gleiche Regeln wie im Spiel (src/data/heroes.js → CLASS_OUTFITS, ARMOR)
+LOOK = {
+    'knight': dict(hides=['torso', 'upperarm', 'forearm', 'hips'], hideBase=['belt', 'collar', 'cuffs'],
+                   gear=['weapon_sword_0', 'weapon_shield_0', 'scabbard_0'], hold='Sword', hair={'m': 'kurz', 'w': 'zopf'}),
+    'sorceress': dict(hides=['torso', 'upperarm', 'forearm', 'hips', 'thigh', 'shin'],
+                      hideBase=['belt', 'collar', 'cuffs', 'boots'], gear=['weapon_staff_0'], hold='Staff',
+                      hair={'m': 'wuschel', 'w': 'lang'}),
+    'ranger': dict(hides=['torso', 'hips'], hideBase=['belt', 'collar'], gear=['weapon_bow_0', 'quiver_0'],
+                   hold='Bow', hair={'m': 'wuschel', 'w': 'zopf'}),
+    'druid': dict(hides=['torso', 'hips', 'thigh'], hideBase=['belt', 'collar'], gear=['weapon_staff_0'],
+                  hold='Staff', hair={'m': 'lang', 'w': 'dutt'}),
+}
+HELM_HIDES_HAIR = {'knight': [1, 1, 1, 1], 'sorceress': [0, 0, 1, 0], 'ranger': [1, 1, 1, 1], 'druid': [0, 0, 1, 0]}
+
+
+def preview_parts(cls, t, g):
+    """Sichtbare Teile bei voller Rüstung der Stufe t (Handschuhe/Stiefel gleiche Stufe)."""
+    o = LOOK[cls]
+    hidden = set(o['hides']) | {'hand', 'foot'} | ({'shin'} if t >= 1 else set())
+    keep = [f'body_{z}' for z in ZONES if z not in hidden]
+    keep += [f'base_{b}' for b in ('belt', 'collar', 'cuffs') if b not in o['hideBase']]
+    fam = 'plate' if cls == 'knight' else 'soft'
+    keep += ['eyes', 'brows', f'armor_body_{cls}_{t}', f'armor_helm_{cls}_{t}', f'armor_gloves_{fam}_{t}',
+             f'armor_boots_{fam}_{t}'] + [x[:-1] + str(t) if x.startswith('weapon_') else x for x in o['gear']]
+    if not HELM_HIDES_HAIR[cls][t]:
+        keep.append('hair_' + o['hair'][g])
+    return keep
+
+
 def show(parts, keep):
     for p in parts:
         hide = not any(p.name == k or p.name.startswith(k) for k in keep)
@@ -905,26 +655,17 @@ if __name__ == '__main__':
     if '--render' in args:
         folder = args[args.index('--render') + 1]
         os.makedirs(folder, exist_ok=True)
-        looks = {
-            'knight': (['body_head', 'body_hand', 'body_thigh', 'body_shin', 'body_foot', 'eyes', 'brows',
-                        'base_boots', 'outfit_knight', 'hair_kurz' if g == 'm' else 'hair_zopf',
-                        'weapon_sword_0', 'weapon_shield_0', 'scabbard_0'], 'Idle_Sword'),
-            'sorceress': (['body_head', 'body_hand', 'body_foot', 'eyes', 'brows', 'outfit_sorceress',
-                           'hair_lang' if g == 'w' else 'hair_wuschel', 'weapon_staff_0'], 'Idle_Staff'),
-            'ranger': (['body_head', 'body_hand', 'body_upperarm', 'body_forearm', 'body_thigh', 'body_shin',
-                        'body_foot', 'eyes', 'brows', 'base_boots', 'base_cuffs', 'outfit_ranger',
-                        'weapon_bow_0', 'quiver_0'], 'Idle_Bow'),
-            'druid': (['body_head', 'body_hand', 'body_upperarm', 'body_forearm', 'body_shin', 'body_foot', 'eyes',
-                       'brows', 'base_boots', 'base_cuffs', 'outfit_druid',
-                       'hair_dutt' if g == 'w' else 'hair_lang', 'weapon_staff_0'], 'Idle_Staff'),
-        }
         B.toon_preview()
         only = os.environ.get('HERO_CLASSES')
-        for cls, (keep, act) in looks.items():
+        tiers = [int(x) for x in os.environ.get('HERO_TIERS', '0,1,2,3').split(',')]
+        views = os.environ.get('HERO_VIEWS', 'dreiviertel').split(',')
+        angle = {'vorne': 0, 'dreiviertel': 35, 'hinten': 160}
+        for cls in LOOK:
             if only and cls not in only.split(','):
                 continue
-            show(parts, keep)
             for k, v in PREVIEW[cls].items():
                 tint(k, v)
-            shots = [(f'{g}_{cls}_{nm}', act, 0, a, 2.3) for a, nm in ((0, 'vorne'), (35, 'dreiviertel'), (160, 'hinten'))]
-            B.render_views(rig, folder, shots)
+            for t in tiers:
+                show(parts, preview_parts(cls, t, g))
+                shots = [(f'{g}_{cls}_{t}_{nm}', 'Idle_' + LOOK[cls]['hold'], 0, angle[nm], 2.3) for nm in views]
+                B.render_views(rig, folder, shots)

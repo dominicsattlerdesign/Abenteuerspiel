@@ -47,7 +47,6 @@ export const CLASS_LOOK_DEFAULTS = {
  * Startausrüstung je Klasse.
  *  hides      Körperzonen unter der Kleidung
  *  hideBase   Grundkleidung, die das Outfit ersetzt
- *  hidesHair  Kapuze verdeckt die Haare
  *  gear       Waffen und Zubehör
  *  hold       Haltung beim Stehen/Laufen (Idle_<hold>, Run_<hold>)
  *  attack     Angriffs-Animation des Standardangriffs
@@ -62,7 +61,7 @@ export const CLASS_OUTFITS = {
     gear: ['weapon_staff_0'], hold: 'Staff', attack: 'Attack_Staff',
   },
   ranger: {
-    hides: ['torso', 'hips'], hideBase: ['belt', 'collar'], hidesHair: true,
+    hides: ['torso', 'hips'], hideBase: ['belt', 'collar'],
     gear: ['weapon_bow_0', 'quiver_0'], hold: 'Bow', attack: 'Attack_Bow',
   },
   druid: {
@@ -71,16 +70,56 @@ export const CLASS_OUTFITS = {
   },
 };
 
+/**
+ * Rüstungen am Helden (build_armor.py): das Aussehen folgt der Seltenheit des Gegenstands
+ * (0 gewöhnlich, 1 magisch, 2 selten, 3 legendär).
+ *  defaultHelm   Kopfbedeckung ohne Helm-Gegenstand (Startkleidung), -1 = keine
+ *  helmHidesHair je Stufe: verdeckt der Kopfschutz die Haare?
+ *  family        Handschuhe/Stiefel: plate (Metall) oder soft (Leder)
+ */
+export const ARMOR = {
+  knight:    { defaultHelm: -1, helmHidesHair: [true, true, true, true], family: 'plate' },
+  sorceress: { defaultHelm: -1, helmHidesHair: [false, false, true, false], family: 'soft' },
+  ranger:    { defaultHelm: 0, helmHidesHair: [true, true, true, true], family: 'soft' },
+  druid:     { defaultHelm: 0, helmHidesHair: [false, false, true, false], family: 'soft' },
+};
+const RARITY_TIER = { common: 0, magic: 1, rare: 2, legendary: 3 };
+export const armorTier = (item) => (item ? RARITY_TIER[item.rarity] ?? 0 : -1);
+
 /** Welche Teile der Datei sichtbar sind (Name → true/false) */
-export function heroPartFilter(classId, look = {}) {
+export function heroPartFilter(classId, look = {}, equip = {}) {
   const o = CLASS_OUTFITS[classId] || CLASS_OUTFITS.knight;
+  const a = ARMOR[classId] || ARMOR.knight;
   const hair = `hair_${look.hairStyle || 'kurz'}`;
+  const bodyT = Math.max(0, armorTier(equip.body));
+  const helmT = equip.helm ? armorTier(equip.helm) : a.defaultHelm;
+  const gloveT = armorTier(equip.gloves);
+  const bootT = armorTier(equip.boots);
+  const hidden = new Set(o.hides);
+  if (gloveT >= 0) hidden.add('hand');
+  if (bootT >= 0) hidden.add('foot');
+  if (bootT >= 1) hidden.add('shin');
+  const show = new Set([
+    `armor_body_${classId}_${bodyT}`,
+    helmT >= 0 && `armor_helm_${classId}_${helmT}`,
+    gloveT >= 0 && `armor_gloves_${a.family}_${gloveT}`,
+    bootT >= 0 && `armor_boots_${a.family}_${bootT}`,
+  ].filter(Boolean));
+  const hairHidden = helmT >= 0 && a.helmHidesHair[helmT];
+  // Waffen (und der Schild des Ritters) folgen der Seltenheit der angelegten Waffe
+  const weaponT = Math.max(0, armorTier(equip.weapon));
+  const gear = new Set(o.gear.filter((g) => g.startsWith('weapon_')).map((g) => g.replace(/_\d+$/, `_${weaponT}`)));
   return (name) => {
-    if (name.startsWith('body_')) return !o.hides.includes(name.slice(5));
-    if (name.startsWith('base_')) return !o.hideBase.includes(name.slice(5));
-    if (name.startsWith('outfit_')) return name === `outfit_${classId}`;
-    if (name.startsWith('hair_')) return !o.hidesHair && name === hair;
-    if (/^(weapon_|quiver_|scabbard_)/.test(name)) return o.gear.includes(name);
+    if (name.startsWith('body_')) return !hidden.has(name.slice(5));
+    if (name.startsWith('base_')) {
+      const b = name.slice(5);
+      return !o.hideBase.includes(b) && !(b === 'boots' && bootT >= 0);
+    }
+    if (name.startsWith('armor_')) return show.has(name);
+    if (name.startsWith('outfit_')) return false;
+    if (name.startsWith('hair_')) return !hairHidden && name === hair;
+    if (name.startsWith('weapon_')) return gear.has(name);
+    if (/^(quiver_|scabbard_)/.test(name)) return o.gear.includes(name);
     return true;
   };
 }

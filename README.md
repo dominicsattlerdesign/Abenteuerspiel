@@ -169,6 +169,8 @@ Alle Modelle entstehen per Skript in Blender (Python, `bpy`) und landen als `.gl
 | `blender/build_characters.py` | Bewohner mit Skelett und Animationen Idle/Walk/Wave/Work |
 | `blender/build_human.py` | Grundkörper aus MPFB2 (MakeHuman) mit Mixamo-Skelett, Gesicht, Frisuren, 20+ Animationen (`mensch_basis.glb`) |
 | `blender/build_heroes.py` | Held und Heldin (`held_m.glb`, `held_w.glb`): Körper in Zonen, 5 Frisuren, Startausrüstung aller 4 Klassen, Waffen |
+| `blender/build_armor.py` | Rüstungen in 4 Stufen je Klasse (Kopf, Körper) und Handschuhe/Stiefel (Metall/Leder) – Aussehen folgt der Seltenheit |
+| `blender/build_weapons.py` | Schwert, Schild, Bogen, Stab in 4 Stufen; Legendäres leuchtet (Runen, Gold, Funken im Spiel) |
 
 Aufruf (Blender 4.x/5.x oder das Python-Modul `bpy`), optional mit Vorschaubild:
 

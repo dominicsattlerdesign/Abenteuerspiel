@@ -248,7 +248,46 @@ function useHeroModel(parts, classId, look, colors, equip, glow) {
   const body = colors.body || def.body;
   const hairStyle = colors.hairStyle || def.hairStyle;
   useCustomModel(parts, [`hero_${body}`, 'hero_m', 'hero_w'], { ...colors, orb: look.orb }, equip, glow,
-    { parts: heroPartFilter(classId, { hairStyle }), anims: heroAnims(classId) });
+    { parts: heroPartFilter(classId, { hairStyle }, equip || {}), anims: heroAnims(classId) });
+  // Legendäre Waffe: Funken um die Waffenhand
+  if (parts.custom && equip?.weapon?.rarity === 'legendary') {
+    const hand = parts.custom.find(classId === 'ranger' ? 'mixamorigLeftHand' : 'mixamorigRightHand');
+    if (hand) hand.add(makeSparkles(look.orb ?? 0xffd25a));
+  }
+}
+
+let sparkTex = null;
+/** Kleine, langsam aufsteigende Leuchtfunken (Kind eines Knochens, bewegt sich mit) */
+function makeSparkles(color, n = 18, r = 0.3) {
+  if (!sparkTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+    sparkTex = new THREE.CanvasTexture(c);
+  }
+  const base = [], pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r;
+    base.push({ x: Math.cos(a) * d, y: (Math.random() - 0.3) * r * 2.2, z: Math.sin(a) * d, p: Math.random() });
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color, size: 0.11, map: sparkTex, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.onBeforeRender = () => {
+    const t = performance.now() / 1000;
+    for (let i = 0; i < n; i++) {
+      const b = base[i], k = (t * 0.4 + b.p) % 1;
+      pos[i * 3] = b.x * (1 - k * 0.4); pos[i * 3 + 1] = b.y + k * 0.25; pos[i * 3 + 2] = b.z * (1 - k * 0.4);
+    }
+    geo.attributes.position.needsUpdate = true;
+    mat.opacity = 0.55 + 0.35 * Math.sin(t * 6);
+  };
+  return pts;
 }
 
 /** Gibt Geometrien/Materialien eines Modells frei (z. B. beim Klassenwechsel in der Vorschau) */
