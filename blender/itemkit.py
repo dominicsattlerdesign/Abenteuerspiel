@@ -67,7 +67,7 @@ def mat(name):
         b.inputs['Roughness'].default_value = 0.78
     if name.startswith('glow'):
         b.inputs['Emission Color'].default_value = col
-        b.inputs['Emission Strength'].default_value = 2.0
+        b.inputs['Emission Strength'].default_value = 0.9
     return m
 
 
