@@ -108,7 +108,9 @@ export function heroPartFilter(classId, look = {}, equip = {}) {
   const hairHidden = helmT >= 0 && a.helmHidesHair[helmT];
   // Waffen (und der Schild des Ritters) folgen der Seltenheit der angelegten Waffe
   const weaponT = Math.max(0, armorTier(equip.weapon));
-  const gear = new Set(o.gear.filter((g) => g.startsWith('weapon_')).map((g) => g.replace(/_\d+$/, `_${weaponT}`)));
+  const shieldT = armorTier(equip.shield);
+  const gear = new Set(o.gear.filter((g) => g.startsWith('weapon_')).map((g) => g.startsWith('weapon_shield')
+    ? (shieldT >= 0 ? `weapon_shield_${shieldT}` : '') : g.replace(/_\d+$/, `_${weaponT}`)));
   return (name) => {
     if (name.startsWith('body_')) return !hidden.has(name.slice(5));
     if (name.startsWith('base_')) {

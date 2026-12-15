@@ -8,7 +8,7 @@ export class Inventory {
   constructor() {
     this.size = INVENTORY.columns * INVENTORY.rows;
     this.bag = new Array(this.size).fill(null);
-    this.equipment = { weapon: null, helm: null, body: null, gloves: null, boots: null };
+    this.equipment = { weapon: null, shield: null, helm: null, body: null, gloves: null, boots: null };
     this.gold = 0;
   }
 
@@ -23,7 +23,7 @@ export class Inventory {
   }
 
   /** Kann die Klasse diesen Gegenstand tragen? */
-  canEquip(item, classId) { return item.slot !== 'weapon' || item.classId === classId; }
+  canEquip(item, classId) { return item.klasse ? item.klasse.includes(classId) : item.slot !== 'weapon' || item.classId === classId; }
 
   /** Aus dem Rucksack anlegen; das alte Teil kommt an dieselbe Stelle zurück */
   equipFromBag(index) {

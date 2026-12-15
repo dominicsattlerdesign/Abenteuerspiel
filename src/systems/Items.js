@@ -1,6 +1,6 @@
 import {
-  RARITIES, RARITY_ORDER, BASES, AFFIXES, LEGENDARY_EFFECTS, RARE_PREFIXES, PRICES,
-  WEAPON, ARMOR_GROWTH, TIER_TINTS, SLOTS, SLOT_ORDER,
+  RARITIES, RARITY_ORDER, AFFIXES, LEGENDARY_EFFECTS, RARE_PREFIXES, PRICES,
+  WEAPON, ARMOR_GROWTH, TIER_TINTS, SLOTS, SLOT_ORDER, STUFEN, WEAPON_KIND, ITEM_TYPES, itemTypesFor, slotUsable,
 } from '../data/items.js';
 import { CLASSES, CLASS_ORDER } from '../data/classes.js';
 
@@ -28,30 +28,38 @@ export function rollRarity(min = 'common', legendaryChance = null) {
   return pool[0];
 }
 
+/** Datenmodell-Felder eines Katalog-Typs an einen Gegenstand hängen */
+function applyType(item, t) {
+  Object.assign(item, {
+    typ: t.typ, klasse: [...t.klasse], stufe: STUFEN[item.rarity], modelId: t.modelId, iconId: t.iconId,
+    type: t.art, baseName: t.name,
+    icon: t.slot === 'weapon' ? WEAPON_KIND[t.klasse[0]]?.icon || '⚔️' : SLOTS[t.slot].icon,
+  });
+  item.classId = t.klasse[0]; // Klasse, für die das Modell gebaut ist
+}
+
 /**
  * @param {object} o  { level, rarity, slot, classId }
+ *   Ohne classId wird eine Klasse gewürfelt; der Schild nur für Klassen, die einen tragen.
  */
 export function generateItem({ level = 1, rarity = 'common', slot = null, classId = null } = {}) {
-  slot = slot || pick(SLOT_ORDER);
-  // Aussehen und Grundname folgen der Seltenheit (gewöhnlich → legendär), die Werte der Stufe
+  classId = classId || pick(CLASS_ORDER);
+  slot = slot || pick(SLOT_ORDER.filter((s) => slotUsable(s, classId)));
+  if (!slotUsable(slot, classId)) classId = ITEM_TYPES.find((t) => t.slot === slot).klasse[0];
+  // Aussehen (Typ + Modell) folgt der Seltenheit (gewöhnlich → legendär), die Werte der Stufe
   const tier = Math.max(0, RARITY_ORDER.indexOf(rarity));
   const R = RARITIES[rarity];
   const item = { id: nextId++, slot, rarity, level, tier, affixes: [], tint: TIER_TINTS[tier] };
+  const t = pick(itemTypesFor(slot, classId, rarity));
+  applyType(item, t);
+  const baseName = t.name;
 
-  let baseName;
   if (slot === 'weapon') {
-    item.classId = classId || pick(CLASS_ORDER);
-    const b = BASES.weapon[item.classId];
-    baseName = b.names[tier];
-    item.icon = b.icon; item.type = b.type;
     const g = 1 + WEAPON.growth * (level - 1);
     const roll = rand(0.9, 1.1) * R.power * g;
     item.damage = [Math.round(WEAPON.baseDamage[0] * roll), Math.round(WEAPON.baseDamage[1] * roll)];
   } else {
-    const b = BASES[slot];
-    baseName = b.names[tier];
-    item.icon = SLOTS[slot].icon; item.type = SLOTS[slot].name;
-    item.armor = Math.round(rand(b.armor[0], b.armor[1]) * (1 + ARMOR_GROWTH * (level - 1)) * R.power);
+    item.armor = Math.round(rand(t.armor[0], t.armor[1]) * (1 + ARMOR_GROWTH * (level - 1)) * R.power);
   }
 
   // Bonuswerte würfeln (jeder Typ höchstens einmal)
@@ -79,12 +87,40 @@ export function generateItem({ level = 1, rarity = 'common', slot = null, classI
   return item;
 }
 
-/** Startwaffe einer Klasse (gewöhnlich, Stufe 1, feste Werte) */
+/** Startwaffe einer Klasse (gewöhnlich, Stufe 1, feste Werte; beim Ritter immer das Kurzschwert) */
 export function starterWeapon(classId) {
   const it = generateItem({ level: 1, rarity: 'common', slot: 'weapon', classId });
+  const first = ITEM_TYPES.find((t) => t.slot === 'weapon' && t.klasse.includes(classId) && t.stufe === 'common');
+  applyType(it, first);
   it.damage = [...WEAPON.baseDamage];
-  it.name = CLASSES[classId].weapon;
+  it.name = first.name;
   return it;
+}
+
+/** Startausrüstung neben der Waffe: Schild für Klassen mit Schild, sonst nichts */
+export function starterGear(classId) {
+  const out = {};
+  if (slotUsable('shield', classId)) {
+    const s = generateItem({ level: 1, rarity: 'common', slot: 'shield', classId });
+    s.affixes = []; s.armor = 4; s.name = s.baseName;
+    out.shield = s;
+  }
+  return out;
+}
+
+/**
+ * Ältere Spielstände: Gegenstände ohne Datenmodell (typ/modelId …) bekommen den passenden Typ.
+ * Rüstungen waren damals klassenlos – sie gehören dann zur Klasse der Figur.
+ */
+export function upgradeItem(item, classId) {
+  if (!item || item.modelId) return item;
+  const cls = item.slot === 'weapon' ? item.classId || classId : classId;
+  const types = itemTypesFor(item.slot, cls, item.rarity);
+  if (!types.length) return item;
+  const oldName = item.name;
+  applyType(item, types[0]);
+  item.name = oldName; // Namen (mit Vorsilbe/Nachsilbe) behalten
+  return item;
 }
 
 /** Angebot des Schmieds: Ausrüstung um das Level der Figur, selten auch Seltenes */
@@ -94,17 +130,18 @@ export function shopStock(level, classId, count = 10) {
     const lvl = Math.max(1, level + Math.floor(Math.random() * 3) - 1);
     const r = Math.random();
     const rarity = r < 0.45 ? 'common' : r < 0.85 ? 'magic' : r < 0.98 ? 'rare' : 'legendary';
-    const slot = i < 3 ? 'weapon' : ['helm', 'body', 'gloves', 'boots'][i % 4];
-    out.push(generateItem({ level: lvl, rarity, slot, classId: slot === 'weapon' ? classId : null }));
+    const armorSlots = ['helm', 'body', 'gloves', 'boots', 'shield'].filter((s) => slotUsable(s, classId));
+    const slot = i < 3 ? 'weapon' : armorSlots[i % armorSlots.length];
+    out.push(generateItem({ level: lvl, rarity, slot, classId }));
   }
   return out;
 }
 
-/** Zufällige Beute passend zur Klasse: Waffen meist für die eigene Klasse */
+/** Zufällige Beute: meist für die eigene Klasse (85 %), sonst für eine andere */
 export function randomLoot(level, rarity, classId) {
-  const slot = pick(['weapon', 'weapon', 'helm', 'body', 'gloves', 'boots']);
-  const cls = slot === 'weapon' ? (Math.random() < 0.85 ? classId : pick(CLASS_ORDER)) : null;
-  return generateItem({ level, rarity, slot, classId: cls });
+  const cls = Math.random() < 0.85 ? classId : pick(CLASS_ORDER);
+  const slots = ['weapon', 'weapon', 'helm', 'body', 'gloves', 'boots', 'shield'].filter((s) => slotUsable(s, cls));
+  return generateItem({ level, rarity, slot: pick(slots), classId: cls });
 }
 
 /** Text-Zeilen eines Gegenstands (für Tooltip) */

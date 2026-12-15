@@ -4,7 +4,7 @@ import { CLASSES } from '../data/classes.js';
 import { Settings } from '../systems/Settings.js';
 import { buildCharacter, disposeObject } from './PlayerModel.js';
 import { Inventory } from '../systems/Inventory.js';
-import { starterWeapon } from '../systems/Items.js';
+import { starterWeapon, starterGear, upgradeItem } from '../systems/Items.js';
 import { WEAPON } from '../data/items.js';
 import { LEVELS, xpToNext, buildSkillTree } from '../data/progression.js';
 
@@ -51,6 +51,7 @@ export class Player {
     this.cooldownById = {};
     this.inventory = new Inventory();
     this.inventory.equipment.weapon = starterWeapon(classId);
+    Object.assign(this.inventory.equipment, starterGear(classId));
     this.potions = { ...PLAYER.potions };
     this.recalcStats();
     this.health = this.stats.maxHealth;
@@ -267,6 +268,9 @@ export class Player {
     inv.bag = d.inventory.bag.slice(0, inv.size);
     while (inv.bag.length < inv.size) inv.bag.push(null);
     inv.equipment = { ...inv.equipment, ...d.inventory.equipment };
+    // Ältere Spielstände: Datenmodell nachtragen, Ritter ohne Schild bekommen einen
+    for (const it of [...inv.bag, ...Object.values(inv.equipment)]) upgradeItem(it, d.classId);
+    for (const [slot, it] of Object.entries(starterGear(d.classId))) if (!inv.equipment[slot]) inv.equipment[slot] = it;
     inv.gold = d.inventory.gold;
     this.recalcStats();
     this.health = this.maxHealth; this.mana = this.maxMana;

@@ -13,32 +13,111 @@ export const RARITIES = {
 };
 export const RARITY_ORDER = ['common', 'magic', 'rare', 'legendary'];
 
-/** Ausrüstungsplätze */
+/** Ausrüstungsplätze (de = Name im Datenmodell). Den Schild tragen nur Klassen mit Schild (siehe ITEM_TYPES). */
 export const SLOTS = {
-  weapon: { name: 'Waffe' },
-  helm:   { name: 'Helm',          icon: '🪖' },
-  body:   { name: 'Körperrüstung', icon: '🦺' },
-  gloves: { name: 'Handschuhe',    icon: '🧤' },
-  boots:  { name: 'Schuhe',        icon: '👢' },
+  weapon: { name: 'Waffe',         de: 'waffe',      icon: '⚔️' },
+  shield: { name: 'Schild',        de: 'schild',     icon: '🛡️' },
+  helm:   { name: 'Helm',          de: 'helm',       icon: '🪖' },
+  body:   { name: 'Körper',        de: 'koerper',    icon: '🧥' },
+  gloves: { name: 'Handschuhe',    de: 'handschuhe', icon: '🧤' },
+  boots:  { name: 'Schuhe',        de: 'schuhe',     icon: '👢' },
 };
-export const SLOT_ORDER = ['weapon', 'helm', 'body', 'gloves', 'boots'];
+export const SLOT_ORDER = ['weapon', 'shield', 'helm', 'body', 'gloves', 'boots'];
+
+/** Stufe im Datenmodell (Deutsch) je Seltenheit */
+export const STUFEN = { common: 'gewoehnlich', magic: 'magisch', rare: 'selten', legendary: 'legendaer' };
+
+/** Waffenart je Klasse (Ersatz-Symbol, solange kein gerendertes Icon da ist) */
+export const WEAPON_KIND = {
+  knight:    { icon: '🗡️' },
+  sorceress: { icon: '🪄' },
+  ranger:    { icon: '🏹' },
+  druid:     { icon: '🌿' },
+};
 
 /**
- * Grundtypen: Name und Aussehen am Helden folgen der Seltenheit
- * (gewöhnlich, magisch, selten, legendär). Waffen gehören immer zu einer Klasse.
+ * Katalog aller Gegenstandstypen. Jeder Eintrag hat sein EIGENES 3D-Modell und Icon –
+ * unterschiedliche Typen und Stufen sehen also immer verschieden aus.
+ *
+ *   typ      Bauart (z. B. kurzschwert, kettenhemd)
+ *   name     Grundname im Spiel, art = Anzeige „Typ“ im Tooltip
+ *   slot     Platz (siehe SLOTS)
+ *   klasse   Klassen, die ihn tragen können
+ *   stufe    Seltenheit, zu der dieses Modell gehört (common … legendary; deutsch: STUFEN)
+ *   modelId  Modell: Waffen → assets/models/weapons/<modelId>.glb,
+ *            Rüstungen → Teil „armor_<modelId>“ in assets/models/armor/<körper>_<klasse>.glb
+ *   iconId   Icon im Atlas (assets/icons/), aus demselben Modell gerendert
+ *   armor    Rüstungswert [min, max] bei Stufe 1 (Waffenschaden: siehe WEAPON)
+ *
+ * Gibt es für Platz + Klasse + Stufe mehrere Typen (z. B. Kurzschwert und Axt), wird gewürfelt.
  */
-export const BASES = {
-  weapon: {
-    knight:    { icon: '🗡️', type: 'Schwert',     names: ['Holzschwert', 'Eisenschwert', 'Ritterschwert', 'Kristallklinge'] },
-    sorceress: { icon: '🪄', type: 'Zauberstab',  names: ['Zauberstab', 'Sternenstab', 'Mondstab', 'Kristallstab'] },
-    ranger:    { icon: '🏹', type: 'Bogen',       names: ['Kurzbogen', 'Jagdbogen', 'Langbogen', 'Elfenbogen'] },
-    druid:     { icon: '🌿', type: 'Naturstab',   names: ['Blätterstab', 'Eichenstab', 'Blütenstab', 'Weltenbaumstab'] },
-  },
-  helm:   { names: ['Lederkappe', 'Kettenhaube', 'Ritterhelm', 'Kronenhelm'], armor: [3, 5] },
-  body:   { names: ['Wams', 'Kettenhemd', 'Brustpanzer', 'Prunkrüstung'], armor: [6, 10] },
-  gloves: { names: ['Lederhandschuhe', 'Kettenhandschuhe', 'Ritterstulpen', 'Glitzerhandschuhe'], armor: [2, 4] },
-  boots:  { names: ['Lederstiefel', 'Hohe Stiefel', 'Eisenstiefel', 'Siebenmeilenstiefel'], armor: [2, 4] },
-};
+const T = (typ, name, art, slot, klasse, stufe, modelId, extra = {}) =>
+  ({ typ, name, art, slot, klasse: [].concat(klasse), stufe, modelId, iconId: modelId, ...extra });
+const R4 = ['common', 'magic', 'rare', 'legendary'];
+const ARMOR_VALUES = { helm: [3, 5], body: [6, 10], gloves: [2, 4], boots: [2, 4], shield: [4, 7] };
+const ART = { helm: 'Kopfschutz', body: 'Körperrüstung', gloves: 'Handschuhe', boots: 'Schuhe' };
+/** Rüstungs-Reihe einer Klasse: je Stufe [typ, name] */
+const armorRow = (cls, slot, list) =>
+  list.map(([typ, name], i) => T(typ, name, ART[slot], slot, cls, R4[i], `${cls}_${slot}_${i}`, { armor: ARMOR_VALUES[slot] }));
+const shield = (typ, name, i) => T(typ, name, 'Schild', 'shield', 'knight', R4[i], `shield_${i}`, { armor: ARMOR_VALUES.shield });
+
+export const ITEM_TYPES = [
+  // --- Ritter: Schwerter, dazu Axt und Streitkolben ---
+  T('kurzschwert',    'Kurzschwert',    'Schwert',      'weapon', 'knight', 'common',    'sword_0'),
+  T('einhandschwert', 'Einhandschwert', 'Schwert',      'weapon', 'knight', 'magic',     'sword_1'),
+  T('langschwert',    'Langschwert',    'Schwert',      'weapon', 'knight', 'rare',      'sword_2'),
+  T('runenschwert',   'Runenschwert',   'Schwert',      'weapon', 'knight', 'legendary', 'sword_3'),
+  T('axt',            'Bartaxt',        'Axt',          'weapon', 'knight', 'common',    'axe_0'),
+  T('streitkolben',   'Streitkolben',   'Streitkolben', 'weapon', 'knight', 'magic',     'mace_1'),
+  // --- Ritter: Schilde ---
+  shield('rundschild',   'Brett-Rundschild', 0),
+  shield('rundschild',   'Leder-Rundschild', 1),
+  shield('heaterschild', 'Wappenschild', 2),
+  shield('heaterschild', 'Beschlagener Wappenschild', 3),
+  // --- Waldläufer: Bögen (der Köcher gehört dazu) ---
+  T('holzbogen',     'Holzbogen',      'Bogen', 'weapon', 'ranger', 'common',    'bow_0'),
+  T('langbogen',     'Eibenlangbogen', 'Bogen', 'weapon', 'ranger', 'magic',     'bow_1'),
+  T('reflexbogen',   'Reflexbogen',    'Bogen', 'weapon', 'ranger', 'rare',      'bow_2'),
+  T('elfenbogen',    'Elfenbogen',     'Bogen', 'weapon', 'ranger', 'legendary', 'bow_3'),
+  // --- Zauberin: Stäbe ---
+  T('holzstab',      'Knorriger Stab',    'Zauberstab', 'weapon', 'sorceress', 'common',    'staff_0'),
+  T('beschlagstab',  'Beschlagener Stab', 'Zauberstab', 'weapon', 'sorceress', 'magic',     'staff_1'),
+  T('kristallstab',  'Kristallstab',      'Zauberstab', 'weapon', 'sorceress', 'rare',      'staff_2'),
+  T('sternenstab',   'Walnussstab',       'Zauberstab', 'weapon', 'sorceress', 'legendary', 'staff_3'),
+  // --- Druidin: Naturwaffen ---
+  T('wanderstab',    'Moosiger Wanderstab', 'Naturstab', 'weapon', 'druid', 'common',    'nature_0'),
+  T('zweigstab',     'Zweigstab',           'Naturstab', 'weapon', 'druid', 'magic',     'nature_1'),
+  T('bernsteinstab', 'Bernsteinstab',       'Naturstab', 'weapon', 'druid', 'rare',      'nature_2'),
+  T('lebensstab',    'Blätterstab',         'Naturstab', 'weapon', 'druid', 'legendary', 'nature_3'),
+
+  // --- Rüstungen: je Klasse, Platz und Stufe ein eigenes Teil ---
+  ...armorRow('knight', 'body',   [['gambeson', 'Gambeson'], ['kettenhemd', 'Kettenhemd mit Waffenrock'], ['brustplatte', 'Brustplatte'], ['vollplatte', 'Vollplatte']]),
+  ...armorRow('knight', 'helm',   [['lederkappe', 'Lederkappe'], ['nasalhelm', 'Nasalhelm'], ['beckenhaube', 'Beckenhaube'], ['topfhelm', 'Topfhelm']]),
+  ...armorRow('knight', 'gloves', [['lederhandschuhe', 'Lederhandschuhe'], ['kettenfaeustlinge', 'Kettenfäustlinge'], ['plattenhandschuhe', 'Plattenhandschuhe'], ['panzerhandschuhe', 'Verzierte Panzerhandschuhe']]),
+  ...armorRow('knight', 'boots',  [['lederstiefel', 'Lederstiefel'], ['beinschienen', 'Stiefel mit Beinschienen'], ['sabatons', 'Eisensabatons'], ['prunksabatons', 'Verzierte Sabatons']]),
+
+  ...armorRow('sorceress', 'body',   [['leinenkleid', 'Leinenkleid mit Wollumhang'], ['robe', 'Taubenblaue Robe'], ['sternenrobe', 'Sternenrobe'], ['samtrobe', 'Samtrobe']]),
+  ...armorRow('sorceress', 'helm',   [['stoffkapuze', 'Stoffkapuze'], ['filzhut', 'Spitzer Filzhut'], ['reifkapuze', 'Kapuze mit Reif'], ['diadem', 'Kristalldiadem']]),
+  ...armorRow('sorceress', 'gloves', [['fingerlinge', 'Fingerlose Handschuhe'], ['lederhandschuhe', 'Lederhandschuhe'], ['stickhandschuhe', 'Bestickte Handschuhe'], ['zierhandschuhe', 'Verzierte Handschuhe']]),
+  ...armorRow('sorceress', 'boots',  [['stoffschuhe', 'Stoffschuhe'], ['lederstiefel', 'Weiche Lederstiefel'], ['schnallenstiefel', 'Stiefel mit Messingschnallen'], ['zierstiefel', 'Verzierte Stiefel']]),
+
+  ...armorRow('ranger', 'body',   [['lederweste', 'Lederweste'], ['lederwams', 'Nietenwams'], ['hartleder', 'Gehärtetes Leder'], ['praegeleder', 'Geprägtes Leder']]),
+  ...armorRow('ranger', 'helm',   [['stoffkapuze', 'Moosgrüne Kapuze'], ['lederkapuze', 'Lederkapuze'], ['fellkapuze', 'Fellkapuze'], ['broschenkapuze', 'Kapuze mit Blattbrosche']]),
+  ...armorRow('ranger', 'gloves', [['lederhandschuhe', 'Lederhandschuhe'], ['armschutz', 'Armschutz'], ['armschutz_verstaerkt', 'Verstärkter Armschutz'], ['praegehandschuhe', 'Geprägte Handschuhe']]),
+  ...armorRow('ranger', 'boots',  [['lederstiefel', 'Lederstiefel'], ['wickelstiefel', 'Wickelstiefel'], ['schnallenstiefel', 'Stiefel mit Bronzeschnallen'], ['praegestiefel', 'Geprägte Stiefel']]),
+
+  ...armorRow('druid', 'body',   [['wollgewand', 'Wollgewand'], ['fellgewand', 'Gewand mit Fellumhang'], ['rindengewand', 'Rindengewand'], ['naturgewand', 'Gewand der Blätter']]),
+  ...armorRow('druid', 'helm',   [['zweigband', 'Zweigband'], ['blaetterkranz', 'Blätterkranz'], ['geweihreif', 'Geweihreif'], ['astkrone', 'Astkrone']]),
+  ...armorRow('druid', 'gloves', [['wollhandschuhe', 'Wollhandschuhe'], ['baenderhandschuhe', 'Bänderhandschuhe'], ['perlenhandschuhe', 'Perlenhandschuhe'], ['zierhandschuhe', 'Verzierte Handschuhe']]),
+  ...armorRow('druid', 'boots',  [['filzschuhe', 'Filzschuhe'], ['fellstiefel', 'Fellstiefel'], ['rindenstiefel', 'Rindenstiefel'], ['zierstiefel', 'Verzierte Stiefel']]),
+];
+
+/** Alle Typen für Platz + Klasse + Seltenheit (common … legendary) */
+export function itemTypesFor(slot, classId, rarity) {
+  return ITEM_TYPES.filter((t) => t.slot === slot && t.klasse.includes(classId) && t.stufe === rarity);
+}
+/** Kann die Klasse diesen Platz überhaupt belegen? (Schild: nur der Ritter) */
+export const slotUsable = (slot, classId) => ITEM_TYPES.some((t) => t.slot === slot && t.klasse.includes(classId));
 
 /** Farbe je Seltenheitsstufe (Beute am Boden, Platzhalter-Figur) */
 export const TIER_TINTS = [0x9a6b45, 0xa3adb8, 0x6f8fe0, 0xc9a8ff];
@@ -55,12 +134,12 @@ export const ARMOR_GROWTH = 0.3;
 export const AFFIXES = [
   { id: 'damage',      text: (v) => `+${v} % Schaden`,          min: 5, max: 12, perLevel: 2,   slots: ['weapon', 'gloves', 'helm'], suffix: 'der Stärke' },
   { id: 'attackSpeed', text: (v) => `+${v} % Angriffstempo`,    min: 5, max: 10, perLevel: 1,   slots: ['weapon', 'gloves'],         suffix: 'der Flinkheit' },
-  { id: 'health',      text: (v) => `+${v} Leben`,              min: 8, max: 18, perLevel: 4,   slots: ['helm', 'body', 'gloves', 'boots', 'weapon'], suffix: 'des Lebens' },
+  { id: 'health',      text: (v) => `+${v} Leben`,              min: 8, max: 18, perLevel: 4,   slots: ['helm', 'body', 'gloves', 'boots', 'weapon', 'shield'], suffix: 'des Lebens' },
   { id: 'mana',        text: (v) => `+${v} Mana`,               min: 6, max: 14, perLevel: 3,   slots: ['helm', 'body', 'gloves', 'weapon'], suffix: 'der Magie' },
   { id: 'crit',        text: (v) => `+${v} % Kritische Treffer`, min: 2, max: 5, perLevel: 0.5, slots: ['weapon', 'gloves', 'helm'], suffix: 'des Glücks' },
   { id: 'moveSpeed',   text: (v) => `+${v} % Lauftempo`,        min: 4, max: 9,  perLevel: 0.5, slots: ['boots'],                    suffix: 'des Windes' },
   { id: 'manaRegen',   text: (v) => `+${v} Mana pro Sekunde`,   min: 1, max: 2,  perLevel: 0.3, slots: ['helm', 'body', 'weapon'],   suffix: 'der Quelle' },
-  { id: 'armor',       text: (v) => `+${v} Rüstung`,            min: 3, max: 7,  perLevel: 1.5, slots: ['helm', 'body', 'gloves', 'boots'], suffix: 'des Schutzes' },
+  { id: 'armor',       text: (v) => `+${v} Rüstung`,            min: 3, max: 7,  perLevel: 1.5, slots: ['helm', 'body', 'gloves', 'boots', 'shield'], suffix: 'des Schutzes' },
 ];
 
 /** Spezialeffekte legendärer Gegenstände (umgesetzt in EnemyManager/Player/Loot) */
@@ -69,7 +148,7 @@ export const LEGENDARY_EFFECTS = [
     text: 'Treffer lassen Regenbogen-Funken fliegen, die extra Schaden machen' },
   { id: 'heartLeech', prefix: 'Herzchen', slots: ['weapon', 'gloves'],
     text: 'Jeder Treffer heilt dich um 2 Leben' },
-  { id: 'manaSaver', prefix: 'Sternen', slots: ['helm', 'body'],
+  { id: 'manaSaver', prefix: 'Sternen', slots: ['helm', 'body', 'shield'],
     text: 'Fähigkeiten kosten 25 % weniger Mana' },
   { id: 'goldMagnet', prefix: 'Glücks', slots: ['gloves', 'body', 'boots'],
     text: 'Mehr Gold und Gold fliegt dir von weiter weg zu' },

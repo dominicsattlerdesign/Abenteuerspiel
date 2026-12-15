@@ -163,11 +163,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .inv-left { width: 34%; display: flex; flex-direction: column; }
 .inv-right { flex: 1; display: flex; flex-direction: column; }
 .inv-gold { float: right; color: #ffe27a; }
-.eq-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-areas: ". helm ." "weapon body gloves" ". boots .";
+.eq-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-areas: ". helm ." "weapon body shield" "gloves . boots";
   gap: 8px; justify-items: center; }
 .eq-cell { display: flex; flex-direction: column; align-items: center; }
 .eq-helm { grid-area: helm; } .eq-weapon { grid-area: weapon; } .eq-body { grid-area: body; }
-.eq-gloves { grid-area: gloves; } .eq-boots { grid-area: boots; }
+.eq-gloves { grid-area: gloves; } .eq-boots { grid-area: boots; } .eq-shield { grid-area: shield; }
 .eq-label { font-size: 14px; opacity: .85; margin-bottom: 2px; }
 .slot-btn { position: relative; width: 64px; height: 64px; border-radius: 14px; background: #ffffff12;
   border: 3px solid var(--rc, #ffffff44); padding: 0; }

@@ -1,10 +1,10 @@
 import { FocusNav } from './FocusNav.js';
 import { tabsHtml } from './SkillTreeScreen.js';
-import { RARITIES, SLOTS, INVENTORY } from '../data/items.js';
+import { RARITIES, SLOTS, INVENTORY, slotUsable } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { affixText, specialText, itemStats, itemScore, STAT_LABELS } from '../systems/Items.js';
 
-const EQUIP_ORDER = ['helm', 'weapon', 'body', 'gloves', 'boots'];
+const EQUIP_ORDER = ['helm', 'weapon', 'body', 'shield', 'gloves', 'boots'];
 
 /**
  * Inventar & Ausrüstung. Öffnen mit Select/Share (oder I/Tab).
@@ -75,8 +75,8 @@ export class InventoryScreen {
 
   _render() {
     const p = this.player, inv = p.inventory, st = p.stats;
-    const eq = EQUIP_ORDER.map((slot) => `<div class="eq-cell eq-${slot}">
-        <div class="eq-label">${slot === 'weapon' ? 'Waffe' : SLOTS[slot].name}</div>
+    const eq = EQUIP_ORDER.filter((slot) => slotUsable(slot, p.classId)).map((slot) => `<div class="eq-cell eq-${slot}">
+        <div class="eq-label">${SLOTS[slot].name}</div>
         ${this._slotHtml(inv.equipment[slot], `data-eq="${slot}"`, 'eq', SLOTS[slot].icon || '⚔️')}</div>`).join('');
     const bag = inv.bag.map((it, i) => this._slotHtml(it, `data-bag="${i}"`, 'bag')).join('');
     const pct = (v) => Math.round(v * 100);
@@ -224,8 +224,8 @@ export function itemTooltipHtml(item, compare, p, extra = '') {
         ${rows.join('') || '<div>gleich gut</div>'}</div>`;
     }
   }
-  return `<div class="tt-col"><div class="tt-name" style="color:${r.color}">${item.name}</div>
-    <div class="tt-type">${item.type} · Stufe ${item.level} · <span style="color:${r.color}">${r.name}</span></div>
+  return `<div class="tt-col"><div class="tt-name" style="color:${r.ink}">${item.name}</div>
+    <div class="tt-type">${item.type} · Stufe ${item.level} · <span style="color:${r.ink}">${r.name}</span></div>
     ${lines.join('')}
     ${extra || `<div class="tt-value">Wert: ${item.value} 🪙</div>`}</div>${cmp}`;
 }

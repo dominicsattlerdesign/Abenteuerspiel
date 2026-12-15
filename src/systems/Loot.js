@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ToonMaterial } from './Materials.js';
-import { RARITIES, ENEMY_DROPS, CHEST_TYPES, INVENTORY } from '../data/items.js';
+import { RARITIES, ENEMY_DROPS, CHEST_TYPES, INVENTORY, slotUsable } from '../data/items.js';
 import { randomLoot, rollRarity, generateItem } from './Items.js';
 import { Chest } from '../entities/Chest.js';
 import { Settings } from './Settings.js';
@@ -80,6 +80,7 @@ export class Loot {
       emissive: RARITIES[item.rarity].hex, emissiveIntensity: item.rarity === 'common' ? 0.05 : 0.3 });
     let shape;
     switch (item.slot) {
+      case 'shield': shape = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 10), m); break;
       case 'weapon': shape = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.9), m); break;
       case 'helm': shape = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), m); break;
       case 'body': shape = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.45), m); break;
@@ -137,8 +138,9 @@ export class Loot {
     const gold = L.gold[0] + Math.floor(Math.random() * (L.gold[1] - L.gold[0]));
     for (let i = 0; i < 5; i++) this._spawn('gold', at, { amount: Math.round(gold / 5) });
     for (let i = 0; i < L.legendary; i++) { // Legendäres immer passend zur eigenen Klasse
-      const slot = ['weapon', 'weapon', 'helm', 'body', 'gloves', 'boots'][Math.floor(Math.random() * 6)];
-      this._spawn('item', at, { item: generateItem({ level: level + 1, rarity: 'legendary', slot, classId: slot === 'weapon' ? p.classId : null }) });
+      const slots = ['weapon', 'weapon', 'helm', 'body', 'gloves', 'boots', 'shield'].filter((s) => slotUsable(s, p.classId));
+      const slot = slots[Math.floor(Math.random() * slots.length)];
+      this._spawn('item', at, { item: generateItem({ level: level + 1, rarity: 'legendary', slot, classId: p.classId }) });
     }
     for (let i = 0; i < L.rare; i++) this._spawn('item', at, { item: randomLoot(level + 1, 'rare', p.classId) });
     for (let i = 0; i < L.magic; i++) this._spawn('item', at, { item: randomLoot(level, 'magic', p.classId) });
