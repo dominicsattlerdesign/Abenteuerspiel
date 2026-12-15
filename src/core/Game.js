@@ -790,8 +790,8 @@ export class Game {
     const p = this.player;
     for (const w of this.waypointStones) {
       const d = w.pos.distanceTo(p.position);
-      if (d > 4) continue;
-      if (this.lastWaypoint !== w.id && d < 3) this.lastWaypoint = w.id;
+      if (d > 6) continue;
+      if (this.lastWaypoint !== w.id && d < 3.5) this.lastWaypoint = w.id;
       if (w.active) continue;
       setWaypointLit(w, true);
       if (!this.waypoints.includes(w.id)) this.waypoints.push(w.id);
@@ -1150,9 +1150,11 @@ export class Game {
       const box = new THREE.Box3().setFromObject(obj);
       const h = box.max.y - box.min.y;
       const face = new THREE.Vector3(n.position.x, box.max.y - h * 0.16, n.position.z);
-      const yaw = obj.rotation.y;
-      const cam = new THREE.PerspectiveCamera(26, 1, 0.05, 30);
-      cam.position.set(face.x + Math.sin(yaw) * h * 0.85, face.y + h * 0.04, face.z + Math.cos(yaw) * h * 0.85);
+      // von der Seite der Figur aus (die Bewohner drehen sich zu ihr)
+      const pp = this.player.position;
+      const yaw = Math.atan2(pp.x - n.position.x, pp.z - n.position.z);
+      const cam = new THREE.PerspectiveCamera(24, 1, 0.05, 30);
+      cam.position.set(face.x + Math.sin(yaw) * h * 1.05, face.y + h * 0.03, face.z + Math.cos(yaw) * h * 1.05);
       cam.lookAt(face.x, face.y - h * 0.04, face.z);
       const S = 256, rt = new THREE.WebGLRenderTarget(S, S, { colorSpace: THREE.SRGBColorSpace });
       const pm = this.player.mesh.visible;
