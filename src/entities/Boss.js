@@ -38,7 +38,7 @@ export class Boss {
     this.maxHealth = Math.round(BOSS.health * (1 + BOSS.healthPerLevel * extra) * Settings.difficulty.enemyHealth);
     this.health = this.maxHealth;
     this.damageMult = 1 + BOSS.damagePerLevel * extra;
-    this.def = { name: BOSS.name, xp: BOSS.xp, radius: BOSS.radius, puff: [0x8e7298, 0xc9a24e, 0xe0c27a, 0xf0ecdf] };
+    this.def = { name: BOSS.name, radius: BOSS.radius, puff: [0x8e7298, 0xc9a24e, 0xe0c27a, 0xf0ecdf] };
     this.name = BOSS.name;
     this.tierId = 'elite';
     this.radius = BOSS.radius;

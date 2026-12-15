@@ -17,7 +17,6 @@ export const BOSS = {
   healthPerLevel: 0.12,      // +12 % Leben pro Level über 9
   damagePerLevel: 0.08,      // +8 % Schaden pro Level über 9
   radius: 2.2,
-  xp: 700,
   // Schaden der Angriffe auf Level 9
   damage: { sweep: [20, 28], leap: [28, 38], web: [12, 16], rain: [18, 24], shockwave: [12, 16] },
   sweep: { range: 5.6, arc: 1.9 },         // Fächer: Reichweite, Öffnungswinkel (Bogenmaß)

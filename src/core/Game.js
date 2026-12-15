@@ -29,7 +29,7 @@ import { DIFFICULTY, DIFFICULTY_ORDER } from '../data/settings.js';
 import { FocusNav } from '../ui/FocusNav.js';
 import { PostFX } from '../systems/PostFX.js';
 import { GRAPHICS, GRAPHICS_ORDER, AUTO_GRAPHICS } from '../data/settings.js';
-import { LEVELS } from '../data/progression.js';
+import { LEVELS, enemyXp } from '../data/progression.js';
 import { Loot } from '../systems/Loot.js';
 import { RARITIES, SHOP, INVENTORY } from '../data/items.js';
 import { FAINT } from '../data/config.js';
@@ -65,7 +65,6 @@ import { buildWaypointStone, setWaypointLit, updateWaypointStone } from '../syst
 import { MapData } from '../systems/MapData.js';
 import { MapScreen } from '../ui/MapScreen.js';
 import { Minimap } from '../ui/Minimap.js';
-import { TIERS } from '../data/enemies.js';
 import { MenuScreen } from '../ui/MenuScreen.js';
 import { ShopScreen } from '../ui/ShopScreen.js';
 
@@ -342,7 +341,7 @@ export class Game {
     this.quests.onKill(e);
     this.loot.enemyDrop(e.position, e.level, e.tierId);
     const p = this.player;
-    const xp = Math.round(e.def.xp * (1 + LEVELS.enemyXpPerLevel * (e.level - 1)) * TIERS[e.tierId].xp);
+    const xp = enemyXp(e.tierId, e.level, p.level);
     if (e.tierId === 'elite') {
       this.hud.toast(`👑 ${e.name} besiegt!`);
       this.input.rumble(0.7, 300);
@@ -987,8 +986,9 @@ export class Game {
     this.shake = 0.5;
     // Garantierte Beute + XP
     this.loot.bossDrop(at, boss.level, BOSS.loot);
-    this.effects.number(at, `+${BOSS.xp} XP`, 'xp');
-    if (p.gainXp(BOSS.xp) > 0) this._levelUp();
+    const bossXp = enemyXp('boss', BOSS.level, p.level);
+    this.effects.number(at, `+${bossXp} XP`, 'xp');
+    if (p.gainXp(bossXp) > 0) this._levelUp();
     // Aufgabe erfüllt, Tor auf, Heimweg-Portal in der Mitte
     this.quest.bossDefeated = true;
     this.quests.onBossDefeated();
