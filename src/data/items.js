@@ -4,11 +4,12 @@
  */
 
 /** Die 4 Seltenheitsstufen */
+/** Die 4 Seltenheitsstufen. color = auf dunklem Grund, ink = auf Pergament (beides gedämpft) */
 export const RARITIES = {
-  common:    { name: 'Gewöhnlich', color: '#ffffff', hex: 0xffffff, affixes: [0, 0], power: 1.0,  price: 1,  weight: 60 },
-  magic:     { name: 'Magisch',    color: '#5ea8ff', hex: 0x5ea8ff, affixes: [1, 1], power: 1.06, price: 2.5, weight: 28 },
-  rare:      { name: 'Selten',     color: '#ffd84a', hex: 0xffd84a, affixes: [2, 3], power: 1.14, price: 5,  weight: 10 },
-  legendary: { name: 'Legendär',   color: '#ff9a2a', hex: 0xff9a2a, affixes: [3, 3], power: 1.3,  price: 12, weight: 2 },
+  common:    { name: 'Gewöhnlich', color: '#bdb8ae', ink: '#5a554e', hex: 0xa8a39a, affixes: [0, 0], power: 1.0,  price: 1,  weight: 60 },
+  magic:     { name: 'Magisch',    color: '#86a9d4', ink: '#365a86', hex: 0x6f93c0, affixes: [1, 1], power: 1.06, price: 2.5, weight: 28 },
+  rare:      { name: 'Selten',     color: '#d9b766', ink: '#7d5f17', hex: 0xc9a54e, affixes: [2, 3], power: 1.14, price: 5,  weight: 10 },
+  legendary: { name: 'Legendär',   color: '#e0925a', ink: '#9a4818', hex: 0xd27a3e, affixes: [3, 3], power: 1.3,  price: 12, weight: 2 },
 };
 export const RARITY_ORDER = ['common', 'magic', 'rare', 'legendary'];
 

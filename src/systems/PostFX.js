@@ -19,8 +19,8 @@ const GradeShader = {
   uniforms: {
     tDiffuse: { value: null },
     vignette: { value: 0.35 },
-    saturation: { value: 1.08 },
-    warmth: { value: 0.03 },
+    saturation: { value: 0.94 },
+    warmth: { value: 0.045 },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -31,7 +31,7 @@ const GradeShader = {
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
       float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-      c.rgb = mix(vec3(l), c.rgb, saturation);              // etwas kräftigere Farben
+      c.rgb = mix(vec3(l), c.rgb, saturation);              // etwas gedämpftere, natürlichere Farben
       c.rgb += vec3(warmth, warmth * 0.4, -warmth);          // warmer Nachmittagsstich
       vec2 d = vUv - 0.5;
       float v = smoothstep(0.85, 0.25, length(d * vec2(1.0, 0.85)));

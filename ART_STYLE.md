@@ -21,10 +21,51 @@ die Dörfer aus Kingdom Hearts und A Short Hike.
 
 ## Farben
 - Es gibt nur die Farben aus **`src/data/palette.js`** (rund 30 benannte Farben).
-- **Warm und gesättigt.** Kein reines Grau (`#808080`), kein reines Schwarz und kein reines Weiß.
+- **Welt: warm und gesättigt** (Gegenstände: gedämpft, siehe unten). Kein reines Grau (`#808080`), kein reines Schwarz und kein reines Weiß.
   Statt Grau nimmt man warmes Graubraun (`stoneDark`), statt Schwarz Tinte-Lila (`ink`), statt Weiß Creme (`cream`).
 - Pro Objekt höchstens 3–4 Palettenfarben. Eine davon darf ein kräftiger Akzent sein (Dach, Tür, Stoff).
 - Dachfarben verteilen sich über das Dorf, nie zwei gleiche Dächer nebeneinander.
+
+## Gegenstände: Waffen und Rüstungen
+Waffen und Rüstungen sind **mittelalterlich, gedämpft und erdig** – freundlich, aber nicht bunt.
+Die Welt darf leuchten, die Ausrüstung wirkt wie aus echtem Leder, Holz, Stoff und Metall.
+
+- Farben nur aus **`ITEM_PALETTE`** in `src/data/palette.js`:
+
+  | Gruppe | Farben |
+  |---|---|
+  | Leder | Sattelbraun `leatherSaddle`, Nussbraun `leatherNut`, Kastanienbraun `leatherChestnut` |
+  | Holz | Eiche `woodOak`, Walnuss `woodWalnut`, verwittertes Graubraun `woodWeathered` |
+  | Stoff | Leinen `linen`, Wollgrau `wool`, Moosgrün `moss`, Weinrot `wine`, Taubenblau `dove` |
+  | Metall | Eisen `iron`, Stahl `steel`, Bronze `bronze`, Messing `brass`, altes Gold `oldGold` |
+  | Akzente (sparsam) | Edelstein `gemBlue`, Bernstein `amber`, Runenglühen `runeGlow` |
+
+- **Keine Signal- oder Neonfarben:** kein reines Orange, kein Knallgelb, kein reines Rot.
+  Faustregel: etwa 30–40 % weniger Sättigung als die Welt-Palette.
+- **Akzente nur klein:** Wappen, Edelsteine, Runen. Auch sie leicht entsättigt.
+- **Echte Bauteile statt glatter Flächen:** Nähte, Steppungen, Nieten, Schnallen, Gürtel, Säume, Falten,
+  Kettenstruktur. Metall bekommt Bevel-Kanten, damit es Glanzkanten zeigt.
+- **Jeder Typ sieht anders aus, jede Stufe hat ein eigenes Modell** – nie nur eine andere Farbe.
+- Nur legendäre Teile glimmen, und zwar warm und dezent (`runeGlow`).
+
+### Seltenheit (gedämpft, aber klar erkennbar)
+| Stufe | Farbe | auf dunklem Grund | auf Pergament |
+|---|---|---|---|
+| Gewöhnlich | Eisengrau | `#bdb8ae` | `#5a554e` |
+| Magisch | gedämpftes Blau | `#86a9d4` | `#365a86` |
+| Selten | Messing-Gold | `#d9b766` | `#7d5f17` |
+| Legendär | Kupfer-Orange, sanftes Glimmen | `#e0925a` | `#9a4818` |
+
+## Oberfläche (Menüs, Inventar, Tooltips, Questlog, Karte)
+- **Grund:** dunkles Leder (`#3a2a1f`). **Rahmen:** Holz (`#6b4a2e`) mit feiner Messingkante und Nieten in den Ecken.
+- **Text-Karten** (Tooltip, Questlog, Dialoge, Karte): Pergament (`#e8dbbd`) mit dunkelbrauner Tinte (`#3b2a1e`).
+- **Plätze für Gegenstände:** geschmiedetes Eisen um dunkles Leder, Rahmenfarbe = Seltenheit.
+- **Vergleichspfeile:** gedämpftes Grün (besser) und Ziegelrot (schlechter).
+- Schrift bleibt groß und rund. Nur Pergament-Karten nutzen eine Buchschrift (Georgia).
+
+## Farbkorrektur im ganzen Spiel
+Die Nachbearbeitung nimmt etwa 6 % Sättigung heraus und wärmt das Bild etwas an
+(`GradeShader` in `src/systems/PostFX.js`: `saturation 0.94`, `warmth 0.045`).
 
 ## Licht
 - **Späte Nachmittagssonne:** warmes Gelb-Orange (`sunlight`), tief von links vorne (so sind die Fronten, die man sieht, beleuchtet).

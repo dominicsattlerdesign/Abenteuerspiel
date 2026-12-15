@@ -48,3 +48,39 @@ export const PALETTE = {
 
 /** Kontur-Farbe und -Breite (Meter) für Figuren und wichtige Objekte */
 export const OUTLINE = { color: PALETTE.ink, width: 0.035 };
+
+/**
+ * Gedämpfte, erdige Farben für Waffen, Rüstungen und Gegenstände (siehe ART_STYLE.md, „Gegenstände“).
+ * Etwa 30–40 % weniger gesättigt als die Welt-Palette: natürliche Materialien statt Signalfarben.
+ * Die Blender-Skripte (build_weapons.py, build_armor.py) benutzen dieselben Namen und Werte.
+ */
+export const ITEM_PALETTE = {
+  // --- Leder ---
+  leatherSaddle:   0x8a5a36, // Sattelbraun
+  leatherNut:      0x6b4630, // Nussbraun
+  leatherChestnut: 0x4a2f22, // dunkles Kastanienbraun
+  // --- Holz ---
+  woodOak:         0xa27a4e, // Eiche
+  woodWalnut:      0x5e4030, // Walnuss
+  woodWeathered:   0x7d7064, // verwittertes Graubraun
+  // --- Stoff ---
+  linen:           0xd8ccb0, // Leinen-Beige
+  wool:            0x8c877e, // Wollgrau
+  moss:            0x66784a, // Moosgrün, gedämpft
+  wine:            0x7e3a3a, // Weinrot, gedämpft
+  dove:            0x5f7690, // Taubenblau, gedämpft
+  // --- Metall ---
+  iron:            0x5f5a55, // Eisen (warmes Dunkelgrau)
+  steel:           0xa9aeb2, // Stahl (helles Grau)
+  bronze:          0x9a6a3c, // Bronze
+  brass:           0xb39350, // Messing
+  oldGold:         0xb8933e, // altes Gold
+  // --- Akzente (sparsam) ---
+  gemBlue:         0x5c7fa3, // Edelstein / Kristall, gedämpftes Blau
+  amber:           0xc28a3a, // Bernstein
+  runeGlow:        0xe0a85a, // warm leuchtende Runen
+  furLight:        0xcbbca3, // heller Pelz
+  furDark:         0x6e5a48, // dunkler Pelz
+  hemp:            0xb7a27a, // Hanfsehne, Kordel
+  feather:         0xd9cfbd, // Federn in Naturfarben
+};

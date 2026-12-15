@@ -144,8 +144,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .loot-label { position: absolute; left: 0; top: 0; font-size: 16px; font-weight: bold; padding: 2px 10px;
   background: #101626cc; border-radius: 10px; white-space: nowrap; border: 2px solid transparent; }
 .loot-label.focus { border-color: currentColor; font-size: 19px; z-index: 2; }
-.r-common { color: #ffffff; } .r-magic { color: #5ea8ff; } .r-rare { color: #ffd84a; }
-.r-legendary { color: #ff9a2a; text-shadow: 0 0 8px #ff7a00, 0 2px 0 #0008; }
+.r-common { color: #bdb8ae; } .r-magic { color: #86a9d4; } .r-rare { color: #d9b766; }
+.r-legendary { color: #e0925a; text-shadow: 0 0 8px #b8602a99, 0 2px 0 #0008; }
 .num-gold { color: #ffd23a; font-size: 24px; }
 .hud-gold { position: absolute; top: 72px; left: 20px; font-size: 22px; font-weight: bold; color: #ffe27a; }
 .hud-bagbtn { position: absolute; top: 52px; right: 20px; font-size: 17px; background: #0006; padding: 5px 12px; border-radius: 14px; }
@@ -350,3 +350,52 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
   gap: 14px; font-size: 48px; background: radial-gradient(ellipse at center, #2b5a3a, #12261c); }
 .loading-screen .loading-text { font-size: 24px; font-weight: bold; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .55; } }
+
+/* =====================================================================
+   Mittelalter-Look für Menüs (ART_STYLE.md, „Oberfläche“):
+   dunkles Leder als Grund, Holzrahmen mit Messingkante und Nieten, Pergament für Text-Karten.
+   ===================================================================== */
+:root {
+  --leather: #3a2a1f; --leather-dark: #261a12; --wood: #6b4a2e; --wood-dark: #3f2a1a;
+  --brass: #b39350; --iron: #5f5a55; --parchment: #e8dbbd; --parchment-dark: #d3c29c; --ink-brown: #3b2a1e;
+  --rivets: radial-gradient(circle at 12px 12px, #c9ab6a 0 3px, #0000 4px),
+            radial-gradient(circle at calc(100% - 12px) 12px, #c9ab6a 0 3px, #0000 4px),
+            radial-gradient(circle at 12px calc(100% - 12px), #c9ab6a 0 3px, #0000 4px),
+            radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #c9ab6a 0 3px, #0000 4px);
+  --panel: var(--rivets), linear-gradient(#3d2c20f2, #2a1d15f7);
+}
+.inv { background: #140d08b0; }
+.inv-left, .inv-right, .mbox, .inv-menu {
+  background: var(--panel); border: 5px solid var(--wood); border-radius: 14px;
+  box-shadow: inset 0 0 0 2px var(--wood-dark), inset 0 0 0 3px #b3935055, 0 0 0 2px var(--wood-dark), 0 10px 30px #0008;
+}
+.menu-screen { background: #140d08a8; }
+.v-title .mbox { box-shadow: none; }
+.inv h2, .mtitle { color: #ecd9a8; letter-spacing: .5px; }
+.inv-gold, .mnote, .tt-value, .inv-stats b, .tt-main b { color: #e2c477; }
+/* Plätze: geschmiedetes Eisen um dunkles Leder */
+.slot-btn { background: radial-gradient(#3a2b20, #22170f); border: 3px solid var(--rc, #6d655c);
+  border-radius: 8px; box-shadow: inset 0 0 0 1px #0007, inset 0 0 10px #0009, 0 0 0 1px #0008; }
+.slot-btn.empty { border-color: #4a4038; }
+.slot-btn.r-magic { background: radial-gradient(#33425a, #1d2330); }
+.slot-btn.r-rare { background: radial-gradient(#4d4126, #241c10); }
+.slot-btn.r-legendary { background: radial-gradient(#5a3520, #26150d); box-shadow: 0 0 12px #c86a3277, inset 0 0 10px #0009; }
+.menu-btn, .mbtn { background: #ffffff0d; border: 3px solid #8a6a46; border-radius: 10px; }
+.menu-tabs .tab { background: #2a1d15cc; border: 2px solid var(--wood); }
+.menu-tabs .tab.active { background: var(--parchment); color: var(--ink-brown); border-color: var(--brass); }
+/* Tooltip: Pergament mit dunkler Tinte */
+.tooltip { background: linear-gradient(#ecdfc2, #ddcca6); color: var(--ink-brown); text-shadow: none;
+  border: 3px solid #8a6a46; border-radius: 8px; box-shadow: inset 0 0 18px #a0804f66; font-family: Georgia, "Book Antiqua", serif; }
+.tooltip .tt-name { text-shadow: none; }
+.tooltip .r-common { color: #5a554e; } .tooltip .r-magic { color: #365a86; } .tooltip .r-rare { color: #7d5f17; }
+.tooltip .r-legendary { color: #9a4818; text-shadow: 0 0 6px #e0925a66; }
+.tooltip .tt-main b, .tooltip .tt-value { color: #6b4a14; }
+.tooltip .tt-affix { color: #2f4f73; } .tooltip .tt-special { color: #9a4818; }
+.tooltip .tt-cmp { border-left-color: #8a6a4666; }
+.tooltip .better { color: #3c7a2e; } .tooltip .worse { color: #a0392f; } .tooltip .tt-no { color: #8a2f2f; }
+.better { color: #8fc27a; } .worse { color: #d9776b; }
+.arrow.up { color: #8fc27a; } .arrow.down { color: #d9776b; }
+/* HUD-Kästen in Leder */
+.hud-quest { background: #2a1d15d9; border: 2px solid var(--brass); }
+.hud-quest b { color: #e2c477; }
+.prompt, .loot-label { background: #2a1d15dd; }
