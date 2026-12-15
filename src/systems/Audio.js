@@ -126,6 +126,20 @@ export class Audio {
         this._tone(1870, t, 0.35, { type: 'sine', vol: 0.12 });
         this._tone(2730, t, 0.2, { type: 'sine', vol: 0.06 });
         break;
+      case 'equipMetal': // Rüstung/Waffe aus Metall anlegen: helles Klirren
+        this._tone(1480, t, 0.18, { type: 'triangle', vol: 0.1 });
+        this._tone(2210, t + 0.05, 0.22, { type: 'sine', vol: 0.08 });
+        this._tone(1760, t + 0.12, 0.25, { type: 'sine', vol: 0.06 });
+        this._noiseSweep(t, 0.08, 5000, 3000, 0.05);
+        break;
+      case 'equipLeather': // Leder knarzt
+        this._tone(140, t, 0.18, { type: 'sawtooth', vol: 0.04, slide: 1.4 });
+        this._noiseSweep(t + 0.02, 0.16, 900, 500, 0.09);
+        break;
+      case 'equipCloth': // Stoff raschelt
+        this._noiseSweep(t, 0.22, 2600, 1400, 0.08);
+        this._noiseSweep(t + 0.12, 0.16, 2000, 1200, 0.05);
+        break;
       case 'flutter': // Vögel fliegen auf
         for (let i = 0; i < 5; i++) this._noiseSweep(t + i * 0.05, 0.1, 1800, 900, 0.1);
         break;

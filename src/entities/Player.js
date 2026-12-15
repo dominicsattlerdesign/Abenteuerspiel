@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PLAYER, POTIONS } from '../data/config.js';
 import { CLASSES } from '../data/classes.js';
 import { Settings } from '../systems/Settings.js';
-import { buildCharacter, disposeObject } from './PlayerModel.js';
+import { buildCharacter, disposeObject, holsterGear } from './PlayerModel.js';
 import { Inventory } from '../systems/Inventory.js';
 import { starterWeapon, starterGear, upgradeItem } from '../systems/Items.js';
 import { WEAPON } from '../data/items.js';
@@ -73,6 +73,8 @@ export class Player {
     const rot = this.mesh ? this.mesh.rotation.y : this.facing;
     if (this.mesh) { this.scene.remove(this.mesh); disposeObject(this.mesh); }
     this.parts = buildCharacter(this.def.look, this.colors, this.inventory.equipment, { hero: this.classId });
+    this.equipSeen = { ...this.inventory.equipment };   // für Klang/Glitzern beim nächsten Anlegen
+    this.holstered = null;
     this.mesh = this.parts.group;
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = rot;
@@ -157,6 +159,7 @@ export class Player {
     // Angriffstempo macht den Standardangriff schneller
     const duration = slot < 0 ? def.duration / this.stats.attackSpeed : def.duration;
     this.action = { def, timer: 0, duration, cast: false };
+    this.combatT = 5;
   }
 
   cooldown(id) { return this.cooldownById[id] || 0; }
@@ -305,6 +308,10 @@ export class Player {
     const regen = st.healthRegen + (this.buffs.regen ? this.buffs.regen.value : 0);
     this.health = Math.min(st.maxHealth, this.health + regen * dt);
     for (const id in this.cooldownById) this.cooldownById[id] = Math.max(0, this.cooldownById[id] - dt);
+    // Außerhalb des Kampfes: Schwert an den Gürtel, Schild/Bogen/Stab auf den Rücken
+    this.combatT = Math.max(0, (this.combatT || 0) - dt);
+    const holster = this.combatT <= 0 && !this.action;
+    if (holster !== this.holstered) { this.holstered = holster; holsterGear(this.parts, holster); }
 
     // Kamera schaut von "Süden" -> Bildschirm-oben = Welt -Z
     const mv = new THREE.Vector3(input.move.x, 0, -input.move.y);
@@ -490,6 +497,7 @@ export class Player {
   /** Schaden abbekommen. Gibt den tatsächlichen Schaden zurück (0 = ausgewichen/geschützt). */
   takeDamage(amount) {
     if (this.fainted || this.isDodging || this.invulnerable > 0) return 0;
+    this.combatT = 5;
     if (this.buffs.armor) amount *= 1 - this.buffs.armor.value;
     // Schutzschild fängt Schaden ab, bis er aufgebraucht ist
     if (this.buffs.shield) {

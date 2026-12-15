@@ -1,0 +1,354 @@
+{
+ "cols": 10,
+ "rows": 9,
+ "sizes": [
+  256,
+  128
+ ],
+ "icons": {
+  "sword_0": [
+   0,
+   0
+  ],
+  "sword_1": [
+   1,
+   0
+  ],
+  "sword_2": [
+   2,
+   0
+  ],
+  "sword_3": [
+   3,
+   0
+  ],
+  "axe_0": [
+   4,
+   0
+  ],
+  "mace_1": [
+   5,
+   0
+  ],
+  "shield_0": [
+   6,
+   0
+  ],
+  "shield_1": [
+   7,
+   0
+  ],
+  "shield_2": [
+   8,
+   0
+  ],
+  "shield_3": [
+   9,
+   0
+  ],
+  "bow_0": [
+   0,
+   1
+  ],
+  "bow_1": [
+   1,
+   1
+  ],
+  "bow_2": [
+   2,
+   1
+  ],
+  "bow_3": [
+   3,
+   1
+  ],
+  "staff_0": [
+   4,
+   1
+  ],
+  "staff_1": [
+   5,
+   1
+  ],
+  "staff_2": [
+   6,
+   1
+  ],
+  "staff_3": [
+   7,
+   1
+  ],
+  "nature_0": [
+   8,
+   1
+  ],
+  "nature_1": [
+   9,
+   1
+  ],
+  "nature_2": [
+   0,
+   2
+  ],
+  "nature_3": [
+   1,
+   2
+  ],
+  "knight_helm_0": [
+   2,
+   2
+  ],
+  "knight_helm_1": [
+   3,
+   2
+  ],
+  "knight_helm_2": [
+   4,
+   2
+  ],
+  "knight_helm_3": [
+   5,
+   2
+  ],
+  "knight_body_0": [
+   6,
+   2
+  ],
+  "knight_body_1": [
+   7,
+   2
+  ],
+  "knight_body_2": [
+   8,
+   2
+  ],
+  "knight_body_3": [
+   9,
+   2
+  ],
+  "knight_gloves_0": [
+   0,
+   3
+  ],
+  "knight_gloves_1": [
+   1,
+   3
+  ],
+  "knight_gloves_2": [
+   2,
+   3
+  ],
+  "knight_gloves_3": [
+   3,
+   3
+  ],
+  "knight_boots_0": [
+   4,
+   3
+  ],
+  "knight_boots_1": [
+   5,
+   3
+  ],
+  "knight_boots_2": [
+   6,
+   3
+  ],
+  "knight_boots_3": [
+   7,
+   3
+  ],
+  "sorceress_helm_0": [
+   8,
+   3
+  ],
+  "sorceress_helm_1": [
+   9,
+   3
+  ],
+  "sorceress_helm_2": [
+   0,
+   4
+  ],
+  "sorceress_helm_3": [
+   1,
+   4
+  ],
+  "sorceress_body_0": [
+   2,
+   4
+  ],
+  "sorceress_body_1": [
+   3,
+   4
+  ],
+  "sorceress_body_2": [
+   4,
+   4
+  ],
+  "sorceress_body_3": [
+   5,
+   4
+  ],
+  "sorceress_gloves_0": [
+   6,
+   4
+  ],
+  "sorceress_gloves_1": [
+   7,
+   4
+  ],
+  "sorceress_gloves_2": [
+   8,
+   4
+  ],
+  "sorceress_gloves_3": [
+   9,
+   4
+  ],
+  "sorceress_boots_0": [
+   0,
+   5
+  ],
+  "sorceress_boots_1": [
+   1,
+   5
+  ],
+  "sorceress_boots_2": [
+   2,
+   5
+  ],
+  "sorceress_boots_3": [
+   3,
+   5
+  ],
+  "ranger_helm_0": [
+   4,
+   5
+  ],
+  "ranger_helm_1": [
+   5,
+   5
+  ],
+  "ranger_helm_2": [
+   6,
+   5
+  ],
+  "ranger_helm_3": [
+   7,
+   5
+  ],
+  "ranger_body_0": [
+   8,
+   5
+  ],
+  "ranger_body_1": [
+   9,
+   5
+  ],
+  "ranger_body_2": [
+   0,
+   6
+  ],
+  "ranger_body_3": [
+   1,
+   6
+  ],
+  "ranger_gloves_0": [
+   2,
+   6
+  ],
+  "ranger_gloves_1": [
+   3,
+   6
+  ],
+  "ranger_gloves_2": [
+   4,
+   6
+  ],
+  "ranger_gloves_3": [
+   5,
+   6
+  ],
+  "ranger_boots_0": [
+   6,
+   6
+  ],
+  "ranger_boots_1": [
+   7,
+   6
+  ],
+  "ranger_boots_2": [
+   8,
+   6
+  ],
+  "ranger_boots_3": [
+   9,
+   6
+  ],
+  "druid_helm_0": [
+   0,
+   7
+  ],
+  "druid_helm_1": [
+   1,
+   7
+  ],
+  "druid_helm_2": [
+   2,
+   7
+  ],
+  "druid_helm_3": [
+   3,
+   7
+  ],
+  "druid_body_0": [
+   4,
+   7
+  ],
+  "druid_body_1": [
+   5,
+   7
+  ],
+  "druid_body_2": [
+   6,
+   7
+  ],
+  "druid_body_3": [
+   7,
+   7
+  ],
+  "druid_gloves_0": [
+   8,
+   7
+  ],
+  "druid_gloves_1": [
+   9,
+   7
+  ],
+  "druid_gloves_2": [
+   0,
+   8
+  ],
+  "druid_gloves_3": [
+   1,
+   8
+  ],
+  "druid_boots_0": [
+   2,
+   8
+  ],
+  "druid_boots_1": [
+   3,
+   8
+  ],
+  "druid_boots_2": [
+   4,
+   8
+  ],
+  "druid_boots_3": [
+   5,
+   8
+  ]
+ }
+}

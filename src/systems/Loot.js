@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { Gear } from './Gear.js';
+import { addOutline } from './Materials.js';
 import { ToonMaterial } from './Materials.js';
 import { RARITIES, ENEMY_DROPS, CHEST_TYPES, INVENTORY, slotUsable } from '../data/items.js';
 import { randomLoot, rollRarity, generateItem } from './Items.js';
@@ -73,13 +75,13 @@ export class Loot {
     return d;
   }
 
-  /** Kleines Symbol-Modell + Lichtsäule in der Seltenheitsfarbe */
+  /** Modell des Gegenstands (wie am Helden) + Lichtsäule in der Seltenheitsfarbe */
   _itemMesh(item) {
     const g = new THREE.Group();
     const m = new ToonMaterial({ color: item.tint, flatShading: true,
       emissive: RARITIES[item.rarity].hex, emissiveIntensity: item.rarity === 'common' ? 0.05 : 0.3 });
-    let shape;
-    switch (item.slot) {
+    let shape = itemModel(item);
+    if (!shape) switch (item.slot) {
       case 'shield': shape = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 10), m); break;
       case 'weapon': shape = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.9), m); break;
       case 'helm': shape = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), m); break;
@@ -87,7 +89,7 @@ export class Loot {
       case 'gloves': shape = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), m); break;
       default: shape = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.38), m);
     }
-    shape.position.y = 0.15; shape.castShadow = true;
+    if (!shape.userData.model) { shape.position.y = 0.15; shape.castShadow = true; }
     g.add(shape);
     const r = item.rarity;
     const beam = new THREE.Mesh(BEAM_GEO, new THREE.MeshBasicMaterial({
@@ -251,4 +253,25 @@ export class Loot {
     this._remove(f.drop);
     return { item };
   }
+}
+
+/**
+ * Dasselbe Modell wie am Helden: Waffen und Schilde liegen flach am Boden, Rüstungsteile
+ * stehen aufrecht. Mitte auf den Ursprung, Unterkante knapp über dem Boden.
+ */
+export function itemModel(item, flat = true) {
+  const m = item?.modelId && Gear.create(item.modelId, { legendary: item.rarity === 'legendary' });
+  if (!m) return null;
+  const lying = flat && /^(sword|axe|mace|shield|bow|staff|nature)/.test(item.modelId);
+  if (lying) m.rotation.x = -Math.PI / 2;
+  const box = new THREE.Box3().setFromObject(m);
+  const c = box.getCenter(new THREE.Vector3());
+  const holder = new THREE.Group();
+  m.position.sub(c);
+  m.position.y += (box.max.y - box.min.y) / 2 + 0.05;
+  holder.add(m);
+  holder.scale.setScalar(/_(helm|gloves|boots)_/.test(item.modelId) ? 1.5 : 1.15);
+  holder.userData.model = true;
+  addOutline(holder);
+  return holder;
 }

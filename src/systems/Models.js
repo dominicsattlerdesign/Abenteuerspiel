@@ -284,7 +284,8 @@ export const Models = {
     const find = (name) => {
       const want = name.toLowerCase();
       let hit = null;
-      inner.traverse((o) => { if (!hit && (o.name || '').toLowerCase().startsWith(want)) hit = o; });
+      inner.traverse((o) => { if (!hit && (o.name || '').toLowerCase() === want) hit = o; });   // genauer Name zuerst
+      if (!hit) inner.traverse((o) => { if (!hit && (o.name || '').toLowerCase().startsWith(want)) hit = o; });
       return hit;
     };
     /** Kontur in Weltgröße `width` um alle sichtbaren Teile legen */

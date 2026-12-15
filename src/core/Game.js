@@ -14,6 +14,15 @@ import { InventoryScreen } from '../ui/InventoryScreen.js';
 import { SkillTreeScreen } from '../ui/SkillTreeScreen.js';
 import { SkillObjects } from '../systems/SkillObjects.js';
 import { Audio } from '../systems/Audio.js';
+
+/** Klang beim Anlegen: Metall klirrt, Leder knarzt, Stoff raschelt */
+function equipSound(it) {
+  const m = it.modelId || '';
+  if (/^(sword|axe|mace|shield)/.test(m)) return 'equipMetal';
+  if (/^bow/.test(m) || it.klasse?.[0] === 'ranger') return 'equipLeather';
+  if (/^knight_/.test(m)) return m.endsWith('_0') ? (it.slot === 'body' ? 'equipCloth' : 'equipLeather') : 'equipMetal';
+  return 'equipCloth';
+}
 import { Music } from '../systems/Music.js';
 import { MUSIC } from '../data/music.js';
 import { DIFFICULTY, DIFFICULTY_ORDER } from '../data/settings.js';
@@ -356,9 +365,17 @@ export class Game {
 
   /** Ausrüstung geändert: Werte neu berechnen, Modell & HUD aktualisieren */
   _equipmentChanged() {
-    this.player.recalcStats();
-    this.player.refreshModel();
-    this.hud.setPlayer(this.player);
+    const p = this.player;
+    const before = p.equipSeen || {};
+    let fresh = null;
+    for (const [slot, it] of Object.entries(p.inventory.equipment)) if (it && before[slot] !== it) fresh = it;
+    p.recalcStats();
+    p.refreshModel();
+    this.hud.setPlayer(p);
+    if (fresh) {   // neu angelegt: Klang je Material, kurzes Aufglitzern
+      this.audio.play(equipSound(fresh));
+      this.effects.sparkleUp(p.position, fresh.rarity === 'legendary' ? 0xe0925a : 0xfff0c0);
+    }
   }
 
   _handlePlayerEvents() {

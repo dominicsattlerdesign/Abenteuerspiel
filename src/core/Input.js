@@ -60,6 +60,7 @@ export class Input {
     // Hinweis: Der rechte Stick ist absichtlich ohne Funktion –
     // gezielt wird automatisch auf den nächsten Gegner (siehe Player.js).
     this.stick = { x: 0, y: 0 }; // linker Stick roh (für Menü-Navigation)
+    this.rstick = { x: 0, y: 0 }; // rechter Stick roh (z. B. Figur im Inventar drehen)
     this.onText = null; // optional: Rückruf für echtes Tippen (Namenseingabe)
     this._down = {};   // aktuell gedrückt
     this._prev = {};   // im letzten Frame gedrückt
@@ -132,8 +133,11 @@ export class Input {
     // --- Gamepad ---
     const pad = this.getPad();
     this.stick.x = 0; this.stick.y = 0;
+    this.rstick.x = 0; this.rstick.y = 0;
     if (pad) {
       const dz = INPUT.stickDeadzone;
+      const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0;
+      if (Math.hypot(rx, ry) > dz) { this.rstick.x = rx; this.rstick.y = -ry; }
       const lx = pad.axes[0] || 0, ly = pad.axes[1] || 0;
       let anyPad = false;
       if (Math.hypot(lx, ly) > dz) { mx += lx; my -= ly; anyPad = true; this.stick.x = lx; this.stick.y = -ly; }

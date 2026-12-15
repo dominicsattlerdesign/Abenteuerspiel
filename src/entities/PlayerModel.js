@@ -261,6 +261,7 @@ function useHeroModel(parts, classId, look, colors, equip, glow) {
       const obj = sock && Gear.create(g.id, { legendary: g.legendary });
       if (!obj) continue;
       sock.add(obj);
+      obj.userData.hand = sock;
       parts.gear[g.slot === 'extra' ? g.id.split('_')[0] : g.slot] = obj;
     }
   }
@@ -268,6 +269,32 @@ function useHeroModel(parts, classId, look, colors, equip, glow) {
   if (parts.custom && equip?.weapon?.rarity === 'legendary') {
     const hand = parts.custom.find(classId === 'ranger' ? 'mixamorigLeftHand' : 'mixamorigRightHand');
     if (hand) hand.add(makeSparkles(look.orb ?? 0xffd25a));
+  }
+}
+
+/**
+ * Waffen wegstecken (true) oder in die Hand nehmen (false).
+ * Schwert/Axt/Kolben → Gürtel (Schwert in die Scheide), Stab und Bogen → Rücken, Schild → Rücken.
+ */
+const HOLSTER = {
+  sword: ['hip', [0, -0.065, 0], [0, 0, 0]], axe: ['hip', [0.03, 0.12, 0], [0, 0, Math.PI]], mace: ['hip', [0.03, 0.1, 0], [0, 0, Math.PI]],
+  staff: ['back', [0, -0.08, 0], [0, 0, 0]], nature: ['back', [0, -0.08, 0], [0, 0, 0]],
+  bow: ['back', [0.02, 0, 0.02], [0, Math.PI / 2, 0]], shield: ['back_shield', [0, 0, 0], [0, 0, 0]],
+};
+export function holsterGear(parts, holster) {
+  const c = parts?.custom;
+  if (!c || !parts.gear) return;
+  for (const slot of ['weapon', 'shield']) {
+    const obj = parts.gear[slot];
+    if (!obj) continue;
+    const kind = obj.name.replace(/^gear_/, '').split('_')[0];
+    const h = HOLSTER[kind];
+    const sock = holster && h ? c.find(`socket_${h[0]}`) : obj.userData.hand;
+    if (!sock) continue;
+    // Bogen auf dem Rücken, wenn schon ein Köcher hängt: etwas versetzt
+    sock.add(obj);
+    if (holster && h) { obj.position.fromArray(h[1]); obj.rotation.set(...h[2]); }
+    else { obj.position.set(0, 0, 0); obj.rotation.set(0, 0, 0); }
   }
 }
 

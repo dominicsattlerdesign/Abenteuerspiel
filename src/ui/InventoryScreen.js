@@ -1,3 +1,5 @@
+import { iconHtml } from './Icons.js';
+import { CharacterPreview } from './CharacterPreview.js';
 import { FocusNav } from './FocusNav.js';
 import { tabsHtml } from './SkillTreeScreen.js';
 import { RARITIES, SLOTS, INVENTORY, slotUsable } from '../data/items.js';
@@ -24,6 +26,7 @@ export class InventoryScreen {
     root.appendChild(this.el);
     this.isOpen = false;
     this.menuOpen = false;
+    this.preview = new CharacterPreview();
 
     this.el.addEventListener('click', (ev) => {
       const b = ev.target.closest('button');
@@ -43,6 +46,7 @@ export class InventoryScreen {
     this.player = player;
     this.isOpen = true;
     this.el.style.display = '';
+    this.preview.setPlayer(player);
     this._render();
     this.nav.setRoot(this.el.querySelector('.inv-main'), this.el.querySelector('[data-bag="0"]'));
     this._showTooltipFor(this.nav.current);
@@ -70,7 +74,7 @@ export class InventoryScreen {
       }
     }
     return `<button class="slot-btn r-${item.rarity} ${extraClass}" data-nav ${attrs}
-      style="--rc:${r.color}"><span class="ic">${item.icon}</span>${arrow}</button>`;
+      style="--rc:${r.color}">${iconHtml(item, extraClass.includes('eq') ? 64 : 54)}${arrow}</button>`;
   }
 
   _render() {
@@ -85,7 +89,7 @@ export class InventoryScreen {
       <div class="inv-main">
         <div class="inv-left">
           <h2>${p.def.icon} ${p.name}</h2>
-          <div class="eq-grid">${eq}</div>
+          <div class="eq-grid">${eq}<div class="eq-preview"><span class="prev-hint">↻ ${this.input.device === 'keyboard' ? 'Maus ziehen' : 'rechter Stick'}</span></div></div>
           <div class="inv-stats">
             <div>❤️ Leben <b>${st.maxHealth}</b></div>
             <div>💧 Mana <b>${st.maxMana}</b></div>
@@ -108,6 +112,7 @@ export class InventoryScreen {
         <span>${this.hud.btn('nav')} Auswählen</span><span>${this.hud.btn('confirm')} Aktion</span>
         <span>${this.hud.btn('back')} Zurück</span>
       </div>`;
+    this.preview.mount(this.el.querySelector('.eq-preview'));
   }
 
   _itemAt(target) {
@@ -170,9 +175,10 @@ export class InventoryScreen {
       inv.equipFromBag(t.index);
       this.hud.toast(`${item.name} angelegt!`);
       this.onChange();
+      this.preview.setPlayer(p);
     } else if (kind === 'unequip') {
       if (!inv.unequip(t.slot)) this.hud.toast('Dein Rucksack ist voll! 🎒');
-      else this.onChange();
+      else { this.onChange(); this.preview.setPlayer(p); }
     } else if (kind === 'sell') {
       inv.removeFromBag(t.index);
       inv.gold += item.value;
@@ -185,6 +191,7 @@ export class InventoryScreen {
   }
 
   update(dt) {
+    this.preview.update(dt, this.input);
     const before = this.nav.current;
     this.nav.update(dt);
     if (this.nav.current !== before && !this.menuOpen) this._showTooltipFor(this.nav.current);
@@ -224,8 +231,9 @@ export function itemTooltipHtml(item, compare, p, extra = '') {
         ${rows.join('') || '<div>gleich gut</div>'}</div>`;
     }
   }
-  return `<div class="tt-col"><div class="tt-name" style="color:${r.ink}">${item.name}</div>
-    <div class="tt-type">${item.type} · Stufe ${item.level} · <span style="color:${r.ink}">${r.name}</span></div>
+  return `<div class="tt-col"><div class="tt-head r-${item.rarity}">${iconHtml(item, 104, 'tt-icon')}<div>
+    <div class="tt-name" style="color:${r.ink}">${item.name}</div>
+    <div class="tt-type">${item.type} · Stufe ${item.level} · <span style="color:${r.ink}">${r.name}</span></div></div></div>
     ${lines.join('')}
     ${extra || `<div class="tt-value">Wert: ${item.value} 🪙</div>`}</div>${cmp}`;
 }

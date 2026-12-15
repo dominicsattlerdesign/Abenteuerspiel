@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "icons": "${BLENDER_PY:-blender -b --python} blender/render_icons.py"
   },
   "dependencies": {
     "n8ao": "^1.10.3",

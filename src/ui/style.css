@@ -399,3 +399,29 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .hud-quest { background: #2a1d15d9; border: 2px solid var(--brass); }
 .hud-quest b { color: #e2c477; }
 .prompt, .loot-label { background: #2a1d15dd; }
+
+/* --- Icons aus Blender, Rahmen je Seltenheit (Eisengrau, Blau, Messing-Gold, Kupfer-Orange) --- */
+.slot-btn .icon-img { pointer-events: none; }
+.slot-btn { overflow: visible; }
+.slot-btn.r-common { --rc: #8f8a82; }
+.slot-btn.r-legendary::after { content: ''; position: absolute; inset: -6px; border-radius: 16px; pointer-events: none;
+  background: radial-gradient(circle at 20% 15%, #ffd9a8 0 1.5px, transparent 2.5px),
+              radial-gradient(circle at 80% 30%, #ffc27a 0 1.5px, transparent 2.5px),
+              radial-gradient(circle at 35% 85%, #ffe2b8 0 1px, transparent 2px),
+              radial-gradient(circle at 75% 80%, #ffb36a 0 1.5px, transparent 2.5px);
+  animation: legSparks 1.8s ease-in-out infinite; }
+@keyframes legSparks { 0%, 100% { opacity: .25; transform: translateY(2px); } 50% { opacity: 1; transform: translateY(-3px); } }
+.tt-head { display: flex; gap: 12px; align-items: center; margin-bottom: 6px; }
+.tt-icon { flex: none; border-radius: 12px; border: 3px solid #6d655c; box-shadow: inset 0 0 12px #0007, 0 2px 0 #0004;
+  background-color: #2a1f17; }
+.tt-head.r-magic .tt-icon { border-color: #6f93c0; background-color: #26303f; }
+.tt-head.r-rare .tt-icon { border-color: #c9a54e; background-color: #3a2f1b; }
+.tt-head.r-legendary .tt-icon { border-color: #d27a3e; background-color: #3f2416; box-shadow: 0 0 14px #e0925a99, inset 0 0 12px #0007; }
+
+/* Ankleidepuppe: Rüstung links, Waffe/Schild/Schuhe rechts, Figur in der Mitte (drehbar) */
+.inv .eq-grid { grid-template-columns: auto 1fr auto; grid-template-rows: repeat(3, auto);
+  grid-template-areas: "helm prev weapon" "body prev shield" "gloves prev boots"; align-items: center; }
+.eq-preview { grid-area: prev; align-self: stretch; justify-self: stretch; min-width: 150px; min-height: 270px; position: relative; border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 85%, #6a4e3388, transparent 65%); }
+.char-preview { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+.prev-hint { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-size: 12px; opacity: .6; z-index: 1; pointer-events: none; }

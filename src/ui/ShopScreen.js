@@ -1,3 +1,4 @@
+import { iconHtml } from './Icons.js';
 import { FocusNav } from './FocusNav.js';
 import { RARITIES, INVENTORY, SHOP } from '../data/items.js';
 import { itemScore } from '../systems/Items.js';
@@ -67,7 +68,7 @@ export class ShopScreen {
     const price = side === 'left' && this.mode === 'smith'
       ? `<span class="slot-price ${p.inventory.gold < this.price(item) ? 'poor' : ''}">${this.price(item)}</span>` : '';
     return `<button class="slot-btn r-${item.rarity}" data-nav data-side="${side}" data-i="${i}"
-      style="--rc:${RARITIES[item.rarity].color}"><span class="ic">${item.icon}</span>${arrow}${price}</button>`;
+      style="--rc:${RARITIES[item.rarity].color}">${iconHtml(item, 54)}${arrow}${price}</button>`;
   }
 
   _render() {

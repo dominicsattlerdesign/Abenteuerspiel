@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ToonMaterial } from './Materials.js';
 import { ITEM_PALETTE, PALETTE } from '../data/palette.js';
+import { Models } from './Models.js';
 
 /**
  * Waffen, Schilde, Köcher und Scheiden aus Blender (blender/build_weapons.py →
@@ -18,7 +19,7 @@ import { ITEM_PALETTE, PALETTE } from '../data/palette.js';
 const FILES = import.meta.glob('/assets/models/weapons/*.glb', { eager: true, query: '?url', import: 'default' });
 const METALS = new Set(['iron', 'steel', 'bronze', 'brass', 'oldGold']);
 /** Leuchtfarben (wie blender/itemkit.py) */
-const GLOW = { glowRune: 0xe0a85a, glowGem: 0x9fc2e0, glowAmber: 0xe8a64a, glowSeed: 0xf0c060 };
+const GLOW = { glowRune: 0xe0a85a, glowGem: 0x9fc2e0, glowAmber: 0xe8a64a, glowSeed: 0xf0c060, glowtrim: 0xc9a24e };
 const templates = {};   // modelId → [{ geometry, kind, color, float }]
 let loading = null;
 
@@ -85,6 +86,19 @@ function materialFor(part) {
   return new ToonMaterial({ name: part.kind, color: part.color, emissive: part.color, emissiveIntensity: 1.6 });
 }
 
+/**
+ * Rüstungsteile gibt es nur am Helden (gehäutet). Für Beute, Laden und Icon wird das Teil aus
+ * held_m.glb in Ruhehaltung kopiert: modelId „knight_helm_2“ → Teil „armor_helm_knight_2“.
+ */
+function armorTemplate(id) {
+  const m = /^(knight|sorceress|ranger|druid)_(helm|body|gloves|boots)_(\d)$/.exec(id || '');
+  if (!m) return null;
+  const part = Models.part('hero_m', `armor_${m[2]}_${m[1]}_${m[3]}`) || Models.part('hero_w', `armor_${m[2]}_${m[1]}_${m[3]}`);
+  if (!part) return null;
+  templates[id] = buildTemplate(part);
+  return templates[id];
+}
+
 export const Gear = {
   /** Alle Waffenmodelle laden (beim Spielstart, klein: ~25 Dateien) */
   loadAll() {
@@ -102,7 +116,7 @@ export const Gear = {
     return loading;
   },
 
-  has(id) { return !!templates[id]; },
+  has(id) { return !!(templates[id] || armorTemplate(id)); },
   list() { return Object.keys(templates); },
 
   /**
@@ -111,7 +125,7 @@ export const Gear = {
    * @param {object} [o] legendary: Glanz/Leuchten verstärken
    */
   create(id, o = {}) {
-    const parts = templates[id];
+    const parts = templates[id] || armorTemplate(id);
     if (!parts) return null;
     const g = new THREE.Group();
     g.name = `gear_${id}`;
