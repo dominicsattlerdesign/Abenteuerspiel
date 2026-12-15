@@ -65,9 +65,23 @@ export const ARENA_WAYPOINT = (() => {
   return { id: 'arena', name: 'Vor Kribbelbeins Reich', icon: '🕷️', x: forestPathX(z) + 4.2, z };
 })();
 
-/** Freie Lichtungen (für Deko-Freiraum): Wegsteine, Kampfplätze, Arena */
+/**
+ * Stimmungsorte (Blender-Modelle aus landmarks.glb) alle 33–45 m abseits des Wegs, gut sichtbar,
+ * aber nicht auf Gegnerlagern oder Wegsteinen. rot dreht die Vorderseite zum Weg; r = freie Fläche.
+ * Geheimnisvoll, nicht gruselig.
+ */
+export const LANDMARKS = [
+  { id: 'lm_huette',     name: 'Verlassene Holzfällerhütte', x: 1,   z: -16,  rot: -0.35, r: 5 },
+  { id: 'lm_muehle',     name: 'Alte Wassermühle',           x: 5.5, z: -52,  rot: -0.3,  r: 5.5 },
+  { id: 'lm_turm',       name: 'Verfallener Wachturm',       x: 0,   z: -92,  rot: 0.3,   r: 5, chest: 'silver' },
+  { id: 'lm_ruine',      name: 'Kapellenruine',              x: -10, z: -137, rot: 0.3,   r: 6 },
+  { id: 'lm_steinkreis', name: 'Alter Steinkreis',           x: 3,   z: -176, rot: 0,     r: 5.5 },
+];
+
+/** Freie Lichtungen (für Deko-Freiraum): Wegsteine, Kampfplätze, Arena, Stimmungsorte */
 export function forestClearings() {
   const list = WAYPOINTS.map((w) => ({ x: forestPathX(w.z), z: w.z, r: 6 }));
+  for (const L of LANDMARKS) list.push({ x: L.x, z: L.z, r: L.r });
   for (const zn of FOREST.zones) {
     const z = (zn.from + zn.to) / 2;
     list.push({ x: forestPathX(z), z, r: 7 });

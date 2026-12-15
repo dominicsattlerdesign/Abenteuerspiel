@@ -83,6 +83,9 @@ export const MODELS = {
   interior_home_a: { file: 'interior_home_a.glb', scale: 1, lazy: true },
   interior_home_b: { file: 'interior_home_b.glb', scale: 1, lazy: true },
 
+  // Stimmungsorte im Funkelwald (blender/build_landmarks.py): Hütte, Mühle, Turm, Ruine, Steinkreis
+  landmarks:    { file: 'landmarks.glb', scale: 1, lazy: true },
+
   // --- Truhen (eigene Datei pro Sorte, sonst die gemeinsame „truhe.glb“) ---
   // Wegstein (blender/build_waypoint.py)
   waypoint:     { file: 'wegstein.glb',     scale: 1 },

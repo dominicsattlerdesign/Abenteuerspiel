@@ -71,7 +71,7 @@ export class Chest {
     }
     if (!this.opened) {
       // Kleines Wackeln: "Öffne mich!"
-      this.mesh.position.y = Math.max(0, Math.sin(t * 3 + this.position.x) * 0.04);
+      this.mesh.position.y = this.position.y + Math.max(0, Math.sin(t * 3 + this.position.x) * 0.04);
     }
     if (this.glow) this.glow.intensity = this.opened ? Math.max(0, this.glow.intensity - dt * 3) : 2.5 + Math.sin(t * 4) * 1;
   }

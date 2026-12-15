@@ -43,6 +43,8 @@ export class World {
     this.root = new THREE.Group();
     scene.add(this.root);
     this.obstacles = []; // { x, z, r }
+    this.walkways = [];  // (x, z) => Höhe oder -Infinity: begehbare Flächen über dem Boden (Turmtreppe)
+    this.tickers = [];   // (dt, t) => …: kleine Animationen (Mühlrad, Leuchten)
     this.fadeables = []; // Bäume, die durchsichtig werden, wenn sie die Figur verdecken
     this._buildLights();
     this.reserve(this.area.portal.x, this.area.portal.z, 4);
@@ -256,7 +258,15 @@ export class World {
     this.root.add(this.fireflies);
   }
 
+  /** Höhe, auf der eine Figur an (x, z) steht: Boden = 0, auf Treppen und Absätzen darüber */
+  standHeight(x, z) {
+    let h = 0;
+    for (const w of this.walkways) h = Math.max(h, w(x, z));
+    return h;
+  }
+
   update(dt, t, camera) {
+    for (const f of this.tickers) f(dt, t);
     if (camera) this.sky.update(dt, camera);
     WIND.value = t;
     this.terrain.update(t);

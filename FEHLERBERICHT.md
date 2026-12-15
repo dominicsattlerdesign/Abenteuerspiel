@@ -220,6 +220,29 @@ Geprüft bei 100 %, 125 %, 150 % und 1920×1080: Banner (Gebietsname, Gegnerstuf
 
 ---
 
+## 6. Mehr Stimmung im Funkelwald
+
+![Die fünf Orte im Spiel](docs/fehlerbericht/funkelwald_orte.jpg)
+
+Fünf Orte aus Blender (`blender/build_landmarks.py` → `assets/models/landmarks.glb`), etwa alle 33–45 m neben dem Weg. Sie stehen nicht auf Gegnerlagern oder Wegsteinen; Lage in `src/data/forest.js` (`LANDMARKS`).
+
+| Ort | Was es zu sehen gibt |
+|---|---|
+| Verlassene Holzfällerhütte | eingefallenes Dach, Axt im Hackklotz, Holzstapel |
+| Alte Wassermühle | Holzrinne mit Wasser, das Mühlrad dreht sich langsam, Wasserschimmer |
+| Verfallener Wachturm | Außentreppe und Absatz sind **begehbar**, oben steht eine Silbertruhe |
+| Kapellenruine | Mauerreste, Torbogen, Säulen mit Moos und Efeu, warmes Leuchten am Altar |
+| Alter Steinkreis | zugewachsene Steine, Runen leuchten nacheinander sanft grün auf |
+
+**Technik:**
+
+- `src/systems/Landmarks.js` stellt die Orte auf und liest dabei Kollision, Lichtpunkte und den Truhenplatz aus den Markierungen der Datei.
+- Neu ist `world.standHeight()`: Treppen und Absätze tragen die Figur. Sie steigt weich hinauf, und wer vom Absatz tritt, landet wieder am Boden.
+- Die Datei wird erst beim Betreten des Waldes geladen (`prepare` im Gebietsmodul), das Dorf startet also nicht langsamer.
+- Rund um jeden Ort bleibt eine Lichtung frei von Bäumen.
+
+---
+
 ## Nachtrag: Waffentest Zauberin und Druidin
 
 Beide Läufe (18 Zustandswechsel wie oben) ohne Fehler: Die Waffe war in **18 / 18** Schritten sichtbar, in der Hand (`socket_hand_r`), und die Konsole meldete keine Fehler.

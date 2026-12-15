@@ -215,23 +215,25 @@ def turm():
     for zz in (0.35, 1.15):
         b.box('iron', 0.95, 0.14, 0.08, 0, -0.03, zz, bev=0)
     b.pop()
-    # Außentreppe an der rechten Seite hinauf zum Absatz (Holzbalken auf Steinkonsolen)
+    # Außentreppe an der rechten Seite hinauf zum Absatz (Holzbalken auf Steinkonsolen).
+    # Sie steigt von hinten nach vorne: der Absatz liegt vorne (−Y = zur Kamera), damit man
+    # die Figur oben sieht und der Turm sie nicht verdeckt.
     steps = 9
     for i in range(steps):
         x = S / 2 + 0.55
-        y = -S / 2 + 0.3 + i * 0.3
+        y = S / 2 - 0.3 - i * 0.3
         z = 0.15 + i * 0.27
         b.box('woodOak' if i % 2 else 'wood', 0.95, 0.32, 0.1, x, y, z, bev=0.02)
         b.box('stoneDark', 0.3, 0.26, 0.22, S / 2 + 0.12, y, z - 0.14, bev=0.03)
     # Absatz (Plattform) mit Geländer; ein Brett fehlt
     pz = 0.15 + steps * 0.27
-    b.box('wood', 1.4, 1.6, 0.12, S / 2 + 0.75, S / 2 - 0.1, pz, bev=0.02)
+    b.box('wood', 1.4, 1.6, 0.12, S / 2 + 0.75, -S / 2 + 0.1, pz, bev=0.02)
     for k in range(4):
-        b.box('woodDark', 0.1, 0.1, 0.8, S / 2 + 1.4, S / 2 - 0.8 + k * 0.48, pz + 0.4)
-    b.box('woodDark', 0.08, 1.5, 0.08, S / 2 + 1.4, S / 2 - 0.1, pz + 0.78, rx=0.08)
-    b.box('woodDark', 0.12, 0.12, pz, S / 2 + 1.35, S / 2 + 0.6, pz / 2)       # Stützbalken
-    b.box('woodDark', 0.12, 0.12, pz, S / 2 + 1.35, S / 2 - 0.75, pz / 2)
-    b.empty('fx_chest', S / 2 + 0.8, S / 2 - 0.05, pz + 0.06, (0.4, 0.4, 0.4))
+        b.box('woodDark', 0.1, 0.1, 0.8, S / 2 + 1.4, -S / 2 + 0.8 - k * 0.48, pz + 0.4)
+    b.box('woodDark', 0.08, 1.5, 0.08, S / 2 + 1.4, -S / 2 + 0.1, pz + 0.78, rx=-0.08)
+    b.box('woodDark', 0.12, 0.12, pz, S / 2 + 1.35, -S / 2 - 0.6, pz / 2)      # Stützbalken
+    b.box('woodDark', 0.12, 0.12, pz, S / 2 + 1.35, -S / 2 + 0.75, pz / 2)
+    b.empty('fx_chest', S / 2 + 0.8, -S / 2 + 0.25, pz + 0.06, (0.4, 0.4, 0.4))
     # Fahnenrest + Efeu + Moos
     b.cyl('woodDark', 0.04, 0.04, 1.4, 5, -S / 2 + 0.3, S / 2 - 0.3, rows * 0.4 + 1.3)
     b.box('wine', 0.05, 0.55, 0.38, -S / 2 + 0.3, S / 2 - 0.02, rows * 0.4 + 1.7, rz=0.2, bev=0)
@@ -245,7 +247,7 @@ def turm():
               rz=rnd.uniform(0, 3), rx=rnd.uniform(-0.2, 0.2), bev=0.06)
     fern(b, -2.3, -1.6, rnd); flowers(b, 1.2, -2.3, 6, rnd)
     collider(b, 'col_main', 0, 0, S + 0.3, S + 0.3)
-    collider(b, 'col_treppe', S / 2 + 0.6, 0.2, 1.1, S + 0.2)
+    collider(b, 'col_treppe', S / 2 + 0.6, -0.2, 1.1, S + 0.2)
     return b
 
 

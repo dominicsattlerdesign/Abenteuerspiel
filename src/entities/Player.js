@@ -501,6 +501,10 @@ export class Player {
     this._updateAction(dt);
 
     world.resolveCollision(this.position, this.radius);
+    // Treppen und Absätze (z. B. Wachturm im Funkelwald): weich hinauf, beim Heruntertreten schnell hinab
+    const stand = world.standHeight?.(this.position.x, this.position.z) ?? 0;
+    const dy = stand - this.position.y;
+    this.position.y = Math.abs(dy) < 0.01 ? stand : this.position.y + dy * Math.min(1, dt * (dy > 0 ? 14 : 9));
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = this.facing;
 

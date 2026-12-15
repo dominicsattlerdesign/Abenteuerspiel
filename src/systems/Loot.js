@@ -37,9 +37,11 @@ export class Loot {
     this.chests = spots.map((c) => {
       const chest = new Chest(world.root, c.type, c.x, c.z);
       chest.level = c.level;
+      if (c.y) { chest.position.y = c.y; chest.mesh.position.y = c.y; }   // z. B. oben auf dem Wachturm
       return chest;
     });
-    for (const c of this.chests) world.obstacles.push({ x: c.position.x, z: c.position.z, r: 0.6 });
+    // Truhen oben (Turm-Absatz): kleiner Kreis, sonst schiebt er die Figur vom schmalen Absatz
+    for (const c of this.chests) world.obstacles.push({ x: c.position.x, z: c.position.z, r: c.position.y > 0.5 ? 0.3 : 0.6 });
   }
 
   /** Alles vom Boden entfernen (Gebietswechsel) */

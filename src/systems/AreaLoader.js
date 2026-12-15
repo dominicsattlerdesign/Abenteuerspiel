@@ -20,8 +20,9 @@ export function loadArea(id) {
   if (pending.has(id)) return pending.get(id);
   const g = gebietById(id);
   if (!g?.szene) return Promise.reject(new Error(`Gebiet „${id}“ hat keine Szene`));
-  const job = g.szene().then((mod) => {
+  const job = g.szene().then(async (mod) => {
     const area = mod.default(g);
+    if (area.prepare) await area.prepare().catch((err) => console.warn(err));   // z. B. Modelle nachladen
     AREAS[id] = { ...area.scene, id };
     registerWaypoints(id, area.waypoints || []);
     cache.set(id, area);
