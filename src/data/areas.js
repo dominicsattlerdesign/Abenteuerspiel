@@ -56,6 +56,8 @@ export const VILLAGE = {
   witch: { x: 12.0, z: -5.4 },      // rührt im Kessel vor ihrer Hütte
   elder: { x: 7.5, z: -11.5 },
   stash: { x: 13.5, z: 10.5 },
+  paul: { x: 4.2, z: 12.4 },        // Dorfkind Paul spielt am Bach
+  konrad: { x: 3.6, z: -18.2 },     // Wache Konrad steht am Portal in den Funkelwald
   townPortal: { x: 5, z: -9 },   // hier erscheint dein Portal zurück in den Wald
 };
 

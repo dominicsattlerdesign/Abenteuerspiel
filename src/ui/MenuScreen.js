@@ -6,7 +6,7 @@ import { FocusNav } from './FocusNav.js';
  * Steuerungsübersicht.
  *
  *   menu.show({
- *     icon: '🧪', title: 'Kräuterhexe Hilde', text: 'Hallo!',      // text darf HTML enthalten
+ *     icon: '🧪', title: 'Kräuterhexe Mathilda', text: 'Hallo!',      // text darf HTML enthalten
  *     options: [{ label: 'Kaufen', action: () => …, disabled: false, note: '15 🪙' }],
  *     onBack: () => …,          // B/Esc (Standard: schließen)
  *     closeOn: ['pause'],       // weitere Tasten, die das Menü schließen

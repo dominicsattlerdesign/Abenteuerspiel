@@ -25,11 +25,11 @@ export const INTERIOR_NPCS = {
       const beard = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), toon(0x3b2516));
       beard.position.set(0, 1.3, 0.25); beard.scale.set(1.2, 1, 0.7); p.body.add(beard);
     } },
-  witch: { id: 'witch', name: 'Kräuterhexe Hilde', icon: '🧪', model: { npc: 'witch' }, talk: 'witch',
+  witch: { id: 'witch', name: 'Kräuterhexe Mathilda', icon: '🧪', model: { npc: 'witch' }, talk: 'witch',
     look: { hat: 'wizard', weapon: 'staff', orb: 0x7dff6a, longHair: true }, colors: { skin: 0xc8e8b0, hair: 0xff7ab8, cloth: 0x6a4bd8 } },
   elder: { id: 'elder', name: 'Oma Linde', icon: '👵', model: { npc: 'elder' }, talk: 'elder',
     look: { hat: 'wreath', weapon: 'staff', orb: 0xffe58a, longHair: true }, colors: { skin: 0xf5c49c, hair: 0xf4f4f8, cloth: 0x3f8f5a } },
-  host: { id: 'host', name: 'Wirtin Rosi', icon: '🍄', model: { npc: 'host' }, talk: 'host',
+  host: { id: 'host', name: 'Wirtin Greta', icon: '🍄', model: { npc: 'host' }, talk: 'host',
     look: { hat: null, weapon: null, longHair: true }, colors: { skin: 0xf2c29b, hair: 0xd4553f, cloth: P.roofOrange },
     extra: (p) => !p.custom && attachTool(p, (g) => {
       const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.2, 8), toon(P.cream));
@@ -54,7 +54,7 @@ export const TAVERN_TIPS = [
   '„Die Wegsteine im Wald merken sich, wo du warst. Vom Dorf-Portal kannst du direkt hinreisen.“',
   '„Orange Gegenstände sind legendär! Die findest du vor allem in Goldtruhen.“',
   '„Spinnchen schießen Netze. Wenn du klebst, roll dich frei!“',
-  '„Hilde verkauft Tränke. Nimm immer ein paar mit in den Wald!“',
+  '„Mathilda verkauft Tränke. Nimm immer ein paar mit in den Wald!“',
   '„Ich hab gehört, in einem der Wohnhäuser steht eine versteckte Truhe … hinter einem Vorhang!“',
   '„Bruno kauft dir alte Ausrüstung ab. Gold kann man immer brauchen!“',
 ];

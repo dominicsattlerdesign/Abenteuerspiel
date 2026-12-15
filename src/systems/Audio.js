@@ -161,6 +161,22 @@ export class Audio {
         [587, 740, 880, 1175, 1480].forEach((f, i) => this._tone(f, t + 0.15 + i * 0.09, 0.6, { type: 'sine', vol: 0.18 }));
         this._noiseSweep(t, 0.4, 300, 120, 0.08);
         break;
+      case 'questNew': // neuer Auftrag: zwei helle Töne nach oben
+        this._tone(659, t, 0.18, { type: 'triangle', vol: 0.25 });
+        this._tone(988, t + 0.12, 0.3, { type: 'triangle', vol: 0.25 });
+        this._noiseSweep(t, 0.15, 3000, 1500, 0.05);
+        break;
+      case 'questReady': // Ziel erreicht: kleines Glockenspiel
+        [784, 988, 1175].forEach((f, i) => this._tone(f, t + i * 0.08, 0.35, { type: 'sine', vol: 0.22 }));
+        break;
+      case 'questDone': // Auftrag abgegeben: Fanfare
+        [523, 523, 659, 784].forEach((f, i) => this._tone(f, t + i * (i < 2 ? 0.1 : 0.14), 0.3, { type: 'square', vol: 0.12 }));
+        [1047, 1319, 1568].forEach((f) => this._tone(f, t + 0.6, 0.9, { type: 'triangle', vol: 0.2 }));
+        this._tone(262, t + 0.6, 0.9, { type: 'triangle', vol: 0.25 });
+        break;
+      case 'talk': // Plappern beim Tippen
+        this._tone(380 + Math.random() * 160, t, 0.04, { type: 'triangle', vol: 0.06 });
+        break;
       case 'faint': // Ohnmacht: absteigendes „wuuu“ und Sternchen-Klingeln
         this._tone(440, t, 0.9, { type: 'triangle', vol: 0.2, slide: 0.45 });
         [1568, 1319, 1760].forEach((f, i) => this._tone(f, t + 0.35 + i * 0.16, 0.25, { type: 'sine', vol: 0.1 }));

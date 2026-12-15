@@ -51,9 +51,9 @@ Skilltree freigeschaltet. Welche Fähigkeit auf X/□, Y/△ und B/○ liegt, w�
 - **Schmied Bruno ⚒️** (in der Schmiede): kauft (Preis = Wert × 3,5) und verkauft Ausrüstung. Neue Ware nach
   jedem Ausflug in den Wald. Verkauftes kann man zurückkaufen, bis die Ware wechselt.
   Draußen am Amboss übt Geselle Kurt.
-- **Kräuterhexe Hilde 🧪** (in der Hexenhütte, mit Katze): Lebens- und Manatränke (je 15 Gold) und der
+- **Kräuterhexe Mathilda 🧪** (in der Hexenhütte, mit Katze): Lebens- und Manatränke (je 15 Gold) und der
   **Vergessenstrank** – gibt alle Skillpunkte zurück (10 Gold pro verteiltem Punkt).
-- **Taverne „Zum Fröhlichen Pilz“ 🍄**: Wirtin Rosi füllt mit einem Pilzkakao dein Leben auf,
+- **Taverne „Zum Fröhlichen Pilz“ 🍄**: Wirtin Greta füllt mit einem Pilzkakao dein Leben auf,
   die Gäste verraten Tipps für den Funkelwald.
 - **Lagertruhe 📦** (im Lagerhaus): 40 Felder; A/✕ verschiebt einen Gegenstand sofort zwischen Truhe und Rucksack.
 - **Geheimtipp:** In einem der Wohnhäuser steht eine versteckte Schatztruhe (einmal pro Spielstand).

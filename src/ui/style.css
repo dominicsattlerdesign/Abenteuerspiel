@@ -467,3 +467,42 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .bm-help { text-align: center; font-size: 15px; margin-top: 8px; font-family: inherit; }
 .bm-help .btn, .bm-small .btn { color: #fff; }
 .bm-sheet, .bm-sheet * { text-shadow: none; }
+
+/* ---------- Auftrags-Dialog (Pergament mit Porträt) ---------- */
+.qdialog { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4vh;
+  background: linear-gradient(to top, #000a, transparent 60%); z-index: 30; }
+.qd-sheet { width: min(980px, 94vw); display: flex; gap: 20px; padding: 18px 22px; color: var(--ink-brown);
+  background: radial-gradient(ellipse at 40% 40%, #f2e4c2 0%, #e3cfa2 75%, #cdb282 100%);
+  border: 6px solid var(--wood); border-radius: 12px; box-shadow: inset 0 0 0 2px var(--wood-dark), inset 0 0 30px #8a6a3a77, 0 14px 40px #000b;
+  font-family: Georgia, 'Times New Roman', serif; text-shadow: none; }
+.qd-portrait { flex: 0 0 168px; height: 168px; border-radius: 50%; overflow: hidden; border: 5px solid var(--brass);
+  box-shadow: 0 0 0 3px var(--wood-dark), 0 6px 14px #0006; background: #6f8a5a; align-self: center; }
+.qd-portrait img { width: 100%; height: 100%; object-fit: cover; }
+.qd-ph { font-size: 90px; text-align: center; line-height: 158px; }
+.qd-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.qd-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-bottom: 2px solid #6b4a2e66; padding-bottom: 4px; }
+.qd-name { font-size: 26px; font-weight: bold; }
+.qd-quest { font-size: 18px; color: #7a4a1a; font-style: italic; }
+.qd-text { font-size: 21px; line-height: 1.45; margin: 10px 0 6px; min-height: 92px; }
+.qd-extra { font-size: 18px; background: #fff4d488; border: 1.5px dashed #8a6a3a; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
+.qd-buttons { display: flex; gap: 12px; align-items: center; transition: opacity .2s; }
+.qd-btn { font: bold 20px Georgia, serif; padding: 9px 22px; border-radius: 10px; border: 3px solid #6b4a2e; background: #f6ead0; color: var(--ink-brown); cursor: pointer; }
+.qd-btn.primary { background: #e8cf8a; }
+.qd-btn.sel { border-color: #c8902a; box-shadow: 0 0 0 3px #ffd36a, 0 0 14px #e0a04a; transform: scale(1.05); }
+.qd-hint { margin-left: auto; font-size: 15px; opacity: .8; }
+.qd-hint .btn { color: #fff; }
+.qd-extra .r-magic { color: #2f5fb0; } .qd-extra .r-rare { color: #9a6a00; } .qd-extra .r-legendary { color: #b0561a; }
+/* Belohnungsfenster */
+.rw-list { text-align: left; display: inline-block; margin-top: 6px; }
+.rw-line { font-size: 21px; margin: 6px 0; display: flex; align-items: center; gap: 10px; }
+/* Auftragsbuch */
+.ql { text-align: left; max-height: 52vh; overflow-y: auto; }
+.ql-row { margin: 8px 0; padding: 6px 10px; border-left: 4px solid #b39350; background: #00000022; border-radius: 4px; }
+.ql-row.main { border-left-color: #ffd36a; }
+.ql-sub { margin-top: 10px; font-size: 16px; opacity: .9; }
+/* Tracker */
+.hud-quest .qt { margin: 3px 0; }
+.hud-quest .qt + .qt { border-top: 1px solid #b3935055; padding-top: 4px; }
+.hud-quest .qt.main b { color: #ffd36a; }
+.hud-quest .qt.ready small { color: #9fe08a; }
+.world-label .mark.ready { color: #9fe08a; text-shadow: 0 0 10px #4fd04f; }

@@ -124,7 +124,8 @@ export class Loot {
       amount = Math.round(amount * (1 + (level - 1) * 0.4) * T.gold * (p.specials.goldMagnet ? 1.5 : 1));
       this._spawn('gold', at, { amount });
     }
-    const more = Settings.difficulty.loot; // Schwierigkeit „Mutig“: mehr Beute
+    // Schwierigkeit „Mutig“: mehr Beute; Pauls Glücksstein: noch etwas mehr
+    const more = Settings.difficulty.loot * (this.game.quest?.luck ? 1.3 : 1);
     if (Math.random() < ENEMY_DROPS.potionChance * more * (tierId === 'elite' ? 4 : 1)) this._spawn('potion', at, { potion: Math.random() < 0.6 ? 'health' : 'mana' });
     let n = Math.random() < T.itemChance * more ? 1 : 0;
     n += T.items[0] + Math.floor(Math.random() * (T.items[1] - T.items[0] + 1));

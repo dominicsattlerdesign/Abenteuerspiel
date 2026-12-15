@@ -118,7 +118,7 @@ export function buildVillage(world) {
     npcs.push(n);
     return n;
   };
-  // Draußen am Amboss übt Geselle Kurt; Bruno, Hilde und Oma Linde sind in ihren Häusern
+  // Draußen am Amboss übt Geselle Kurt; Bruno, Mathilda und Oma Linde sind in ihren Häusern
   npc('apprentice', 'Geselle Kurt', '🔨', { hat: null, weapon: null, shield: false, model: { npc: 'apprentice' } },
     { skin: 0xf0b98a, hair: 0xc8642c, cloth: 0x5c7fa8 }, V.smith, (p) => {
       if (p.custom) return;   // Blender-Figur bringt Schürze und Hammer mit (npcs.json)
@@ -133,6 +133,12 @@ export function buildVillage(world) {
         g.add(handle, head);
       });
     });
+
+  // Auftraggeber draußen: Dorfkind Paul am Bach, Wache Konrad am Portal in den Funkelwald
+  npc('paul', 'Dorfkind Paul', '🧒', { hat: null, weapon: null, shield: false, model: { npc: 'paul' } },
+    { skin: 0xf2c29b, hair: 0xc8642c, cloth: 0xe8d8b0 }, V.paul);
+  npc('konrad', 'Wache Konrad', '🛡️', { hat: null, weapon: null, shield: false, model: { npc: 'konrad' } },
+    { skin: 0xe0a47a, hair: 0x4a3020, cloth: 0x4a5a78 }, V.konrad);
 
   return { npcs, water, brew, cauldron, buildings, fountainMarks };
 }
