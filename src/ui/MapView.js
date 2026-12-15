@@ -71,7 +71,7 @@ export function drawMap(ctx, area, view, symbols, player, opts = {}) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(s.icon, sx, sy + size * 0.06);
     if (s.label && opts.labels) {
-      ctx.font = `bold ${Math.round(size * 0.62)}px Georgia, serif`;
+      ctx.font = `bold ${Math.round(size * 0.62)}px Alegreya, Georgia, serif`;
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(240,226,190,.9)'; ctx.fillStyle = '#3e2a18';
       ctx.strokeText(s.label, sx, sy + size * 1.15); ctx.fillText(s.label, sx, sy + size * 1.15);
     }

@@ -1,6 +1,13 @@
+/* Eingebettete Schriften (SIL Open Font License, siehe src/ui/fonts/): überall gleich, auch ohne
+   installierte Schriften. Fredoka: groß und rund für das Spiel; Alegreya: Buchschrift der Pergament-Karten */
+@font-face { font-family: "Fredoka"; src: url("./fonts/fredoka.woff2") format("woff2"); font-weight: 300 700; font-display: block; }
+@font-face { font-family: "Alegreya"; src: url("./fonts/alegreya-400.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Alegreya"; src: url("./fonts/alegreya-700.woff2") format("woff2"); font-weight: 700 900; font-display: block; }
+
 /* Grundstil: große, runde, gut lesbare Schrift für Kinder */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
-  font-family: "Trebuchet MS", "Comic Sans MS", system-ui, sans-serif; }
+  font-family: "Fredoka", "Trebuchet MS", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 #game { position: fixed; inset: 0; }
 #hud { position: fixed; inset: 0; pointer-events: none; color: #fff;
   text-shadow: 0 2px 0 #0007, 0 0 6px #0005; user-select: none; }
@@ -72,8 +79,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 
 /* --- Schwebende Zahlen --- */
 .numbers { position: absolute; inset: 0; overflow: hidden; }
-.num { position: absolute; left: 0; top: 0; font-weight: 900; font-size: 30px; white-space: nowrap;
-  -webkit-text-stroke: 1.5px #2a1a3a; text-shadow: 0 3px 0 #0006; }
+.num { position: absolute; left: 0; top: 0; font-weight: 700; font-size: 30px; white-space: nowrap; will-change: transform, opacity;
+  /* Kontur aus Schatten statt -webkit-text-stroke (Strich frisst die Buchstaben an und wirkt unscharf) */
+  text-shadow: 0 0 2px #2a1a14, 1px 1px 0 #2a1a14, -1px 1px 0 #2a1a14, 1px -1px 0 #2a1a14, -1px -1px 0 #2a1a14, 0 3px 0 #0006; }
 .num-dmg { color: #fff6b0; }
 .num-crit { color: #ffb02e; font-size: 42px; }
 .num-hurt { color: #ff6b81; font-size: 34px; }
@@ -231,12 +239,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 #hud.hidden-hud .xp-bar, #hud.hidden-hud .hud-points, #hud.hidden-hud .hud-gold, #hud.hidden-hud .hud-bagbtn { display: none !important; }
 
 /* Großes Banner beim Level-Up / neue Fähigkeit */
-.banner { position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%) scale(.6); opacity: 0;
-  text-align: center; transition: opacity .3s, transform .3s; }
-.banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-.banner .b-big { font-size: 64px; font-weight: 900; color: #ffe14d; -webkit-text-stroke: 2px #6a3a00;
-  text-shadow: 0 6px 0 #0006, 0 0 30px #ffd84a; }
-.banner .b-small { font-size: 26px; font-weight: bold; margin-top: 6px; }
+/* Großes Banner (Gebietswechsel, Level, Wegstein, Aufträge): Pergamentband mit Tinte.
+   Ein- und Ausblenden NUR über Deckkraft und ganze Pixel Bewegung – keine Skalierung: Chrome rastert
+   skalierte Ebenen in der Startgröße und zeigt die Schrift dann verwaschen (FEHLERBERICHT.md, Punkt 5).
+   Zentriert ohne translate(-50%): kein halber Pixel bei ungerader Breite. */
+.banner { position: absolute; top: 22%; left: 0; right: 0; margin: 0 auto; width: fit-content; max-width: 86vw;
+  box-sizing: border-box; padding: 14px 44px 16px; text-align: center; color: #3b2a1e; text-shadow: none;
+  background: radial-gradient(ellipse at 50% 40%, #efe3c4 0%, #e8dbbd 55%, #d6c197 100%);
+  border-radius: 6px; box-shadow: 0 0 0 2px #8a6a46, 0 0 0 6px #3a2818cc, 0 10px 28px rgba(20,12,6,.45), inset 0 0 26px rgba(120,80,40,.28);
+  opacity: 0; transform: translateY(-10px); transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
+.banner.show { opacity: 1; transform: none; }
+.banner .b-big { font-family: "Alegreya", Georgia, serif; font-size: 44px; font-weight: 700; line-height: 1.15;
+  color: #5a2f17; letter-spacing: .3px; text-shadow: 0 1px 0 rgba(255,248,225,.7); }
+.banner .b-small { font-size: 21px; font-weight: 500; margin-top: 6px; color: #4a3424; line-height: 1.3; }
 
 /* --- Reiter in Menüs --- */
 .menu-tabs { position: absolute; top: 1.2vh; left: 50%; transform: translateX(-50%); display: flex; align-items: center;
@@ -325,16 +340,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .travel-card { position: absolute; inset: 0; z-index: 51; display: flex; align-items: center; justify-content: center;
   pointer-events: none; opacity: 0; transition: opacity .35s; }
 .travel-card.show { opacity: 1; }
+/* Pergament der Reisekarte: nur Deckkraft + Verschiebung um ganze Pixel, keine Skalierung */
 .tc-paper { position: relative; width: min(560px, 80vw); padding: 34px 40px 30px; text-align: center; color: #3b2b1c;
   background: radial-gradient(ellipse at 50% 40%, #efe0bb 0%, #e2cd9e 60%, #c9ad78 100%);
   border-radius: 6px; box-shadow: 0 0 0 3px #6b4a2c, 0 0 0 9px #3a2818, 0 18px 50px rgba(0,0,0,.6), inset 0 0 40px rgba(110,70,30,.35);
-  font-family: Georgia, 'Times New Roman', serif; transform: translateY(8px) scale(.98); transition: transform .5s; }
+  font-family: "Alegreya", Georgia, serif; transform: translateY(8px); transition: transform .5s; }
 .travel-card.show .tc-paper { transform: none; }
 .tc-icon { font-size: 54px; line-height: 1; filter: sepia(.35) saturate(.8); }
 .tc-name { font-size: 38px; font-weight: bold; margin-top: 8px; letter-spacing: .5px; }
 .tc-level { font-size: 16px; color: #6b5030; margin-top: 4px; min-height: 1em; }
 .tc-line { height: 2px; margin: 16px auto 14px; width: 70%; background: linear-gradient(90deg, transparent, #7a5634, transparent); }
-.tc-tip { font-size: 18px; line-height: 1.45; font-family: system-ui, sans-serif; }
+.tc-tip { font-size: 18px; line-height: 1.45; font-family: "Fredoka", system-ui, sans-serif; }
 .tc-tip .btn { transform: scale(.85); }
 .tc-dots { margin-top: 18px; display: flex; gap: 8px; justify-content: center; }
 .tc-dots i { width: 9px; height: 9px; border-radius: 50%; background: #7a5634; animation: tcdot 1s infinite ease-in-out; }
@@ -445,7 +461,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .menu-tabs .tab.active { background: var(--parchment); color: var(--ink-brown); border-color: var(--brass); }
 /* Tooltip: Pergament mit dunkler Tinte */
 .tooltip { background: linear-gradient(#ecdfc2, #ddcca6); color: var(--ink-brown); text-shadow: none;
-  border: 3px solid #8a6a46; border-radius: 8px; box-shadow: inset 0 0 18px #a0804f66; font-family: Georgia, "Book Antiqua", serif; }
+  border: 3px solid #8a6a46; border-radius: 8px; box-shadow: inset 0 0 18px #a0804f66; font-family: "Alegreya", Georgia, serif; }
 .tooltip .tt-name { text-shadow: none; }
 .tooltip .r-common { color: #5a554e; } .tooltip .r-magic { color: #365a86; } .tooltip .r-rare { color: #7d5f17; }
 .tooltip .r-legendary { color: #9a4818; text-shadow: 0 0 6px #e0925a66; }
@@ -494,7 +510,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
   box-shadow: 0 4px 12px #0009, inset 0 0 0 1px #2a1a0e; }
 .minimap .mm-frame::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; box-shadow: inset 0 0 14px #3b2a1e99; }
 .minimap .mm-n { position: absolute; top: -2px; left: 50%; transform: translateX(-50%); width: 22px; height: 22px; border-radius: 50%;
-  background: var(--brass); color: #2a1a0e; font: bold 13px Georgia, serif; text-align: center; line-height: 22px; border: 2px solid #4a3220; }
+  background: var(--brass); color: #2a1a0e; font: bold 13px "Alegreya", Georgia, serif; text-align: center; line-height: 22px; border: 2px solid #4a3220; }
 .minimap .mm-hint { position: absolute; bottom: -8px; right: -2px; font-size: 12px; }
 #hud.hidden-hud .minimap { display: none; }
 /* Platz für die Minikarte: Geräte-Anzeige, Rucksack und Auftrag rücken nach links/unten */
@@ -507,13 +523,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .bm-sheet { width: min(1220px, 94vw); height: min(820px, 92vh); display: flex; flex-direction: column; padding: 18px 22px 12px;
   background: radial-gradient(ellipse at center, #efe0bd 0%, #e2cfa3 70%, #c9ae7c 100%); color: var(--ink-brown);
   border: 6px solid var(--wood); border-radius: 10px; box-shadow: inset 0 0 0 2px var(--wood-dark), inset 0 0 40px #8a6a3a88, 0 18px 50px #000a;
-  font-family: Georgia, 'Times New Roman', serif; }
+  font-family: "Alegreya", Georgia, serif; }
 .bm-title { font-size: 30px; font-weight: bold; text-align: center; letter-spacing: 1px; margin-bottom: 8px; }
 .bm-body { flex: 1; display: flex; gap: 16px; min-height: 0; }
 .bm-canvas-wrap { position: relative; flex: 1; min-width: 0; border: 3px solid #6b4a2e; border-radius: 6px; overflow: hidden;
   box-shadow: inset 0 0 30px #6b4a2e66; }
 .bm-canvas-wrap canvas { width: 100%; height: 100%; display: block; cursor: grab; }
-.bm-compass { position: absolute; top: 10px; right: 12px; font: bold 18px Georgia, serif; text-align: center; line-height: 1;
+.bm-compass { position: absolute; top: 10px; right: 12px; font: bold 18px "Alegreya", Georgia, serif; text-align: center; line-height: 1;
   color: #5a3d22; background: #f2e4c4cc; border: 2px solid #6b4a2e; border-radius: 50%; width: 44px; height: 44px; padding-top: 4px; box-sizing: border-box; }
 .bm-side { width: 260px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 .bm-h { font-size: 20px; font-weight: bold; border-bottom: 2px solid #6b4a2e88; margin-bottom: 6px; padding-bottom: 2px; }
@@ -534,7 +550,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .qd-sheet { width: min(980px, 94vw); display: flex; gap: 20px; padding: 18px 22px; color: var(--ink-brown);
   background: radial-gradient(ellipse at 40% 40%, #f2e4c2 0%, #e3cfa2 75%, #cdb282 100%);
   border: 6px solid var(--wood); border-radius: 12px; box-shadow: inset 0 0 0 2px var(--wood-dark), inset 0 0 30px #8a6a3a77, 0 14px 40px #000b;
-  font-family: Georgia, 'Times New Roman', serif; text-shadow: none; }
+  font-family: "Alegreya", Georgia, serif; text-shadow: none; }
 .qd-portrait { flex: 0 0 168px; height: 168px; border-radius: 50%; overflow: hidden; border: 5px solid var(--brass);
   box-shadow: 0 0 0 3px var(--wood-dark), 0 6px 14px #0006; background: #6f8a5a; align-self: center; }
 .qd-portrait img { width: 100%; height: 100%; object-fit: cover; }
@@ -546,7 +562,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .qd-text { font-size: 21px; line-height: 1.45; margin: 10px 0 6px; min-height: 92px; }
 .qd-extra { font-size: 18px; background: #fff4d488; border: 1.5px dashed #8a6a3a; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
 .qd-buttons { display: flex; gap: 12px; align-items: center; transition: opacity .2s; }
-.qd-btn { font: bold 20px Georgia, serif; padding: 9px 22px; border-radius: 10px; border: 3px solid #6b4a2e; background: #f6ead0; color: var(--ink-brown); cursor: pointer; }
+.qd-btn { font: bold 20px "Alegreya", Georgia, serif; padding: 9px 22px; border-radius: 10px; border: 3px solid #6b4a2e; background: #f6ead0; color: var(--ink-brown); cursor: pointer; }
 .qd-btn.primary { background: #e8cf8a; }
 .qd-btn.sel { border-color: #c8902a; box-shadow: 0 0 0 3px #ffd36a, 0 0 14px #e0a04a; transform: scale(1.05); }
 .qd-hint { margin-left: auto; font-size: 15px; opacity: .8; }
@@ -594,29 +610,29 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
   box-shadow: 0 0 0 2px #2a190c, 0 0 0 5px #a07a46, 0 0 0 7px #2a190c; }
 .wm-canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 .wm-side { width: 300px; flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px; box-sizing: border-box;
-  color: #3b2b1c; border-radius: 4px; font-family: Georgia, 'Times New Roman', serif;
+  color: #3b2b1c; border-radius: 4px; font-family: "Alegreya", Georgia, serif;
   background: radial-gradient(ellipse at 40% 30%, #f0e2bf, #dcc596 80%, #c8aa74);
   box-shadow: 0 0 0 2px #2a190c, 0 0 0 5px #a07a46, 0 0 0 7px #2a190c, inset 0 0 30px rgba(120,80,30,.35); overflow-y: auto; }
 .wm-head { display: flex; gap: 10px; align-items: center; }
 .wm-symbol { font-size: 40px; line-height: 1; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center;
   border-radius: 50%; background: #f2e4c0; box-shadow: 0 0 0 3px #a07a36, 0 0 0 4px #4a3826; flex: none; }
 .wm-name { font-size: 25px; font-weight: bold; line-height: 1.1; }
-.wm-status { font-size: 14px; color: #6b5030; margin-top: 3px; font-family: system-ui, sans-serif; }
+.wm-status { font-size: 14px; color: #6b5030; margin-top: 3px; font-family: "Fredoka", system-ui, sans-serif; }
 .wm-preview img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; border-radius: 3px;
   box-shadow: 0 0 0 2px #4a3826, 0 3px 8px rgba(0,0,0,.3); filter: sepia(.15); }
-.wm-rows { font-family: system-ui, sans-serif; font-size: 15px; }
+.wm-rows { font-family: "Fredoka", system-ui, sans-serif; font-size: 15px; }
 .wm-row { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px dashed rgba(74,56,38,.35); }
 .wm-row b { text-align: right; }
 .wm-quests { margin: 2px 0 4px 18px; padding: 0; font-size: 13px; color: #5a4330; }
-.wm-unknown { font-size: 18px; font-family: Georgia, serif; font-style: italic; margin: 4px 0; }
+.wm-unknown { font-size: 18px; font-family: "Alegreya", Georgia, serif; font-style: italic; margin: 4px 0; }
 .wm-hint { font-size: 14px; color: #6b5030; }
 .wm-action { margin-top: auto; }
 .wm-go { width: 100%; padding: 10px; font-size: 18px; font-weight: bold; border-radius: 8px; cursor: pointer; color: #fff6e0;
   background: linear-gradient(#7a9a52, #5a7a3a); border: 2px solid #3a4a24; box-shadow: 0 3px 0 #2e3a1c;
-  display: flex; align-items: center; justify-content: center; gap: 8px; font-family: system-ui, sans-serif; }
+  display: flex; align-items: center; justify-content: center; gap: 8px; font-family: "Fredoka", system-ui, sans-serif; }
 .wm-go:hover { filter: brightness(1.08); }
 .wm-locked { padding: 10px; text-align: center; font-size: 15px; border-radius: 8px; background: rgba(74,56,38,.12);
-  border: 1px dashed rgba(74,56,38,.5); font-family: system-ui, sans-serif; }
+  border: 1px dashed rgba(74,56,38,.5); font-family: "Fredoka", system-ui, sans-serif; }
 .wm-help { display: flex; gap: 18px; color: #f0e2bf; font-size: 15px; align-items: center; text-shadow: 0 1px 2px #000; }
 .wm-help span { display: flex; align-items: center; gap: 6px; }
 .wm-close { cursor: pointer; }

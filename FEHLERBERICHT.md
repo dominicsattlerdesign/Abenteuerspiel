@@ -191,6 +191,35 @@ In der normalen Spielansicht (schräg von oben) bleiben die Umrisse der Figuren 
 
 ---
 
+## 5. Unscharfe Schrift beim Gebietswechsel
+
+![Banner bei 100/125/150 % und 1920×1080](docs/fehlerbericht/schrift_vorher_nachher.png)
+
+### Ursache
+
+- **Banner:** Es wurde mit `scale(.6 → 1)` eingeblendet, zentriert mit `translate(-50%, -50%)`.
+  - Chrome legt animierte Elemente auf eine eigene Grafikebene und rastert sie in der *Startgröße* (60 %). Danach wird nur hochgezogen, und die Schrift bleibt verwaschen, bis die Ebene neu gerastert wird.
+  - `translate(-50%)` setzt das Banner bei ungerader Breite auf einen halben Pixel. Dazu kamen ein 2-px-Textstrich (`-webkit-text-stroke`) und 30 px Leuchtschein um gelbe Schrift.
+  - Dasselbe Muster hatten die Pergamentkarte beim Reisen (`scale(.98)`) und die Schadenszahlen: Sie wurden jedes Bild neu skaliert, auf Bruchteile von Pixeln.
+- **Schrift:** Es wurde keine eigene Schrift geladen. Je nach System erschien Trebuchet, Comic Sans oder eine Ersatzschrift.
+- **3D-Text:** Text in der 3D-Welt gibt es nicht. Namen, Zahlen und Meldungen sind HTML. Text auf Canvas gibt es nur in Karte und Weltkarte; die Karten rechnen schon mit `devicePixelRatio`.
+
+### Behebung
+
+| Was | Wo |
+|---|---|
+| Eingebettete Webschriften (SIL OFL), laufen auch offline und in der Einzeldatei: **Fredoka** (rund, für das Spiel) und **Alegreya** (Buchschrift für Pergament, Karten und Banner). Sie werden vor dem Start geladen, damit Canvas-Text sie sofort hat. | `src/ui/fonts/`, `style.css`, `main.js` |
+| Banner als Pergamentband mit dunkelbrauner Tinte und leichtem Schatten. Ein- und Ausblenden nur über Deckkraft und 10 px Bewegung, keine Skalierung. Zentriert über `margin: auto`, nie auf halben Pixeln. | `style.css` (`.banner`) |
+| Reisekarte: nur Verschiebung, kein `scale`. | `style.css` (`.tc-paper`) |
+| Schadenszahlen, „Geblockt!“ und Gold/XP: Lage auf ganze Pixel gerundet, kein `scale` mehr. Das „Aufploppen“ übernehmen Deckkraft und ein kurzer Sprung. Kontur aus Schatten statt Textstrich. | `src/systems/Effects.js`, `style.css` (`.num`) |
+| Vorschaubild der Weltkarte in doppelter Auflösung. | `WorldMapScreen.js` |
+
+Geprüft bei 100 %, 125 %, 150 % und 1920×1080: Banner (Gebietsname, Gegnerstufe, Wegpunkt, Aufträge), Schadenszahlen, „Geblockt!“, Reisekarte, Ladebild, Charaktererstellung, Inventar/Fertigkeiten und Karte.
+
+**Hinweis:** Die Unschärfe durch die gerasterte Grafikebene entsteht nur auf echter Grafikhardware beim Abspielen. Ein Bildschirmfoto im Testbrowser rendert jedes Bild neu und zeigt sie deshalb nicht. Behoben ist sie, weil keine Skalierung mehr animiert wird.
+
+---
+
 ## Nachtrag: Waffentest Zauberin und Druidin
 
 Beide Läufe (18 Zustandswechsel wie oben) ohne Fehler: Die Waffe war in **18 / 18** Schritten sichtbar, in der Hand (`socket_hand_r`), und die Konsole meldete keine Fehler.

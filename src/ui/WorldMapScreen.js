@@ -223,20 +223,22 @@ export class WorldMapScreen {
   _fogPreview(a, clear = false) {
     const key = a.id + (clear ? ':klar' : '');
     if (this.previews[key]) return this.previews[key];
-    const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+    // Doppelte Auflösung (wie hochauflösende Bildschirme): Name und „???“ bleiben scharf
+    const c = document.createElement('canvas'); c.width = 640; c.height = 360;
     const g = c.getContext('2d'), s = 2, w = 220, h = 124;
+    g.setTransform(2, 0, 0, 2, 0, 0);
     g.filter = clear ? 'none' : 'sepia(.5) blur(2px)';
     g.drawImage(this.base.canvas, (a.position.x - w / 2) * s, (a.position.y - h / 2) * s, w * s, h * s, 0, 0, 320, 180);
     g.filter = 'none';
     if (clear) {
-      g.fillStyle = INK; g.font = 'bold 30px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = INK; g.font = 'bold 30px Alegreya, Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(a.name, 160, 150);
       return (this.previews[key] = c.toDataURL());
     }
     g.globalAlpha = 0.85;
     for (let i = 0; i < 5; i++) g.drawImage(this.fogSprite, -60 + i * 70, -40 + (i % 2) * 40, 220, 220);
     g.globalAlpha = 1;
-    g.fillStyle = INK; g.font = 'bold 54px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = INK; g.font = 'bold 54px Alegreya, Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.globalAlpha = 0.55; g.fillText('???', 160, 92); g.globalAlpha = 1;
     return (this.previews[key] = c.toDataURL());
   }
@@ -354,7 +356,7 @@ export class WorldMapScreen {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       if (a.open) { ctx.font = `${r * 1.05}px "Segoe UI Emoji", "Noto Color Emoji", sans-serif`; ctx.fillText(a.symbol, x, ty + 1); }
       else {
-        ctx.fillStyle = INK; ctx.font = `bold ${r * 1.05}px Georgia, serif`; ctx.fillText('?', x, ty + 2);
+        ctx.fillStyle = INK; ctx.font = `bold ${r * 1.05}px Alegreya, Georgia, serif`; ctx.fillText('?', x, ty + 2);
         ctx.font = `${r * 0.6}px "Segoe UI Emoji", "Noto Color Emoji", sans-serif`; ctx.fillText('🔒', x + r * 0.72, ty + r * 0.62);
       }
       this._label(ctx, x, ty + r + 17, a.open ? a.name : '???', sel, a.open);
@@ -379,7 +381,7 @@ export class WorldMapScreen {
   }
 
   _label(ctx, x, y, text, strong, open) {
-    ctx.font = `${strong ? 'bold ' : ''}${strong ? 17 : 15}px Georgia, serif`;
+    ctx.font = `${strong ? 'bold ' : ''}${strong ? 17 : 15}px Alegreya, Georgia, serif`;
     const w = ctx.measureText(text).width + 16, h = strong ? 24 : 21;
     ctx.beginPath();
     ctx.roundRect ? ctx.roundRect(x - w / 2, y - h / 2, w, h, 5) : ctx.rect(x - w / 2, y - h / 2, w, h);

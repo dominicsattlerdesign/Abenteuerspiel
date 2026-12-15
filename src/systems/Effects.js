@@ -230,11 +230,14 @@ export class Effects {
       if (n.life <= 0) { n.el.remove(); this.numbers.splice(i, 1); continue; }
       v.copy(n.pos).project(this.camera);
       const t = 1 - n.life;
-      const x = (v.x + 1) / 2 * innerWidth + n.vx * t;
-      const y = (1 - v.y) / 2 * innerHeight - t * 70;
-      const s = t < 0.15 ? 0.6 + t / 0.15 * 0.6 : 1.2 - Math.min(0.2, (t - 0.15));
-      n.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`;
-      n.el.style.opacity = Math.min(1, n.life * 2.5);
+      // Ganze Pixel und keine Skalierung: sonst rastert der Browser die Zahl unscharf (FEHLERBERICHT.md, Punkt 5).
+      // Das „Aufploppen“ übernehmen Deckkraft und ein kurzer Sprung nach oben.
+      if (!n.w) { n.w = n.el.offsetWidth; n.h = n.el.offsetHeight; }
+      const pop = t < 0.12 ? (1 - t / 0.12) * 10 : 0;
+      const x = Math.round((v.x + 1) / 2 * innerWidth + n.vx * t - n.w / 2);
+      const y = Math.round((1 - v.y) / 2 * innerHeight - t * 70 + pop - n.h / 2);
+      n.el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      n.el.style.opacity = Math.min(1, n.life * 2.5, t / 0.08);
     }
   }
 }

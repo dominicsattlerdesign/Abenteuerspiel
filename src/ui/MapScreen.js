@@ -188,7 +188,7 @@ export class MapScreen {
     const ctx = this.ctx;
     if (!this.area) {
       ctx.fillStyle = '#e6d3ab'; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-      ctx.fillStyle = '#5a3d22'; ctx.font = '28px Georgia'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#5a3d22'; ctx.font = '28px Alegreya, Georgia, serif'; ctx.textAlign = 'center';
       ctx.fillText('Dieses Gebiet hast du noch nicht erkundet.', this.canvas.width / 2, this.canvas.height / 2);
       return;
     }

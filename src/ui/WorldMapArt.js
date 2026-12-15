@@ -252,8 +252,8 @@ function compass(ctx, x, y, s) {
     }
   }
   ctx.beginPath(); ctx.arc(0, 0, s * 0.07, 0, Math.PI * 2); ctx.fillStyle = C.paperLight; ctx.fill(); stroke(ctx, 1);
-  ctx.fillStyle = INK; ctx.font = `bold ${s * 0.32}px Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('N', 0, -s * 1.2); ctx.font = `${s * 0.22}px Georgia, serif`;
+  ctx.fillStyle = INK; ctx.font = `bold ${s * 0.32}px Alegreya, Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('N', 0, -s * 1.2); ctx.font = `${s * 0.22}px Alegreya, Georgia, serif`;
   ctx.fillText('S', 0, s * 1.15); ctx.fillText('O', s * 1.16, 0); ctx.fillText('W', -s * 1.18, 0);
   ctx.restore();
 }
@@ -271,7 +271,7 @@ function ribbon(ctx, x, y, w, text) {
   ctx.beginPath(); ctx.moveTo(-w / 2, -h / 2); ctx.quadraticCurveTo(0, -h / 2 - 8, w / 2, -h / 2);
   ctx.lineTo(w / 2, h / 2); ctx.quadraticCurveTo(0, h / 2 - 8, -w / 2, h / 2); ctx.closePath();
   ctx.fillStyle = C.paperLight; ctx.fill(); stroke(ctx, 1.4);
-  ctx.fillStyle = INK; ctx.font = 'italic bold 21px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = INK; ctx.font = 'italic bold 21px Alegreya, Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(text, 0, 0);
   ctx.restore();
 }
