@@ -1,0 +1,146 @@
+# Ein neues Gebiet hinzufügen
+
+Diese Anleitung zeigt Schritt für Schritt, wie ein neues Gebiet entsteht, auf der Weltkarte erscheint und bereisbar wird.
+Beispiel: der **Frostgipfel** im Norden.
+
+## Überblick: wo was steht
+
+| Datei / Ordner | Inhalt |
+|---|---|
+| `src/data/areas.js` → `GEBIETE` | Liste aller Gebiete der Weltkarte: Name, Lage, Status, Freischalt-Bedingung, Level, Szene, Vorschaubild |
+| `src/areas/<ordner>/index.js` | **Szenen-Modul** des Gebiets: Gelände, Licht, Wegsteine, Gegner, Truhen, Boss. Wird erst beim Betreten geladen. |
+| `src/areas/_vorlage/index.js` | **Gebiets-Vorlage** zum Kopieren (spielbarer Platzhalter mit allem Nötigen) |
+| `src/areas/funkelwald/index.js` | Szenen-Modul des Funkelwalds (fertiges Beispiel) |
+| `assets/areas/<name>.jpg` | Vorschaubild für das Info-Feld der Weltkarte (16:9, z. B. 480 × 270) |
+| `src/systems/AreaLoader.js` | lädt Szenen-Module bei Bedarf und meldet Gebiet und Wegsteine an |
+| `src/ui/WorldMapScreen.js`, `src/ui/WorldMapArt.js` | Weltkarte (Bedienung) und ihre Zeichnung |
+
+## Der Status eines Gebiets
+
+In `GEBIETE` hat jedes Gebiet einen `status`:
+
+| Status | Auf der Karte | Bereisbar? |
+|---|---|---|
+| `'offen'` | farbig, mit Name und Symbol | ja |
+| `'gesperrt'` | unter Nebel, „???“ mit Schloss | sobald die `freischaltBedingung` erfüllt ist (dann bleibt es offen, das steht im Spielstand) |
+| `'in Entwicklung'` | unter Nebel, „???“ mit Schloss | nie (das Gebiet ist noch nicht fertig) |
+
+**Ein Gebiet auf `'offen'` zu stellen, reicht.** Danach ist es auf der Weltkarte sichtbar und von der Reisestation aus bereisbar.
+
+Mögliche Freischalt-Bedingungen:
+
+```js
+freischaltBedingung: { boss: 'forest' }       // Boss des Funkelwalds besiegt
+freischaltBedingung: { level: 10 }            // Level 10 erreicht
+freischaltBedingung: { quest: 'kribbelbein' } // Auftrag abgeschlossen
+freischaltBedingung: null                     // keine Bedingung
+```
+
+## Schritt für Schritt
+
+### 1. Ordner aus der Vorlage kopieren
+
+```bash
+cp -r src/areas/_vorlage src/areas/frostgipfel
+```
+
+### 2. Szene in `areas.js` eintragen
+
+Den Eintrag in `src/data/areas.js` → `GEBIETE` auf den neuen Ordner zeigen lassen:
+
+```js
+{
+  id: 'frostgipfel', name: 'Frostgipfel', position: { x: 560, y: 95 },
+  status: 'in Entwicklung',                 // während der Arbeit: noch nicht für Spieler
+  freischaltBedingung: { boss: 'forest' }, empfohlenesLevel: [10, 14],
+  szene: () => import('../areas/frostgipfel/index.js'),
+  vorschaubild: null, symbol: '🏔️', landschaft: 'berge', umriss: 125,
+},
+```
+
+- `id` darf sich später **nicht mehr ändern**: es steht im Spielstand.
+- `position` ist der Ort auf der Weltkarte: x 0…1000 nach Osten, y 0…700 nach Süden. Sonnental liegt bei (500, 370).
+- `landschaft` bestimmt die Zeichnung auf der Karte: `wald`, `berge`, `kueste`, `sumpf`, `wueste`, `insel` oder `himmel`.
+- `umriss` ist die ungefähre Größe des Gebiets auf der Karte (Radius in Kartenpunkten).
+
+### 3. Gebiet zum Testen öffnen
+
+Zum Ausprobieren `status: 'offen'` setzen, das Spiel neu laden und im Dorf zur **Reisestation** auf dem Dorfplatz gehen. Mit A (oder F) öffnet sich die Weltkarte; Gebiet wählen und mit A hinreisen.
+Man startet am **ersten Wegstein** des Gebiets.
+
+Schneller geht es in der Browser-Konsole mit `?debug` in der Adresse:
+
+```js
+__game.travel('frostgipfel', 'start')
+```
+
+### 4. Das Szenen-Modul ausbauen (`src/areas/frostgipfel/index.js`)
+
+Das Modul exportiert als `default` eine Funktion, die das Gebiet beschreibt:
+
+```js
+export default function frostgipfel(gebiet) {
+  return {
+    scene: { ... },          // Gelände und Licht (siehe unten)
+    waypoints: [ ... ],      // Wegsteine; der erste ist der Ankunftsort
+    build(game, world) { ... },  // Gegner, Truhen, Portale, Boss
+  };
+}
+```
+
+**`scene`**: so baut `World.js` das Gelände:
+
+| Feld | Bedeutung |
+|---|---|
+| `name` | Name (Anzeige oben links) |
+| `bounds` | Größe `{ minX, maxX, minZ, maxZ }` in Metern; Norden = −z |
+| `spawn`, `arrive` | Startpunkt / Ankunft (ohne Wegstein) |
+| `portal` | Ort des Portals zurück ins Dorf |
+| `light` | `sky`, `ground`, `hemi`, `sun`, `sunPower`, `fog`, `skyTop`, `fogNear`, `fogFar` |
+| `ground` | Bodenfarben `light`, `mid`, `dark`, `path`, `pathDark` (z. B. Schnee, Sand) |
+| `decor`, `decorDensity` | `'density'` + Menge je 1000 m²: `trees`, `pines`, `bushes`, `flowers`, `grass`, `rocks`, `fireflies` |
+| `pathX(z)` | Mitte des Weges an der Stelle z |
+| `zoneAt(z)` | `{ crowns: [Baumkronenfarben], light: { fog, hemi, sun } }` – z. B. dunkler zum Ende hin |
+| `clearings()` | Plätze ohne Bäume `[{ x, z, r }]` (Wegsteine, Lager, Arena) |
+| `music` | Musikstück (`'forest'` oder `'village'`) |
+
+**`waypoints`**: Liste `{ id, name, icon, x, z }`. Die `id` muss im ganzen Spiel eindeutig sein. Am besten setzt man den Gebietsnamen davor, z. B. `frostgipfel_start`.
+Wegsteine leuchten auf, wenn man vorbeiläuft, und erscheinen dann bei der Schnellreise.
+
+**`build(game, world)`** setzt alles Lebendige in die Welt:
+
+```js
+game.enemies.spawnCamps(world, camps);        // Gegner-Lager
+game.loot.placeForestChests(world, chests);   // Truhen
+game._addPortal(scene.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
+  () => game.travel('village', AREAS.village.arrive));   // Rückweg ins Dorf
+```
+
+- Gegner-Lager: `{ x, z, size, zone: { mix: { grummelpilz: 3, … }, level: [von, bis] }, elite?, strong? }`. Gegnerarten stehen in `src/data/enemies.js`.
+- Truhen: `{ type: 'wood' | 'silver' | 'gold', x, z, level }`.
+- Bossarena: die Vorlage baut einen Steinkreis als Platzhalter (`buildArena`). Ein echter Boss kann wie Königin Kribbelbein über `game.enemies.spawnBoss(...)` kommen (siehe Funkelwald in `src/core/Game.js`, Abschnitt „Boss“).
+
+### 5. Vorschaubild
+
+Ein Bild `assets/areas/frostgipfel.jpg` (16:9, etwa 480 × 270) ablegen und in `areas.js` `vorschaubild: 'frostgipfel'` eintragen. Gut geht ein Bildschirmfoto aus dem Spiel, ohne HUD.
+
+### 6. Freischalten für alle
+
+Wenn das Gebiet fertig ist, in `areas.js` umstellen:
+
+- `status: 'gesperrt'` mit einer `freischaltBedingung`: das Gebiet erscheint unter Nebel und wird automatisch frei, wenn die Bedingung erfüllt ist. Es kommt ein Banner „Neues Gebiet entdeckt!“, und die Freischaltung wird im Spielstand gespeichert.
+- oder `status: 'offen'`: sofort für alle bereisbar.
+
+### 7. Prüfen
+
+- Weltkarte öffnen: Ist das Gebiet farbig, mit Namen, und lässt es sich auswählen?
+- Hinreisen: Ladebild mit Gebietsname, Ankunft am ersten Wegstein.
+- Wegsteine aktivieren und über die Schnellreise erreichen.
+- Zurück ins Dorf über das Portal oder den Dorf-Wegstein.
+- Spielen, speichern, neu laden: Gebiet bleibt freigeschaltet.
+
+## Wichtig
+
+- Gebiete werden **erst beim Betreten** geladen (`import()` im Feld `szene`). Was nur dieses Gebiet braucht, gehört in seinen Ordner.
+- Farben gedämpft und erdig halten (siehe `ART_STYLE.md`).
+- `id`s von Gebieten und Wegsteinen nie umbenennen: sie stehen in Spielständen.

@@ -59,7 +59,7 @@ export class Terrain {
       for (const s of this.segments) d = Math.min(d, segDist(x, z, s.a, s.b) - s.w);
       return d;
     }
-    let d = Math.abs(x - forestPathX(z)) - 1.6;
+    let d = Math.abs(x - (this.world.area.pathX || forestPathX)(z)) - 1.6;
     for (const c of this.world.clearings || []) d = Math.min(d, Math.hypot(x - c.x, z - c.z) - c.r);
     return d;
   }
@@ -112,8 +112,10 @@ export class Terrain {
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
     const C = (hex) => new THREE.Color(hex);
-    const gLight = C(P.grassLight), gMid = C(P.grass), gDark = C(P.grassDark);
-    const dirt = C(P.dirt), dirtDark = C(P.dirtDark), mud = C(P.dirtDark).lerp(C(P.stoneDark), 0.4);
+    // Bodenfarben: Gebiete können eigene mitbringen (area.ground, z. B. Schnee oder Sand)
+    const G = w.area.ground || {};
+    const gLight = C(G.light ?? P.grassLight), gMid = C(G.mid ?? P.grass), gDark = C(G.dark ?? P.grassDark);
+    const dirt = C(G.path ?? P.dirt), dirtDark = C(G.pathDark ?? P.dirtDark), mud = C(P.dirtDark).lerp(C(P.stoneDark), 0.4);
     const furrowA = C(P.dirtDark), furrowB = C(P.dirt).lerp(C(P.dirtDark), 0.4);
     const c = new THREE.Color(), t = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {

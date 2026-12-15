@@ -30,12 +30,14 @@ export class World {
     const b = this.bounds = this.area.bounds;
     this.w = b.maxX - b.minX; this.l = b.maxZ - b.minZ;
     this.cx = (b.minX + b.maxX) / 2; this.cz = (b.minZ + b.maxZ) / 2;
+    // Zonen (Kronenfarben, Licht) – Funkelwald aus forest.js, andere Gebiete bringen eigene mit
+    this.zoneAt = this.area.zoneAt || zoneAt;
     if (this.area.decor === 'density') {
       // Menge der Deko aus der Dichte × Fläche
       const k = (this.w * this.l) / 1000;
       this.cfg = { edgeOnly: false };
-      for (const [key, v] of Object.entries(FOREST.decorDensity)) this.cfg[key] = Math.round(v * k);
-      this.clearings = [...forestClearings(), ...forestCamps()];
+      for (const [key, v] of Object.entries(this.area.decorDensity || FOREST.decorDensity)) this.cfg[key] = Math.round(v * k);
+      this.clearings = this.area.clearings ? this.area.clearings() : [...forestClearings(), ...forestCamps()];
     } else this.cfg = { ...this.area.decor };
     // Alles kommt in eine Gruppe, damit man das Gebiet beim Reisen leicht wieder entfernen kann
     this.root = new THREE.Group();
@@ -49,7 +51,7 @@ export class World {
       // Dorf: Platz für Häuser, Bewohner, Brunnen und Lagertruhe freihalten
       const V = VILLAGE;
       for (const b of V.buildings) this.reserve(b.x, b.z, Math.max(b.w, b.d) * 0.75 + 1);
-      for (const q of [V.smith, V.witch, V.elder, V.stash, V.townPortal]) this.reserve(q.x, q.z, 2.5);
+      for (const q of [V.smith, V.witch, V.elder, V.stash, V.townPortal, V.travelStation]) this.reserve(q.x, q.z, 2.5);
       this.reserve(0, 0, V.plaza.r + 1);
     }
     this.terrain = new Terrain(this);
@@ -133,7 +135,7 @@ export class World {
     const T = this.trees = new Trees(this.root);
     const village = this.areaId === 'village';
     const leafs = [PALETTE.leaf, PALETTE.grass, 0x63804a, 0x4f6e40, 0x7a8a4a];
-    const colFor = (i, z) => this.clearings ? zoneAt(z).crowns[i % zoneAt(z).crowns.length] : leafs[i % leafs.length];
+    const colFor = (i, z) => this.clearings ? this.zoneAt(z).crowns[i % this.zoneAt(z).crowns.length] : leafs[i % leafs.length];
     const leafVariants = village ? ['tree_round', 'tree_fruit', 'tree_round', 'tree_tall'] : ['tree_round', 'tree_tall', 'tree_round'];
     const n = this.cfg.trees;
     for (let i = 0; i < n; i++) {
@@ -165,7 +167,7 @@ export class World {
     const zoneMats = new Map();
     const crownFor = (i, z) => {
       if (!this.clearings) return crownMats[i % crownMats.length];
-      const cols = zoneAt(z).crowns, col = cols[i % cols.length];
+      const cols = this.zoneAt(z).crowns, col = cols[i % cols.length];
       if (!zoneMats.has(col)) zoneMats.set(col, lambert(col));
       return zoneMats.get(col);
     };
@@ -323,7 +325,7 @@ export class World {
 
   /** Funkelwald: Nebelfarbe & Licht weich an die aktuelle Zone anpassen */
   _updateMood(z) {
-    const L = zoneAt(z).light, k = 0.03;
+    const L = this.zoneAt(z).light, k = 0.03;
     this._fogCol ||= new THREE.Color();
     this._fogCol.setHex(L.fog);
     this.scene.fog.color.lerp(this._fogCol, k);

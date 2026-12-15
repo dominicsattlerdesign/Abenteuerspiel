@@ -321,6 +321,25 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 
 /* --- Phase 6: Dorf, Menüs, Reisen --- */
 .fade { position: absolute; inset: 0; background: #070a14; opacity: 0; pointer-events: none; z-index: 50; }
+/* Ladebild beim Reisen: Pergament mit Gebietsname und Tipp */
+.travel-card { position: absolute; inset: 0; z-index: 51; display: flex; align-items: center; justify-content: center;
+  pointer-events: none; opacity: 0; transition: opacity .35s; }
+.travel-card.show { opacity: 1; }
+.tc-paper { position: relative; width: min(560px, 80vw); padding: 34px 40px 30px; text-align: center; color: #3b2b1c;
+  background: radial-gradient(ellipse at 50% 40%, #efe0bb 0%, #e2cd9e 60%, #c9ad78 100%);
+  border-radius: 6px; box-shadow: 0 0 0 3px #6b4a2c, 0 0 0 9px #3a2818, 0 18px 50px rgba(0,0,0,.6), inset 0 0 40px rgba(110,70,30,.35);
+  font-family: Georgia, 'Times New Roman', serif; transform: translateY(8px) scale(.98); transition: transform .5s; }
+.travel-card.show .tc-paper { transform: none; }
+.tc-icon { font-size: 54px; line-height: 1; filter: sepia(.35) saturate(.8); }
+.tc-name { font-size: 38px; font-weight: bold; margin-top: 8px; letter-spacing: .5px; }
+.tc-level { font-size: 16px; color: #6b5030; margin-top: 4px; min-height: 1em; }
+.tc-line { height: 2px; margin: 16px auto 14px; width: 70%; background: linear-gradient(90deg, transparent, #7a5634, transparent); }
+.tc-tip { font-size: 18px; line-height: 1.45; font-family: system-ui, sans-serif; }
+.tc-tip .btn { transform: scale(.85); }
+.tc-dots { margin-top: 18px; display: flex; gap: 8px; justify-content: center; }
+.tc-dots i { width: 9px; height: 9px; border-radius: 50%; background: #7a5634; animation: tcdot 1s infinite ease-in-out; }
+.tc-dots i:nth-child(2) { animation-delay: .15s; } .tc-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes tcdot { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
 .hud-area { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: 18px; font-weight: bold;
   background: #0006; padding: 4px 14px; border-radius: 14px; }
 .hud-quest { position: absolute; top: 92px; right: 20px; max-width: 290px; font-size: 16px; background: #2a1d15d6;
@@ -555,3 +574,50 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .tt-unfamiliar { font-weight: 600; }
 .tt-arrow { font-size: 15px; }
 .tt-arrow-fire { color: #9a4818; } .tt-arrow-frost { color: #2f6a80; } .tt-arrow-spark { color: #7d6417; }
+
+/* =====================================================================
+   Weltkarte (Pergament im Holzrahmen mit Lederecken)
+   ===================================================================== */
+.worldmap { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(20,14,8,.55), rgba(10,7,4,.85)); pointer-events: auto; gap: 10px; }
+.worldmap.show .wm-frame { animation: wmUnroll .45s ease-out; }
+@keyframes wmUnroll { from { transform: scaleY(.6) translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+.wm-frame { position: relative; display: flex; width: min(1240px, 96vw); height: min(720px, 84vh); box-sizing: border-box;
+  padding: 18px; gap: 14px; border-radius: 10px;
+  background: repeating-linear-gradient(92deg, #6a4628 0 7px, #5e3d22 7px 13px, #70492a 13px 22px);
+  box-shadow: inset 0 0 0 3px #3a2414, inset 0 0 18px rgba(0,0,0,.6), 0 0 0 2px #2a190c, 0 20px 60px rgba(0,0,0,.7); }
+.wm-frame::before, .wm-frame::after { content: ''; position: absolute; width: 46px; height: 46px; background: #4a2e1a;
+  border: 2px solid #2a190c; box-shadow: inset 0 0 0 3px #7a5030; }
+.wm-frame::before { left: -6px; top: -6px; border-radius: 10px 0 18px 0; }
+.wm-frame::after { right: -6px; bottom: -6px; border-radius: 18px 0 10px 0; }
+.wm-canvas-wrap { position: relative; flex: 1; min-width: 0; border-radius: 4px; overflow: hidden;
+  box-shadow: 0 0 0 2px #2a190c, 0 0 0 5px #a07a46, 0 0 0 7px #2a190c; }
+.wm-canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.wm-side { width: 300px; flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px; box-sizing: border-box;
+  color: #3b2b1c; border-radius: 4px; font-family: Georgia, 'Times New Roman', serif;
+  background: radial-gradient(ellipse at 40% 30%, #f0e2bf, #dcc596 80%, #c8aa74);
+  box-shadow: 0 0 0 2px #2a190c, 0 0 0 5px #a07a46, 0 0 0 7px #2a190c, inset 0 0 30px rgba(120,80,30,.35); overflow-y: auto; }
+.wm-head { display: flex; gap: 10px; align-items: center; }
+.wm-symbol { font-size: 40px; line-height: 1; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: #f2e4c0; box-shadow: 0 0 0 3px #a07a36, 0 0 0 4px #4a3826; flex: none; }
+.wm-name { font-size: 25px; font-weight: bold; line-height: 1.1; }
+.wm-status { font-size: 14px; color: #6b5030; margin-top: 3px; font-family: system-ui, sans-serif; }
+.wm-preview img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; border-radius: 3px;
+  box-shadow: 0 0 0 2px #4a3826, 0 3px 8px rgba(0,0,0,.3); filter: sepia(.15); }
+.wm-rows { font-family: system-ui, sans-serif; font-size: 15px; }
+.wm-row { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px dashed rgba(74,56,38,.35); }
+.wm-row b { text-align: right; }
+.wm-quests { margin: 2px 0 4px 18px; padding: 0; font-size: 13px; color: #5a4330; }
+.wm-unknown { font-size: 18px; font-family: Georgia, serif; font-style: italic; margin: 4px 0; }
+.wm-hint { font-size: 14px; color: #6b5030; }
+.wm-action { margin-top: auto; }
+.wm-go { width: 100%; padding: 10px; font-size: 18px; font-weight: bold; border-radius: 8px; cursor: pointer; color: #fff6e0;
+  background: linear-gradient(#7a9a52, #5a7a3a); border: 2px solid #3a4a24; box-shadow: 0 3px 0 #2e3a1c;
+  display: flex; align-items: center; justify-content: center; gap: 8px; font-family: system-ui, sans-serif; }
+.wm-go:hover { filter: brightness(1.08); }
+.wm-locked { padding: 10px; text-align: center; font-size: 15px; border-radius: 8px; background: rgba(74,56,38,.12);
+  border: 1px dashed rgba(74,56,38,.5); font-family: system-ui, sans-serif; }
+.wm-help { display: flex; gap: 18px; color: #f0e2bf; font-size: 15px; align-items: center; text-shadow: 0 1px 2px #000; }
+.wm-help span { display: flex; align-items: center; gap: 6px; }
+.wm-close { cursor: pointer; }
+@media (max-width: 900px) { .wm-side { width: 220px; } .wm-name { font-size: 20px; } }

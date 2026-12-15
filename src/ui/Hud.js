@@ -75,7 +75,9 @@ export class Hud {
       <div class="toast"></div>
       <div class="banner"><div class="b-big"></div><div class="b-small"></div></div>
       <div class="faint"><div>💫 Du bist ohnmächtig geworden …</div><small>Gleich wachst du am letzten Wegstein wieder auf.</small></div>
-      <div class="fade"></div>`;
+      <div class="fade"></div>
+      <div class="travel-card"><div class="tc-paper"><div class="tc-icon"></div><div class="tc-name"></div>
+        <div class="tc-level"></div><div class="tc-line"></div><div class="tc-tip"></div><div class="tc-dots"><i></i><i></i><i></i></div></div></div>`;
     const q = (s) => root.querySelector(s);
     this.el = {
       device: q('.hud-device'), fps: q('.hud-fps'), hotbar: q('.hotbar'),
@@ -181,6 +183,17 @@ export class Hud {
 
   /** Schwarze Überblendung beim Reisen (0 = durchsichtig, 1 = schwarz) */
   setFade(v) { this.el.fade.style.opacity = v; }
+
+  /** Ladebild beim Reisen (Pergament mit Gebietsname und Tipp) */
+  showTravelCard({ name, icon, tip, level }) {
+    const c = this.root.querySelector('.travel-card');
+    c.querySelector('.tc-icon').textContent = icon || '🗺️';
+    c.querySelector('.tc-name').textContent = name || '';
+    c.querySelector('.tc-level').textContent = level ? `Empfohlen: Level ${level[0]}–${level[1]}` : '';
+    c.querySelector('.tc-tip').innerHTML = tip ? `💡 ${tip}` : '';
+    c.classList.add('show');
+  }
+  hideTravelCard() { this.root.querySelector('.travel-card').classList.remove('show'); }
 
   /**
    * Namensschilder über Bewohnern & Portalen.

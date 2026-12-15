@@ -27,6 +27,7 @@ export const SaveGame = {
       quest: game.quest,
       waypoints: game.waypoints,
       lastWaypoint: game.lastWaypoint,
+      areas: { unlocked: [...(game.areasUnlocked || [])] },   // freigeschaltete Gebiete der Weltkarte
       mapReveal: game.mapData?.serialize(),
       lootState: game.lootState,          // Glücksbonus-Zähler (Gegenstände seit dem letzten Legendären)
       defeated: game.enemies.defeated,

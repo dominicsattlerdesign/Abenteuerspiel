@@ -12,6 +12,7 @@ const LEGEND = [
   ['🧍', 'Du', 'player'],
   ['🗿', 'Wegstein (leuchtend = aktiv)'],
   ['🌀', 'Portal'],
+  ['🗺️', 'Reisestation (Weltkarte)'],
   ['📜', 'Neuer Auftrag'],
   ['✅', 'Auftrag abgeben'],
   ['🏠', 'Haus / Laden'],

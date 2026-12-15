@@ -59,6 +59,7 @@ export const VILLAGE = {
   paul: { x: 4.2, z: 12.4 },        // Dorfkind Paul spielt am Bach
   konrad: { x: 3.6, z: -18.2 },     // Wache Konrad steht am Portal in den Funkelwald
   townPortal: { x: 5, z: -9 },   // hier erscheint dein Portal zurück in den Wald
+  travelStation: { x: 7.4, z: 3.4, rot: -0.75 },  // Reisestation mit Weltkarte am Dorfplatz
 };
 
 /** Tür eines Hauses (Weltposition) – dorthin führen die Wege */
@@ -78,3 +79,101 @@ export function streamZ(x) {
 
 /** Was beim Ohnmächtigwerden passiert */
 // Wie viel Gold beim Ohnmächtigwerden verloren geht, hängt von der Schwierigkeit ab (src/data/settings.js)
+
+// ===========================================================================
+//  Weltkarte: alle Gebiete des Reichs
+// ===========================================================================
+/**
+ * Jedes Gebiet der Weltkarte. Ein neues Gebiet anlegen: siehe NEUES_GEBIET.md.
+ *
+ *   id                  eindeutiger Name (auch im Spielstand)
+ *   name                Anzeigename
+ *   position            Lage auf der Weltkarte (x 0…1000 nach Osten, y 0…700 nach Süden; Dorf = Mitte)
+ *   status              'offen'          → auf der Karte sichtbar und bereisbar
+ *                       'gesperrt'       → unter Nebel; wird offen, sobald freischaltBedingung erfüllt ist
+ *                       'in Entwicklung' → unter Nebel, nie bereisbar (Gebiet ist noch nicht fertig)
+ *   freischaltBedingung null oder { boss: 'gebiet-id' } | { level: 10 } | { quest: 'quest-id' }
+ *   empfohlenesLevel    [von, bis]
+ *   szene               () => import('../areas/<ordner>/index.js') – wird erst beim Betreten geladen
+ *   vorschaubild        Bild im Gebiets-Info-Feld (aus assets/areas/), null = gezeichnetes Symbol
+ *   symbol, landschaft  Symbol und Landschaftsart für die Zeichnung ('wald', 'berge', 'kueste',
+ *                       'sumpf', 'wueste', 'insel', 'himmel')
+ *   umriss              grober Umriss auf der Karte (Radius in Kartenpunkten)
+ *
+ * Das Dorf Sonnental (WORLD_HOME) ist kein Gebiet zum Bereisen, sondern die Mitte der Karte.
+ */
+export const WORLD_HOME = { id: 'village', name: 'Sonnental', position: { x: 500, y: 370 } };
+
+export const GEBIETE = [
+  {
+    id: 'forest', name: 'Funkelwald', position: { x: 340, y: 215 },
+    status: 'offen', freischaltBedingung: null, empfohlenesLevel: [1, 10],
+    szene: () => import('../areas/funkelwald/index.js'),
+    vorschaubild: 'funkelwald', symbol: '🌲', landschaft: 'wald', umriss: 120,
+  },
+  {
+    id: 'frostgipfel', name: 'Frostgipfel', position: { x: 560, y: 95 },
+    status: 'in Entwicklung', freischaltBedingung: { boss: 'forest' }, empfohlenesLevel: [10, 14],
+    szene: () => import('../areas/_vorlage/index.js'),
+    vorschaubild: null, symbol: '🏔️', landschaft: 'berge', umriss: 125,
+  },
+  {
+    id: 'himmelsfels', name: 'Himmelsfels', position: { x: 850, y: 120 },
+    status: 'in Entwicklung', freischaltBedingung: { level: 22 }, empfohlenesLevel: [22, 26],
+    szene: () => import('../areas/_vorlage/index.js'),
+    vorschaubild: null, symbol: '☁️', landschaft: 'himmel', umriss: 80,
+  },
+  {
+    id: 'glutsand', name: 'Glutsandwüste', position: { x: 860, y: 420 },
+    status: 'in Entwicklung', freischaltBedingung: { level: 16 }, empfohlenesLevel: [16, 20],
+    szene: () => import('../areas/_vorlage/index.js'),
+    vorschaubild: null, symbol: '🏜️', landschaft: 'wueste', umriss: 120,
+  },
+  {
+    id: 'nebelmoor', name: 'Nebelmoor', position: { x: 520, y: 600 },
+    status: 'in Entwicklung', freischaltBedingung: { level: 12 }, empfohlenesLevel: [12, 16],
+    szene: () => import('../areas/_vorlage/index.js'),
+    vorschaubild: null, symbol: '🪷', landschaft: 'sumpf', umriss: 115,
+  },
+  {
+    id: 'muschelkueste', name: 'Muschelküste', position: { x: 165, y: 420 },
+    status: 'in Entwicklung', freischaltBedingung: { level: 14 }, empfohlenesLevel: [14, 18],
+    szene: () => import('../areas/_vorlage/index.js'),
+    vorschaubild: null, symbol: '🐚', landschaft: 'kueste', umriss: 105,
+  },
+  {
+    id: 'schildkroeteninsel', name: 'Schildkröteninsel', position: { x: 150, y: 625 },
+    status: 'in Entwicklung', freischaltBedingung: { level: 20 }, empfohlenesLevel: [20, 24],
+    szene: () => import('../areas/_vorlage/index.js'),
+    vorschaubild: null, symbol: '🐢', landschaft: 'insel', umriss: 70,
+  },
+];
+
+export const gebietById = (id) => GEBIETE.find((g) => g.id === id);
+
+/** Text zur Freischalt-Bedingung (für die Karte) */
+export function bedingungText(b) {
+  if (!b) return '';
+  if (b.boss) return `Besiege den Boss im ${gebietById(b.boss)?.name || b.boss}`;
+  if (b.level) return `Erreiche Level ${b.level}`;
+  if (b.quest) return 'Schließe einen besonderen Auftrag ab';
+  return '';
+}
+
+/**
+ * Ist ein Gebiet bereisbar? `ctx` = { level, bossDefeated(id), questDone(id), unlocked: Set }
+ * 'offen' → immer; 'gesperrt' → wenn schon freigeschaltet (Spielstand) oder Bedingung erfüllt;
+ * 'in Entwicklung' → nie.
+ */
+export function gebietOffen(g, ctx) {
+  if (!g || !g.szene) return false;
+  if (g.status === 'offen') return true;
+  if (g.status !== 'gesperrt') return false;
+  if (ctx.unlocked?.has(g.id)) return true;
+  const b = g.freischaltBedingung;
+  if (!b) return true;
+  if (b.boss) return !!ctx.bossDefeated?.(b.boss);
+  if (b.level) return (ctx.level || 1) >= b.level;
+  if (b.quest) return !!ctx.questDone?.(b.quest);
+  return false;
+}

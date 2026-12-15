@@ -44,6 +44,19 @@ export class EnemyManager {
     }
   }
 
+  /**
+   * Gegner-Lager eines beliebigen Gebiets erzeugen (z. B. aus einem Szenen-Modul unter src/areas/).
+   * @param camps [{ x, z, size, zone: { mix: { gegnerId: Gewicht }, level: [von, bis] }, strong?, elite?, guardian? }]
+   */
+  spawnCamps(world, camps) {
+    this.clear();
+    this.world = world;
+    for (const c of camps) {
+      this._spawnGroup({ zone: c.zone, cfg: { strong: c.strong ?? 0.1 }, x: c.x, z: c.z, count: c.size,
+        guardian: !!c.guardian, elite: !!c.elite });
+    }
+  }
+
   /** Alle Gegner entfernen (Gebietswechsel, z. B. ins Dorf) */
   clear(world) {
     for (const e of this.enemies) { this._dropStatus(e); e.dispose(); }
