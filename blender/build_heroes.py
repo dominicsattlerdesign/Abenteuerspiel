@@ -462,7 +462,9 @@ def sockets(ctx):
     along = (fa.tail_local - fa.head_local).normalized()
     c = fa.head_local.lerp(fa.tail_local, 0.6) + out_dir * 0.03
     z = out_dir
-    y = (along - z * along.dot(z)).normalized()
+    # Oberkante (+Y im Schildmodell) zeigt zum Ellbogen: bei hängendem Arm ist die gerade Kante oben,
+    # die Spitze unten (vorher zeigte +Y zum Handgelenk → Schild stand auf dem Kopf)
+    y = (-along + z * along.dot(z)).normalized()
     out.append(socket(ctx, 'shield', 'LeftForeArm', frame(y=y, z=z, o=c)))
     # Rücken: Oberfläche hinter Spine2 suchen
     s2 = ctx.bone('Spine2').head_local
