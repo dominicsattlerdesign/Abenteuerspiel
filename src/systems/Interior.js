@@ -7,6 +7,7 @@ import { PALETTE as P } from '../data/palette.js';
 import { INTERIOR_NPCS, INTERIOR_LIGHT } from '../data/interiors.js';
 import { Settings } from './Settings.js';
 import { GRAPHICS } from '../data/settings.js';
+import { snapToShadowTexels } from './World.js';
 
 /** Innenräume liegen weit weg vom Dorf (das Dorf ist währenddessen unsichtbar) */
 const OFFSET = new THREE.Vector3(400, 0, 0);
@@ -156,10 +157,11 @@ export class Interior {
   }
 
   followTarget(target) {
-    this.sun.position.set(target.x + SUN_OFFSET.x, SUN_OFFSET.y, target.z + SUN_OFFSET.z);
-    this.sun.target.position.set(target.x, 0, target.z);
-    this.root.worldToLocal(this.sun.position);
-    this.root.worldToLocal(this.sun.target.position);
+    // wie draußen: auf das Texelraster der Schattenkarte einrasten (Raum ist ±9 m groß), sonst kriechen Kanten
+    const local = this.root.worldToLocal((this._t ||= new THREE.Vector3()).copy(target));   // Raum-Koordinaten
+    const p = snapToShadowTexels(local, 18 / this.sun.shadow.mapSize.x, this.game?.world?.snapShadow ?? true, SUN_OFFSET);
+    this.sun.position.copy(p).add(SUN_OFFSET);
+    this.sun.target.position.copy(p);
   }
 
   updateFading() {}

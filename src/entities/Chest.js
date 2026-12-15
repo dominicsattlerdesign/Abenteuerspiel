@@ -27,8 +27,10 @@ export class Chest {
     const trim = new ToonMaterial({ color: d.trim, flatShading: true });
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 0.75), body);
     base.position.y = 0.3;
-    const band = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.1, 0.79), trim);
-    band.position.y = 0.55;
+    // Zierband: Oberkante 3 cm unter dem Deckelrand – lag früher genau auf Höhe der Truhenoberseite
+    // (gleiche Ebene = Z-Fighting, flackerte bei offenem Deckel), siehe FEHLERBERICHT.md
+    const band = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.08, 0.79), trim);
+    band.position.y = 0.53;
     // Deckel dreht sich um die hintere Kante
     this.lid = new THREE.Group();
     this.lid.position.set(0, 0.6, -0.375);

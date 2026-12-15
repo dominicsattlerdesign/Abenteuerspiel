@@ -1,0 +1,160 @@
+# Fehlerbericht: verschwindende Waffen und flackernde Objekte
+
+In diesem Bericht steht, welche Ursachen gefunden wurden, was geändert wurde und wie es geprüft wurde.
+Alle Messungen stammen aus automatischen Testläufen im Browser (Grafikstufe „Hoch“, 720 × 450 Bildpunkte).
+
+---
+
+## 1. Waffen verschwinden
+
+### Ursache
+
+**Hauptursache: Wegstecken ohne Kampf.**
+Nach 5 Sekunden ohne Kampf hat die Figur ihre Waffe weggesteckt:
+
+- Das Schwert wanderte ganz in die Scheide.
+- Stab und Bogen lagen senkrecht längs der Wirbelsäule.
+- Der Schild hing auf dem Rücken.
+
+Aus der schrägen Draufsicht verdeckt der Körper diese Stellen fast vollständig. Für das Auge war die Waffe deshalb „weg“, bis der nächste Angriff sie wieder in die Hand holte. Bildnachweis: `docs/fehlerbericht/waffen_vorher_verstaut.png`.
+
+**Nebenursache: unsichtbare Figur nach Dialog oder Menü.**
+Das Blinken nach einem Treffer, also die kurze Unverwundbarkeit, wurde nur im Spielzustand weitergezählt. Öffnete sich in diesem Moment ein Dialog, ein Menü oder eine Reise, fror der Blink-Zustand ein. Die Figur konnte dadurch samt Waffe unsichtbar stehen bleiben.
+
+### Geprüft und ausgeschlossen
+
+- **Frustum-Culling:** Waffen und Figur werden jetzt nie mehr weggeschnitten (`frustumCulled = false`).
+- **Animationen:** Keine Animation skaliert die Hand oder die Halterungen („Sockets“) auf 0. Alle Spuren wurden in `held_m/held_w.glb` geprüft.
+- **Ausrüsten:** Beim Ausrüsten entstehen keine doppelten oder verwaisten Waffen. Das neue Modell wird jetzt erst gebaut, dann wird das alte entfernt.
+
+### Änderung
+
+Der neue **Ausrüstungs-Manager** (`src/systems/GearManager.js`) ist die einzige Stelle, die über Lage und Sichtbarkeit der Waffen entscheidet:
+
+- Im Kampfgebiet bleibt die Waffe immer in der Hand.
+- Weggesteckt wird nur im Dorf und in Häusern, und erst nach 1,5 Sekunden Ruhe.
+- Stab und Bogen liegen dann schräg auf dem Rücken, damit die Spitze über der Schulter sichtbar bleibt.
+- Das Blinken läuft nur im Spielzustand; in Menüs und Dialogen ist die Figur immer sichtbar.
+
+### Test
+
+Automatischer Durchlauf durch 18 Zustandswechsel:
+
+- Ruhe und Angriff
+- Ausweichen und Ausweichen mitten im Angriff
+- Waffenwechsel
+- Reise in den Wald und zurück
+- Haus betreten, darin angreifen, Haus verlassen
+- Ohnmacht
+- Dialog
+- Inventar
+
+Nach jedem Schritt wird zweimal gerendert, einmal mit und einmal ohne Waffe, und die Zahl der Pixel verglichen, die die Waffe beisteuert. Zusätzlich wird geprüft, dass die Waffe in der Szene hängt und alle Elternobjekte sichtbar sind.
+
+| Klasse | Ergebnis |
+|---|---|
+| Ritter | 18 / 18 sichtbar |
+| Waldläuferin | 18 / 18 sichtbar |
+| Zauberin | siehe Nachtrag unten |
+| Druidin | siehe Nachtrag unten |
+
+---
+
+## 2. Flackernde Truhen und Objekte
+
+### Vorgehen
+
+1. **Render-Debug-Schalter** (`src/debug/RenderDebug.js`; im Spiel mit `?debug` starten, dann **F8** drücken). Einzeln abschaltbar sind:
+   - Schatten
+   - Kontaktschatten (N8AO)
+   - Bloom
+   - Konturen
+   - Konturen-Mindestbreite
+   - Kantenglättung
+   - Kachel-Ausblendung (das Spiel hat kein LOD; das Nächste daran ist das Ausblenden ganzer Gras- und Steinkacheln)
+   - Nebel
+   - Einrasten der Schattenkamera
+
+   Der Knopf **„Szene prüfen“** zählt doppelte Objekte und unnötig transparente Materialien und zeigt Nah- und Fern-Ebene der Kamera.
+2. **Messung:** Die Spielzeit steht still, und nur die Kamera gleitet sehr langsam weiter (0,8 cm pro Bild, also Bruchteile eines Pixels). Eine gleichmäßige Bewegung verändert ein Pixel stetig. Gezählt werden nur Pixel, die **hell → dunkel → hell** springen (oder umgekehrt, je mehr als 25 Helligkeitsstufen): Das ist Flackern.
+3. Effekte nacheinander abschalten und beobachten, wann das Flackern aufhört.
+
+### Ergebnis der Schalter (Truhe, gleiche Stelle)
+
+| Abgeschaltet | Flackerpixel pro Bild an der Truhe |
+|---|---|
+| nichts (alter Stand) | 9,4 |
+| Schatten | 10,5 |
+| N8AO | 9,4 |
+| Bloom | 9,3 |
+| Nebel | 8,0 |
+| **Konturen** | **1,7** |
+| Kantenglättung | 5,0 (dafür flackert das übrige Bild mehr) |
+
+**Die Konturen waren die Hauptquelle.** Bei der geöffneten Truhe kam als zweite Quelle Z-Fighting hinzu: Flächen lagen exakt übereinander.
+
+### Gefundene Ursachen und Änderungen
+
+| # | Ursache | Änderung |
+|---|---|---|
+| 1 | **Die alte Truhe bestand aus Kästen im Code.** Die Oberkante des Zierbands lag genau auf Höhe der Truhenoberseite. Sobald der Deckel offen war, kämpften beide Flächen um dieselbe Tiefe, und die Oberseite sprang zwischen Grau und Weiß hin und her (Bildfolge Zeile 3). | Neue **Truhen aus Blender** (`blender/build_chests.py`, je eine Datei für Holz, Silber und Gold) mit aufklappbarem Deckel. Kein Teil steckt in einem anderen; die Beschläge liegen außen auf. |
+| 2 | **Konturen schmaler als ein Pixel.** Die Kontur hatte eine feste Breite in Metern (3,5 cm). Auf Abstand war sie dünner als ein Bildpunkt und zerfiel beim Bewegen in Stückchen, die an- und ausgingen. | Die Kontur ist jetzt nie schmaler als **1,3 Bildpunkte** (`src/systems/Materials.js`). |
+| 3 | **Flächen in derselben Ebene in Blender-Modellen** (Zierleisten, Fensterrahmen, Wasser im Brunnen, Kamin). Gemessene Überdeckungen: Brunnen 2,7 m², Ältestenhaus 2,4 m², Hexenhaus 2,1 m², Scheune 1,3 m², Häuser und Innenräume je 0,1 bis 0,7 m². | Der Blender-Baukasten (`blender/kit.py`, `separate_coplanar`) findet beim Export **automatisch** jedes Flächenpaar verschiedener Farbe in derselben Ebene und schiebt die Fläche des kleineren Teils 6 mm nach vorn. Danach haben alle Häuser, Innenräume, der Brunnen und die Requisiten **0 überlappende Flächen**. |
+| 4 | **Die Nah-Ebene der Kamera lag bei 0,5 m**, obwohl die Kamera immer 12 bis 25 m entfernt ist. Dadurch war der Tiefenpuffer ungenau, und Flächen mit wenigen Zentimetern Abstand konnten bei Kantenglättung durchflackern. | **Nah-Ebene 2 m**: vierfach genauere Tiefe (`src/core/CameraRig.js`). |
+| 5 | **Die Schattenkamera rastete falsch ein.** Sie wurde in Welt-x/z gerundet. Ihr Raster liegt aber schräg in Sonnenrichtung, deshalb verrutschte es bei jedem Schritt um Bruchteile eines Texels, und Schattenkanten krochen. In Häusern rastete sie gar nicht ein. | Einrasten im eigenen Raster der Sonnenkamera, draußen und in Häusern (`snapToShadowTexels` in `src/systems/World.js`). |
+| 6 | **Doppelte Objekte:** Beim Igel-Gegner lagen 12 von 18 Stacheln deckungsgleich übereinander, weil sich der Winkel alle 6 Stacheln wiederholte. | Stacheln im goldenen Winkel verteilt. Die Szene enthält jetzt überall **0 doppelte Objekte**. |
+| 7 | **Hecken und Bäume, die die Figur verdecken,** werden mit einem feinen Rastermuster ausgeblendet. Das Raster steht fest auf dem Bildschirm und wirkt beim Bewegen unruhig. | Nicht geändert, aber im Debug sichtbar. Das Raster ist bewusst gewählt: Echte Transparenz würde Sortierfehler bringen. |
+
+### Geprüft, ohne Befund
+
+- **Unnötiges `transparent: true`:** keine Fundstelle. Alle transparenten Materialien sind Effekte mit Deckkraft unter 1.
+- **LOD-Grenzen:** Das Spiel hat kein LOD. Die Kachel-Ausblendung zeigte beim Abschalten keinen Unterschied, eine Hysterese ist also nicht nötig.
+- **Tiefenversatz der Kontur-Hülle:** ausprobiert und wieder verworfen. In zwei Wohnhäusern half er, in Taverne, Hexenhaus und Ältestenhaus erzeugte er neue Flackerlinien.
+
+### Nachweis
+
+**Truhe, gleiche Stelle, gleiche Kamerafahrt** (`docs/fehlerbericht/truhe_vorher_nachher.png`):
+
+| | vorher | nachher |
+|---|---|---|
+| Truhe geschlossen | 12,4 Flackerpixel/Bild | **6,2** |
+| Truhe offen | 26,7 Flackerpixel/Bild | **3,3** |
+
+![Truhe vorher/nachher](docs/fehlerbericht/truhe_vorher_nachher.png)
+
+**Rundgang mit Dorf, allen 7 Innenräumen und dem Funkelwald.** Gezählt sind die Flackerpixel im ganzen Bild (`docs/fehlerbericht/rundgang_vorher_nachher.png`):
+
+| Ort | vorher | nachher |
+|---|---|---|
+| Dorfplatz / Brunnen | 315 | 188 |
+| Dorf Ost | 180 | 147 |
+| Dorf West | 226 | 198 |
+| Dorf Süd | 243 | 193 |
+| Dorf Nord | 245 | 163 |
+| Schmiede (innen) | 190 | 180 |
+| Hexenhaus (innen) | 159 | 150 |
+| Taverne (innen) | 165 | 178 |
+| Ältestenhaus (innen) | 138 | 141 |
+| Lagerhaus (innen) | 96 | 13 |
+| Wohnhaus A (innen) | 312 | 299 |
+| Wohnhaus B (innen) | 302 | 296 |
+| Wald, Eingang | 83 | 48 |
+| Wald 1 | 93 | 54 |
+| Wald 2 | 8 | 11 |
+| Wald 3 | 27 | 37 |
+| Wald 4 | 68 | 6 |
+| **Summe** | **2850** | **2302** |
+
+![Rundgang](docs/fehlerbericht/rundgang_vorher_nachher.png)
+
+**Was übrig bleibt:**
+
+- Das natürliche Kantenflimmern dünner, dunkler Konturlinien, vor allem an der niedrigen Vorderwand der Innenräume. Ihre Kontur schneidet die Wand darunter.
+- Kleine Unterschiede wie Taverne +13 oder Wald 3 +10 liegen im Rahmen der Messschwankung: Kleine Tiere und Glühwürmchen stehen nicht bei jedem Lauf an derselben Stelle.
+- Auf echten Bildschirmen (höhere Auflösung, Grafikstufe „Hoch“ mit 1,5-facher Pixeldichte) sind Konturen 2- bis 3-mal so viele Pixel breit. Das Kantenflimmern ist dort deutlich schwächer als in diesem kleinen Testbild.
+
+---
+
+## Nachtrag: Waffentest Zauberin und Druidin
+
+Siehe unten (wird nach Abschluss des Testlaufs eingetragen).

@@ -111,6 +111,8 @@ export class Game {
       if (e.code === 'F3') { this.debug = !this.debug; e.preventDefault(); }
       // F9 im Debug-Modus: Gegner-Galerie öffnen
       if (e.code === 'F9' && this.debug && !this.gallery) location.search = '?galerie&debug';
+      // F8 im Debug-Modus: Render-Debug (Effekte einzeln abschalten, src/debug/RenderDebug.js)
+      if (e.code === 'F8' && this.debug) this.loadRenderDebug().then((d) => d.toggle());
     });
     this.input = new Input(this.renderer.domElement);
     this.world = new World(this.scene, 'village');
@@ -1749,6 +1751,12 @@ export class Game {
     const p = this.player.position, r2 = MUSIC.combatRange ** 2;
     return this.enemies.enemies.some((e) => !e.dead && !e.asleep && e.state !== 'idle'
       && (e.position.x - p.x) ** 2 + (e.position.z - p.z) ** 2 < r2);
+  }
+
+  /** Render-Debug nachladen (nur Debug-Modus) */
+  async loadRenderDebug() {
+    if (!this.renderDebug) this.renderDebug = new (await import('../debug/RenderDebug.js')).RenderDebug(this);
+    return this.renderDebug;
   }
 
   /**

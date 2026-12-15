@@ -319,7 +319,7 @@ export class Enemy {
     this.roller.add(body, back);
     for (let i = 0; i < 18; i++) { // Stacheln über den Rücken
       const sp = new THREE.Mesh(GEO.cone, spikeM);
-      const a = (i / 18) * Math.PI * 2 * 3;
+      const a = i * 2.39996;   // goldener Winkel: früher wiederholte sich der Winkel alle 6 Stacheln → 3 Stacheln deckungsgleich übereinander
       const b = 0.25 + (i % 6) / 6 * 1.0;
       const dir = new THREE.Vector3(Math.sin(b) * Math.cos(a) * 0.9, Math.cos(b), Math.sin(b) * Math.sin(a) * 0.9 - 0.25).normalize();
       sp.scale.set(0.1, 0.32, 0.1);

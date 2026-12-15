@@ -38,6 +38,18 @@ export function toon(color, extra) {
 //  Konturen (invertierte Hülle)
 // ---------------------------------------------------------------------------
 const OUTLINE_MATS = new Map();
+/** Mindestbreite der Konturen: 2 · Pixel / Bildhöhe in Pixeln (PostFX hält das bei Größenänderung aktuell) */
+let outlineMinPx = 1.3, outlineViewH = 800;
+const OUTLINE_PX = { value: (2 * outlineMinPx) / outlineViewH };
+export function setOutlineViewport(heightPx) { outlineViewH = Math.max(1, heightPx); OUTLINE_PX.value = (2 * outlineMinPx) / outlineViewH; }
+/** Debug (Vorher/Nachher): an = Mindestbreite 1,3 px; aus = alte Konturen in reinen Metern */
+export function setOutlineFix(on) { outlineMinPx = on ? 1.3 : 0; setOutlineViewport(outlineViewH); }
+let outlinesOn = true;
+/** Debug (src/debug/RenderDebug.js): alle Konturen ein-/ausblenden */
+export function setOutlinesVisible(on) {
+  outlinesOn = on;
+  for (const m of OUTLINE_MATS.values()) m.visible = on;
+}
 
 /**
  * Material für die Kontur: Rückseiten, entlang gemittelter Normalen nach außen geschoben.
@@ -50,12 +62,20 @@ export function outlineMaterial(color = OUTLINE.color, width = OUTLINE.width) {
   if (OUTLINE_MATS.has(key)) return OUTLINE_MATS.get(key);
   const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, fog: true });
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.uOutlinePx = OUTLINE_PX;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 outlineNormal;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed += normalize(outlineNormal) * ${width.toFixed(4)};`);
+      .replace('#include <common>', '#include <common>\nattribute vec3 outlineNormal;\nuniform float uOutlinePx;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        // Breite in Metern, aber nie schmaler als ~1,3 Bildpunkte: sonst zerfällt die Kontur auf Abstand
+        // in Stückchen, die beim Bewegen der Kamera an- und ausgehen (Flackern, siehe FEHLERBERICHT.md)
+        float olDepth = projectionMatrix[2][3] == 0.0 ? 1.0 : -(modelViewMatrix * vec4(position, 1.0)).z;
+        float olScale = max(1e-4, length(modelMatrix[0].xyz));
+        float olW = max(${width.toFixed(4)}, olDepth * uOutlinePx / projectionMatrix[1][1] / olScale);
+        transformed += normalize(outlineNormal) * olW;`);
   };
   m.customProgramCacheKey = () => `outline_${key}`;
   m.userData.isOutline = true;
+  m.visible = outlinesOn;
   OUTLINE_MATS.set(key, m);
   return m;
 }

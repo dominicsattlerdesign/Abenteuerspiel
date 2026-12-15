@@ -160,6 +160,7 @@ class Builder:
         return root
 
     def _to_object(self, name):
+        separate_coplanar(self.bm)
         bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=0.0005)
         me = bpy.data.meshes.new(name)
         self.bm.to_mesh(me)
@@ -171,6 +172,102 @@ class Builder:
         o = bpy.data.objects.new(name, me)
         bpy.context.scene.collection.objects.link(o)
         return o
+
+
+# ---------------------------------------------------------------------------
+#  Z-Fighting vermeiden
+# ---------------------------------------------------------------------------
+def _islands(bm):
+    """Zusammenhängende Teile (vor dem Verschweißen ist jedes Grundteil eine eigene Insel)."""
+    isl = {}
+    n = 0
+    for f in bm.faces:
+        if f.index in isl:
+            continue
+        stack = [f]
+        isl[f.index] = n
+        while stack:
+            g = stack.pop()
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in isl:
+                        isl[h.index] = n
+                        stack.append(h)
+        n += 1
+    return isl
+
+
+def _overlap(fa, fb, nrm):
+    """Überdeckung zweier Flächen derselben Ebene in m² (exakt für konvexe Flächen: Polygon-Clipping)."""
+    ax = Vector((1, 0, 0)) if abs(nrm.x) < 0.9 else Vector((0, 1, 0))
+    u = nrm.cross(ax).normalized()
+    v = nrm.cross(u)
+
+    def ccw(P):
+        ar = sum(P[i][0] * P[i - 1][1] - P[i - 1][0] * P[i][1] for i in range(len(P)))
+        return P if ar < 0 else P[::-1]
+    A = ccw([(p.co.dot(u), p.co.dot(v)) for p in fa.verts])
+    B = ccw([(p.co.dot(u), p.co.dot(v)) for p in fb.verts])
+    out = A
+    for i in range(len(B)):
+        c, d = B[i - 1], B[i]
+        side = lambda p: (d[0] - c[0]) * (p[1] - c[1]) - (d[1] - c[1]) * (p[0] - c[0])
+        inp, out = out, []
+        for j in range(len(inp)):
+            p, q = inp[j - 1], inp[j]
+            sp, sq = side(p), side(q)
+            if sq >= 0:
+                if sp < 0:
+                    t = sp / (sp - sq)
+                    out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+                out.append(q)
+            elif sp >= 0:
+                t = sp / (sp - sq)
+                out.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+        if not out:
+            return 0.0
+    return abs(sum(out[i][0] * out[i - 1][1] - out[i - 1][0] * out[i][1] for i in range(len(out)))) / 2
+
+
+def separate_coplanar(bm, gap=0.006):
+    """Flächen verschiedener Farbe, die genau in derselben Ebene übereinanderliegen, flackern im Spiel
+    (Z-Fighting: die Tiefenwerte sind gleich, mal gewinnt die eine, mal die andere Farbe).
+    Hier wird bei jedem solchen Paar die Fläche des kleineren Teils (meist Zierleiste, Fensterrahmen,
+    Wasserfläche) um 6 mm nach vorne geschoben – unsichtbar klein, aber eindeutig davor.
+    Siehe FEHLERBERICHT.md."""
+    from collections import defaultdict
+    for _round in range(6):
+        bm.faces.index_update()
+        bm.faces.ensure_lookup_table()
+        isl = _islands(bm)
+        size = defaultdict(float)
+        for f in bm.faces:
+            size[isl[f.index]] += f.calc_area()
+        buckets = defaultdict(list)
+        for f in bm.faces:
+            n = f.normal
+            if n.length < 0.5 or f.calc_area() < 1e-5:
+                continue
+            d = n.dot(f.verts[0].co)
+            buckets[(round(n.x, 2), round(n.y, 2), round(n.z, 2), round(d * 1000))].append(f)
+        moved = set()
+        for key, L in buckets.items():
+            near = L + buckets.get(key[:3] + (key[3] + 1,), [])
+            for a in L:
+                for b in near:
+                    if a is b or a.material_index == b.material_index or isl[a.index] == isl[b.index]:
+                        continue
+                    if abs(a.normal.dot(a.verts[0].co) - b.normal.dot(a.verts[0].co)) > 0.0015:
+                        continue
+                    small = a if (size[isl[a.index]], a.index) < (size[isl[b.index]], b.index) else b
+                    if small.index in moved or _overlap(a, b, a.normal) < 1e-4:
+                        continue
+                    for v in small.verts:
+                        v.co += small.normal * gap
+                    moved.add(small.index)
+        if not moved:
+            break
+        bm.normal_update()
 
 
 # ---------------------------------------------------------------------------

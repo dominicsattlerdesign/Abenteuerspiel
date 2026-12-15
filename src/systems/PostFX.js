@@ -8,6 +8,7 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { N8AOPass } from 'n8ao';
 import { GRAPHICS } from '../data/settings.js';
+import { setOutlineViewport } from './Materials.js';
 
 /**
  * Nachbearbeitung (Post-Processing) je nach Grafikstufe (src/data/settings.js → GRAPHICS):
@@ -47,6 +48,7 @@ export class PostFX {
     this.composer = null;
     this.level = null;
     this.scale = 1;      // dynamische Auflösung (0.6…1), siehe setScale
+    this.off = new Set(); // Debug: einzeln abgeschaltete Effekte ('ao' | 'bloom' | 'aa'), siehe src/debug/RenderDebug.js
   }
 
   /** Höchste Auflösung der Stufe (Bildschirm-Pixel je CSS-Pixel) */
@@ -72,6 +74,7 @@ export class PostFX {
     this.level = level;
     const r = this.renderer;
     r.setPixelRatio(Math.min(devicePixelRatio, G.pixelRatio) * this.scale);
+    setOutlineViewport(innerHeight * r.getPixelRatio());
     r.shadowMap.enabled = G.shadows > 0;
     this.shadowSize = G.shadows;
     this.composer?.dispose();
@@ -81,14 +84,14 @@ export class PostFX {
 
     const w = innerWidth, h = innerHeight;
     // HalfFloat-Ziel: Helligkeiten über 1 bleiben erhalten -> Bloom nur für wirklich Leuchtendes
-    const target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: G.msaa });
+    const target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.off.has('aa') ? 0 : G.msaa });
     const c = this.composer = new EffectComposer(r, target);
     c.setPixelRatio(r.getPixelRatio());
     c.setSize(w, h);
-    if (G.ao) {
+    if (G.ao && !this.off.has('ao')) {
       const ao = new N8AOPass(this.scene, this.camera, w, h);
       // N8AO zeichnet die Szene in ein eigenes Bild – ohne Kantenglättung flimmern dünne Kanten beim Laufen
-      ao.beautyRenderTarget.samples = G.msaa;
+      ao.beautyRenderTarget.samples = this.off.has('aa') ? 0 : G.msaa;
       Object.assign(ao.configuration, {
         aoRadius: 1.2, distanceFalloff: 0.6, intensity: 2.2, color: new THREE.Color(0x2b1d36),
         gammaCorrection: false, halfRes: G.ao === 'half', aoSamples: 12, denoiseSamples: 6, denoiseRadius: 10,
@@ -96,13 +99,16 @@ export class PostFX {
       c.addPass(ao); this.passes.ao = ao;
     } else c.addPass(new RenderPass(this.scene, this.camera));
     // Bloom: Schwelle über normal beleuchteten Flächen, nur Emissive-Teile (Fenster, Magie, Loot) leuchten
-    const bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.4, 0.5, 1.0);
-    c.addPass(bloom); this.passes.bloom = bloom;
+    if (!this.off.has('bloom')) {
+      const bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.4, 0.5, 1.0);
+      c.addPass(bloom); this.passes.bloom = bloom;
+    }
     c.addPass(new OutputPass());       // ACES-Tonemapping + sRGB
     r.toneMapping = THREE.ACESFilmicToneMapping;
     const grade = new ShaderPass(GradeShader);
     c.addPass(grade); this.passes.grade = grade;
-    if (G.aa === 'smaa') c.addPass(new SMAAPass(w * r.getPixelRatio(), h * r.getPixelRatio()));
+    if (this.off.has('aa')) { /* Debug: ohne Kantenglättung */ }
+    else if (G.aa === 'smaa') c.addPass(new SMAAPass(w * r.getPixelRatio(), h * r.getPixelRatio()));
     else if (G.aa === 'fxaa') {
       const fx = new ShaderPass(FXAAShader);
       fx.material.uniforms.resolution.value.set(1 / (w * r.getPixelRatio()), 1 / (h * r.getPixelRatio()));
@@ -119,6 +125,7 @@ export class PostFX {
   resize() {
     const r = this.renderer, w = innerWidth, h = innerHeight;
     r.setSize(w, h);
+    setOutlineViewport(h * r.getPixelRatio());
     if (!this.composer) return;
     this.composer.setSize(w, h);
     this.passes.ao?.setSize?.(w, h);

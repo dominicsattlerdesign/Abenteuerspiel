@@ -315,11 +315,9 @@ export class World {
 
   /** Lässt den Sonnenschatten dem Spieler folgen (spart Schattenauflösung). */
   followTarget(target) {
-    // Auf das Schatten-Texelraster einrasten, damit Schattenkanten beim Laufen nicht flimmern
-    const step = (this.shadowSpan * 2) / this.sun.shadow.mapSize.x;
-    const x = Math.round(target.x / step) * step, z = Math.round(target.z / step) * step;
-    this.sun.position.set(x + SUN_OFFSET.x, SUN_OFFSET.y, z + SUN_OFFSET.z);
-    this.sun.target.position.set(x, 0, z);
+    const p = snapToShadowTexels(target, (this.shadowSpan * 2) / this.sun.shadow.mapSize.x, this.snapShadow ?? true);
+    this.sun.position.copy(p).add(SUN_OFFSET);
+    this.sun.target.position.copy(p);
     if (this.clearings) this._updateMood(target.z);
   }
 
@@ -339,6 +337,35 @@ export class World {
 
 /** Richtung zur Sonne (relativ zur Figur): tief von links vorne -> lange, weiche Schatten */
 const SUN_OFFSET = new THREE.Vector3(-17, 17, 11);
+
+/**
+ * Schattenkamera auf ihr eigenes Texelraster einrasten.
+ * Die Schattenkarte liegt schräg (in Sonnenrichtung) über der Welt: Ihr Raster verläuft entlang
+ * der Achsen der Sonnenkamera, nicht entlang Welt-x/z. Früher wurde in Welt-x/z gerundet – dadurch
+ * verschob sich das Raster bei jedem Schritt um Bruchteile eines Texels und alle Schattenkanten
+ * (vor allem auf kleinen Dingen wie Truhen) krochen und flimmerten beim Laufen.
+ * Jetzt: Position in die Achsen der Sonnenkamera zerlegen, dort auf ganze Texel runden, zurückrechnen.
+ * mode: true = richtig einrasten, 'alt' = altes Verhalten (für Vorher/Nachher), false = gar nicht.
+ */
+const _bases = new Map();
+function lightBasis(offset) {
+  const key = offset.toArray().join();
+  if (!_bases.has(key)) {
+    const m = new THREE.Matrix4().lookAt(offset, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+    const b = { x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3() };
+    m.extractBasis(b.x, b.y, b.z);
+    _bases.set(key, b);
+  }
+  return _bases.get(key);
+}
+const _snapped = new THREE.Vector3();
+export function snapToShadowTexels(target, step, mode = true, offset = SUN_OFFSET) {
+  if (mode === false) return _snapped.set(target.x, 0, target.z);
+  if (mode === 'alt') return _snapped.set(Math.round(target.x / step) * step, 0, Math.round(target.z / step) * step);
+  const B = lightBasis(offset), t = _snapped.set(target.x, 0, target.z);
+  const u = Math.round(t.dot(B.x) / step) * step, v = Math.round(t.dot(B.y) / step) * step, w = t.dot(B.z);
+  return t.copy(B.x).multiplyScalar(u).addScaledVector(B.y, v).addScaledVector(B.z, w);
+}
 
 let _glow = null;
 /** Runder, weicher Leuchtpunkt als Textur (für Glühwürmchen und Funken) */

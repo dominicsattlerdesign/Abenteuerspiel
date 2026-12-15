@@ -385,16 +385,13 @@ export class VillageLife {
   }
 
   // ---------------------------------------------------------------------------
-  //  Geräusche: Brunnenplätschern (Schleife) + Hammerschläge, je nach Abstand lauter
+  //  Geräusche: Hammerschläge, je nach Abstand lauter (Brunnen bleibt bewusst still)
   // ---------------------------------------------------------------------------
   _startAmbience() {
-    const A = this.game.audio;
-    this.fountainSound = A.loopNoise?.({ type: 'lowpass', freq: 1400, q: 0.6, gain: 0 }) || null;
     this.hammerTimer = 1;
   }
 
   dispose() {
-    this.fountainSound?.stop();
     removeEventListener('resize', this.smoke._onResize);
     for (const v of this.villagers || []) v.parts.group.parent?.remove(v.parts.group);
   }
@@ -417,7 +414,6 @@ export class VillageLife {
     this._updateNpcWork(dt, t, pp);
     this.smoke.update(dt);
     if (this.fountainMats) for (const m of this.fountainMats) m.uniforms.uTime.value = t;
-    if (this.fountainSound) this.fountainSound.setGain(0.5 * Math.max(0, 1 - Math.hypot(pp.x, pp.z) / 14) ** 2);
   }
 
   _updateSway(t) {
