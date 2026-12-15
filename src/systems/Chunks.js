@@ -11,7 +11,7 @@ import * as THREE from 'three';
  * und solche mit eigenen Instanz-Attributen.
  * @returns Zahl der aufgeteilten Meshes
  */
-export function chunkInstances(root, tile = 20, minCount = 48) {
+export function chunkInstances(root, tile = 40, minCount = 250) {
   const list = [];
   root.traverse((o) => {
     if (!o.isInstancedMesh || o.userData.dynamic || o.count < minCount) return;

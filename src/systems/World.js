@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ToonMaterial } from './Materials.js';
 import { AREAS, VILLAGE } from '../data/areas.js';
 import { FOREST, forestPathX, forestClearings, zoneAt } from '../data/forest.js';
+import { forestCamps } from '../data/spawns.js';
 import { Sky } from './Sky.js';
 import { Terrain } from './Terrain.js';
 import { Vegetation, WIND } from './Vegetation.js';
@@ -34,7 +35,7 @@ export class World {
       const k = (this.w * this.l) / 1000;
       this.cfg = { edgeOnly: false };
       for (const [key, v] of Object.entries(FOREST.decorDensity)) this.cfg[key] = Math.round(v * k);
-      this.clearings = forestClearings();
+      this.clearings = [...forestClearings(), ...forestCamps()];
     } else this.cfg = { ...this.area.decor };
     // Alles kommt in eine Gruppe, damit man das Gebiet beim Reisen leicht wieder entfernen kann
     this.root = new THREE.Group();

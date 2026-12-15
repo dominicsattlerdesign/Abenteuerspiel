@@ -340,7 +340,17 @@ def straps(ctx, bm, mi, z_front, half_w):
 def clip(ctx, bm, seams, cuts):
     """Gerade Stoffkanten statt Zacken: erst Nähte (Ebenen x = …) einschneiden, dann je Schnitt
     (Punkt, Normale, Auswahl(Flächenmitte)) alles auf der Normalen-Seite wegschneiden.
-    Danach Gewichte neu vom nächsten Körperpunkt (das bmesh darf nur diese Schale enthalten)."""
+    Danach bekommt jeder Punkt die Gewichte des nächsten Schalenpunkts von vorher (Schnittpunkte
+    liegen auf alten Kanten). Gewichte vom nächsten *Körper*punkt wären an der Schulter falsch:
+    dort liegt oft der Oberarm am nächsten, und der Stoff würde mit dem Arm wandern."""
+    from mathutils.kdtree import KDTree
+    bm.verts.ensure_lookup_table()
+    old_w = H.WT.get(id(bm), [])
+    kd = KDTree(len(bm.verts))
+    for v in bm.verts:
+        kd.insert(v.co, v.index)
+    kd.balance()
+    old = [dict(old_w[i]) if i < len(old_w) else None for i in range(len(bm.verts))]
     for x in seams:
         g = list(bm.verts) + list(bm.edges) + list(bm.faces)
         bmesh.ops.bisect_plane(bm, geom=g, plane_co=Vector((x, 0, 0)), plane_no=Vector((1, 0, 0)))
@@ -351,8 +361,16 @@ def clip(ctx, bm, seams, cuts):
         g = list({v for f in fs for v in f.verts}) + list({e for f in fs for e in f.edges}) + fs
         bmesh.ops.bisect_plane(bm, geom=g, plane_co=co, plane_no=no.normalized(), clear_outer=True)
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-    H.WT[id(bm)] = []
-    H.add_weights_near(ctx, bm, 0)
+    bm.verts.ensure_lookup_table()
+    w = []
+    for v in bm.verts:
+        _, i, _ = kd.find(v.co)
+        w.append(old[i])
+    if any(x is None for x in w):                      # Gewichte fehlen: wie bisher vom Körper holen
+        H.WT[id(bm)] = []
+        H.add_weights_near(ctx, bm, 0)
+    else:
+        H.WT[id(bm)] = w
 
 
 def piece_vest(ctx, M, bm):
@@ -434,7 +452,7 @@ def piece_shawl(ctx, M, bm):
     h = heights(ctx)
     a = h['arm'] - 0.07
     # nur der Rumpf: Teile am Oberarm würden beim Hängen der Arme zu Zacken auseinandergezogen
-    H.shell(ctx, ['torso'], 0.032, M('cloth2'), keep=lambda c, n: c.z > a - 0.3, bm=bm)
+    H.shell(ctx, ['torso'], 0.04, M('cloth2'), keep=lambda c, n: c.z > a - 0.3, bm=bm)
     w = 0.12                                               # Spitze hinten: von ±w bis zur Mitte
     back = lambda c: c.y > ctx.cy and abs(c.x) < w
     clip(ctx, bm, [0.0, w, -w], [

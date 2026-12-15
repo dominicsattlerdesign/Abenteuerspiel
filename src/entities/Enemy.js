@@ -3,6 +3,7 @@ import { ToonMaterial, addOutline } from '../systems/Materials.js';
 import { OUTLINE } from '../data/palette.js';
 import { lerpAngle } from './Player.js';
 import { TIERS, LEVEL_SCALING } from '../data/enemies.js';
+import { SPAWNS } from '../data/spawns.js';
 import { Models } from '../systems/Models.js';
 import { Settings } from '../systems/Settings.js';
 
@@ -67,6 +68,7 @@ export class Enemy {
     this.health = this.maxHealth;
     this.damageMult = (1 + LEVEL_SCALING.damage * lv) * T.damage;
     this.speed = def.speed * T.speed;
+    this.aggro = def.aggroRange * SPAWNS.aggroScale; // ab hier bemerkt er die Figur
     this.name = T.name ? `${T.name} ${def.name}` : def.name;
     this.state = 'idle';
     this.stateTimer = Math.random() * 2;
@@ -146,6 +148,7 @@ export class Enemy {
     this.warn = new THREE.Mesh(new THREE.RingGeometry(0.2, 1, 24),
       new THREE.MeshBasicMaterial({ color: 0xff7a3a, transparent: true, opacity: 0, depthWrite: false }));
     this.warn.rotation.x = -Math.PI / 2; this.warn.position.y = 0.06;
+    this.warn.visible = false;
     g.add(this.warn);
     // Warnstreifen (Rollangriff) – zeigt genau den Weg
     if (this.def.ai === 'charge') {
@@ -154,6 +157,7 @@ export class Enemy {
         new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0, depthWrite: false }));
       this.strip.rotation.x = -Math.PI / 2;
       this.strip.position.set(0, 0.07, len / 2 / this.scale);
+      this.strip.visible = false;
       this.strip.scale.set(1 / this.scale, 1 / this.scale, 1);
       g.add(this.strip);
     }
@@ -165,6 +169,7 @@ export class Enemy {
       this.targetFill = new THREE.Mesh(new THREE.CircleGeometry(1, 32),
         new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0, depthWrite: false }));
       this.targetFill.rotation.x = -Math.PI / 2;
+      this.targetRing.visible = this.targetFill.visible = false;
       this.scene.add(this.targetRing, this.targetFill);
     }
 
@@ -401,7 +406,10 @@ export class Enemy {
   }
 
   /** Aggro (z. B. wenn die Gruppe angegriffen wird) */
-  alert() { if (this.state === 'idle') this._setState('chase', 0); }
+  alert() { if (this.state === 'idle' && this._mayEngage()) this._setState('chase', 0); }
+
+  /** Höchstens SPAWNS.maxAttackers Gegner greifen gleichzeitig an (der Rest wartet) */
+  _mayEngage() { return !this.manager || this.manager.requestEngage(); }
 
   // =====================================================================
   //  Verhalten
@@ -438,11 +446,11 @@ export class Enemy {
           if (Math.random() < 0.4) this.wanderDir.set(0, 0, 0);
         }
         moveDir = this.wanderDir; moveSpeed = this.speed * 0.3;
-        if (canSee && dist < d.aggroRange) this._setState('chase', 0);
+        if (canSee && dist < this.aggro && this._mayEngage()) this._setState('chase', 0);
         break;
 
       case 'chase':
-        if (!canSee || dist > d.aggroRange * 1.6) { this._setState('idle', 1); break; }
+        if (!canSee || dist > this.aggro * SPAWNS.leash) { this._setState('idle', 1); break; }
         moveDir = toPlayer.clone().normalize(); moveSpeed = this.speed;
         if (d.ai === 'ranged') {
           // Abstand halten: zu nah -> zurückweichen, passend -> stehen bleiben
@@ -464,7 +472,7 @@ export class Enemy {
         break;
 
       case 'recover':
-        if (this.stateTimer <= 0) this._setState(canSee && dist < d.aggroRange ? 'chase' : 'idle', 0.5);
+        if (this.stateTimer <= 0) this._setState(canSee && dist < this.aggro * SPAWNS.leash ? 'chase' : 'idle', 0.5);
         break;
     }
 
@@ -620,6 +628,13 @@ export class Enemy {
       this.targetFill.material.opacity = show ? 0.12 + k * 0.18 : Math.max(0, this.targetFill.material.opacity - dt * 3);
       this.targetFill.scale.setScalar(d.leap.radius * (show ? Math.min(1, 0.2 + k * 0.8) : 1));
       if (this.state === 'windup') sq = 1 - windupK * 0.3;
+    }
+    // Ausgeblendete Hinweise gar nicht erst zeichnen (spart viele Zeichenaufrufe)
+    this.warn.visible = this.warn.material.opacity > 0.01;
+    if (this.strip) this.strip.visible = this.strip.material.opacity > 0.01;
+    if (this.targetRing) {
+      this.targetRing.visible = this.targetRing.material.opacity > 0.01;
+      this.targetFill.visible = this.targetFill.material.opacity > 0.01;
     }
     // Getroffen: erst platt gedrückt, dann federnd gestreckt (wie Gummi)
     if (this.hitSq > 0) {

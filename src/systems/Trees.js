@@ -50,10 +50,10 @@ export class Trees {
   build() {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     const pos = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
-    // Je Sorte und Kachel (24 m) ein InstancedMesh: was nicht im Bild/Schattenbereich liegt, fällt weg
+    // Je Sorte und Kachel (48 m) ein InstancedMesh: was nicht im Bild/Schattenbereich liegt, fällt weg
     const tiles = new Map();
     for (const it of this.items) {
-      const k = `${it.v}|${Math.floor(it.x / 24)},${Math.floor(it.z / 24)}`;
+      const k = `${it.v}|${Math.floor(it.x / 48)},${Math.floor(it.z / 48)}`;
       if (!tiles.has(k)) tiles.set(k, []);
       tiles.get(k).push(it);
     }

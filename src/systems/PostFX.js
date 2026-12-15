@@ -87,6 +87,8 @@ export class PostFX {
     c.setSize(w, h);
     if (G.ao) {
       const ao = new N8AOPass(this.scene, this.camera, w, h);
+      // N8AO zeichnet die Szene in ein eigenes Bild – ohne Kantenglättung flimmern dünne Kanten beim Laufen
+      ao.beautyRenderTarget.samples = G.msaa;
       Object.assign(ao.configuration, {
         aoRadius: 1.2, distanceFalloff: 0.6, intensity: 2.2, color: new THREE.Color(0x2b1d36),
         gammaCorrection: false, halfRes: G.ao === 'half', aoSamples: 12, denoiseSamples: 6, denoiseRadius: 10,

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Enemy } from '../entities/Enemy.js';
 import { Boss } from '../entities/Boss.js';
 import { ENEMIES, ACTIVE_RANGE } from '../data/enemies.js';
-import { FOREST, forestPathX } from '../data/forest.js';
+import { SPAWNS, forestCamps } from '../data/spawns.js';
 
 const SHOT_GEO = new THREE.IcosahedronGeometry(1, 1);
 const SHOT_MAT = new THREE.MeshBasicMaterial({ color: 0xfffbe8 });
@@ -28,24 +28,14 @@ export class EnemyManager {
     this.hits = 0; // Treffer seit dem letzten Frame (für Vibration)
   }
 
-  /** Alle Gegnergruppen des Funkelwalds erzeugen (beim Betreten) */
+  /** Alle Gegnergruppen des Funkelwalds erzeugen (beim Betreten) – Lager & Mengen aus spawns.js */
   spawnForest(world) {
     this.clear();
     this.world = world;
-    // Pro Zone: Gruppen entlang des Wegs, stärker je weiter nördlich
-    for (const zone of FOREST.zones) {
-      const z0 = zone.from - 10, z1 = zone.to + 12; // Platz für Wegstein am Anfang und Wächter am Ende
-      for (let i = 0; i < zone.groups; i++) {
-        const z = z0 + (z1 - z0) * ((i + 0.3 + Math.random() * 0.4) / zone.groups);
-        const side = Math.random() < 0.5 ? -1 : 1;
-        const x = forestPathX(z) + side * (2 + Math.random() * 8);
-        this._spawnGroup({ zone, x, z, count: randInt(...zone.groupSize), elite: Math.random() < zone.elite });
-      }
-      // Wächter-Gruppe am Zonenende: immer mit Elite-Gegner
-      if (FOREST.guardianAtZoneEnd) {
-        const z = zone.to + 6;
-        this._spawnGroup({ zone, x: forestPathX(z), z, count: 3, elite: true, guardian: true });
-      }
+    for (const c of forestCamps()) {
+      const cfg = SPAWNS.zones[c.zone.id];
+      this._spawnGroup({ zone: c.zone, cfg, x: c.x, z: c.z, count: c.size, guardian: c.guardian,
+        elite: c.guardian || Math.random() < cfg.elite });
     }
   }
 
@@ -61,25 +51,33 @@ export class EnemyManager {
 
   /**
    * Eine Gruppe erzeugen.
-   * @param g { zone, x, z, count, elite, guardian }
+   * @param g { zone, cfg, x, z, count, elite, guardian }
    */
   _spawnGroup(g) {
     g.alive = [];
     const zone = g.zone;
     // Krabbelkäfer kommen gern im Schwarm
     const types = Array.from({ length: g.count }, () => pickWeighted(zone.mix));
-    if (types.includes('krabbelkaefer')) { types.push('krabbelkaefer'); }
+    if (types.includes('krabbelkaefer') && types.length < SPAWNS.maxGroup) types.push('krabbelkaefer');
     types.forEach((type, i) => {
       const a = (i / types.length) * Math.PI * 2;
       const pos = new THREE.Vector3(g.x + Math.cos(a) * 1.8, 0, g.z + Math.sin(a) * 1.8);
       this.world.resolveCollision(pos, 0.7);
-      const tier = g.elite && i === 0 ? 'elite' : Math.random() < zone.strong ? 'strong' : 'normal';
+      const tier = g.elite && i === 0 ? 'elite' : Math.random() < (g.cfg?.strong ?? 0) ? 'strong' : 'normal';
       const level = randInt(...zone.level) + (g.guardian ? 1 : 0);
       const e = new Enemy(this.scene, ENEMIES[type], pos.x, pos.z, { level, tier });
       e.group = g;
+      e.manager = this;
       g.alive.push(e);
       this.enemies.push(e);
     });
+  }
+
+  /** Darf noch ein Gegner angreifen? (zählt ihn gleich mit) */
+  requestEngage() {
+    if (this.engaged >= SPAWNS.maxAttackers) return false;
+    this.engaged++;
+    return true;
   }
 
   /** Nächster lebender Gegner im Radius (für die Auto-Zielerkennung) */
@@ -157,11 +155,16 @@ export class EnemyManager {
       e.setAsleep(far);
       if (!far) active.push(e);
     }
+    // Wie viele greifen gerade an? (höchstens SPAWNS.maxAttackers, s. requestEngage)
+    this.engaged = 0;
+    for (const e of active) if (e.state !== 'idle' && !e.heavy) this.engaged++;
     for (const e of active) {
       const dmg = e.update(dt, player, this.world, camera);
       if (dmg > 0) onPlayerHit(dmg, e);
-      // Wer kämpft, ruft seine Gruppe zu Hilfe
-      if (e.state !== 'idle' && e.group) for (const o of e.group.alive) o.alert();
+      // Wer kämpft, ruft nahe Gruppenmitglieder zu Hilfe
+      if (e.state !== 'idle' && e.group) {
+        for (const o of e.group.alive) if (o.state === 'idle' && o.position.distanceTo(e.position) < SPAWNS.helpRange) o.alert();
+      }
       for (const ev of e.events) this._enemyEvent(ev);
       e.events.length = 0;
     }
