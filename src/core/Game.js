@@ -258,6 +258,9 @@ export class Game {
     else if (this.state === 'dialog') this.questDialog.update(dt);
     else if (this.state === 'gallery') this.gallery?.update(dt);
     else this._tickPlay(dt);
+    // Ausrüstungs-Manager: Waffen in der Hand / weggesteckt, Treffer-Blinken (in allen Zuständen)
+    this.player.gearManager?.update(dt, { player: this.player, playing: this.state === 'play',
+      peaceful: this.world.areaId === 'village' || !!this.interior });
     this.quests.updateArrow(dt);
     this.world.update(dt, this.time, this.rig.camera);
     this._updateAreaObjects(dt);

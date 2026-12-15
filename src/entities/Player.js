@@ -3,7 +3,8 @@ import { PLAYER, POTIONS } from '../data/config.js';
 import { CLASSES, CLASS_ORDER } from '../data/classes.js';
 import { buildTree, canRemove } from '../data/skilltree.js';
 import { Settings } from '../systems/Settings.js';
-import { buildCharacter, disposeObject, holsterGear } from './PlayerModel.js';
+import { buildCharacter, disposeObject } from './PlayerModel.js';
+import { GearManager } from '../systems/GearManager.js';
 import { Inventory } from '../systems/Inventory.js';
 import { starterWeapon, starterGear, upgradeItem } from '../systems/Items.js';
 import { WEAPON } from '../data/items.js';
@@ -84,11 +85,13 @@ export class Player {
   /** Modell neu bauen (Klasse, Farben, sichtbare Ausrüstung) */
   refreshModel() {
     const rot = this.mesh ? this.mesh.rotation.y : this.facing;
-    if (this.mesh) { this.scene.remove(this.mesh); disposeObject(this.mesh); }
+    const old = this.mesh;
+    // Erst das neue Modell bauen, dann das alte entfernen (keine Lücke, keine verwaisten Teile)
     this.parts = buildCharacter(this.def.look, this.colors, this.inventory.equipment, { hero: this.classId });
+    if (old) { this.scene.remove(old); disposeObject(old); }
+    (this.gearManager ||= new GearManager()).attach(this.parts);
     this.loadoutKey = this._loadoutKey();
     this.equipSeen = { ...this.inventory.equipment };   // für Klang/Glitzern beim nächsten Anlegen
-    this.holstered = null;
     this.mesh = this.parts.group;
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = rot;
@@ -422,8 +425,7 @@ export class Player {
     for (const id in this.cooldownById) this.cooldownById[id] = Math.max(0, this.cooldownById[id] - dt);
     // Außerhalb des Kampfes: Schwert an den Gürtel, Schild/Bogen/Stab auf den Rücken
     this.combatT = Math.max(0, (this.combatT || 0) - dt);
-    const holster = this.combatT <= 0 && !this.action;
-    if (holster !== this.holstered) { this.holstered = holster; holsterGear(this.parts, holster); }
+    // Wo die Waffen hängen, entscheidet der Ausrüstungs-Manager (Game.tick → gearManager.update)
 
     // Kamera schaut von "Süden" -> Bildschirm-oben = Welt -Z
     const mv = new THREE.Vector3(input.move.x, 0, -input.move.y);
@@ -501,7 +503,6 @@ export class Player {
     world.resolveCollision(this.position, this.radius);
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = this.facing;
-    P.body.visible = this.invulnerable <= 0 || Math.floor(this.invulnerable * 20) % 2 === 0;
 
     // Blender-Animationen (nur wenn ein Modell mit Animationen geladen ist)
     if (P.anim) {
@@ -672,7 +673,6 @@ export class Player {
     this.action = null; this.dodgeTimer = 0; this.dodgeRecover = 0; this.dodgeSafe = 0; this.dash = null; this.buffs = {}; this.slowTimer = 0;
     this.invulnerable = 1.5;
     this.mesh.rotation.z = 0;
-    this.parts.body.visible = true;
   }
 }
 

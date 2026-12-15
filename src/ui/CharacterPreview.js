@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { buildCharacter, disposeObject, holsterGear } from '../entities/PlayerModel.js';
+import { buildCharacter, disposeObject } from '../entities/PlayerModel.js';
+import { GearManager } from '../systems/GearManager.js';
 
 /**
  * Kleine 3D-Ansicht der Spielfigur mit ihrer Ausrüstung (Inventar).
@@ -32,7 +33,7 @@ export class CharacterPreview {
     // Platzhalter-Teile (Ring, Aura) weg, Waffe in die Hand
     this.parts.ring && (this.parts.ring.visible = false);
     this.parts.aura && (this.parts.aura.visible = false);
-    holsterGear(this.parts, false);
+    GearManager.place(this.parts, 'hand');
     this.scene.add(this.parts.group);
   }
 
