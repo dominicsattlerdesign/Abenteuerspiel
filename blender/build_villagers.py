@@ -88,9 +88,9 @@ def animate(rig, old, keep):
         def sweep(t):         # Fegen: Besen schwingt von rechts nach links
             a = s(t * 2 * pi)
             base = HOLDS_V['Broom']
-            return {**base, 'RightArm@': (-0.3 + 0.18 * a, -0.45, -0.84), 'RightForeArm@': (0.25 + 0.3 * a, -0.85, 0.35),
-                    'LeftArm@': (0.25 + 0.18 * a, -0.45, -0.86), 'LeftForeArm@': (-0.45 + 0.3 * a, -0.85, -0.3),
-                    'Spine1': (10, 0, -10 * a), 'Spine2': (4, 0, -5 * a), 'Head': (8, 0, 6 * a), 'loc': (0, 0, -0.01)}
+            return {**base, 'RightArm@': (-0.3 + 0.1 * a, -0.4, -0.86), 'RightForeArm@': (0.25 + 0.14 * a, -0.8, 0.45),
+                    'LeftArm@': (0.25 + 0.1 * a, -0.35, -0.9), 'LeftForeArm@': (-0.45 + 0.14 * a, -0.85, -0.2),
+                    'Spine1': (4, 0, -6 * a), 'Head': (10, 0, 6 * a), 'loc': (0, 0, -0.005)}
         B.action(rig, 'Sweep', B.cycle(32, sweep))
     finally:
         B.HOLDS.clear(); B.HOLDS.update(holds)
