@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { ToonMaterial, addOutline } from '../systems/Materials.js';
 import { Models } from '../systems/Models.js';
 import { heroPartFilter, heroAnims, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
+import { npcDef, npcModelKey, npcColors, npcPartFilter, npcAnims } from '../data/npcs.js';
+import { VILLAGER_ANIMS } from '../data/models.js';
 
 /**
  * Baut die Spielfigur (oder einen Dorfbewohner). Liegt ein Blender-Modell für `modelKey`
@@ -209,6 +211,7 @@ export function buildCharacter(look, colors, equip = {}, modelKey = null) {
 
   const parts = { group: g, body, arm, tip, footL, footR, swoosh, ring, aura, custom: null, anim: null };
   if (modelKey?.hero) useHeroModel(parts, modelKey.hero, look, colors, equip, glow);
+  else if (modelKey?.npc) useNpcModel(parts, modelKey.npc);
   else if (modelKey) useCustomModel(parts, modelKey, colors, equip, glow);
   addOutline(body); addOutline(footL); addOutline(footR); // dunkle Kontur (ART_STYLE.md)
   return parts;
@@ -254,6 +257,13 @@ function useHeroModel(parts, classId, look, colors, equip, glow) {
     const hand = parts.custom.find(classId === 'ranger' ? 'mixamorigLeftHand' : 'mixamorigRightHand');
     if (hand) hand.add(makeSparkles(look.orb ?? 0xffd25a));
   }
+}
+
+/** Dorfbewohner: Körperform, Kleidung, Frisur, Bart und Werkzeug aus src/data/npcs.json */
+function useNpcModel(parts, id) {
+  if (!npcDef(id)) return;
+  useCustomModel(parts, npcModelKey(id), npcColors(id), {}, null,
+    { parts: npcPartFilter(id), anims: npcAnims(id, VILLAGER_ANIMS) });
 }
 
 let sparkTex = null;
@@ -324,5 +334,3 @@ export function attachTool(parts, build) {
   return g;
 }
 
-/** Bewohner-Modell (Blender) wählen: Frauen/Männer, falls kein eigenes Modell */
-export function villagerModel(look) { return look?.longHair ? 'villager_f' : 'villager_m'; }

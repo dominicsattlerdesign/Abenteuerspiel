@@ -166,17 +166,16 @@ Alle Modelle entstehen per Skript in Blender (Python, `bpy`) und landen als `.gl
 | `blender/build_village.py` | Häuser (Schmiede, Hexenhütte, Taverne, Oma Lindes Haus, Lagerhaus, 2 Wohnhäuser), Brunnen |
 | `blender/build_props.py` | Marktstände, Laternen, Bänke, Zäune, Bäume, Büsche (`props.glb`) |
 | `blender/build_interiors.py` | 7 Innenräume (`interior_*.glb`, werden erst beim Betreten geladen) |
-| `blender/build_characters.py` | Bewohner mit Skelett und Animationen Idle/Walk/Wave/Work |
-| `blender/build_human.py` | Grundkörper aus MPFB2 (MakeHuman) mit Mixamo-Skelett, Gesicht, Frisuren, 20+ Animationen (`mensch_basis.glb`) |
+| `blender/build_human.py` | Grundkörper aus MPFB2 (MakeHuman) mit Mixamo-Skelett, Gesicht, Frisuren, 20+ Animationen (Testfigur `blender/mensch_basis.glb`) |
 | `blender/build_heroes.py` | Held und Heldin (`held_m.glb`, `held_w.glb`): Körper in Zonen, 5 Frisuren, Startausrüstung aller 4 Klassen, Waffen |
 | `blender/build_armor.py` | Rüstungen in 4 Stufen je Klasse (Kopf, Körper) und Handschuhe/Stiefel (Metall/Leder) – Aussehen folgt der Seltenheit |
 | `blender/build_weapons.py` | Schwert, Schild, Bogen, Stab in 4 Stufen; Legendäres leuchtet (Runen, Gold, Funken im Spiel) |
+| `blender/build_villagers.py` | Dorfbewohner (`npc_<körper>.glb`): 8 Körperformen (Mann, kräftig, Frau, rundlich, Opa, Oma, Junge, Mädchen), Berufskleidung, Bärte, Werkzeuge – beschrieben in `src/data/npcs.json` |
 
 Aufruf (Blender 4.x/5.x oder das Python-Modul `bpy`), optional mit Vorschaubild:
 
 ```
 blender -b -P blender/build_village.py -- vorschau.png
-python blender/build_characters.py vorschau.png
 ```
 
 Für die Menschen-Figuren wird zusätzlich [MPFB2](https://github.com/makehumancommunity/mpfb2) gebraucht
@@ -186,6 +185,7 @@ Für die Menschen-Figuren wird zusätzlich [MPFB2](https://github.com/makehumanc
 git clone --depth 1 https://github.com/makehumancommunity/mpfb2
 MPFB_SRC=$PWD/mpfb2/src python blender/build_heroes.py m --render vorschau/
 MPFB_SRC=$PWD/mpfb2/src python blender/build_heroes.py w --render vorschau/
+MPFB_SRC=$PWD/mpfb2/src python blender/build_villagers.py --render vorschau/
 ```
 
 Markierungen in den Modellen (Empties): `col_…` Kollision, `door_spot` Türpunkt, `fx_smoke/light/fire/steam/sparks`

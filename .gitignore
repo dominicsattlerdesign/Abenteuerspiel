@@ -1,3 +1,4 @@
 node_modules
 dist
 __pycache__/
+blender/mensch_basis.glb

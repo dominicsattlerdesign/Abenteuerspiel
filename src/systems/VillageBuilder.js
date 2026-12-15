@@ -119,14 +119,12 @@ export function buildVillage(world) {
     return n;
   };
   // Draußen am Amboss übt Geselle Kurt; Bruno, Hilde und Oma Linde sind in ihren Häusern
-  npc('apprentice', 'Geselle Kurt', '🔨', { hat: null, weapon: null, shield: false, model: 'villager_m' },
+  npc('apprentice', 'Geselle Kurt', '🔨', { hat: null, weapon: null, shield: false, model: { npc: 'apprentice' } },
     { skin: 0xf0b98a, hair: 0xc8642c, cloth: 0x5c7fa8 }, V.smith, (p) => {
-      // Lederschürze (nur Platzhalter-Figur)
-      if (!p.custom) {
-        const apron = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.1), lam(0x5a3a22));
-        apron.position.set(0, 0.75, 0.36); p.body.add(apron);
-      }
-      // Schmiedehammer in der rechten Hand (schwingt mit der Arbeits-Animation)
+      if (p.custom) return;   // Blender-Figur bringt Schürze und Hammer mit (npcs.json)
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.1), lam(0x5a3a22));
+      apron.position.set(0, 0.75, 0.36); p.body.add(apron);
+      // Schmiedehammer in der rechten Hand (schwingt mit dem Arm)
       attachTool(p, (g) => {
         const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 5), lam(PALETTE.wood));
         handle.rotation.x = Math.PI / 2; handle.position.set(0, 0, 0.22);

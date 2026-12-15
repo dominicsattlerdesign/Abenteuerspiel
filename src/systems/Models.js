@@ -20,7 +20,9 @@ const loaded = {};  // Schlüssel -> { scene, clips, cfg, fit, y }
 const pending = {}; // Schlüssel -> laufendes Nachladen (Promise)
 const GEAR_SLOTS = ['helm', 'body', 'gloves', 'boots'];
 /** Teile der Spielfiguren-Dateien, die `opts.parts` ein-/ausblenden kann */
-const PART_RE = /^(body_|hair_|base_|outfit_|armor_|weapon_|quiver_|scabbard_)/;
+const PART_RE = /^(body_|hair_|beard_|base_|outfit_|armor_|weapon_|quiver_|scabbard_|tool_)/;
+/** Färbbare Materialien: genau „skin“, „hair“, „cloth“, „cloth2“, „pants“ (evtl. mit Nummer „.001“/„_1“) */
+const COLOR_RE = /^(skin|hair|cloth2|cloth|pants)(?:[._]\d+)*$/;
 
 /**
  * Blender-Material in das Spiel-Material (Toon) umwandeln: gleiche Farbe/Textur.
@@ -238,7 +240,8 @@ export const Models = {
     if (colors) {
       for (const m of mats) {
         const n = (m.name || '').toLowerCase();
-        for (const part of ['skin', 'hair', 'cloth']) if (n.startsWith(part) && colors[part] !== undefined) m.color.setHex(colors[part]);
+        const slot = COLOR_RE.exec(n)?.[1];
+        if (slot && colors[slot] !== undefined) m.color.setHex(colors[slot]);
         if (n.startsWith('orb') && colors.orb !== undefined) {
           m.color.setHex(colors.orb);
           if (m.emissive) { m.emissive.setHex(colors.orb); m.emissiveIntensity = 1.6; }

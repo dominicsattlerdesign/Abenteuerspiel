@@ -5,7 +5,7 @@ import { Models } from './Models.js';
 import { scanMarks } from './VillageBuilder.js';
 import { waterMaterial } from './Terrain.js';
 import { glowTexture } from './World.js';
-import { buildCharacter, attachTool, villagerModel } from '../entities/PlayerModel.js';
+import { buildCharacter, attachTool } from '../entities/PlayerModel.js';
 import { PALETTE as P } from '../data/palette.js';
 import { DECOR, BUNTING, BUNTING_COLORS, LAUNDRY, VILLAGERS, ANIMALS } from '../data/villageLife.js';
 import { GRAPHICS } from '../data/settings.js';
@@ -344,7 +344,7 @@ export class VillageLife {
   // ---------------------------------------------------------------------------
   _buildVillagers() {
     this.villagers = VILLAGERS.map((def) => {
-      const parts = buildCharacter(def.look, def.colors, {}, villagerModel(def.look));
+      const parts = buildCharacter(def.look, def.colors, {}, { npc: def.id });
       parts.ring.visible = false;
       if (!parts.custom) {
         // Platzhalter: die rechte Hand hängt am Arm (zum Winken/Arbeiten); feste rechte Hand ausblenden
@@ -353,19 +353,15 @@ export class VillageLife {
         hand.position.set(0, -0.18, 0.08);
         parts.arm.add(hand);
       }
-      if (def.work === 'sweep') attachTool(parts, (g) => {
+      if (def.work === 'sweep' && !parts.custom) attachTool(parts, (g) => {
         // Besen: Stiel schräg nach vorne unten
         const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 5), toon(P.wood));
         stick.position.set(0, -0.28, 0.35); stick.rotation.x = -0.9;
         const brush = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.35, 6), toon(P.gold));
         brush.position.set(0, -0.74, 0.94); brush.rotation.x = -0.9;
-        // Grundhaltung fast senkrecht: mit nach vorn gestrecktem Arm (Arbeits-Animation) fegt er über den Boden
-        const tilt = new THREE.Group();
-        tilt.rotation.x = parts.custom ? -1.2 : 0;
-        tilt.add(stick, brush);
-        g.add(tilt);
+        g.add(stick, brush);
       });
-      const s = def.scale || 1;
+      const s = parts.custom ? 1 : def.scale || 1;   // Blender-Kinder sind schon kleiner gebaut
       parts.group.scale.setScalar(s);
       const start = def.at || def.route[0];
       parts.group.position.set(start.x, 0, start.z);
@@ -704,10 +700,11 @@ export class VillageLife {
         const anim = n.parts.anim;
         let hitNow;
         if (anim) {
-          // Blender-Animation „Work“: 0,8 s, Aufprall bei 60 %
+          // Blender-Animation „Hammer“: beginnt und endet mit dem Schlag auf den Amboss
           anim.play(near ? 'idle' : 'work');
-          const ph = anim.current && anim.state === 'work' ? (anim.current.time % 0.8) / 0.8 : 0;
-          hitNow = !near && this._lastPh < 0.6 && ph >= 0.6;
+          const dur = anim.current?.getClip?.().duration || 1;
+          const ph = anim.current && anim.state === 'work' ? (anim.current.time % dur) / dur : 0;
+          hitNow = !near && this._lastPh > 0.8 && ph < 0.2;
           this._lastPh = ph;
         } else {
           const cycle = (this.time * 1.25 + 0.3) % 1;

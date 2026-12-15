@@ -39,18 +39,21 @@ export const LAUNDRY = { from: 'W0', to: 'W1', clothes: [P.roofBlue, P.cream, P.
 
 /**
  * Dorfbewohner, die herumlaufen (nicht ansprechbar, winken aber).
+ * id = Eintrag in npcs.json (Aussehen der Blender-Figur); look/colors/scale nur für die Platzhalter-Figur.
  * route = Wegpunkte (laufen im Kreis), work = steht an einem Ort und arbeitet.
  */
 export const VILLAGERS = [
-  { name: 'Bäcker Benno', look: { hat: null, weapon: null }, colors: { skin: 0xf2c29b, hair: 0x6e4126, cloth: P.cream }, speed: 1.4,
+  { id: 'benno', name: 'Bäcker Benno', look: { hat: null, weapon: null }, colors: { skin: 0xf2c29b, hair: 0x6e4126, cloth: P.cream }, speed: 1.4,
     route: Array.from({ length: 10 }, (_, i) => ring(i * 36 + 10, 4.4)) },
-  { name: 'Mia', scale: 0.8, look: { hat: null, weapon: null, longHair: true }, colors: { skin: 0xe8b48a, hair: 0xe7a33c, cloth: P.pink }, speed: 2.0,
+  { id: 'mia', name: 'Mia', scale: 0.8, look: { hat: null, weapon: null, longHair: true }, colors: { skin: 0xe8b48a, hair: 0xe7a33c, cloth: P.pink }, speed: 2.0,
     route: [{ x: 1, z: 5 }, { x: 0.6, z: 12 }, { x: 0.5, z: 20.5 }, { x: -4, z: 19.2 }, { x: 0.5, z: 20.5 }, { x: 0.6, z: 12 }] },
-  { name: 'Jakob', look: { hat: 'hood', weapon: null }, colors: { skin: 0xc98d62, hair: 0x2b1d36, cloth: P.roofGreen }, speed: 1.5,
+  { id: 'tim', name: 'Tim', scale: 0.8, look: { hat: null, weapon: null }, colors: { skin: 0x8d5a3c, hair: 0x1e1410, cloth: P.cream }, speed: 2.0,
+    route: [{ x: 0.6, z: 12 }, { x: 0.5, z: 20.5 }, { x: -4, z: 19.2 }, { x: 0.5, z: 20.5 }, { x: 0.6, z: 12 }, { x: 1, z: 5 }] },
+  { id: 'jakob', name: 'Jakob', look: { hat: 'hood', weapon: null }, colors: { skin: 0xc98d62, hair: 0x2b1d36, cloth: P.roofGreen }, speed: 1.5,
     route: [{ x: -3.5, z: -2.8 }, { x: -6.3, z: -7.2 }, { x: -9.6, z: -11 }, { x: -6.3, z: -7.2 }] },
-  { name: 'Frieda', look: { hat: 'wreath', weapon: null, longHair: true }, colors: { skin: 0xf5c49c, hair: 0x9b6a3e, cloth: P.roofBlue }, speed: 1.3,
+  { id: 'frieda', name: 'Frieda', look: { hat: 'wreath', weapon: null, longHair: true }, colors: { skin: 0xf5c49c, hair: 0x9b6a3e, cloth: P.roofBlue }, speed: 1.3,
     route: [{ x: 3.5, z: -3 }, { x: 8.6, z: -9.6 }, { x: 3.5, z: -3 }, { x: 7.5, z: 3.6 }, { x: 12.4, z: 7.2 }, { x: 7.5, z: 3.6 }] },
-  { name: 'Lotte', look: { hat: null, weapon: null, longHair: true }, colors: { skin: 0xe0a47a, hair: 0xd4553f, cloth: P.roofOrange },
+  { id: 'lotte', name: 'Lotte', look: { hat: null, weapon: null, longHair: true }, colors: { skin: 0xe0a47a, hair: 0xd4553f, cloth: P.roofOrange },
     work: 'sweep', at: { x: -8.4, z: -10.6 } },
 ];
 

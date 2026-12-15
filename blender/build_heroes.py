@@ -536,31 +536,31 @@ def split_body(ctx):
 
 
 # ---------------------------------------------------------------------------
-def build_hero(g):
-    spec = GENDERS[g]
-    o = {**B.BODY_DEFAULT, **spec['body']}
+def make_figure(o, tris, brow_lift=0.0):
+    """Grundkörper (MPFB2) stilisieren, dezimieren, Augen und Brauen. → body, rig, eyes, bvh, head_bm, Teile"""
     HS, HOP, TS = B.boot_mpfb()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = B.FPS
-    if 'cupsize' in o:
-        _set = HOP.set_value
-        orig_mb = B.make_body
-
-        def mb(HS_, HOP_, TS_, oo):
-            return orig_mb(HS_, _CupHOP(HOP_, oo['cupsize']), TS_, oo)
-        body, rig, eyes = mb(HS, HOP, TS, o)
-    else:
-        body, rig, eyes = B.make_body(HS, HOP, TS, o)
+    hop = _CupHOP(HOP, o['cupsize']) if 'cupsize' in o else HOP
+    body, rig, eyes = B.make_body(HS, hop, TS, o)
     eyes = B.stylize(body, rig, eyes, o)
     B.paint_zones(body, rig)
-    B.decimate_regions(body, 4800 if g == 'm' else 4600, eyes)
+    B.decimate_regions(body, tris, eyes)
     B.blink_key(body)
     bvh, head_bm = B.surface(body)
     bm = bmesh.new()
-    B.make_brows(bvh, eyes, bm, {'brow_lift': 0.15 if g == 'w' else 0})
+    B.make_brows(bvh, eyes, bm, {'brow_lift': brow_lift})
     brows = new_obj('brows', bm, ['hair'])
     skin_to(brows, rig, [{P + 'Head': 1.0}] * len(brows.data.vertices))
     eye_ob = B.make_eyes(rig, eyes, {'eye_r': 0.97})
+    return body, rig, eyes, bvh, head_bm, [eye_ob, brows]
+
+
+def build_hero(g):
+    spec = GENDERS[g]
+    o = {**B.BODY_DEFAULT, **spec['body']}
+    body, rig, eyes, bvh, head_bm, (eye_ob, brows) = make_figure(o, 4800 if g == 'm' else 4600,
+                                                                 0.15 if g == 'w' else 0)
     ctx = Ctx(body, rig, eyes)
     parts = [eye_ob, brows]
     parts += base_parts(ctx)

@@ -1102,7 +1102,8 @@ def _shoot(rig, folder, shots):
 
 if __name__ == '__main__':
     args = sys.argv[1:]
-    out = os.path.join(OUT, 'mensch_basis.glb')
+    # Testfigur: nicht nach assets/models (sonst würde sie ins Spiel gepackt)
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mensch_basis.glb')
     if '--out' in args:
         out = args[args.index('--out') + 1]
     rig, parts = build()

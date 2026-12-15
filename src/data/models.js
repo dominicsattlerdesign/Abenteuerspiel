@@ -17,7 +17,7 @@
  *            Spiel das Modell wie bisher (Hüpfen, Stauchen, Drehen).
  *
  * Sonderfunktionen für Spielfiguren und Bewohner (siehe assets/models/README.md):
- *   Material „skin“, „hair“, „cloth…“     → bekommt die Farben aus der Charaktererstellung
+ *   Material „skin“, „hair“, „cloth“, „cloth2“, „pants“ → bekommt die Farben aus der Charaktererstellung / npcs.json
  *   Material „orb“                        → Leuchtfarbe der Klasse (Kristall am Stab)
  *   Formziel „blink“                      → die Figur blinzelt ab und zu
  *   Objekt „gear_helm/body/gloves/boots“  → nur sichtbar, wenn der Platz ausgerüstet ist, in Gegenstandsfarbe
@@ -25,6 +25,8 @@
  *   Objekt „hand_R“                       → hier wird die Platzhalter-Waffe angehängt
  *   Truhen: Objekt „lid“                  → klappt beim Öffnen auf
  */
+import { NPC_BODIES } from './npcs.js';
+
 const CHAR_ANIMS = {
   idle: ['idle', 'Idle'], walk: ['walk', 'Walk', 'run', 'Run'],
   attack: ['attack', 'Attack'], cast: ['cast', 'Cast', 'attack', 'Attack'],
@@ -32,7 +34,7 @@ const CHAR_ANIMS = {
   cheer: ['cheer', 'Cheer', 'cast', 'Cast'],
 };
 /** Dorfbewohner: zusätzlich Winken und Arbeiten (Hämmern / Umrühren / Fegen) */
-const VILLAGER_ANIMS = { ...CHAR_ANIMS, wave: ['wave', 'Wave'], work: ['work', 'Work'] };
+export const VILLAGER_ANIMS = { ...CHAR_ANIMS, wave: ['wave', 'Wave'], work: ['work', 'Work'] };
 const ENEMY_ANIMS = {
   idle: ['idle', 'Idle'], walk: ['walk', 'Walk', 'run', 'Run'],
   windup: ['windup', 'Windup', 'attack', 'Attack'], attack: ['attack', 'Attack'],
@@ -45,14 +47,9 @@ export const MODELS = {
   hero_m: { file: 'held_m.glb', scale: 1.2, merge: true, anims: CHAR_ANIMS },
   hero_w: { file: 'held_w.glb', scale: 1.2, merge: true, anims: CHAR_ANIMS },
 
-  // --- Bewohner im Dorf ---
-  // (aus blender/build_characters.py, im Spiel-Maßstab gebaut → scale 1)
-  smith: { file: 'schmied.glb',      scale: 1, merge: true, anims: VILLAGER_ANIMS },
-  witch: { file: 'kraeuterhexe.glb', scale: 1, merge: true, anims: VILLAGER_ANIMS },
-  elder: { file: 'oma_linde.glb',    scale: 1, merge: true, anims: VILLAGER_ANIMS },
-  host:  { file: 'wirtin.glb',       scale: 1, merge: true, anims: VILLAGER_ANIMS },
-  villager_m: { file: 'dorf_mann.glb', scale: 1, merge: true, anims: VILLAGER_ANIMS },
-  villager_f: { file: 'dorf_frau.glb', scale: 1, merge: true, anims: VILLAGER_ANIMS },
+  // --- Bewohner im Dorf: eine Datei je Körperform (blender/build_villagers.py) ---
+  // Wer welche Teile, Farben und Animationen nutzt, steht in src/data/npcs.json.
+  ...Object.fromEntries(NPC_BODIES.map((b) => [`npc_${b}`, { file: `npc_${b}.glb`, scale: 1.2, merge: true, anims: VILLAGER_ANIMS }])),
 
   // --- Gegner (Name = Schlüssel aus src/data/enemies.js) ---
   grummelpilz:   { file: 'grummelpilz.glb',   height: 1.3, anims: ENEMY_ANIMS },
