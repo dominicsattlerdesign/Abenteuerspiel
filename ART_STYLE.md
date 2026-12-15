@@ -21,7 +21,13 @@ die Dörfer aus Kingdom Hearts und A Short Hike.
 
 ## Farben
 - Es gibt nur die Farben aus **`src/data/palette.js`** (rund 30 benannte Farben).
-- **Welt: warm und gesättigt** (Gegenstände: gedämpft, siehe unten). Kein reines Grau (`#808080`), kein reines Schwarz und kein reines Weiß.
+- **Welt: gedämpft, erdig und warm** – wie ein altes Bilderbuch. Gras in Oliv- und Moosgrün, Erde und Wege in Brauntönen,
+  Dächer in Ziegel- und Schieferfarben, Holz verwittert, Himmel blass und warm, Wasser grünlich-blau.
+  Figuren, Dorfbewohner und Gegner tragen natürliche, leicht entsättigte Töne – freundlich, aber ohne Knallfarben.
+  Der Endboss ist pflaumenfarben mit altgoldenen Punkten.
+- **Klar bleiben, was man lesen muss:** Lebens- und Manaleiste (tiefes Rot/Blau), Seltenheitsfarben, Questsymbole,
+  Gegnerstufen-Ringe und die Warnflächen des Bosses am Boden. Magie und Loot leuchten weiterhin, nur weicher.
+- Kein reines Grau (`#808080`), kein reines Schwarz und kein reines Weiß.
   Statt Grau nimmt man warmes Graubraun (`stoneDark`), statt Schwarz Tinte-Lila (`ink`), statt Weiß Creme (`cream`).
 - Pro Objekt höchstens 3–4 Palettenfarben. Eine davon darf ein kräftiger Akzent sein (Dach, Tür, Stoff).
 - Dachfarben verteilen sich über das Dorf, nie zwei gleiche Dächer nebeneinander.
@@ -64,8 +70,10 @@ Die Welt darf leuchten, die Ausrüstung wirkt wie aus echtem Leder, Holz, Stoff 
 - Schrift bleibt groß und rund. Nur Pergament-Karten nutzen eine Buchschrift (Georgia).
 
 ## Farbkorrektur im ganzen Spiel
-Die Nachbearbeitung nimmt etwa 6 % Sättigung heraus und wärmt das Bild etwas an
-(`GradeShader` in `src/systems/PostFX.js`: `saturation 0.94`, `warmth 0.045`).
+Die Nachbearbeitung nimmt etwa 20 % Sättigung heraus und wärmt das Bild an
+(`GradeShader` in `src/systems/PostFX.js`: `saturation 0.8`, `warmth 0.06`).
+Der Bloom ist weich (`strength 0.4`): Leuchtendes bleibt sichtbar, strahlt aber nicht über.
+Die Oberfläche (HUD, Menüs) nutzt dieselben Stoffe: Holz, Leder, Pergament, dunkles Metall und Messing.
 
 ## Licht
 - **Späte Nachmittagssonne:** warmes Gelb-Orange (`sunlight`), tief von links vorne (so sind die Fronten, die man sieht, beleuchtet).

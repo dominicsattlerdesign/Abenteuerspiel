@@ -53,9 +53,9 @@ export function buildForest(world) {
   // --- Zonen-Deko ---
   const [, pilz, dornen, spinnen] = FOREST.zones;
   // Leuchtpilze
-  const glowCols = [0x6fe0ff, 0xff7ad8, 0xb784ff, 0x7dff8a];
+  const glowCols = [0x7cc4d0, 0xd08ab8, 0xa892c8, 0x8ccc8a];
   const stemGeo = new THREE.CylinderGeometry(0.06, 0.09, 0.35, 5), capGeo = new THREE.SphereGeometry(0.22, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-  const stemM = lam(0xf3e8d8);
+  const stemM = lam(0xe2d8c6);
   const capMats = glowCols.map((c) => lam(c, { emissive: c, emissiveIntensity: 0.8 }));
   for (let i = 0; i < 60; i++) {
     const s = spotIn(pilz, 3.5); if (!s) continue;
@@ -69,9 +69,9 @@ export function buildForest(world) {
     }
   }
   // Dornenranken mit Rosen
-  const thornM = lam(0x5a3a6a), thornGeo = new THREE.ConeGeometry(0.12, 0.6, 4);
-  const vineM = lam(0x3f5a3a), vineGeo = new THREE.IcosahedronGeometry(0.55, 0);
-  const roseM = lam(0xff4d7a, { emissive: 0x6a0a2a, emissiveIntensity: 0.4 }), roseGeo = new THREE.DodecahedronGeometry(0.14);
+  const thornM = lam(0x54405a), thornGeo = new THREE.ConeGeometry(0.12, 0.6, 4);
+  const vineM = lam(0x46583e), vineGeo = new THREE.IcosahedronGeometry(0.55, 0);
+  const roseM = lam(0xb85a6a, { emissive: 0x4a1424, emissiveIntensity: 0.3 }), roseGeo = new THREE.DodecahedronGeometry(0.14);
   for (let i = 0; i < 45; i++) {
     const s = spotIn(dornen, 3.5); if (!s) continue;
     const g = new THREE.Group();
@@ -112,7 +112,7 @@ export function buildForest(world) {
   const ax = forestPathX(A.z);
   const arenaCenter = new THREE.Vector3(ax, 0, A.z);
   // Steinkreis rund um die Arena
-  const rockGeo = new THREE.DodecahedronGeometry(1.2, 0), rockM = lam(0x6a6880);
+  const rockGeo = new THREE.DodecahedronGeometry(1.2, 0), rockM = lam(0x6c6670);
   for (let i = 0; i < 26; i++) {
     const a = (i / 26) * Math.PI * 2;
     if (Math.sin(a) > 0.93) continue; // Lücke im Süden = Eingang
@@ -151,7 +151,7 @@ export function buildForest(world) {
     }
   }
   for (const sx of [-4.6, 4.6]) { // Torpfosten
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 5.5, 6), lam(0x4a4060));
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 5.5, 6), lam(0x4c4454));
     p.position.set(gx + sx, 2.75, gz); p.castShadow = true; root.add(p);
   }
   const gate = { pos: new THREE.Vector3(gx, 0, gz + 1.6), web: gateWeb, obstacles: gateObs, open: false };

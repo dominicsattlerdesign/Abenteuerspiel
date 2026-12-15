@@ -38,7 +38,7 @@ export class Boss {
     this.maxHealth = Math.round(BOSS.health * (1 + BOSS.healthPerLevel * extra) * Settings.difficulty.enemyHealth);
     this.health = this.maxHealth;
     this.damageMult = 1 + BOSS.damagePerLevel * extra;
-    this.def = { name: BOSS.name, xp: BOSS.xp, radius: BOSS.radius, puff: [0xb784ff, 0xff9ad0, 0xffd23a, 0xffffff] };
+    this.def = { name: BOSS.name, xp: BOSS.xp, radius: BOSS.radius, puff: [0x8e7298, 0xc9a24e, 0xe0c27a, 0xf0ecdf] };
     this.name = BOSS.name;
     this.tierId = 'elite';
     this.radius = BOSS.radius;
@@ -72,8 +72,9 @@ export class Boss {
     this.mesh = new THREE.Group();
     this.model = new THREE.Group();
     this.mesh.add(this.model);
-    const body = lam(0x6a3fb0), head = lam(0x8a5ad8), dots = lam(0xff9ad0, { emissive: 0xff6ab8, emissiveIntensity: 0.3 });
-    const legA = lam(0x5a3398), legB = lam(0xff9ad0);
+    // Pflaume mit altgoldenen Punkten (gedämpft, aber gut lesbar)
+    const body = lam(0x6a4878), head = lam(0x82609a), dots = lam(0xc9a24e, { emissive: 0x7a5a1e, emissiveIntensity: 0.35 });
+    const legA = lam(0x56406a), legB = lam(0xb08e5a);
     this.mats = [body, head, legA];
     this.glowMat = dots;
 
@@ -109,20 +110,20 @@ export class Boss {
       const brow = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.08), black);
       brow.position.set(sx * 0.45, 2.95, 1.75);
       this.model.add(brow); this.brows.push({ m: brow, sx });
-      const cheek = new THREE.Mesh(BALL, lam(0xff8ab0)); cheek.scale.set(0.2, 0.12, 0.08); cheek.position.set(sx * 0.85, 1.85, 1.62);
+      const cheek = new THREE.Mesh(BALL, lam(0xc08a8e)); cheek.scale.set(0.2, 0.12, 0.08); cheek.position.set(sx * 0.85, 1.85, 1.62);
       this.model.add(cheek);
       const fang = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 5), white); fang.rotation.x = Math.PI;
       fang.position.set(sx * 0.16, 1.45, 1.75);
       this.model.add(fang);
     }
     // Krone
-    const gold = lam(0xffd23a, { emissive: 0xa06a00, emissiveIntensity: 0.6 });
+    const gold = lam(0xc9a24e, { emissive: 0x7a5418, emissiveIntensity: 0.5 });
     const crown = new THREE.Group();
     crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.58, 0.35, 12, 1, true), gold));
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2;
       const t = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.38, 4), gold); t.position.set(Math.cos(a) * 0.6, 0.35, Math.sin(a) * 0.6);
-      const g = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), new THREE.MeshBasicMaterial({ color: [0xff4d8a, 0x4dd8ff, 0x7dff8a][i % 3] }));
+      const g = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), new THREE.MeshBasicMaterial({ color: [0xc0607a, 0x6aa8c0, 0x7aa870][i % 3] }));
       g.position.set(Math.cos(a) * 0.63, 0.02, Math.sin(a) * 0.63);
       crown.add(t, g);
     }

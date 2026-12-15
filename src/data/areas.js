@@ -23,7 +23,7 @@ export const AREAS = {
     spawn: { x: forestPathX(4), z: 4 },
     arrive: { x: forestPathX(4), z: 4.5 },
     portal: { x: forestPathX(3) - 4.5, z: 3 },      // Rückweg ins Dorf (gleich neben dem Start)
-    light: { sky: 0xb7d3ff, ground: 0x2f4a26, hemi: 1.15, sun: P.sunlight, sunPower: 2.6, fog: 0x5f8a8f, skyTop: 0x3f78b0, fogNear: 26, fogFar: 62 },
+    light: { sky: 0xb4c0cc, ground: 0x34432a, hemi: 1.15, sun: P.sunlight, sunPower: 2.6, fog: 0x6a8480, skyTop: 0x5f7f98, fogNear: 26, fogFar: 62 },
     decor: 'density',  // Menge ergibt sich aus FOREST.decorDensity × Fläche
   },
 };

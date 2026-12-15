@@ -1,48 +1,49 @@
 /**
  * Die feste Farbpalette des Spiels (siehe ART_STYLE.md).
  * Alle Materialien – im Spiel wie in den Blender-Modellen – nehmen ihre Farben von hier.
- * Regeln: warm und gesättigt, kein reines Grau, kein reines Schwarz.
+ * Regeln: gedämpft und erdig (Oliv, Moos, Braun, Ziegel, Schiefer), warm, kein reines Grau, kein reines Schwarz.
+ * Klar und kräftig bleiben nur Dinge, die man lesen muss: Leben/Mana, Seltenheiten, Questsymbole, Boss-Warnungen.
  * Schatten sind nie grau, sondern kühles Blau-Lila (kommt vom Himmelslicht).
  */
 export const PALETTE = {
   // --- Himmel & Licht ---
-  skyTop:      0x4f9fe0, // Himmel oben
-  skyHorizon:  0xbfe6f0, // Horizont / Nebel
-  sunlight:    0xffd49a, // späte Nachmittagssonne (warmes Gelb-Orange)
-  skyFill:     0x9cc4ff, // bläuliches Himmelslicht (Fill-Light)
+  skyTop:      0x84a8c2, // Himmel oben
+  skyHorizon:  0xd9d8c4, // Horizont / Nebel
+  sunlight:    0xf4d2a0, // späte Nachmittagssonne (warmes Gelb-Orange)
+  skyFill:     0xa9b6c8, // bläuliches Himmelslicht (Fill-Light)
 
   // --- Natur ---
-  grassLight:  0x9bd255, // sonniges Gras
-  grass:       0x62b043, // Gras
-  grassDark:   0x3d8a45, // schattiges Gras, Moos
-  leaf:        0x47a64a, // Laub
-  leafWarm:    0xe7a33c, // Herbstlaub, Akzente
-  dirt:        0xd0a062, // Erdweg
-  dirtDark:    0x9b6a3e, // feuchte Erde, Ränder
-  water:       0x4ec6e6, // Bach
-  waterDeep:   0x2a86c2, // tiefes Wasser
+  grassLight:  0x98ae5e, // sonniges Gras
+  grass:       0x6b8b46, // Gras
+  grassDark:   0x4b663c, // schattiges Gras, Moos
+  leaf:        0x5b7a42, // Laub
+  leafWarm:    0xc08a46, // Herbstlaub, Akzente
+  dirt:        0xa8845c, // Erdweg
+  dirtDark:    0x7a5a3a, // feuchte Erde, Ränder
+  water:       0x5f9a9c, // Bach
+  waterDeep:   0x3d6e7a, // tiefes Wasser
 
   // --- Baustoffe ---
-  stone:       0xd3c2a6, // warmer Sandstein, Pflaster
-  stoneDark:   0x95817a, // Steinfugen, Felsen (warmes Graubraun, kein Grau)
-  wood:        0xb5733e, // Holz
-  woodDark:    0x6e4126, // Balken, Fachwerk
-  plaster:     0xf8e7c4, // Putz (Creme)
-  plasterPink: 0xf3c6b2, // Putz (Rosé)
+  stone:       0xbdb098, // warmer Sandstein, Pflaster
+  stoneDark:   0x7f746a, // Steinfugen, Felsen (warmes Graubraun, kein Grau)
+  wood:        0x8f6c4c, // Holz
+  woodDark:    0x5b4334, // Balken, Fachwerk
+  plaster:     0xe4d9c0, // Putz (Creme)
+  plasterPink: 0xd8bfad, // Putz (Rosé)
 
   // --- Dächer ---
-  roofRed:     0xd4553f,
-  roofBlue:    0x4b7fcb,
-  roofPurple:  0x8b5cc6,
-  roofGreen:   0x4f9d5a,
-  roofOrange:  0xe8903a,
+  roofRed:     0xa25a46,
+  roofBlue:    0x58677a,
+  roofPurple:  0x6d5b70,
+  roofGreen:   0x5d7358,
+  roofOrange:  0xb5763f,
 
   // --- Akzente ---
-  gold:        0xf7c548, // Gold, Laternen, Funkeln
+  gold:        0xd6af58, // Gold, Laternen, Funkeln
   glow:        0xffc86e, // leuchtende Fenster und Laternen
   ember:       0xff7a3a, // Glut in Esse und Feuerstellen
-  pink:        0xff7fae, // Blüten, Stoffe
-  cream:       0xfff6e6, // „Weiß“ (nie reines Weiß)
+  pink:        0xc4868e, // Blüten, Stoffe
+  cream:       0xf0e8d6, // „Weiß“ (nie reines Weiß)
   ink:         0x2b1d36, // „Schwarz“: Konturen, Augen (dunkles Lila)
 };
 

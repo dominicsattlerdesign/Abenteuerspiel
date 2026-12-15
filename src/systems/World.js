@@ -132,7 +132,7 @@ export class World {
   _buildModelTrees() {
     const T = this.trees = new Trees(this.root);
     const village = this.areaId === 'village';
-    const leafs = [PALETTE.leaf, PALETTE.grass, 0x58a85a, 0x3f9a45, 0x6bb83f];
+    const leafs = [PALETTE.leaf, PALETTE.grass, 0x63804a, 0x4f6e40, 0x7a8a4a];
     const colFor = (i, z) => this.clearings ? zoneAt(z).crowns[i % zoneAt(z).crowns.length] : leafs[i % leafs.length];
     const leafVariants = village ? ['tree_round', 'tree_fruit', 'tree_round', 'tree_tall'] : ['tree_round', 'tree_tall', 'tree_round'];
     const n = this.cfg.trees;
@@ -148,7 +148,7 @@ export class World {
       const inside = i < this.cfg.pines * 0.5;
       const { x, z } = this._randomSpot(2, !inside);
       const s = 0.9 + Math.random() * 0.8;
-      const pc = [0x2a6e4a, 0x23604a, 0x337a45][i % 3];
+      const pc = [0x3a5a40, 0x33503e, 0x46623e][i % 3];
       T.add('tree_pine', x, this.heightAt(x, z) - 0.05, z, s, Math.random() * 6, pc, inside, 1.3 * s);
       this._addObstacle(x, z, 0.4 * s, inside);
     }
@@ -159,8 +159,8 @@ export class World {
     // Laubbäume: Stamm + 2–3 übereinander liegende "Wolken"-Kronen
     const trunkGeo = new THREE.CylinderGeometry(0.22, 0.38, 1.6, 6);
     const crownGeo = new THREE.IcosahedronGeometry(1.2, 0);
-    const trunkMat = lambert(0x7a5032);
-    const crownMats = [0x3f9a45, 0x4fae4c, 0x2f8a4e, 0x6bb83f, 0x3a8f3a].map((c) => lambert(c));
+    const trunkMat = lambert(0x6a5038);
+    const crownMats = [0x53733f, 0x62804a, 0x45663f, 0x7a8a4c, 0x4c6a3a].map((c) => lambert(c));
     // Im Funkelwald: Kronenfarben passend zur Zone (wird dunkler und lila Richtung Spinnenweg)
     const zoneMats = new Map();
     const crownFor = (i, z) => {
@@ -212,8 +212,8 @@ export class World {
     // Tannen für etwas dunklere, waldige Akzente
     const coneGeo = new THREE.ConeGeometry(1.2, 1.8, 7);
     const trunkGeo = new THREE.CylinderGeometry(0.15, 0.25, 1, 5);
-    const mats = [lambert(0x2a6e4a), lambert(0x23604a), lambert(0x337a45)];
-    const trunkMat = lambert(0x5e3d26);
+    const mats = [lambert(0x3a5a40), lambert(0x33503e), lambert(0x46623e)];
+    const trunkMat = lambert(0x54402e);
     for (let i = 0; i < this.cfg.pines; i++) {
       const inside = i < this.cfg.pines * 0.5;
       const { x, z } = this._randomSpot(2, !inside);

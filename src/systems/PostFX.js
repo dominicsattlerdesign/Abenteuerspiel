@@ -19,8 +19,8 @@ const GradeShader = {
   uniforms: {
     tDiffuse: { value: null },
     vignette: { value: 0.35 },
-    saturation: { value: 0.94 },
-    warmth: { value: 0.045 },
+    saturation: { value: 0.8 },
+    warmth: { value: 0.06 },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -96,7 +96,7 @@ export class PostFX {
       c.addPass(ao); this.passes.ao = ao;
     } else c.addPass(new RenderPass(this.scene, this.camera));
     // Bloom: Schwelle über normal beleuchteten Flächen, nur Emissive-Teile (Fenster, Magie, Loot) leuchten
-    const bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.55, 0.55, 1.0);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.4, 0.5, 1.0);
     c.addPass(bloom); this.passes.bloom = bloom;
     c.addPass(new OutputPass());       // ACES-Tonemapping + sRGB
     r.toneMapping = THREE.ACESFilmicToneMapping;

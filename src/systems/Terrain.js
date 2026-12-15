@@ -244,7 +244,7 @@ export class Terrain {
     const S = VILLAGE.stream, x = S.bridgeX, z = streamZ(x);
     const g = new THREE.Group();
     const len = S.width + 2.8, wid = 2.6, n = 11;
-    const plankC = [P.wood, 0xc0824a, 0xa8683a];
+    const plankC = [P.wood, 0x9a7650, 0x84643e];
     // Gewölbte Planken quer zum Bach
     for (let i = 0; i < n; i++) {
       const k = i / (n - 1) - 0.5;

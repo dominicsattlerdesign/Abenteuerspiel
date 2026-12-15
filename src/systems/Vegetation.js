@@ -57,7 +57,7 @@ function tuftGeometry() {
     b.translate((i - 2) * 0.05, 0, ((i * 7) % 3 - 1) * 0.05);
     parts.push(b.toNonIndexed());
   }
-  return gradientColors(mergeGeometries(parts), 0x9cc48a, 0xffffff, 0.45);
+  return gradientColors(mergeGeometries(parts), 0x98a684, 0xffffff, 0.45);
 }
 
 /** Blume: Stiel (grün, Vertex-Farbe) + Blütenkopf (Farbe pro Blume) */
@@ -121,7 +121,7 @@ export class Vegetation {
 
   _grass(n) {
     const mesh = new THREE.InstancedMesh(tuftGeometry(), windMaterial({ vertexColors: true }, 0.14), n);
-    const tints = [P.grass, P.grassLight, 0x7cc24a, P.grass, 0x8fcf5a];
+    const tints = [P.grass, P.grassLight, 0x7a944a, P.grass, 0x8a9a56];
     let k = 0;
     for (let i = 0; i < n * 2 && k < n; i++) {
       // Gras wächst gern am Wegrand und in Gruppen
@@ -142,7 +142,7 @@ export class Vegetation {
     const stems = new THREE.InstancedMesh(g.stems, windMaterial({ vertexColors: true }, 0.2), n);
     const heads = new THREE.InstancedMesh(g.heads, windMaterial({ color: 0xffffff }, 0.2), n);
     const centres = new THREE.InstancedMesh(g.centre, windMaterial({ color: P.gold }, 0.2), n);
-    const cols = [P.pink, P.gold, P.cream, 0xb784ff, P.roofOrange, 0x7fd0ff, P.pink];
+    const cols = [P.pink, P.gold, P.cream, 0x9a86b0, P.roofOrange, 0x8aaabc, P.pink];
     let k = 0;
     for (let i = 0; i < n * 2 && k < n; i++) {
       // Blumen in kleinen Gruppen gleicher Farbe
@@ -195,7 +195,7 @@ export class Vegetation {
     const stems = new THREE.InstancedMesh(stemGeo, toon(P.cream), n);
     const caps = new THREE.InstancedMesh(capGeo, toon(0xffffff), n);
     const dotMesh = new THREE.InstancedMesh(mergeGeometries(dots), toon(P.cream), n);
-    const capCols = [P.roofRed, P.roofOrange, 0xc9783f, P.roofRed];
+    const capCols = [P.roofRed, P.roofOrange, 0xa86a40, P.roofRed];
     let k = 0;
     for (let i = 0; i < n * 2 && k < n; i++) {
       const s = this._spot(4, 0.6);
@@ -216,10 +216,10 @@ export class Vegetation {
     const parts = [[0, 0.42, 0, 0.62], [0.5, 0.32, 0.1, 0.48], [-0.48, 0.3, -0.05, 0.5], [0.05, 0.72, -0.05, 0.42]].map(([x, y, z, r]) => {
       const g = new THREE.IcosahedronGeometry(r, 1); g.scale(1, 0.85, 1); g.translate(x, y, z); return g;
     });
-    const geo = gradientColors(mergeGeometries(parts), 0x6a9a7a, 0xffffff, 1.0);
+    const geo = gradientColors(mergeGeometries(parts), 0x6f8670, 0xffffff, 1.0);
     const mesh = new THREE.InstancedMesh(geo, new ToonMaterial({ vertexColors: true, flatShading: true }), n);
     const berries = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 5, 3), toon(P.pink, { emissive: 0x5a0a20 }), n * 6);
-    const cols = [P.leaf, P.grassDark, P.grass, 0x58a85a];
+    const cols = [P.leaf, P.grassDark, P.grass, 0x63804a];
     let k = 0, kb = 0;
     for (let i = 0; i < n * 3 && k < n; i++) {
       const s = this._spot(5, 0.8);
@@ -246,7 +246,7 @@ export class Vegetation {
     const F = VILLAGE.fields;
     const rows = Math.floor(F.d / 0.93);
     const cab = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.28, 1), toon(0xffffff), 200);
-    const wheat = new THREE.InstancedMesh(gradientColors(tuftGeometry(), 0xb5733e, 0xffffff, 0.5), windMaterial({ vertexColors: true }, 0.18), 400);
+    const wheat = new THREE.InstancedMesh(gradientColors(tuftGeometry(), 0xa07a4a, 0xffffff, 0.5), windMaterial({ vertexColors: true }, 0.18), 400);
     let kc = 0, kw = 0;
     for (let r = 0; r < rows; r++) {
       const z = F.z - F.d / 2 + 0.46 + r * 0.93;
@@ -254,7 +254,7 @@ export class Vegetation {
         const jx = x + (Math.random() - 0.5) * 0.15;
         if (x < F.x) { // linke Hälfte Kohl, rechte Hälfte Weizen
           this._place(cab, kc, jx, 0.18, z, 0.9 + Math.random() * 0.3, 0, Math.random() * 6, 0, 0.8);
-          cab.setColorAt(kc++, this._c.setHex(r % 2 ? P.grassLight : 0x8fcf6a));
+          cab.setColorAt(kc++, this._c.setHex(r % 2 ? P.grassLight : 0x8a9a5a));
         } else for (let j = 0; j < 2; j++) {
           this._place(wheat, kw, jx + j * 0.35, 0, z + (Math.random() - 0.5) * 0.2, 1.3 + Math.random() * 0.4, 0, Math.random() * 6, 0, 1.8);
           wheat.setColorAt(kw++, this._c.setHex(P.gold));
