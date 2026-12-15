@@ -174,7 +174,7 @@ def skirt(ctx, bm, z_top, z_bot, flare, mat_index=0, segs=22, rings=6, hem_index
     for i in range(rings):
         for j in range(segs):
             n = (j + 1) % segs
-            f = bm.faces.new((grid[i][j], grid[i][n], grid[i + 1][n], grid[i + 1][j]))
+            f = bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][n], grid[i][n]))   # Normale nach außen
             f.material_index = hem_index if (hem_index is not None and i == rings - 1) else mat_index
     WT[id(bm)] = weights
     return grid
@@ -208,7 +208,7 @@ def cape(ctx, bm, z_bot, mat_index=0, lining=None, width=1.0, segs=10, rings=8):
         grid.append(row)
     for i in range(rings):
         for j in range(segs):
-            f = bm.faces.new((grid[i][j + 1], grid[i][j], grid[i + 1][j], grid[i + 1][j + 1]))
+            f = bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))   # außen = hinten
             f.material_index = mat_index
     WT[id(bm)] = weights
 
@@ -618,9 +618,8 @@ def preview_parts(cls, t, g):
     hidden = set(o['hides']) | {'hand', 'foot'} | ({'shin'} if t >= 1 else set())
     keep = [f'body_{z}' for z in ZONES if z not in hidden]
     keep += [f'base_{b}' for b in ('belt', 'collar', 'cuffs') if b not in o['hideBase']]
-    fam = 'plate' if cls == 'knight' else 'soft'
-    keep += ['eyes', 'brows', f'armor_body_{cls}_{t}', f'armor_helm_{cls}_{t}', f'armor_gloves_{fam}_{t}',
-             f'armor_boots_{fam}_{t}'] + ['gear:' + (x if x == 'quiver' else x[:-1] + str(t)) for x in o['gear']]
+    keep += ['eyes', 'brows', f'armor_body_{cls}_{t}', f'armor_helm_{cls}_{t}', f'armor_gloves_{cls}_{t}',
+             f'armor_boots_{cls}_{t}'] + ['gear:' + (x if x == 'quiver' else x[:-1] + str(t)) for x in o['gear']]
     if not HELM_HIDES_HAIR[cls][t]:
         keep.append('hair_' + o['hair'][g])
     return keep

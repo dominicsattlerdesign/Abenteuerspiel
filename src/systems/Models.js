@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ToonMaterial, addOutline } from './Materials.js';
-import { PALETTE } from '../data/palette.js';
+import { PALETTE, ITEM_PALETTE } from '../data/palette.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -32,12 +32,12 @@ const COLOR_RE = /^(skin|hair|cloth2|cloth|pants)(?:[._]\d+)*$/;
 function toMatte(m) {
   if (!MODEL_SETTINGS.matte || !m || m.isMeshToonMaterial || m.isMeshBasicMaterial) return m;
   const base = (m.name || '').replace(/[._]\d+$/, '');
-  const pal = PALETTE[base] ?? PALETTE[base.replace(/^glow/, '').replace(/^./, (c) => c.toLowerCase())];
+  const pal = ITEM_PALETTE[base] ?? PALETTE[base] ?? PALETTE[base.replace(/^glow/, '').replace(/^./, (c) => c.toLowerCase())];
   if (/^glowrune/i.test(base)) {   // Runen auf legendären Klingen
     return new ToonMaterial({ name: m.name, color: 0x8fe8ff, emissive: 0x6fd8ff, emissiveIntensity: 1.8 });
   }
   if (/^glowtrim/i.test(base)) {   // leuchtende Goldborte legendärer Rüstungen
-    return new ToonMaterial({ name: m.name, color: 0xffd25a, emissive: 0xffb02a, emissiveIntensity: 0.75 });
+    return new ToonMaterial({ name: m.name, color: 0xc9a24e, emissive: 0x9a6a1e, emissiveIntensity: 0.6 });
   }
   if (/^glow/i.test(base)) {
     const col = pal ?? PALETTE.glow;
@@ -367,7 +367,8 @@ function mergeGroup(parts, mats) {
   const merged = mergeGeometries(geos);
   geos.forEach((g) => g.dispose());
   if (!merged) return;
-  const mat = new ToonMaterial({ name: 'merged', vertexColors: true });
+  // Beidseitig: offene Stoffteile (Umhang, Kapuze, Rocksaum) sind auch von innen richtig beleuchtet
+  const mat = new ToonMaterial({ name: 'merged', vertexColors: true, side: THREE.DoubleSide });
   const mesh = new THREE.SkinnedMesh(merged, mat);
   mesh.name = first.name;
   first.parent.add(mesh);

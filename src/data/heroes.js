@@ -91,26 +91,27 @@ export function heroPartFilter(classId, look = {}, equip = {}) {
   const o = CLASS_OUTFITS[classId] || CLASS_OUTFITS.knight;
   const a = ARMOR[classId] || ARMOR.knight;
   const hair = `hair_${look.hairStyle || 'kurz'}`;
-  const bodyT = Math.max(0, armorTier(equip.body));
+  const bodyT = armorTier(equip.body);
   const helmT = equip.helm ? armorTier(equip.helm) : a.defaultHelm;
   const gloveT = armorTier(equip.gloves);
   const bootT = armorTier(equip.boots);
-  const hidden = new Set(o.hides);
+  // Ohne Körperrüstung: Leinen-Grundkleidung (deckt Rumpf, Arme, Hüfte)
+  const hidden = new Set(bodyT >= 0 ? o.hides : ['torso', 'upperarm', 'forearm', 'hips']);
   if (gloveT >= 0) hidden.add('hand');
   if (bootT >= 0) hidden.add('foot');
   if (bootT >= 1) hidden.add('shin');
   const show = new Set([
-    `armor_body_${classId}_${bodyT}`,
+    bodyT >= 0 ? `armor_body_${classId}_${bodyT}` : 'armor_body_linen',
     helmT >= 0 && `armor_helm_${classId}_${helmT}`,
-    gloveT >= 0 && `armor_gloves_${a.family}_${gloveT}`,
-    bootT >= 0 && `armor_boots_${a.family}_${bootT}`,
+    gloveT >= 0 && `armor_gloves_${classId}_${gloveT}`,
+    bootT >= 0 && `armor_boots_${classId}_${bootT}`,
   ].filter(Boolean));
   const hairHidden = helmT >= 0 && a.helmHidesHair[helmT];
   return (name) => {
     if (name.startsWith('body_')) return !hidden.has(name.slice(5));
     if (name.startsWith('base_')) {
       const b = name.slice(5);
-      return !o.hideBase.includes(b) && !(b === 'boots' && bootT >= 0);
+      return (bodyT < 0 ? b === 'boots' : !o.hideBase.includes(b)) && !(b === 'boots' && bootT >= 0);
     }
     if (name.startsWith('armor_')) return show.has(name);
     if (name.startsWith('outfit_')) return false;

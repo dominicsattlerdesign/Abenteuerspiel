@@ -14,6 +14,7 @@ Welche Körperzonen und Haare ein Teil verdeckt, steht im Spiel in src/data/hero
 Material „glowtrim“ = leuchtende Goldborte legendärer Teile.
 """
 import math
+import re
 import bmesh
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree  # noqa: F401
@@ -27,6 +28,37 @@ B.COLORS.update({
     'mail': 0x7f8996, 'gold': 0xe6b53a, 'glowtrim': 0xffd25a, 'flower': 0xf28cb8, 'cloak': 0x3d3f8c,
     'bark': 0x6b4a2e, 'steel_dark': 0x6c7480,
 })
+
+import itemkit as K  # noqa: E402
+B.COLORS.update(K.COLORS)
+B.COLORS['glowtrim'] = 0xc9a24e
+
+# Rollen-Namen im Bau-Code → gedämpfte Farbe aus ITEM_PALETTE (palette.js), je Klasse und Stufe
+ROLE = {'metal': 'steel', 'mail': 'iron', 'steel_dark': 'iron', 'leather': 'leatherSaddle',
+        'leather_dark': 'leatherChestnut', 'buckle': 'brass', 'trim': 'brass', 'gold': 'oldGold',
+        'cloth_light': 'linen', 'bark': 'woodWalnut', 'flower': 'blossom', 'leaf': 'moss', 'leaf_dark': 'mossDark',
+        'wood': 'woodOak', 'feather': 'feather', 'glowtrim': 'glowtrim', 'orb': 'orb'}
+CLASS_ROLE = {
+    'knight':    [dict(cloth='linen', cloth_light='wool', buckle='iron'), dict(cloth='wine', leather='leatherNut'),
+                  dict(cloth='wine', leather='leatherNut'), dict(cloth='wine', trim='oldGold', cloak='wine')],
+    'sorceress': [dict(cloth='linen', cloak='wool', trim='leatherNut'), dict(cloth='dove', cloak='dove'),
+                  dict(cloth='night', cloak='night', trim='brass'), dict(cloth='plum', cloak='plum', trim='oldGold')],
+    'ranger':    [dict(cloth='moss', trim='leatherNut'), dict(cloth='moss', trim='iron', leather='leatherNut'),
+                  dict(cloth='mossDark', trim='bronze', leather='leatherNut'),
+                  dict(cloth='moss', trim='oldGold', leather='leatherChestnut')],
+    'druid':     [dict(cloth='wool', trim='hemp'), dict(cloth='wool', cloak='furLight', trim='hemp'),
+                  dict(cloth='woodWeathered', trim='bronze'), dict(cloth='moss', trim='oldGold', cloak='mossDark')],
+}
+
+
+def finish(ctx, name, bm, names):
+    """Wie H.finish, aber die Rollen-Materialien bekommen die Farben der Klasse und Stufe."""
+    m = re.match(r'armor_\w+?_(knight|sorceress|ranger|druid)_(\d)', name)
+    tab = dict(ROLE)
+    if m:
+        tab.update(CLASS_ROLE[m.group(1)][int(m.group(2))])
+    return H.finish(ctx, name, bm, [tab.get(n, n) for n in names])
+
 
 TIERS = 4
 CLASSES = ['knight', 'sorceress', 'ranger', 'druid']
@@ -556,7 +588,7 @@ def helm_knight(ctx, t):
             flat_poly(bm, [p - side * 0.02, p + side * 0.02, p + Vector((0, 0, 0.045))], d, gold)
         plume(bm, top + Vector((0, 0.0, 0.01)), M('cloth'), length=0.3, width=0.045, up=0.14)
         fill(bm, 'Head')
-    return H.finish(ctx, f'armor_helm_knight_{t}', bm, M.names)
+    return finish(ctx, f'armor_helm_knight_{t}', bm, M.names)
 
 
 def helm_sorceress(ctx, t):
@@ -574,7 +606,7 @@ def helm_sorceress(ctx, t):
     else:          # hoher Sternenhut mit Goldkrempe, Mond und Sternen
         wizard_hat(ctx, bm, M('cloth'), band=M('glowtrim'), star=('moon', M('glowtrim'), 0.045), height=0.42,
                    brim=0.23, bend=0.14)
-    return H.finish(ctx, f'armor_helm_sorceress_{t}', bm, M.names)
+    return finish(ctx, f'armor_helm_sorceress_{t}', bm, M.names)
 
 
 def helm_ranger(ctx, t):
@@ -602,7 +634,7 @@ def helm_ranger(ctx, t):
         rivets(bm, [ctr + Vector((math.sin(D(x)) * (ext['x'] + 0.05), -math.cos(D(x)) * (ext['front'] + 0.05),
                                   0.075)) for x in range(-120, 121, 40)], M('metal'), s=0.008)
         fill(bm, 'Head')
-    return H.finish(ctx, f'armor_helm_ranger_{t}', bm, M.names)
+    return finish(ctx, f'armor_helm_ranger_{t}', bm, M.names)
 
 
 def helm_druid(ctx, t):
@@ -632,7 +664,7 @@ def helm_druid(ctx, t):
     else:          # goldene Eichenkrone
         leaf_ring(ctx, bm, M('glowtrim'), alt=M('gold'), count=16, size=0.06)
         circlet(ctx, bm, M('gold'), gem=M('orb'), z_add=0.07, extra=0.02)
-    return H.finish(ctx, f'armor_helm_druid_{t}', bm, M.names)
+    return finish(ctx, f'armor_helm_druid_{t}', bm, M.names)
 
 
 # ---------------------------------------------------------------------------
@@ -676,6 +708,11 @@ def body_knight(ctx, t):
         H.collar(ctx, bm, li, width=0.04, thick=0.02, offset=0.016)
         H.cuffs(ctx, bm, li, offset=0.022)
         H.belt(ctx, bm, zh['waist'], le, bu, offset=0.024)
+        # Steppnähte: waagrechte Wülste über Brust und Bauch
+        for k in range(1, 5):
+            z = zh['waist'] + (s2.z + 0.08 - zh['waist']) * k / 5
+            H.ring_band(ctx, bm, ['Spine', 'Spine1', 'Spine2'], Vector((0, ctx.cy, z)), Vector((0, 0, 1)),
+                        0.007, 0.021, 0.006, 24, li)
     else:
         mail = M('mail')
         H.shell(ctx, ['torso', 'upperarm', 'forearm'], 0.016, mail, bm=bm)
@@ -705,7 +742,7 @@ def body_knight(ctx, t):
                 chest_emblem(ctx, bm, s2.z + 0.04, 'sun', gold, off=0.07, size=0.07, mi2=M('steel_dark'))
                 H.cape(ctx, bm, knee - 0.1, mat_index=cl, width=1.12)
                 cape_emblem(ctx, bm, s2.z - 0.08, 'sun', gold, size=0.1)
-    return H.finish(ctx, f'armor_body_knight_{t}', bm, M.names)
+    return finish(ctx, f'armor_body_knight_{t}', bm, M.names)
 
 
 def robe_base(ctx, bm, M, hem, cuff):
@@ -755,7 +792,7 @@ def body_sorceress(ctx, t):
         foot = ctx.bone('LeftFoot').head_local.z
         H.cape(ctx, bm, foot + 0.06, mat_index=M('cloak'), width=1.15)
         cape_emblem(ctx, bm, s2.z - 0.12, 'moon' if t == 2 else 'sun', gold, size=0.1)
-    return H.finish(ctx, f'armor_body_sorceress_{t}', bm, M.names)
+    return finish(ctx, f'armor_body_sorceress_{t}', bm, M.names)
 
 
 def body_ranger(ctx, t):
@@ -787,7 +824,7 @@ def body_ranger(ctx, t):
     if t == 3:
         cape_emblem(ctx, bm, s2.z - 0.12, 'oak', gold, size=0.09)
         chest_emblem(ctx, bm, s2.z + 0.08, 'fox', gold, off=0.04, size=0.045, mi2=ld)
-    return H.finish(ctx, f'armor_body_ranger_{t}', bm, M.names)
+    return finish(ctx, f'armor_body_ranger_{t}', bm, M.names)
 
 
 def body_druid(ctx, t):
@@ -846,13 +883,13 @@ def body_druid(ctx, t):
         chest_emblem(ctx, bm, s2.z + 0.02, 'oak', gold, off=0.06, size=0.07)
         H.cape(ctx, bm, knee - 0.15, mat_index=M('leaf_dark'), width=1.1)
         cape_emblem(ctx, bm, s2.z - 0.1, 'oak', gold, size=0.1)
-    return H.finish(ctx, f'armor_body_druid_{t}', bm, M.names)
+    return finish(ctx, f'armor_body_druid_{t}', bm, M.names)
 
 
 # ---------------------------------------------------------------------------
 #  Handschuhe und Stiefel (für alle Klassen)
 # ---------------------------------------------------------------------------
-def gloves(ctx, t, fam):
+def gloves(ctx, t, fam, cls):
     """fam 'plate' (Ritter): Leder → Kettenfäustlinge → Plattenhandschuhe → verziert.
     fam 'soft' (alle anderen): Leder → mit Borte → mit Armschienen → mit Goldstulpe."""
     bm = new_bm(); M = Mats()
@@ -888,10 +925,10 @@ def gloves(ctx, t, fam):
             hb = ctx.bone(s_ + 'Hand').head_local
             H.shell(ctx, ['hand'], 0.016, gold if t == 3 else main, bm=bm,
                     keep=lambda c, n, hb=hb, palm=palm: (c - hb).length < 0.075 and n.dot(-palm) > 0.45)
-    return H.finish(ctx, f'armor_gloves_{fam}_{t}', bm, M.names)
+    return finish(ctx, f'armor_gloves_{cls}_{t}', bm, M.names)
 
 
-def boots(ctx, t, fam):
+def boots(ctx, t, fam, cls):
     """fam 'plate': Lederstiefel → mit Beinschienen → Eisenschuhe → verziert.
     fam 'soft': kurze Stiefel → hohe Stiefel mit Stulpe → mit Kniekappe → mit Goldborten."""
     bm = new_bm(); M = Mats()
@@ -939,7 +976,7 @@ def boots(ctx, t, fam):
             ft = ctx.bone(s_ + 'Foot').head_local
             H.ring_band(ctx, bm, [s_ + 'Leg', s_ + 'Foot'], ft + Vector((0, 0, 0.03)), Vector((0, 0.1, 1)),
                         0.022, 0.024, 0.012, 16, gold if t == 3 else M('steel_dark'))
-    return H.finish(ctx, f'armor_boots_{fam}_{t}', bm, M.names)
+    return finish(ctx, f'armor_boots_{cls}_{t}', bm, M.names)
 
 
 BODY = {'knight': body_knight, 'sorceress': body_sorceress, 'ranger': body_ranger, 'druid': body_druid}
@@ -960,8 +997,25 @@ def build_all(ctx, heroes_module):
         for t in range(TIERS):
             out.append(BODY[cls](ctx, t))
             out.append(HELM[cls](ctx, t))
-    for fam in FAMILIES:
+    for cls in CLASSES:
+        fam = 'plate' if cls == 'knight' else 'soft'
         for t in range(TIERS):
-            out.append(gloves(ctx, t, fam))
-            out.append(boots(ctx, t, fam))
+            out.append(gloves(ctx, t, fam, cls))
+            out.append(boots(ctx, t, fam, cls))
+    out.append(body_linen(ctx))
     return out
+
+
+def body_linen(ctx):
+    """Leinen-Grundkleidung, wenn kein Körperteil angelegt ist: Hemd mit kurzem Rock, Seilgürtel."""
+    zh = ctx.zh
+    bm = new_bm(); M = Mats()
+    li = M('linen')
+    H.shell(ctx, ['torso', 'upperarm', 'forearm'], 0.014, li, bm=bm)
+    H.shell(ctx, ['hips'], 0.014, li, keep=lambda c, n: c.z > zh['waist'] - 0.07, bm=bm)
+    knee = ctx.bone('LeftLeg').head_local.z
+    H.skirt(ctx, bm, zh['waist'] - 0.06, knee + 0.2, 0.04, mat_index=li, hem_index=M('wool'), rings=3)
+    H.collar(ctx, bm, M('wool'), width=0.03, thick=0.014, offset=0.012)
+    H.cuffs(ctx, bm, M('wool'), offset=0.018)
+    H.belt(ctx, bm, zh['waist'], M('hemp'), M('woodOak'), offset=0.02, pouch=False)
+    return H.finish(ctx, 'armor_body_linen', bm, M.names)

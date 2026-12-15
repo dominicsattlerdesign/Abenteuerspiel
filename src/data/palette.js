@@ -83,4 +83,8 @@ export const ITEM_PALETTE = {
   furDark:         0x6e5a48, // dunkler Pelz
   hemp:            0xb7a27a, // Hanfsehne, Kordel
   feather:         0xd9cfbd, // Federn in Naturfarben
+  mossDark:        0x4c5a38, // dunkles Moos, Blätter im Schatten
+  blossom:         0xc08a90, // gedämpftes Rosenrot (Blüten)
+  night:           0x3c4459, // Nachtblau (Sternenrobe)
+  plum:            0x5a3e55, // Pflaumen-Samt
 };

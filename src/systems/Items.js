@@ -99,11 +99,13 @@ export function starterWeapon(classId) {
 
 /** Startausrüstung neben der Waffe: Schild für Klassen mit Schild, sonst nichts */
 export function starterGear(classId) {
+  // Startkleidung der Klasse (gewöhnlich) und beim Ritter ein Brett-Rundschild
   const out = {};
-  if (slotUsable('shield', classId)) {
-    const s = generateItem({ level: 1, rarity: 'common', slot: 'shield', classId });
-    s.affixes = []; s.armor = 4; s.name = s.baseName;
-    out.shield = s;
+  for (const slot of ['body', 'shield']) {
+    if (!slotUsable(slot, classId)) continue;
+    const s = generateItem({ level: 1, rarity: 'common', slot, classId });
+    s.affixes = []; s.armor = slot === 'shield' ? 4 : 5; s.name = s.baseName;
+    out[slot] = s;
   }
   return out;
 }
