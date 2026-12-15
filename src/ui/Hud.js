@@ -99,7 +99,8 @@ export class Hud {
     this.el.bagBtn.innerHTML = `${this.btn('inventory')} 🎒 Rucksack`;
     if (!this.player) return;
     const def = this.player.def;
-    const basicIcon = { knight: '⚔️', sorceress: '✨', ranger: '🏹', druid: '🍃' }[this.player.classId];
+    // Standardangriff folgt der Waffe (Schwert = Hieb, Bogen = Pfeil, Stab = Zauber)
+    const basicIcon = { knight: '⚔️', sorceress: '✨', ranger: '🏹', druid: '🍃' }[this.player.loadout?.basicClass || this.player.classId];
     const slot = (action, icon, label, extra = '') =>
       `<div class="slot" data-a="${action}"><div class="slot-icon">${icon}</div>${this.btn(action)}
         <div class="slot-label">${label}</div>${extra}</div>`;

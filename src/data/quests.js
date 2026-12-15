@@ -63,7 +63,7 @@ export const QUESTS = [
       active: 'Krabbelkäfer krabbeln auf der Sonnenlichtung und im Pilzhain herum. Jeder zweite hat einen Eisenbrocken dabei!',
       done: 'Prachtvolles Eisen! Warte kurz … *klong klong klong* … Bitte sehr, frisch aus der Esse!',
     },
-    reward: { gold: 40, xp: 120, item: { slot: 'weapon', rarity: 'magic' } },
+    reward: { gold: 40, xp: 120, skillPoint: 1, item: { slot: 'weapon', rarity: 'magic' } },
   },
   {
     id: 'kraeuter', giver: 'witch', type: 'collect', count: 6,
@@ -105,7 +105,7 @@ export const QUESTS = [
       active: 'Grummelpilze gibt es auf der Sonnenlichtung und im Pilzhain. Viel Glück!',
       done: 'Endlich wieder Ruhe auf dem Waldweg! Hier, dein Lohn – und ein Stück Ausrüstung, das ein Gast liegen ließ.',
     },
-    reward: { gold: 60, xp: 80, item: { slots: ['helm', 'body', 'gloves', 'boots'], rarity: 'magic' } },
+    reward: { gold: 60, xp: 80, skillPoint: 1, item: { slots: ['helm', 'body', 'gloves', 'boots'], rarity: 'magic' } },
   },
   {
     id: 'spielzeug', giver: 'paul', type: 'find', count: 1,
@@ -133,7 +133,7 @@ export const QUESTS = [
       active: 'Elite-Monster erkennst du am goldenen Rand. Ab dem Pilzhain sind sie stark genug.',
       done: 'Ein Elite-Monster! Alle Achtung. Hier, aus der Waffenkammer – das schützt dich gut.',
     },
-    reward: { gold: 50, xp: 150, item: { slots: ['shield', 'helm'], rarity: 'rare' } },
+    reward: { gold: 50, xp: 150, skillPoint: 1, item: { slots: ['shield', 'helm'], rarity: 'rare' } },
   },
 ];
 

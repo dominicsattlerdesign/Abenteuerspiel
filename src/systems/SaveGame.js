@@ -19,7 +19,7 @@ export const SaveGame = {
 
   save(game) {
     const data = {
-      version: 1,
+      version: 2,                 // 2: großer gemeinsamer Fertigkeitsbaum, Nebenhand statt Schild-Platz
       savedAt: Date.now(),
       player: game.player.serialize(),
       stash: game.stash,

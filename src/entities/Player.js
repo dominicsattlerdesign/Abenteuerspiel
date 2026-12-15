@@ -1,16 +1,25 @@
 import * as THREE from 'three';
 import { PLAYER, POTIONS } from '../data/config.js';
-import { CLASSES } from '../data/classes.js';
+import { CLASSES, CLASS_ORDER } from '../data/classes.js';
+import { buildTree, canRemove } from '../data/skilltree.js';
 import { Settings } from '../systems/Settings.js';
 import { buildCharacter, disposeObject, holsterGear } from './PlayerModel.js';
 import { Inventory } from '../systems/Inventory.js';
 import { starterWeapon, starterGear, upgradeItem } from '../systems/Items.js';
 import { WEAPON } from '../data/items.js';
-import { LEVELS, xpToNext, buildSkillTree } from '../data/progression.js';
+import { LEVELS, xpToNext } from '../data/progression.js';
 import { FAMILIARITY, DUAL_WIELD, BLOCK } from '../data/combat.js';
-import { loadout, shieldBlock, blockChanceVs, quiverArrows, classFamiliar, isFamiliar, meetsNeeds } from '../systems/Loadout.js';
+import { loadout, shieldBlock, blockChanceVs, quiverArrows, isFamiliar, meetsNeeds } from '../systems/Loadout.js';
+import { familyOf } from '../data/items.js';
+
+/** Alle Fähigkeiten aller Klassen (Baum: auch fremde Fähigkeiten lernbar) */
+const SKILL_INDEX = new Map();
+for (const c of CLASS_ORDER) for (const s of CLASSES[c].skills) SKILL_INDEX.set(s.id, { def: s, cls: c });
+export const skillDef = (id) => SKILL_INDEX.get(id)?.def;
 
 const SKILL_ACTIONS = ['skill1', 'skill2', 'skill3'];
+/** Version des Fertigkeitsbaums im Spielstand (2 = großer gemeinsamer Baum) */
+export const TREE_VERSION = 2;
 
 /**
  * Die Spielfigur.
@@ -46,13 +55,13 @@ export class Player {
     this.level = 1;
     this.xp = 0;
     this.skillPoints = LEVELS.startPoints;
-    this.tree = buildSkillTree(classId);
-    this.allocated = new Set(['start']);   // gelernte Skilltree-Knoten
+    this.tree = buildTree();
+    this.startNode = `${classId}_start`;
+    this.allocated = new Set([this.startNode]);   // gelernte Knoten im großen Baum (Start ist geschenkt)
     this.unlocked = new Set([this.def.skills[0].id]);
     this.skillSlots = [this.def.skills[0].id, null, null]; // X, Y, B
     this.cooldownById = {};
     this.inventory = new Inventory();
-    this.familiar = classFamiliar(classId);   // vertraute Waffenfamilien (+20 % Schaden)
     this.inventory.equipment.weapon = starterWeapon(classId);
     Object.assign(this.inventory.equipment, starterGear(classId));
     this.potions = { ...PLAYER.potions };
@@ -91,11 +100,22 @@ export class Player {
    */
   recalcStats() {
     const s = this.def.stats;
-    const sum = { damage: 0, attackSpeed: 0, health: 0, mana: 0, crit: 0, moveSpeed: 0, manaRegen: 0, armor: 0, block: 0 };
+    const sum = { damage: 0, attackSpeed: 0, health: 0, mana: 0, crit: 0, moveSpeed: 0, manaRegen: 0, armor: 0, block: 0,
+      arrowChance: 0, dualSpeed: 0, healthRegen: 0 };
     const specials = {};
-    // Kleine Skilltree-Knoten
-    for (const n of this.tree.nodes) {
-      if (n.stats && this.allocated.has(n.id)) for (const k in n.stats) sum[k] += n.stats[k];
+    // Vertraute Waffen: aus allen gelernten Startknoten (eigene Klasse + erreichte fremde Klassen)
+    this.familiar = new Set();
+    for (const id of this.allocated) {
+      const n = this.tree.byId.get(id);
+      if (n?.familiar) for (const f of FAMILIARITY.byClass[n.familiar]) this.familiar.add(f);
+    }
+    // Knoten-Werte; Waffen-Knoten wirken nur mit vertrauter Waffe ihres Bereichs
+    const mainFam = familyOf(this.inventory.equipment.weapon);
+    for (const id of this.allocated) {
+      const n = this.tree.byId.get(id);
+      if (!n?.stats) continue;
+      if (n.weapon && !(FAMILIARITY.byClass[n.area] || []).includes(mainFam)) continue;
+      for (const k in n.stats) sum[k] = (sum[k] || 0) + n.stats[k];
     }
     sum.health += LEVELS.healthPerLevel * (this.level - 1);
     sum.mana += LEVELS.manaPerLevel * (this.level - 1);
@@ -113,17 +133,17 @@ export class Player {
     const fam = (it) => (isFamiliar(it, this.familiar) ? 1 + FAMILIARITY.bonus / 100 : 1);
     const weaponAvg = avg(w) * fam(w);
     // Zweite Waffe: eigener Schaden (abwechselnde Hiebe), +15 % Angriffstempo
-    if (L.dual) sum.attackSpeed += DUAL_WIELD.attackSpeed;
+    if (L.dual) sum.attackSpeed += DUAL_WIELD.attackSpeed + sum.dualSpeed;
     const offMult = L.dual ? (avg(eq.offhand) * fam(eq.offhand)) / weaponAvg : 1;
     // Köcher: kleiner Bogenschaden-Bonus + Pfeiltyp
     const arrows = quiverArrows(L.quiver);
-    if (arrows) sum.damage += arrows.bonus;
+    if (arrows) { sum.damage += arrows.bonus; if (arrows.kind) arrows.chance = Math.min(90, arrows.chance + sum.arrowChance); }
     const oldMaxH = this.stats?.maxHealth, oldMaxM = this.stats?.maxMana;
     this.stats = {
       maxHealth: s.maxHealth + sum.health,
       maxMana: s.maxMana + sum.mana,
       manaRegen: s.manaRegen + sum.manaRegen,
-      healthRegen: s.healthRegen,
+      healthRegen: s.healthRegen + sum.healthRegen,
       moveSpeed: s.moveSpeed * (1 + sum.moveSpeed / 100),
       autoTargetRange: s.autoTargetRange,
       critChance: (s.critChance ?? PLAYER.critChance) + sum.crit / 100,
@@ -223,11 +243,12 @@ export class Player {
    * Gibt eine Kopie zurück; die Daten in classes.js bleiben unverändert.
    */
   skill(id) {
-    const base = this.def.skills.find((s) => s.id === id);
+    const base = skillDef(id);
     const def = { ...base, buff: base.buff ? { ...base.buff } : undefined };
-    for (const n of this.tree.nodes) {
-      if (n.upgrade === undefined || !this.allocated.has(n.id)) continue;
-      const up = this.def.upgrades[n.upgrade];
+    for (const nid of this.allocated) {
+      const n = this.tree.byId.get(nid);
+      if (!n?.upgrade) continue;
+      const up = CLASSES[n.upgrade.cls].upgrades[n.upgrade.index];
       if (up.skill !== id) continue;
       for (const [k, m] of Object.entries(up.mods || {})) {
         if (Array.isArray(def[k])) def[k] = def[k].map((v) => v * m);
@@ -270,18 +291,17 @@ export class Player {
 
   /** Kann dieser Knoten gelernt werden? (Punkt übrig + mit gelerntem Knoten verbunden) */
   canAllocate(nodeId) {
-    if (this.skillPoints <= 0 || this.allocated.has(nodeId)) return false;
-    return this.tree.links.some(([a, b]) =>
-      (a === nodeId && this.allocated.has(b)) || (b === nodeId && this.allocated.has(a)));
+    if (this.skillPoints <= 0 || this.allocated.has(nodeId) || !this.tree.byId.has(nodeId)) return false;
+    return this.tree.adj.get(nodeId).some((nb) => this.allocated.has(nb));
   }
 
   /** Knoten lernen. @returns {object|null} der Knoten */
   allocate(nodeId) {
     if (!this.canAllocate(nodeId)) return null;
-    const node = this.tree.nodes.find((n) => n.id === nodeId);
+    const node = this.tree.byId.get(nodeId);
     this.allocated.add(nodeId);
     this.skillPoints--;
-    if (node.unlock) {
+    if (node.unlock && !this.unlocked.has(node.unlock)) {
       this.unlocked.add(node.unlock);
       const free = this.skillSlots.indexOf(null);
       if (free >= 0) this.skillSlots[free] = node.unlock; // automatisch auf freie Taste legen
@@ -290,10 +310,35 @@ export class Player {
     return node;
   }
 
-  /** Alle Punkte zurückgeben (im Dorf gegen Gold, Phase 6) */
+  /** Darf dieser Knoten einzeln zurückgenommen werden (ohne andere abzuhängen)? */
+  canRefund(nodeId) { return canRemove(this.allocated, nodeId, this.startNode); }
+
+  /** Einen Knoten zurücknehmen (Punkt kommt zurück). @returns {boolean} */
+  refund(nodeId) {
+    if (!this.canRefund(nodeId)) return false;
+    const node = this.tree.byId.get(nodeId);
+    this.allocated.delete(nodeId);
+    this.skillPoints++;
+    if (node.unlock) {
+      this.unlocked.delete(node.unlock);
+      this.skillSlots = this.skillSlots.map((id) => (id === node.unlock ? null : id));
+    }
+    this.recalcStats();
+    return true;
+  }
+
+  /** Gelernte Fähigkeiten aus den Knoten neu bestimmen */
+  _syncUnlocked() {
+    this.unlocked = new Set();
+    for (const id of this.allocated) { const u = this.tree.byId.get(id)?.unlock; if (u) this.unlocked.add(u); }
+    this.skillSlots = (this.skillSlots || [null, null, null]).map((id) => (id && this.unlocked.has(id) ? id : null));
+    if (!this.skillSlots.some(Boolean)) this.skillSlots[0] = this.def.skills[0].id;
+  }
+
+  /** Alle Punkte zurückgeben (bei Oma Linde gegen Gold) */
   resetTree() {
     const spent = this.allocated.size - 1;
-    this.allocated = new Set(['start']);
+    this.allocated = new Set([this.startNode]);
     this.skillPoints += spent;
     const startSkill = this.def.skills[0].id;
     this.unlocked = new Set([startSkill]);
@@ -307,7 +352,7 @@ export class Player {
     return {
       name: this.name, classId: this.classId, colors: this.colors,
       level: this.level, xp: this.xp, skillPoints: this.skillPoints,
-      allocated: [...this.allocated], unlocked: [...this.unlocked], skillSlots: this.skillSlots,
+      treeVersion: TREE_VERSION, allocated: [...this.allocated], skillSlots: this.skillSlots,
       potions: this.potions,
       inventory: { bag: this.inventory.bag, equipment: this.inventory.equipment, gold: this.inventory.gold },
     };
@@ -317,9 +362,19 @@ export class Player {
   restore(d) {
     this.setup(d.classId, d.colors, d.name);
     Object.assign(this, { level: d.level, xp: d.xp, skillPoints: d.skillPoints });
-    this.allocated = new Set(d.allocated);
-    this.unlocked = new Set(d.unlocked);
-    this.skillSlots = d.skillSlots;
+    // Alter Skilltree (vor dem großen gemeinsamen Baum): alle Punkte zurück, Hinweis im Spiel
+    if (d.treeVersion !== TREE_VERSION) {
+      const spent = Math.max(0, (d.allocated?.length || 1) - 1);
+      this.skillPoints += spent;
+      this.allocated = new Set([this.startNode]);
+      this.skillSlots = [this.def.skills[0].id, null, null];
+      this.treeRefunded = spent;            // Game zeigt eine Nachricht
+    } else {
+      this.allocated = new Set(d.allocated.filter((id) => this.tree.byId.has(id)));
+      this.allocated.add(this.startNode);
+      this.skillSlots = d.skillSlots;
+    }
+    this._syncUnlocked();
     this.potions = { ...d.potions };
     const inv = this.inventory;
     inv.bag = d.inventory.bag.slice(0, inv.size);

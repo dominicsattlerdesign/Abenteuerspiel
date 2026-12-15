@@ -1,55 +1,93 @@
 import { FocusNav } from './FocusNav.js';
-import { NODE_STAT_TEXT } from '../data/progression.js';
+import { AREAS, NODE_STAT_TEXT, TREE_RULES, pathTo, recommendedPath } from '../data/skilltree.js';
+import { FAMILIARITY, WEAPON_FAMILIES } from '../data/combat.js';
 import { meetsNeeds, needsText } from '../systems/Loadout.js';
+import { skillDef } from '../entities/Player.js';
+import { CLASSES } from '../data/classes.js';
 
 const SLOT_NAMES = ['skill1', 'skill2', 'skill3'];
+const UNIT = 46;                         // Pixel pro Baum-Einheit bei Zoom 1
+const SIZE = { small: 30, medium: 46, large: 58, master: 62 };
+const ZOOM = { min: 0.3, max: 1.6, step: 1.18 };
 
-/** Reiter oben in den Menüs (Inventar | Skilltree), umschaltbar mit LB/RB */
+/** Reiter oben in den Menüs (Inventar | Fertigkeiten), umschaltbar mit LB/RB */
 export function tabsHtml(hud, active) {
-  return `<div class="menu-tabs">${hud.btn('tabL')}
+  // Im Baum zoomen LB/RB – dort wechselt Select zum Inventar
+  const [l, r] = active === 'skills' ? ['inventory', 'inventory'] : ['tabL', 'tabR'];
+  return `<div class="menu-tabs">${hud.btn(l)}
     <span class="tab ${active === 'inventory' ? 'active' : ''}">🎒 Inventar</span>
-    <span class="tab ${active === 'skills' ? 'active' : ''}">🌳 Skilltree</span>${hud.btn('tabR')}</div>`;
+    <span class="tab ${active === 'skills' ? 'active' : ''}">🌳 Fertigkeiten</span>${hud.btn(r)}</div>`;
 }
 
 /**
- * Skilltree: Netz aus Knoten. Gelernte Knoten leuchten, lernbare pulsieren.
- * A/✕ auf einem lernbaren Knoten: lernen (1 Skillpunkt).
- * A/✕ auf einer freigeschalteten Fähigkeit: auf X, Y oder B legen.
+ * Großer gemeinsamer Fertigkeitsbaum (Daten: src/data/skilltree.js).
+ *
+ * Steuerung (Controller):
+ *   linker Stick / Steuerkreuz  von Knoten zu Knoten springen
+ *   rechter Stick               Ansicht verschieben
+ *   LB / RB                     herauszoomen / hineinzoomen
+ *   A                           lernen (auch einen ganzen Weg, wenn genug Punkte da sind) · gelernte Fähigkeit auf Taste legen
+ *   X                           empfohlenen Weg zeigen/ausblenden
+ *   Y                           zurück zum Startknoten
+ *   Select                      zum Inventar · B: schließen
+ * Maus/Tastatur: ziehen = verschieben, Mausrad = Zoom, Pfeile/WASD = Knoten, 1 = Empfehlung, 2 = Start, Q/E = Zoom.
  */
 export class SkillTreeScreen {
-  constructor(root, input, hud, { onChange, onClose, onTab, sound }) {
+  constructor(root, input, hud, { onChange, onClose, onTab, sound, gold }) {
     this.input = input; this.hud = hud;
     this.onChange = onChange; this.onClose = onClose; this.onTab = onTab; this.sound = sound;
-    this.nav = new FocusNav(input);
-    this.nav.onBack = () => (this.menuOpen ? this._closeMenu() : this.close());
+    this.nav = new FocusNav(input);          // nur für das kleine Menü (Taste wählen)
+    this.nav.onBack = () => this._closeMenu();
     this.el = document.createElement('div');
     this.el.className = 'tree-screen';
     this.el.style.display = 'none';
     root.appendChild(this.el);
     this.isOpen = false;
+    this.zoom = 0.85; this.pan = { x: 0, y: 0 };
+    this.showRec = true;
+    this.stickT = 0;
 
     this.el.addEventListener('click', (ev) => {
       const b = ev.target.closest('button');
-      if (!b) return;
+      if (!b || this.dragged) return;
       if (b.dataset.assign !== undefined) { this._assign(+b.dataset.assign); return; }
-      if (b.dataset.menu === 'cancel') { this._closeMenu(); return; }
-      if (b.dataset.node) this._nodeAction(b.dataset.node, b);
+      if (b.dataset.menu) { this._menuAction(b.dataset.menu); return; }
+      if (b.dataset.node) { this._select(b.dataset.node); this._nodeAction(b.dataset.node); }
       else if (b.dataset.skill) this._openMenu(b.dataset.skill, b);
     });
     this.el.addEventListener('mouseover', (ev) => {
-      const b = ev.target.closest('button');
-      if (b) this._info(b);
+      const b = ev.target.closest('[data-node]');
+      if (b && !this.menuOpen && !this.drag) this._select(b.dataset.node, false);
     });
+    // Ziehen = verschieben, Mausrad = Zoom
+    this.el.addEventListener('pointerdown', (ev) => {
+      if (!ev.target.closest('.tree-area')) return;
+      this.drag = { x: ev.clientX, y: ev.clientY, px: this.pan.x, py: this.pan.y }; this.dragged = false;
+    });
+    addEventListener('pointermove', (ev) => {
+      if (!this.drag) return;
+      const dx = ev.clientX - this.drag.x, dy = ev.clientY - this.drag.y;
+      if (Math.hypot(dx, dy) > 6) this.dragged = true;
+      if (this.dragged) { this.pan.x = this.drag.px + dx; this.pan.y = this.drag.py + dy; this.follow = false; this._applyView(); }
+    });
+    addEventListener('pointerup', () => { this.drag = null; setTimeout(() => { this.dragged = false; }, 0); });
+    this.el.addEventListener('wheel', (ev) => {
+      if (!this.isOpen || !ev.target.closest('.tree-area')) return;
+      ev.preventDefault();
+      this._zoomBy(ev.deltaY < 0 ? ZOOM.step : 1 / ZOOM.step);
+    }, { passive: false });
   }
 
   open(player, focusId) {
     this.player = player;
-    this.isOpen = true;
+    this.isOpen = true; this.menuOpen = false;
     this.el.style.display = '';
+    this.rec = new Set(recommendedPath(player.classId));
     this._render();
-    const pref = this.el.querySelector(`[data-node="${focusId || this._firstAvailable() || 'start'}"]`);
-    this.nav.setRoot(this.el.querySelector('.tree-main'), pref);
-    this._info(this.nav.current);
+    this.sel = focusId || this._firstAvailable() || player.startNode;
+    this.follow = true;
+    this._centerOn(this.sel, true);
+    this._refresh();
   }
 
   close() {
@@ -59,81 +97,191 @@ export class SkillTreeScreen {
   }
 
   _firstAvailable() {
-    return this.player.tree.nodes.find((n) => this.player.canAllocate(n.id))?.id;
+    const p = this.player;
+    // zuerst der empfohlene Weg, sonst irgendein lernbarer Knoten
+    return [...this.rec].find((id) => p.canAllocate(id)) || p.tree.nodes.find((n) => p.canAllocate(n.id))?.id;
   }
 
+  // ------------------------------------------------------------------ Aufbau
   _render() {
-    const p = this.player, t = p.tree;
-    // Maßstab so wählen, dass der ganze Baum in die Fläche passt
-    const areaH = innerHeight * 0.8, areaW = innerWidth * 0.6;
-    const unit = Math.min(areaH / 14.5, areaW / 15.5);
-    const cx = areaW / 2, cy = areaH / 2;
-    const pos = (n) => [cx + n.x * unit, cy + n.y * unit];
+    const t = this.player.tree;
+    let minX = 0, minY = 0, maxX = 0, maxY = 0;
+    for (const n of t.nodes) { minX = Math.min(minX, n.x); maxX = Math.max(maxX, n.x); minY = Math.min(minY, n.y); maxY = Math.max(maxY, n.y); }
+    const pad = 2.5;
+    this.off = { x: (-minX + pad) * UNIT, y: (-minY + pad) * UNIT };
+    const W = (maxX - minX + pad * 2) * UNIT, H = (maxY - minY + pad * 2) * UNIT;
+    this.worldSize = { W, H };
+    const P = (n) => [this.off.x + n.x * UNIT, this.off.y + n.y * UNIT];
+    // Bereiche: große, weiche Farbflächen + Namen
+    const areas = Object.entries(AREAS).filter(([, a]) => a.sx).map(([id, a]) => {
+      const cx = this.off.x + a.sx * 10.6 * UNIT / Math.SQRT2, cy = this.off.y + a.sy * 10.6 * UNIT / Math.SQRT2;
+      return `<div class="tree-zone" style="left:${cx}px;top:${cy}px;--zc:${a.color}"></div>
+        <div class="tree-zone-name" style="left:${cx + a.sx * 6.2 * UNIT}px;top:${cy + a.sy * 6.6 * UNIT}px;color:${a.dark}">${a.name}</div>`;
+    }).join('');
     const lines = t.links.map(([a, b]) => {
-      const A = t.nodes.find((n) => n.id === a), B = t.nodes.find((n) => n.id === b);
-      const on = p.allocated.has(a) && p.allocated.has(b);
-      const [x1, y1] = pos(A), [x2, y2] = pos(B);
-      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${on ? 'on' : ''}"/>`;
+      const [x1, y1] = P(t.byId.get(a)), [x2, y2] = P(t.byId.get(b));
+      return `<line data-l="${a}|${b}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
     }).join('');
     const nodes = t.nodes.map((n) => {
-      const [x, y] = pos(n);
-      const state = p.allocated.has(n.id) ? 'taken' : p.canAllocate(n.id) ? 'available' : 'locked';
-      const up = n.upgrade !== undefined ? 'upgrade' : '';
-      return `<button class="node ${n.kind} ${state} ${up}" data-nav data-node="${n.id}"
-        style="left:${x}px; top:${y}px; --nc:${n.color || '#ffd84a'}">${n.icon}</button>`;
+      const [x, y] = P(n), a = AREAS[n.area];
+      const kind = n.kind;
+      return `<button class="tnode ${kind}${n.start ? ' start' : ''}${n.weapon ? ' weapon' : ''}${n.upgrade ? ' upgrade' : ''}" data-node="${n.id}"
+        style="left:${x}px;top:${y}px;--nc:${a.color};--nd:${a.dark};width:${SIZE[kind]}px;height:${SIZE[kind]}px">
+        <span class="ti">${n.icon}</span>${kind !== 'small' ? `<span class="tl">${n.name}</span>` : ''}</button>`;
     }).join('');
-    const slots = p.skillSlots.map((id, i) => {
-      const s = id ? p.skill(id) : null;
-      return `<div class="key-slot">${this.hud.btn(SLOT_NAMES[i])}<span>${s ? `${s.icon} ${s.name}` : '— frei —'}</span></div>`;
-    }).join('');
-    const skills = p.def.skills.filter((s) => p.unlocked.has(s.id)).map((s) =>
-      `<button class="skill-btn" data-nav data-skill="${s.id}">${s.icon} ${s.name}</button>`).join('');
 
     this.el.innerHTML = `
       ${tabsHtml(this.hud, 'skills')}
       <div class="tree-main">
-        <div class="tree-area" style="width:${areaW}px; height:${areaH}px">
-          <svg width="${areaW}" height="${areaH}">${lines}</svg>${nodes}
+        <div class="tree-area">
+          <div class="tree-world" style="width:${W}px;height:${H}px">
+            ${areas}
+            <svg width="${W}" height="${H}">${lines}</svg>${nodes}
+          </div>
+          <div class="tree-legend">
+            <span>${this.hud.btn('nav')} Knoten</span><span>🕹️ rechts: verschieben</span>
+            <span>${this.hud.btn('tabL')}${this.hud.btn('tabR')} Zoom</span>
+            <span>${this.hud.btn('skill1')} Empfehlung</span><span>${this.hud.btn('skill2')} Start</span>
+          </div>
         </div>
         <div class="tree-side">
-          <div class="tree-points">🌟 Skillpunkte: <b>${p.skillPoints}</b> <small>· Level ${p.level}</small></div>
+          <div class="tree-points"></div>
           <div class="tree-info"></div>
-          <div class="side-title">Deine Tasten</div>
-          ${slots}
+          <div class="side-title">Deine Tasten <small>(3 Fähigkeiten + Angriff)</small></div>
+          <div class="tree-keys"></div>
           <div class="side-title">Gelernte Fähigkeiten <small>(A: auf Taste legen)</small></div>
-          <div class="skill-list">${skills}</div>
+          <div class="skill-list"></div>
         </div>
       </div>
       <div class="tree-menu"></div>
-      <div class="inv-hint"><span>${this.hud.btn('nav')} Auswählen</span><span>${this.hud.btn('confirm')} Lernen / Legen</span>
-        <span>${this.hud.btn('back')} Zurück</span></div>`;
+      <div class="inv-hint"><span>${this.hud.btn('confirm')} Lernen / Legen</span>
+        <span>${this.hud.btn('inventory')} Inventar</span><span>${this.hud.btn('back')} Schließen</span></div>`;
+    this.world = this.el.querySelector('.tree-world');
+    this.area = this.el.querySelector('.tree-area');
+    this.nodeEls = new Map([...this.el.querySelectorAll('[data-node]')].map((b) => [b.dataset.node, b]));
+    this.lineEls = [...this.el.querySelectorAll('line')].map((l) => ({ el: l, ab: l.dataset.l.split('|') }));
   }
 
-  /** Infotext für Knoten oder Fähigkeit */
-  _info(btn) {
-    const box = this.el.querySelector('.tree-info');
-    if (!btn || !box) return;
+  /** Zustände (gelernt/lernbar/Weg-Vorschau) und Seitenleiste aktualisieren */
+  _refresh() {
     const p = this.player;
-    let html = '';
-    if (btn.dataset.node) {
-      const n = p.tree.nodes.find((x) => x.id === btn.dataset.node);
-      const state = p.allocated.has(n.id) ? '<span class="ok">✔ gelernt</span>'
-        : p.canAllocate(n.id) ? '<span class="can">A: Lernen (1 Punkt)</span>'
-        : p.skillPoints <= 0 ? '<span class="no">Kein Skillpunkt übrig</span>' : '<span class="no">Erst einen Nachbarknoten lernen</span>';
-      if (n.kind === 'start') html = `<div class="ti-name">${n.icon} Start</div><div>Hier beginnt dein Weg, ${p.name}!</div>`;
-      else if (n.kind === 'small') {
-        const lines = Object.entries(n.stats).map(([k, v]) => NODE_STAT_TEXT[k](v)).join('<br>');
-        html = `<div class="ti-name" style="color:${n.color}">${n.icon} ${n.arm}</div><div class="ti-stat">${lines}</div>`;
-      } else if (n.unlock) {
-        html = `<div class="ti-name big">${n.icon} Neue Fähigkeit: ${n.name}</div><div>${n.text}</div>${this._skillValues(n.unlock)}`;
-      } else {
-        html = `<div class="ti-name big">${n.icon} Verbesserung: ${n.name}</div><div>${n.text}</div>`;
-      }
-      html += `<div class="ti-state">${state}</div>`;
-    } else if (btn.dataset.skill) {
-      const s = p.def.skills.find((x) => x.id === btn.dataset.skill);
-      html = `<div class="ti-name big">${s.icon} ${s.name}</div><div>${s.text}</div>${this._skillValues(s.id)}`;
+    this.preview = new Set(this.sel ? pathTo(p.allocated, this.sel) : []);
+    for (const [id, b] of this.nodeEls) {
+      const taken = p.allocated.has(id);
+      b.classList.toggle('taken', taken);
+      b.classList.toggle('available', !taken && p.canAllocate(id));
+      b.classList.toggle('path', this.preview.has(id));
+      b.classList.toggle('rec', this.showRec && this.rec.has(id) && !taken);
+      b.classList.toggle('focused', id === this.sel);
     }
+    for (const { el, ab: [a, b] } of this.lineEls) {
+      const ta = p.allocated.has(a), tb = p.allocated.has(b);
+      const pa = this.preview.has(a) || (ta && this.preview.has(b)), pb = this.preview.has(b) || (tb && this.preview.has(a));
+      el.setAttribute('class', ta && tb ? 'on' : pa && pb ? 'path'
+        : this.showRec && (this.rec.has(a) || ta) && (this.rec.has(b) || tb) ? 'rec' : '');
+    }
+    this.el.querySelector('.tree-points').innerHTML = `🌟 Skillpunkte: <b>${p.skillPoints}</b> <small>· Level ${p.level}</small>`;
+    this.el.querySelector('.tree-keys').innerHTML = p.skillSlots.map((id, i) => {
+      const s = id ? skillDef(id) : null;
+      const bad = s && !meetsNeeds(s.needs, p.inventory.equipment);
+      return `<div class="key-slot${bad ? ' bad' : ''}">${this.hud.btn(SLOT_NAMES[i])}<span>${s ? `${s.icon} ${s.name}` : '— frei —'}</span></div>`;
+    }).join('');
+    this.el.querySelector('.skill-list').innerHTML = [...p.unlocked].map((id) => {
+      const s = skillDef(id);
+      return `<button class="skill-btn" data-skill="${id}">${s.icon} ${s.name}</button>`;
+    }).join('');
+    this._info();
+  }
+
+  // ------------------------------------------------------------------ Ansicht
+  _applyView() {
+    if (!this.world) return;
+    this.world.style.transform = `translate(${this.pan.x}px, ${this.pan.y}px) scale(${this.zoom})`;
+  }
+
+  /** Knoten in die Mitte der Ansicht holen */
+  _centerOn(id, instant = false) {
+    const n = this.player.tree.byId.get(id);
+    if (!n || !this.area) return;
+    const r = this.area.getBoundingClientRect();
+    const tx = r.width / 2 - (this.off.x + n.x * UNIT) * this.zoom;
+    const ty = r.height / 2 - (this.off.y + n.y * UNIT) * this.zoom;
+    if (instant) { this.pan.x = tx; this.pan.y = ty; } else this.target = { x: tx, y: ty };
+    this._applyView();
+  }
+
+  _zoomBy(f) {
+    const r = this.area.getBoundingClientRect();
+    const old = this.zoom;
+    this.zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, this.zoom * f));
+    // um die Mitte der Ansicht zoomen
+    const cx = r.width / 2, cy = r.height / 2;
+    this.pan.x = cx - (cx - this.pan.x) * (this.zoom / old);
+    this.pan.y = cy - (cy - this.pan.y) * (this.zoom / old);
+    this.target = null;
+    this._applyView();
+  }
+
+  _select(id, center = true) {
+    if (this.sel === id) return;
+    this.sel = id;
+    this.sound('nav');
+    if (center && this.follow !== false) this._centerOn(id);
+    this._refresh();
+  }
+
+  /** Nächster Knoten in Stick-Richtung (alle Knoten, bevorzugt verbundene) */
+  _step(dx, dy) {
+    const t = this.player.tree, cur = t.byId.get(this.sel);
+    const len = Math.hypot(dx, dy); dx /= len; dy /= len;
+    const linked = new Set(t.adj.get(cur.id));
+    let best = null, bestScore = Infinity;
+    for (const n of t.nodes) {
+      if (n === cur) continue;
+      const vx = n.x - cur.x, vy = n.y - cur.y, d = Math.hypot(vx, vy);
+      const cos = (vx * dx + vy * dy) / d;
+      if (cos < 0.5) continue;                               // höchstens 60° neben der Richtung
+      const score = d * (1 + (1 - cos) * 3) * (linked.has(n.id) ? 0.7 : 1);
+      if (score < bestScore) { bestScore = score; best = n; }
+    }
+    if (best) { this.follow = true; this._select(best.id); }
+  }
+
+  // ------------------------------------------------------------------ Infos
+  _info() {
+    const box = this.el.querySelector('.tree-info');
+    const p = this.player, n = p.tree.byId.get(this.sel);
+    if (!box || !n) return;
+    const a = AREAS[n.area];
+    let html = `<div class="ti-area" style="color:${a.color}">${a.name}${n.kind === 'master' ? ' · Meister-Knoten' : ''}</div>`;
+    if (n.kind === 'small' || (n.stats && !n.unlock)) {
+      const lines = Object.entries(n.stats).map(([k, v]) => NODE_STAT_TEXT[k](v)).join('<br>');
+      html += `<div class="ti-name">${n.icon} ${n.name || 'Kleiner Knoten'}</div>${n.text ? `<div>${n.text}</div>` : ''}<div class="ti-stat">${lines}</div>`;
+      if (n.weapon) {
+        const fams = FAMILIARITY.byClass[n.area].filter((f) => WEAPON_FAMILIES[f].hands).map((f) => WEAPON_FAMILIES[f].name).join(', ');
+        html += `<div class="ti-weapon">⚔️ wirkt nur mit vertrauten Waffen: ${fams}</div>`;
+      }
+    } else if (n.start) {
+      const fams = FAMILIARITY.byClass[n.familiar].map((f) => WEAPON_FAMILIES[f].name).join(', ');
+      html += `<div class="ti-name big">${n.icon} ${n.name}</div><div>Waffen vertraut: <b>${fams}</b> (+${FAMILIARITY.bonus} % Schaden)</div>
+        <div>Fähigkeit: ${skillDef(n.unlock).icon} ${skillDef(n.unlock).name}</div>${this._skillValues(n.unlock)}`;
+    } else if (n.unlock) {
+      html += `<div class="ti-name big">${n.icon} Neue Fähigkeit: ${n.name}</div><div>${n.text}</div>${this._skillValues(n.unlock)}`;
+    } else if (n.upgrade) {
+      html += `<div class="ti-name big">${n.icon} Verbesserung: ${n.name}</div><div>${n.text}</div>`;
+      const skillId = CLASSES[n.upgrade.cls].upgrades[n.upgrade.index].skill;
+      if (skillId && !p.unlocked.has(skillId)) html += '<div class="ti-weapon">Wirkt erst, wenn du die Fähigkeit gelernt hast</div>';
+    }
+    // Zustand + Wegvorschau
+    const need = this.preview.size;
+    let state;
+    if (p.allocated.has(n.id)) {
+      state = '<span class="ok">✔ gelernt</span>';
+      if (p.canRefund(n.id)) state += ` <span class="refund">· A: Punkt zurück (${TREE_RULES.refundGold} 🪙)</span>`;
+    } else if (!need) state = '<span class="no">Nicht erreichbar</span>';
+    else if (need <= p.skillPoints) state = `<span class="can">A: ${need === 1 ? 'Lernen (1 Punkt)' : `Ganzen Weg lernen (${need} Punkte)`}</span>`;
+    else state = `<span class="no">Weg: ${need} Punkte – du hast ${p.skillPoints}</span>`;
+    html += `<div class="ti-state">${state}</div>`;
     box.innerHTML = html;
   }
 
@@ -144,45 +292,87 @@ export class SkillTreeScreen {
       const m = this.player.stats.damageMult;
       parts.push(`Schaden ${Math.round(s.damage[0] * m)}–${Math.round(s.damage[1] * m)}`);
     }
-    parts.push(`${this.player.manaCost(s)} Mana`, `${s.cooldown.toFixed(1)} s Abklingzeit`);
-    const need = s.needs ? `<div class="ti-needs${meetsNeeds(s.needs, this.player.inventory.equipment) ? '' : ' bad'}">⚔️ benötigt ${needsText(s.needs)}</div>` : '';
+    if (s.manaCost !== undefined) parts.push(`${this.player.manaCost(s)} Mana`);
+    if (s.cooldown) parts.push(`${s.cooldown.toFixed(1)} s Abklingzeit`);
+    const need = s.needs ? `<div class="ti-needs${meetsNeeds(s.needs, this.player.inventory.equipment) ? '' : ' bad'}">⚔️ ${s.name} – benötigt ${needsText(s.needs)}</div>` : '';
     return `<div class="ti-values">${parts.join(' · ')}</div>${need}`;
   }
 
-  _nodeAction(id, btn) {
-    const p = this.player;
-    const n = p.tree.nodes.find((x) => x.id === id);
-    if (p.canAllocate(id)) {
-      p.allocate(id);
-      this.sound(n.unlock ? 'unlock' : 'click');
-      if (n.unlock) {
-        const slot = p.skillSlots.indexOf(n.unlock);
-        this.hud.showBanner(`${n.icon} ${n.name}!`, slot >= 0
-          ? `Neue Fähigkeit – liegt auf ${this.hud.btn(SLOT_NAMES[slot])}`
-          : 'Neue Fähigkeit – lege sie unten rechts auf eine Taste!', 3);
-      }
-      this.onChange();
-      this._render();
-      this.nav.setRoot(this.el.querySelector('.tree-main'), this.el.querySelector(`[data-node="${id}"]`));
-      this._info(this.nav.current);
-    } else if (n.unlock && p.allocated.has(id)) {
-      this._openMenu(n.unlock, btn);
-    } else this.sound('error');
+  // ------------------------------------------------------------------ Aktionen
+  _nodeAction(id) {
+    const p = this.player, n = p.tree.byId.get(id);
+    if (p.allocated.has(id)) {
+      const opts = [];
+      if (n.unlock) opts.push(['assign', `${n.icon} Auf Taste legen`]);
+      if (p.canRefund(id)) opts.push(['refund', `↩️ Punkt zurück (${TREE_RULES.refundGold} 🪙)`]);
+      if (!opts.length) { this.sound('error'); return; }
+      this._openNodeMenu(n, opts);
+      return;
+    }
+    const path = pathTo(p.allocated, id);
+    if (!path.length) { this.sound('error'); return; }
+    if (path.length > p.skillPoints) {
+      this.sound('error');
+      this.hud.toast(`Dafür brauchst du ${path.length} Punkte – du hast ${p.skillPoints}.`);
+      return;
+    }
+    let lastUnlock = null;
+    for (const nid of path) { const got = p.allocate(nid); if (got?.unlock) lastUnlock = got; }
+    this.sound(lastUnlock ? 'unlock' : 'click');
+    if (lastUnlock) {
+      const slot = p.skillSlots.indexOf(lastUnlock.unlock);
+      this.hud.showBanner(`${lastUnlock.icon} ${skillDef(lastUnlock.unlock).name}!`, slot >= 0
+        ? `Neue Fähigkeit – liegt auf ${this.hud.btn(SLOT_NAMES[slot])}`
+        : 'Neue Fähigkeit – lege sie rechts auf eine Taste!', 3);
+    } else if (n.familiar && n.familiar !== p.classId) {
+      this.hud.showBanner(`${n.icon} ${n.name}`, 'Neue Waffen vertraut!', 3);
+    }
+    this.onChange();
+    this._refresh();
   }
 
-  _openMenu(skillId, btn) {
+  _openNodeMenu(n, opts) {
+    this.menuNode = n.id;
+    const menu = this.el.querySelector('.tree-menu');
+    menu.innerHTML = `<div class="menu-title">${n.icon} ${n.name || 'Knoten'}</div>` +
+      opts.map(([k, t]) => `<button class="menu-btn" data-nav data-menu="${k}">${t}</button>`).join('') +
+      '<button class="menu-btn" data-nav data-menu="cancel">↩️ Zurück</button>';
+    this._showMenu(menu);
+  }
+
+  _menuAction(kind) {
+    const p = this.player, n = p.tree.byId.get(this.menuNode);
+    if (kind === 'cancel') { this._closeMenu(); return; }
+    if (kind === 'assign') { this._openMenu(n.unlock); return; }
+    if (kind === 'refund') {
+      if (p.inventory.gold < TREE_RULES.refundGold) { this.sound('error'); this.hud.toast('Nicht genug Gold! 🪙'); }
+      else if (p.refund(n.id)) {
+        p.inventory.gold -= TREE_RULES.refundGold;
+        this.sound('coin');
+        this.hud.toast('Punkt zurück! 🌟');
+        this.onChange();
+      }
+      this._closeMenu();
+    }
+  }
+
+  _openMenu(skillId) {
     const p = this.player;
-    this.menuSkill = skillId; this.menuReturn = btn.dataset.node ? `[data-node="${btn.dataset.node}"]` : `[data-skill="${skillId}"]`;
-    const s = p.def.skills.find((x) => x.id === skillId);
+    this.menuSkill = skillId;
+    const s = skillDef(skillId);
     const menu = this.el.querySelector('.tree-menu');
     menu.innerHTML = `<div class="menu-title">${s.icon} ${s.name} auf Taste legen:</div>` +
       p.skillSlots.map((id, i) => {
-        const cur = id ? p.def.skills.find((x) => x.id === id) : null;
+        const cur = id ? skillDef(id) : null;
         return `<button class="menu-btn" data-nav data-assign="${i}">${this.hud.btn(SLOT_NAMES[i])} ${cur ? `${cur.icon} ${cur.name}` : 'frei'}</button>`;
       }).join('') + '<button class="menu-btn" data-nav data-menu="cancel">↩️ Zurück</button>';
-    const r = btn.getBoundingClientRect();
-    menu.style.left = `${Math.min(innerWidth - 340, r.right + 10)}px`;
-    menu.style.top = `${Math.max(10, Math.min(innerHeight - 300, r.top - 40))}px`;
+    this._showMenu(menu);
+  }
+
+  _showMenu(menu) {
+    const r = this.el.querySelector('.tree-side').getBoundingClientRect();
+    menu.style.left = `${r.left - 330}px`;
+    menu.style.top = `${r.top + 60}px`;
     menu.classList.add('show');
     this.menuOpen = true;
     this.nav.setRoot(menu);
@@ -197,17 +387,42 @@ export class SkillTreeScreen {
 
   _closeMenu() {
     this.menuOpen = false;
-    this._render();
-    this.nav.setRoot(this.el.querySelector('.tree-main'), this.el.querySelector(this.menuReturn));
-    this._info(this.nav.current);
+    this.el.querySelector('.tree-menu').classList.remove('show');
+    this._refresh();
   }
 
   update(dt) {
-    const before = this.nav.current;
-    this.nav.update(dt);
-    if (this.nav.current !== before && !this.menuOpen) this._info(this.nav.current);
-    if (!this.isOpen || this.menuOpen) return;
-    if (this.input.pressed('tabL') || this.input.pressed('tabR')) this.onTab('inventory');
-    else if (this.input.pressed('inventory') || this.input.pressed('skilltree')) this.close();
+    if (!this.isOpen) return;
+    if (this.menuOpen) { this.nav.update(dt); return; }
+    const I = this.input;
+    // Knoten wechseln: Steuerkreuz/Pfeile sofort, Stick mit Wiederholung
+    const dirs = [['up', 0, -1], ['down', 0, 1], ['left', -1, 0], ['right', 1, 0]];
+    for (const [a, x, y] of dirs) if (I.pressed(a)) this._step(x, y);
+    const mx = I.move.x, my = -I.move.y;
+    if (Math.hypot(mx, my) > 0.5) {
+      this.stickT -= dt;
+      if (this.stickT <= 0) { this._step(mx, my); this.stickT = this.stickHeld ? 0.16 : 0.32; this.stickHeld = true; }
+    } else { this.stickT = 0; this.stickHeld = false; }
+    // Rechter Stick verschiebt die Ansicht
+    const rs = I.rstick;
+    if (Math.hypot(rs.x, rs.y) > 0.2) {
+      this.pan.x -= rs.x * 700 * dt; this.pan.y += rs.y * 700 * dt;
+      this.target = null; this.follow = false; this._applyView();
+    }
+    if (I.pressed('tabL')) this._zoomBy(1 / ZOOM.step);
+    if (I.pressed('tabR')) this._zoomBy(ZOOM.step);
+    if (I.pressed('skill1')) { this.showRec = !this.showRec; this.sound('click'); this._refresh(); }
+    if (I.pressed('skill2')) { this.follow = true; this._select(this.player.startNode); this._centerOn(this.player.startNode); }
+    if (I.pressed('confirm') && this.sel) this._nodeAction(this.sel);
+    else if (I.pressed('back')) this.close();
+    else if (I.pressed('inventory')) this.onTab('inventory');
+    else if (I.pressed('skilltree')) this.close();
+    // weich zum Ziel gleiten
+    if (this.target) {
+      const k = Math.min(1, dt * 10);
+      this.pan.x += (this.target.x - this.pan.x) * k; this.pan.y += (this.target.y - this.pan.y) * k;
+      if (Math.hypot(this.target.x - this.pan.x, this.target.y - this.pan.y) < 0.5) this.target = null;
+      this._applyView();
+    }
   }
 }

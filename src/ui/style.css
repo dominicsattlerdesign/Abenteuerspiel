@@ -239,50 +239,79 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .menu-tabs .tab.active { background: #ffd04a; color: #3a2400; text-shadow: none; opacity: 1; }
 .inv-main { top: 6.5vh !important; }
 
-/* --- Skilltree --- */
-.tree-screen { position: absolute; inset: 0; background: #0b1020cc; pointer-events: auto; }
-.tree-screen button { font-family: inherit; color: #fff; cursor: pointer; }
-.tree-main { position: absolute; inset: 6.5vh 2vw 8vh; display: flex; gap: 1.5vw; }
-.tree-area { position: relative; background: radial-gradient(circle, #2b3a5aee, #161d30f2); border: 4px solid #ffffffaa;
-  border-radius: 26px; flex-shrink: 0; }
-.tree-area svg { position: absolute; inset: 0; }
-.tree-area line { stroke: #ffffff30; stroke-width: 5; stroke-linecap: round; }
-.tree-area line.on { stroke: #ffd84a; stroke-width: 6; }
-.node { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; padding: 0; display: flex;
-  align-items: center; justify-content: center; border: 3px solid #ffffff44; background: #2a3350; }
-.node.small { width: 34px; height: 34px; font-size: 16px; }
-.node.big { width: 56px; height: 56px; font-size: 28px; border-width: 4px; }
-.node.start { width: 60px; height: 60px; font-size: 30px; border: 4px solid #ffd84a; background: #ffd84a55; }
-.node.locked { opacity: .5; filter: grayscale(.6); }
-.node.taken { border-color: var(--nc); background: color-mix(in srgb, var(--nc) 55%, #1b2236); box-shadow: 0 0 14px var(--nc); opacity: 1; }
-.node.available { opacity: 1; border-color: #fff; animation: avail 1s infinite; }
-@keyframes avail { 50% { box-shadow: 0 0 16px 4px #ffffffaa; } }
-.node.focused { transform: translate(-50%, -50%) scale(1.25) !important; }
-.tree-side { flex: 1; background: linear-gradient(#3d2c20f2, #2a1d15f7); border: 4px solid #ffffffcc; border-radius: 26px;
-  padding: 14px 18px; overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
-.tree-points { font-size: 22px; } .tree-points b { color: #ffe14d; }
-.tree-info { min-height: 130px; background: #0c1222aa; border-radius: 14px; padding: 10px 14px; font-size: 16px; }
-.ti-name { font-size: 20px; font-weight: bold; margin-bottom: 4px; }
-.ti-name.big { color: #ffe14d; }
-.ti-stat { font-size: 18px; color: #9fc8ff; }
-.ti-values { margin-top: 4px; color: #ffcf8a; font-size: 15px; }
+/* --- Großer Fertigkeitsbaum: Pergament, Baumrinde, Bereiche in Klassenfarben --- */
+.tree-screen { position: absolute; inset: 0; background: #1a120ccc; pointer-events: auto; }
+.tree-screen button { font-family: inherit; cursor: pointer; }
+.tree-main { position: absolute; inset: 6.5vh 1.5vw 8vh; display: flex; gap: 1.2vw; }
+.tree-area { position: relative; flex: 1; overflow: hidden; border-radius: 22px; touch-action: none;
+  background: radial-gradient(ellipse at 50% 50%, #f1e4c2, #d9c497 70%, #c2a874);
+  border: 6px solid #6b4a2e; box-shadow: inset 0 0 0 2px #a07a4a, inset 0 0 60px #7a5a3a66, 0 6px 18px #0008; }
+.tree-area::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .18;
+  background: repeating-radial-gradient(circle at 50% 120%, transparent 0 22px, #6b4a2e 23px 24px); }
+.tree-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.tree-world svg { position: absolute; inset: 0; overflow: visible; }
+.tree-world line { stroke: #7a6448; stroke-width: 5; stroke-linecap: round; opacity: .55; }
+.tree-world line.rec { stroke: #c99a3a; stroke-width: 6; stroke-dasharray: 2 10; opacity: .95; }
+.tree-world line.path { stroke: #e8b44a; stroke-width: 8; opacity: 1; }
+.tree-world line.on { stroke: #c9902e; stroke-width: 8; opacity: 1; filter: drop-shadow(0 0 4px #ffd27a); }
+.tree-zone { position: absolute; width: 640px; height: 640px; margin: -320px 0 0 -320px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--zc) 30%, transparent), transparent 70%); pointer-events: none; }
+.tree-zone-name { position: absolute; transform: translate(-50%, -50%); font-size: 46px; font-weight: 800; opacity: .55;
+  pointer-events: none; white-space: nowrap; letter-spacing: 1px; }
+.tnode { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; padding: 0; display: flex;
+  align-items: center; justify-content: center; border: 3px solid var(--nc); background: #efe4c8; color: #3b2a1e;
+  box-shadow: 0 2px 4px #0005; transition: transform .12s; }
+.tnode .ti { font-size: 15px; line-height: 1; filter: saturate(.7); opacity: .8; }
+.tnode.medium .ti { font-size: 23px; } .tnode.large .ti { font-size: 30px; } .tnode.master .ti { font-size: 32px; }
+.tnode .tl { text-shadow: none; position: absolute; top: 100%; margin-top: 3px; font-size: 13px; font-weight: 700; white-space: nowrap;
+  color: #3b2a1e; text-shadow: 0 0 3px #f1e4c2, 0 0 3px #f1e4c2 !important; pointer-events: none; }
+.tnode.medium, .tnode.large { border-width: 4px; background: #f6ecd2; }
+.tnode.master { background: #3a2e24; border: 4px solid #d6af58; box-shadow: 0 0 0 3px #3a2e24, 0 3px 8px #0007; }
+.tnode.master .ti { opacity: 1; }
+.tnode.start { background: var(--nc); border-color: var(--nd); }
+.tnode.start .ti { opacity: 1; filter: none; }
+.tnode.weapon::before { content: ''; position: absolute; right: -2px; top: -2px; width: 9px; height: 9px; border-radius: 50%;
+  background: #8a3a2e; border: 1px solid #f1e4c2; }
+.tnode.upgrade::after { content: '+'; position: absolute; right: -6px; bottom: -6px; width: 20px; height: 20px;
+  border-radius: 50%; background: #d6af58; color: #3a2400; font-size: 16px; font-weight: 900; line-height: 20px; }
+.tnode.taken { background: color-mix(in srgb, var(--nc) 70%, #f1e4c2); border-color: #c9902e;
+  box-shadow: 0 0 0 3px #ffd27a88, 0 0 14px #ffcf6a; }
+.tnode.taken .ti { opacity: 1; filter: none; }
+.tnode.master.taken { background: #5a4228; }
+.tnode.available { animation: tavail 1.1s infinite; border-color: #b8862e; }
+@keyframes tavail { 50% { box-shadow: 0 0 0 4px #ffe08a, 0 0 16px #ffd060; } }
+.tnode.path { box-shadow: 0 0 0 4px #e8b44a, 0 0 12px #ffcf6a; }
+.tnode.rec:not(.path) { box-shadow: 0 0 0 3px #c99a3a77; }
+.tnode.focused { transform: translate(-50%, -50%) scale(1.3); z-index: 3; box-shadow: 0 0 0 4px #fff, 0 0 0 7px #3b2a1e, 0 0 18px #fff; }
+.tree-legend { position: absolute; left: 12px; bottom: 10px; display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px;
+  color: #3b2a1e; background: #f1e4c2cc; padding: 4px 10px; border-radius: 12px; border: 2px solid #a07a4a; }
+.tree-legend span { display: flex; align-items: center; gap: 4px; }
+.tree-side { width: 330px; flex-shrink: 0; background: linear-gradient(#4a3424f5, #2f2017f8); border: 5px solid #8a6a44;
+  border-radius: 22px; padding: 14px 16px; overflow: hidden; display: flex; flex-direction: column; gap: 6px; color: #f3e6c8; }
+.tree-points { font-size: 22px; } .tree-points b { color: #ffd76a; }
+.tree-info { text-shadow: none; min-height: 170px; background: linear-gradient(#efe2c0, #dccaa0); color: #3b2a1e; border-radius: 12px;
+  padding: 10px 14px; font-size: 15px; border: 2px solid #a07a4a; }
+.ti-area { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; }
+.ti-name { font-size: 19px; font-weight: bold; margin-bottom: 4px; }
+.ti-name.big { color: #7a4a14; }
+.ti-stat { font-size: 17px; color: #2f5a86; font-weight: 600; }
+.ti-weapon { margin-top: 4px; font-size: 13px; color: #8a3a2e; }
+.ti-values { margin-top: 4px; color: #7a4a14; font-size: 14px; }
 .ti-state { margin-top: 6px; font-weight: bold; }
-.ti-state .ok { color: #5dff6a; } .ti-state .can { color: #ffe14d; } .ti-state .no { color: #ff9aa5; }
-.side-title { font-size: 17px; font-weight: bold; color: #ffe58a; margin-top: 6px; }
-.side-title small { font-weight: normal; opacity: .8; font-size: 13px; color: #fff; }
-.key-slot { display: flex; align-items: center; gap: 8px; font-size: 17px; }
-.skill-list { display: flex; flex-wrap: wrap; gap: 6px; }
-.skill-btn { font-size: 15px; font-weight: bold; padding: 6px 10px; background: #ffffff14; border: 3px solid #ffffff44; border-radius: 12px; }
-.tree-menu { position: absolute; display: none; flex-direction: column; gap: 8px; background: #2a1d15f5;
-  border: 4px solid #fff; border-radius: 18px; padding: 12px; min-width: 300px; }
+.ti-state .ok { color: #3f7a2e; } .ti-state .can { color: #9a6a10; } .ti-state .no { color: #a8423a; } .ti-state .refund { color: #6a5a3a; font-weight: 600; }
+.side-title { font-size: 16px; font-weight: bold; color: #ffd76a; margin-top: 6px; }
+.side-title small { font-weight: normal; opacity: .8; font-size: 12px; color: #f3e6c8; }
+.key-slot { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.key-slot.bad span { color: #e89a8a; text-decoration: line-through; }
+.skill-list { display: flex; flex-wrap: wrap; gap: 6px; overflow-y: auto; }
+.skill-btn { font-size: 14px; font-weight: bold; padding: 5px 9px; color: #3b2a1e; background: #efe2c0; border: 2px solid #a07a4a; border-radius: 10px; }
+.tree-menu { position: absolute; display: none; flex-direction: column; gap: 8px; background: #3a2a1cf5; color: #f3e6c8;
+  border: 4px solid #c9a24e; border-radius: 18px; padding: 12px; min-width: 300px; z-index: 5; }
 .tree-menu.show { display: flex; }
 .tree-menu .menu-btn { display: flex; align-items: center; gap: 8px; }
 
 .num-xp { color: #d9a8ff; font-size: 22px; }
 .ci-more { font-size: 15px; margin-top: 4px; opacity: .9; }
-.node.upgrade::after { content: '+'; position: absolute; right: -6px; bottom: -6px; width: 22px; height: 22px;
-  border-radius: 50%; background: #ffd84a; color: #3a2400; font-size: 18px; font-weight: 900; line-height: 22px;
-  text-shadow: none; }
 
 /* --- Phase 6: Dorf, Menüs, Reisen --- */
 .fade { position: absolute; inset: 0; background: #070a14; opacity: 0; pointer-events: none; z-index: 50; }

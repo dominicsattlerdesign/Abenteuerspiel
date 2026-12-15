@@ -39,7 +39,7 @@ import { QuestDialog } from '../ui/QuestDialog.js';
 import { QUESTS, QUEST_GIVERS } from '../data/quests.js';
 import { iconHtml } from '../ui/Icons.js';
 import { Settings } from '../systems/Settings.js';
-import { RESPEC_GOLD_PER_POINT } from '../data/progression.js';
+import { TREE_RULES } from '../data/skilltree.js';
 import { buildVillage } from '../systems/VillageBuilder.js';
 import { VillageLife, PuffSystem } from '../systems/VillageLife.js';
 import { Interior } from '../systems/Interior.js';
@@ -1024,7 +1024,7 @@ export class Game {
         this.quest.rewardClaimed = true;
         if (this.quests.st('kribbelbein') !== 'done') this.quests.finish('kribbelbein');
         p.inventory.gold += R.gold;
-        const helm = generateItem({ level: Math.max(p.level, BOSS.level), rarity: 'legendary', slot: 'helm', classId: null });
+        const helm = generateItem({ level: Math.max(p.level, BOSS.level), rarity: 'legendary', slot: 'helm', classId: p.classId });
         if (!p.inventory.add(helm)) this.loot.dropItem(helm, p.position);
         this.menu.close();
         this.effects.levelUp(p.position);
@@ -1098,6 +1098,7 @@ export class Game {
     const r = q.reward || {}, out = [];
     if (r.gold) out.push(`🪙 ${r.gold}`);
     if (r.xp) out.push(`⭐ ${r.xp} XP`);
+    if (r.skillPoint) out.push(`🌟 ${r.skillPoint} Skillpunkt`);
     if (r.potions?.health) out.push(`🧪 ${r.potions.health}× Leben`);
     if (r.potions?.mana) out.push(`🫙 ${r.potions.mana}× Mana`);
     if (r.item) out.push(`<span class="r-${r.item.rarity}">${RARITIES[r.item.rarity].name}${r.item.slot === 'weapon' ? 'e Waffe' : 'es Ausrüstungsteil'}</span>`);
@@ -1130,6 +1131,7 @@ export class Game {
     p.inventory.gold += r.gold;
     if (r.potions) for (const k of ['health', 'mana']) p.potions[k] = Math.min(INVENTORY.maxPotions, p.potions[k] + (r.potions[k] || 0));
     if (r.luck) this.quest.luck = true;
+    if (r.skillPoint) p.skillPoints += r.skillPoint;   // manche Aufträge schenken einen Punkt für den Fertigkeitsbaum
     for (const it of r.items) if (!p.inventory.add(it)) this.loot.dropItem(it, p.position);
     const ups = r.xp ? p.gainXp(r.xp) : 0;
     this.audio.play('questDone');
@@ -1138,6 +1140,7 @@ export class Game {
     const lines = [];
     if (r.gold) lines.push(`<div class="rw-line">🪙 <b>${r.gold}</b> Gold</div>`);
     if (r.xp) lines.push(`<div class="rw-line">⭐ <b>${r.xp}</b> Erfahrung</div>`);
+    if (r.skillPoint) lines.push(`<div class="rw-line">🌟 <b>${r.skillPoint}</b> Skillpunkt <small>für den Fertigkeitsbaum</small></div>`);
     if (r.potions?.health) lines.push(`<div class="rw-line">🧪 <b>${r.potions.health}</b> Lebenstränke</div>`);
     if (r.potions?.mana) lines.push(`<div class="rw-line">🫙 <b>${r.potions.mana}</b> Manatränke</div>`);
     for (const it of r.items) lines.push(`<div class="rw-line rw-item">${iconHtml(it, 56)} <span class="r-${it.rarity}">${it.name}</span></div>`);
@@ -1449,8 +1452,6 @@ export class Game {
   /** Kräuterhexe Mathilda: Tränke und Vergessenstrank (Skilltree zurücksetzen) */
   _openWitch(focus = 0) {
     const p = this.player, inv = p.inventory, h = this.hud;
-    const spent = p.allocated.size - 1;
-    const respec = spent * RESPEC_GOLD_PER_POINT;
     const buyPotion = (kind) => {
       const cost = SHOP.potionPrice[kind];
       if (p.potions[kind] >= INVENTORY.maxPotions) { h.toast('Mehr passen nicht in deine Tasche!'); this.audio.play('error'); }
@@ -1465,8 +1466,6 @@ export class Game {
       options: [
         { label: '🧪 Lebenstrank', note: `${SHOP.potionPrice.health} 🪙`, action: () => buyPotion('health') },
         { label: '🫙 Manatrank', note: `${SHOP.potionPrice.mana} 🪙`, action: () => buyPotion('mana') },
-        { label: '🌀 Vergessenstrank <small>(Skillpunkte zurück)</small>', note: spent ? `${respec} 🪙` : '—',
-          disabled: spent === 0, action: () => this._confirmRespec(respec) },
         { label: '👋 Tschüss!', action: () => this.menu.close() },
       ],
     });
@@ -1476,12 +1475,12 @@ export class Game {
     const p = this.player;
     this._showMenu({
       icon: '🌀', title: 'Vergessenstrank',
-      text: `Alle Skillpunkte kommen zurück und du kannst sie neu verteilen.<br>Das kostet <b>${cost} 🪙</b>. Sicher?`,
+      text: `„Trink diesen Vergessens-Tee, dann kannst du alle Punkte im Fertigkeitsbaum neu verteilen.“<br>Das kostet <b>${cost} 🪙</b>. Sicher?`,
       focus: 1,
-      onBack: () => this._openWitch(2),
+      onBack: () => this._talkElder(),
       options: [
         { label: '✅ Ja, trinken!', action: () => {
-          if (p.inventory.gold < cost) { this.hud.toast('Nicht genug Gold! 🪙'); this.audio.play('error'); this._openWitch(2); return; }
+          if (p.inventory.gold < cost) { this.hud.toast('Nicht genug Gold! 🪙'); this.audio.play('error'); this._talkElder(); return; }
           p.inventory.gold -= cost;
           const n = p.resetTree();
           this._equipmentChanged();
@@ -1491,7 +1490,7 @@ export class Game {
           this._openMenu('skills');
           this.hud.toast(`${n} Skillpunkte zurück! ✨`);
         } },
-        { label: '↩️ Lieber nicht', action: () => this._openWitch(2) },
+        { label: '↩️ Lieber nicht', action: () => this._talkElder() },
       ],
     });
   }
@@ -1500,6 +1499,8 @@ export class Game {
   _talkElder() {
     if (!this.quest.talkedToElder) { this._tutorial(0); return; }
     if (this.quest.bossDefeated && !this.quest.rewardClaimed) { this._elderReward(); return; }
+    const spent = this.player.allocated.size - 1;
+    const respec = spent * TREE_RULES.resetGoldPerPoint;
     this._showMenu({
       icon: '👵', title: 'Oma Linde',
       text: this.quest.bossDefeated
@@ -1507,6 +1508,8 @@ export class Game {
         : '„Schön, dich zu sehen! Königin Kribbelbein wartet am Ende des Funkelwalds. Werde stärker und sammle gute Ausrüstung!“',
       options: [
         { label: '📖 Erklär mir alles nochmal', action: () => this._tutorial(0) },
+        { label: '🍵 Fertigkeitsbaum zurücksetzen', note: spent ? `${respec} 🪙` : '—',
+          disabled: spent === 0, action: () => this._confirmRespec(respec) },
         { label: '👋 Bis bald!', action: () => this.menu.close() },
       ],
     });
@@ -1718,6 +1721,13 @@ export class Game {
     this._startPlaying();
     this.effects.sparkleUp(p.position, 0xfff3b0);
     this.hud.toast(`Willkommen zurück, ${p.name}! ✨`);
+    if (p.treeRefunded !== undefined) {   // alter Spielstand: neuer großer Baum, alle Punkte zurück
+      const n = p.treeRefunded + 0;
+      delete p.treeRefunded;
+      setTimeout(() => this.hud.showBanner('🌳 Neuer großer Fertigkeitsbaum!',
+        `Alle Skillpunkte sind zurück (${p.skillPoints} frei) – verteile sie neu mit ${this.hud.btn('inventory')}`, 6), 2200);
+      if (n >= 0) SaveGame.save(this);
+    }
   }
 
   _newGameFromTitle() {

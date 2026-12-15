@@ -112,7 +112,7 @@ export class Quests {
       const slot = slots[Math.floor(Math.random() * slots.length)];
       items.push(generateItem({ level: Math.max(2, p.level), rarity: r.item.rarity, slot, classId: p.classId }));
     }
-    return { gold: r.gold || 0, xp: r.xp || 0, potions: r.potions || null, luck: !!r.luck, items };
+    return { gold: r.gold || 0, xp: r.xp || 0, skillPoint: r.skillPoint || 0, potions: r.potions || null, luck: !!r.luck, items };
   }
 
   // ---------- Sammelsachen im Wald ----------
