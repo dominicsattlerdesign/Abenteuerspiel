@@ -30,6 +30,7 @@ import { FocusNav } from '../ui/FocusNav.js';
 import { PostFX } from '../systems/PostFX.js';
 import { GRAPHICS, GRAPHICS_ORDER, AUTO_GRAPHICS } from '../data/settings.js';
 import { LEVELS, enemyXp } from '../data/progression.js';
+import { Afterimages } from '../systems/Afterimages.js';
 import { Loot } from '../systems/Loot.js';
 import { RARITIES, SHOP, INVENTORY } from '../data/items.js';
 import { FAINT } from '../data/config.js';
@@ -104,9 +105,10 @@ export class Game {
     this.player = new Player(this.scene);
     this.hud = new Hud(hudRoot);
     this.effects = new Effects(this.scene, this.rig.camera, hudRoot);
-    // Staubwölkchen beim Laufen/Rollen (weiche Cartoon-Puffs, nicht leuchtend)
+    // Staubwölkchen beim Laufen/Ausweichen (weiche Cartoon-Puffs, nicht leuchtend)
     this.dust = new PuffSystem(this.scene, 160);
-    this._dustT = 0; this._dustLast = new THREE.Vector3(); this._wasDodging = false;
+    this._dustT = 0; this._dustLast = new THREE.Vector3();
+    this.afterimages = new Afterimages(this.scene); this._ghostN = 0; this._ghostT = 0;
     this.enemies = new EnemyManager(this.scene, this.world, this.effects);
     this.projectiles = new Projectiles(this.scene, this);
     this.companions = new Companions(this.scene, this);
@@ -420,7 +422,7 @@ export class Game {
         this.effects.number(p.position, `+${ev.amount}`, heal ? 'heal' : 'mana');
       } else if (ev.type === 'noMana') this.hud.toast('Nicht genug Mana! 💧');
       else if (ev.type === 'noPotion') this.hud.toast(ev.kind === 'health' ? 'Keine Lebenstränke mehr!' : 'Keine Manatränke mehr!');
-      else if (ev.type === 'dodge') this.audio.play('dodge');
+      else if (ev.type === 'dodge') this._dodgeFx(ev);
       else if (ev.type === 'block') {   // Schild hat geblockt: Klonk, Funken, „Geblockt!“
         const f = p.facing, at = p.position.clone().add(new THREE.Vector3(Math.sin(f - 0.6) * 0.5, 0, Math.cos(f - 0.6) * 0.5));
         this.audio.play('block');
@@ -909,7 +911,7 @@ export class Game {
       icon: '🕷️', title: 'Kribbelbeins Reich',
       text: again
         ? 'Die Königin ist zurück und will eine Revanche! Noch einmal kämpfen? (wieder mit toller Beute)'
-        : `Hinter dem Netz wartet <b>Königin Kribbelbein</b>.<br>Rote Flächen am Boden zeigen ihre Angriffe – raus da oder ${this.hud.btn('dodge')} Rolle!<br>
+        : `Hinter dem Netz wartet <b>Königin Kribbelbein</b>.<br>Rote Flächen am Boden zeigen ihre Angriffe – raus da oder ${this.hud.btn('dodge')} ausweichen!<br>
            <small>Tipp: Nimm genug Tränke mit. Empfohlen ab Level ${BOSS.level}, du bist Level ${this.player.level}.</small>`,
       focus: 0,
       options: [
@@ -1257,7 +1259,21 @@ export class Game {
     }
   }
 
-  /** Laufstaub hinter den Füßen; beim Ausweichen eine kleine Wolke */
+  /** Ausweichen: Luftgeräusch, Staubwolke am Absprung (nach hinten weggeschleudert), Nachbilder */
+  _dodgeFx(ev) {
+    this.audio.play('dodge');
+    const at = this.player.position, d = ev.dir;
+    const col = this.interior ? 0xe8d2b0 : this.forest ? 0xd9c9a3 : 0xeadbb8;
+    for (let i = 0; i < 10; i++) {
+      const a = Math.atan2(-d.z, -d.x) + (Math.random() - 0.5) * 2.2, v = 1 + Math.random() * 1.4;
+      this.dust.emit(at.x + Math.cos(a) * 0.25, at.y + 0.1, at.z + Math.sin(a) * 0.25,
+        { vx: Math.cos(a) * v, vy: 0.4 + Math.random() * 0.4, vz: Math.sin(a) * v,
+          drag: 3, life: 0.5 + Math.random() * 0.2, size: 0.35, grow: 1.2, color: col, alpha: 0.6 });
+    }
+    this._ghostN = 3; this._ghostT = 0.02;
+  }
+
+  /** Laufstaub hinter den Füßen */
   _updateDust(dt) {
     const p = this.player;
     if (!p || dt <= 0) return;
@@ -1265,14 +1281,12 @@ export class Game {
     this._dustLast.copy(p.position);
     const col = this.interior ? 0xe8d2b0 : this.forest ? 0xd9c9a3 : 0xeadbb8;
     const at = p.position;
-    if (p.isDodging && !this._wasDodging) {
-      for (let i = 0; i < 9; i++) {
-        const a = Math.random() * Math.PI * 2;
-        this.dust.emit(at.x + Math.cos(a) * 0.3, at.y + 0.12, at.z + Math.sin(a) * 0.3, { vx: Math.cos(a) * 1.6, vy: 0.5, vz: Math.sin(a) * 1.6,
-          drag: 3, life: 0.55, size: 0.45, grow: 1.1, color: col, alpha: 0.65 });
-      }
+    // Nachbilder während des Ausweichschritts (insgesamt 3)
+    if (this._ghostN > 0) {
+      this._ghostT -= dt;
+      if (this._ghostT <= 0) { this._ghostT = 0.065; this._ghostN--; this.afterimages.spawn(p.parts.custom?.object); }
     }
-    this._wasDodging = p.isDodging;
+    this.afterimages.update(dt);
     if (this.state === 'play' && speed > 2 && speed < 30 && !p.fainted) {
       this._dustT -= dt * (p.isDodging ? 2.5 : 1);
       if (this._dustT <= 0) {
@@ -1519,7 +1533,7 @@ export class Game {
     const h = this.hud, b = (a) => h.btn(a);
     const pages = [
       ['👵', 'Willkommen!', `„Hallo ${this.player.name}! Ich bin Oma Linde. Schön, dass du da bist! Lass mich dir zeigen, wie alles funktioniert.“`],
-      ['🏃', 'Laufen & Kämpfen', `${b('move')} Laufen<br>${b('attack')} Angreifen – du zielst automatisch auf das nächste Monster!<br>${b('dodge')} Ausweichrolle – rolle aus der Gefahr!`],
+      ['🏃', 'Laufen & Kämpfen', `${b('move')} Laufen<br>${b('attack')} Angreifen – du zielst automatisch auf das nächste Monster!<br>${b('dodge')} Ausweichen – ein schneller Schritt aus der Gefahr (2 Ladungen)!`],
       ['✨', 'Fähigkeiten', `${b('skill1')} ${b('skill2')} ${b('skill3')} Fähigkeiten (kosten Mana 💧)<br>Bei jedem Level bekommst du einen Skillpunkt.<br>${b('inventory')} öffnet Rucksack & Skilltree.`],
       ['🧪', 'Tränke', `${b('potionHealth')} Lebenstrank ❤️ · ${b('potionMana')} Manatrank 💧<br>Neue Tränke verkauft Kräuterhexe Mathilda 🧪.`],
       ['💎', 'Beute', `Gold sammelst du einfach ein. Gegenstände hebst du mit ${b('interact')} auf.<br>Farben: <span class="r-common">weiß</span> · <span class="r-magic">blau</span> · <span class="r-rare">gelb</span> · <span class="r-legendary">orange (legendär!)</span><br>Schmied Bruno ⚒️ in der Schmiede kauft und verkauft Ausrüstung. Die Lagertruhe 📦 im Lagerhaus hebt Sachen auf. Häuser betrittst du einfach an der Tür.`],
@@ -1657,7 +1671,7 @@ export class Game {
     const b = (a) => this.hud.btn(a);
     const rows = [
       [b('move'), 'Laufen'], [b('attack'), 'Angreifen'],
-      [`${b('skill1')} ${b('skill2')} ${b('skill3')}`, 'Fähigkeiten'], [b('dodge'), 'Ausweichrolle'],
+      [`${b('skill1')} ${b('skill2')} ${b('skill3')}`, 'Fähigkeiten'], [b('dodge'), 'Ausweichen'],
       [b('potionHealth'), 'Lebenstrank'], [b('potionMana'), 'Manatrank'],
       [b('interact'), 'Aufheben / Sprechen'], [b('townPortal'), 'Portal ins Dorf'], [b('map'), 'Karte'],
       [b('inventory'), 'Rucksack & Skilltree'], [b('pause'), 'Pause'],

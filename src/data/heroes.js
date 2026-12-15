@@ -149,7 +149,7 @@ export function heroAnims(classId, equip = {}) {
   return {
     idle: [`Idle_${h}`, 'Idle'], walk: [`Run_${h}`, 'Run', 'Walk'], stroll: [`Walk_${h}`, 'Walk'],
     attack: [attack, 'Attack_Sword'], attackL: ['Attack_Dual_L', attack], spin: L.dual ? ['Spin_Dual', attack] : [attack],
-    shoot: ['Attack_Bow', attack], cast: ['Cast'], dodge: ['Roll'], faint: ['Faint'], block: ['Block', 'Hit'],
+    shoot: ['Attack_Bow', attack], cast: ['Cast'], dodgeF: ['Dodge_F'], dodgeB: ['Dodge_B'], dodgeL: ['Dodge_L'], dodgeR: ['Dodge_R'], faint: ['Faint'], block: ['Block', 'Hit'],
     cheer: ['Cheer'], hit: ['Hit'], wave: ['Wave'], work: ['Work'],
   };
 }

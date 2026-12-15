@@ -22,7 +22,7 @@ import { CLASSES, CLASS_ORDER } from './classes.js';
  *
  * Werte-Schlüssel wie bei Ausrüstung (items.js → AFFIXES) plus
  *   block (Blockchance %, nur mit Schild), arrowChance (Köcher-Effekt +%), dualSpeed (Angriffstempo beidhändig),
- *   healthRegen (Leben pro Sekunde).
+ *   healthRegen (Leben pro Sekunde), dodgeRecharge (Ausweich-Ladungen füllen sich schneller, %).
  * weapon: true = wirkt nur mit vertrauten Waffen DIESES Bereichs (z. B. Bogenknoten nur mit Bogen).
  */
 
@@ -58,7 +58,7 @@ const SMALL = {
   ],
   ranger: [
     { attackSpeed: 5, w: 1 }, { crit: 3 }, { moveSpeed: 4 }, { arrowChance: 5 }, { damage: 6, w: 1 }, { attackSpeed: 5, w: 1 },
-    { moveSpeed: 4 }, { crit: 3 }, { arrowChance: 5 }, { damage: 8, w: 1 }, { health: 12 }, { attackSpeed: 6, w: 1 }, { crit: 3 }, { arrowChance: 5 },
+    { dodgeRecharge: 12 }, { crit: 3 }, { arrowChance: 5 }, { damage: 8, w: 1 }, { health: 12 }, { attackSpeed: 6, w: 1 }, { crit: 3 }, { arrowChance: 5 },
   ],
   druid: [
     { health: 15 }, { healthRegen: 1 }, { damage: 6, w: 1 }, { mana: 12 }, { health: 15 }, { healthRegen: 1 },
@@ -81,7 +81,7 @@ const MASTERS = {
   ranger: [
     { name: 'Falkenblick', icon: '🦅', stats: { crit: 6, damage: 8 }, text: 'Mehr kritische Treffer und Schaden' },
     { name: 'Pfeilmeister', icon: '🎯', stats: { arrowChance: 15 }, text: 'Köcher-Pfeile wirken viel öfter' },
-    { name: 'Windläufer', icon: '🌬️', stats: { moveSpeed: 10, attackSpeed: 10 }, text: 'Schneller laufen und schießen' },
+    { name: 'Windläufer', icon: '🌬️', stats: { moveSpeed: 10, attackSpeed: 10, dodgeRecharge: 25 }, text: 'Schneller laufen, schießen und ausweichen' },
   ],
   druid: [
     { name: 'Waldherz', icon: '🌳', stats: { health: 50, healthRegen: 2 }, text: 'Viel mehr Leben, heilt sich selbst' },
@@ -92,7 +92,7 @@ const MASTERS = {
 
 /** Mitte: Ring aus Leben, Mana und Tempo */
 const CENTER_RING = [{ health: 12 }, { mana: 10 }, { moveSpeed: 3 }];
-const SPOKE = [{ health: 10 }, { mana: 8 }, { moveSpeed: 3 }];
+const SPOKE = [{ health: 10 }, { mana: 8 }, { dodgeRecharge: 8 }];
 const BRIDGE = [{ health: 10 }, { damage: 4 }, { mana: 8 }, { armor: 5 }];
 
 /** Text für die Werte eines Knotens */
@@ -103,9 +103,10 @@ export const NODE_STAT_TEXT = {
   moveSpeed: (v) => `+${v} % Lauftempo`, attackSpeed: (v) => `+${v} % Angriffstempo`,
   block: (v) => `+${v} % Blocken (mit Schild)`, arrowChance: (v) => `+${v} % Köcher-Pfeil-Chance`,
   dualSpeed: (v) => `+${v} % Angriffstempo (beidhändig)`, healthRegen: (v) => `+${v} Leben pro Sekunde`,
+  dodgeRecharge: (v) => `+${v} % schnelleres Ausweichen (Ladungen)`,
 };
 const STAT_ICON = { damage: '💥', crit: '🎯', health: '❤️', armor: '🛡️', mana: '💧', manaRegen: '🔹', moveSpeed: '👟',
-  attackSpeed: '⚡', block: '🔰', arrowChance: '🏹', dualSpeed: '⚔️', healthRegen: '💗' };
+  attackSpeed: '⚡', block: '🔰', arrowChance: '🏹', dualSpeed: '⚔️', healthRegen: '💗', dodgeRecharge: '💨' };
 
 /**
  * Ast-Vorlage eines Klassenbereichs (lokale Richtung: along = nach außen, across = quer).

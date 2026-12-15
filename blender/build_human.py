@@ -11,7 +11,7 @@ Formziele sind CC0). Dieses Skript
      Haar aus einzelnen Strähnen-Büscheln auf,
   6. hängt alles an das Mixamo-Skelett (52 Knochen, Namen „mixamorig:…“),
   7. animiert: Idle, Walk, Run, Attack_Sword, Attack_Bow, Attack_Staff, Cast,
-     Roll, Hit, Faint, Wave, Work, Cheer,
+     Dodge_F/B/L/R, Hit, Faint, Wave, Work, Cheer,
   8. exportiert eine .glb und rendert auf Wunsch Ansichten zur Kontrolle.
 
 Benötigt die MPFB2-Quellen (nur als Werkzeug, nicht im Spiel enthalten):
@@ -955,18 +955,64 @@ def animate(rig):
                                                   'Spine1': (10, 0, 0), 'Spine2': (4, 0, 0), 'loc': (0, 0, -0.02)})
     action(rig, 'Cast', [(0, {}), (7, gather), (11, push), (16, push), (24, {})], cyclic=False)
 
-    # Rolle vorwärts (auf der Stelle; das Spiel bewegt die Figur)
-    tuck = {'Spine': (30, 0, 0), 'Spine1': (25, 0, 0), 'Spine2': (15, 0, 0), 'Neck': (30, 0, 0),
-            **mirror({'UpLeg': (-120, 0, 0), 'Leg': (140, 0, 0), 'Arm': (-60, -20, 0), 'ForeArm': (80, 0, 0)})}
-    roll = []
-    for i in range(9):
-        t = i / 8
-        tk = s(t * pi) ** 0.5
-        pose = {k: tuple(x * tk for x in v) for k, v in tuck.items()}
-        pose['Hips'] = (360 * t, 0, 0)
-        pose['loc'] = (0, 0, -0.28 * tk)
-        roll.append((round(16 * t), pose))
-    action(rig, 'Roll', roll, cyclic=False)
+    # Ausweichen: schneller, kraftvoller Schritt in vier Richtungen (auf der Stelle; das Spiel
+    # bewegt die Figur). Ablauf: kurz einsinken → tief in die Richtung lehnen und abstoßen →
+    # flach durch die Luft, Beine leicht angewinkelt → abfangen → aufrichten.
+    # Bild 0–6 ≈ eigentlicher Ausweichschritt (0,24 s), 6–10 = Abfangen.
+    def dodge(launch, air, land, extra_air=None):
+        crouch = {**mirror({'UpLeg': (-14, 0, 0), 'Leg': (26, 0, 0)}), 'loc': (0, 0, -0.06)}
+        return [(0, {}), (1, crouch), (3, launch), (5, add(air, extra_air or {})), (7, land), (10, {})]
+
+    # vorwärts: Oberkörper weit nach vorn, Arme schwingen nach hinten, vorderes Bein greift aus
+    arms_back = {'LeftArm@': (0.35, 0.55, -0.75), 'LeftForeArm@': (0.25, 0.8, -0.5),
+                 'RightArm@': (-0.35, 0.55, -0.75), 'RightForeArm@': (-0.25, 0.8, -0.5)}
+    f_launch = add(arms_back, {'Hips': (14, 0, 0), 'Spine': (24, 0, 0), 'Spine1': (14, 0, 0), 'Neck': (-24, 0, 0), 'Head': (-10, 0, 0),
+                    'LeftUpLeg': (-62, 0, 0), 'LeftLeg': (58, 0, 0), 'RightUpLeg': (32, 0, 0), 'RightLeg': (22, 0, 0),
+                    'RightFoot': (30, 0, 0), 'loc': (0, -0.08, -0.16)})
+    f_air = add(arms_back, {'Hips': (12, 0, 0), 'Spine': (20, 0, 0), 'Spine1': (10, 0, 0), 'Neck': (-20, 0, 0), 'Head': (-8, 0, 0),
+                 'LeftUpLeg': (-48, 0, 0), 'LeftLeg': (62, 0, 0), 'RightUpLeg': (18, 0, 0), 'RightLeg': (55, 0, 0),
+                 'loc': (0, -0.05, -0.08)})
+    f_land = {'Hips': (6, 0, 0), 'Spine': (16, 0, 0), 'Spine1': (6, 0, 0), 'Neck': (-12, 0, 0),
+              'LeftArm@': (0.45, -0.45, -0.75), 'LeftForeArm@': (0.25, -0.8, -0.4),
+              'RightArm@': (-0.45, -0.2, -0.85), 'RightForeArm@': (-0.25, -0.6, -0.6),
+              'LeftUpLeg': (-50, 0, 0), 'LeftLeg': (70, 0, 0), 'RightUpLeg': (10, 0, 0), 'RightLeg': (48, 0, 0),
+              'LeftFoot': (-12, 0, 0), 'loc': (0, -0.03, -0.2)}
+    action(rig, 'Dodge_F', dodge(f_launch, f_air, f_land), cyclic=False)
+
+    # rückwärts: kleiner Satz nach hinten, Oberkörper zurück, Arme nach vorn zum Ausgleich
+    arms_fwd = {'LeftArm@': (0.4, -0.75, -0.45), 'LeftForeArm@': (0.2, -0.95, -0.05),
+                'RightArm@': (-0.4, -0.75, -0.45), 'RightForeArm@': (-0.2, -0.95, -0.05)}
+    b_launch = add(arms_fwd, {'Hips': (-10, 0, 0), 'Spine': (-12, 0, 0), 'Spine1': (-6, 0, 0), 'Neck': (14, 0, 0),
+                    'LeftUpLeg': (-30, 0, 0), 'LeftLeg': (30, 0, 0), 'RightUpLeg': (-6, 0, 0), 'RightLeg': (44, 0, 0),
+                    'loc': (0, 0.06, -0.1)})
+    b_air = add(arms_fwd, {'Hips': (-8, 0, 0), 'Spine': (-8, 0, 0), 'Spine1': (-4, 0, 0), 'Neck': (10, 0, 0),
+                 'LeftUpLeg': (-34, 0, 0), 'LeftLeg': (48, 0, 0), 'RightUpLeg': (-18, 0, 0), 'RightLeg': (58, 0, 0),
+                 'loc': (0, 0.04, -0.02)})
+    b_land = {'Spine': (16, 0, 0), 'Spine1': (8, 0, 0), 'Neck': (-10, 0, 0),
+              **mirror({'Arm': (-10, -16, 0), 'ForeArm': (-30, 0, 0)}),
+              'LeftUpLeg': (-42, 0, 0), 'LeftLeg': (62, 0, 0), 'RightUpLeg': (-20, 0, 0), 'RightLeg': (66, 0, 0),
+              'loc': (0, 0.03, -0.2)}
+    action(rig, 'Dodge_B', dodge(b_launch, b_air, b_land), cyclic=False)
+
+    # zur Seite (links = +X): tief zur Seite lehnen, äußeres Bein greift weit aus, das andere stößt ab
+    l_launch = {'Hips': (6, 12, 0), 'Spine': (10, 16, 0), 'Spine1': (4, 10, 0), 'Neck': (0, -18, 0), 'Head': (0, -8, 0),
+                'LeftArm@': (0.85, -0.25, -0.45), 'LeftForeArm@': (0.6, -0.6, -0.2),
+                'RightArm@': (-0.55, 0.2, -0.8), 'RightForeArm@': (-0.3, -0.2, -0.9),
+                'LeftUpLeg': (-30, -34, 0), 'LeftLeg': (44, 0, 0), 'RightUpLeg': (4, 24, 0), 'RightLeg': (12, 0, 0),
+                'RightFoot': (0, 20, 0), 'loc': (0.08, 0, -0.17)}
+    l_air = {'Hips': (4, 10, 0), 'Spine': (8, 12, 0), 'Spine1': (2, 6, 0), 'Neck': (0, -14, 0), 'Head': (0, -6, 0),
+             'LeftArm@': (0.8, -0.3, -0.5), 'LeftForeArm@': (0.55, -0.6, -0.3),
+             'RightArm@': (-0.6, 0.1, -0.8), 'RightForeArm@': (-0.35, -0.3, -0.85),
+             'LeftUpLeg': (-34, -20, 0), 'LeftLeg': (56, 0, 0), 'RightUpLeg': (-12, 14, 0), 'RightLeg': (56, 0, 0),
+             'loc': (0.05, 0, -0.07)}
+    l_land = {'Spine': (12, -6, 0), 'Spine1': (6, -4, 0),
+              'LeftArm@': (0.6, -0.4, -0.7), 'LeftForeArm@': (0.3, -0.7, -0.6),
+              'RightArm@': (-0.45, -0.35, -0.8), 'RightForeArm@': (-0.25, -0.75, -0.55),
+              'LeftUpLeg': (-40, -22, 0), 'LeftLeg': (66, 0, 0), 'RightUpLeg': (-16, 10, 0), 'RightLeg': (46, 0, 0),
+              'loc': (0.04, 0, -0.2)}
+    side = dodge(l_launch, l_air, l_land)
+    action(rig, 'Dodge_L', side, cyclic=False)
+    action(rig, 'Dodge_R', [(f, mirror_pose(p)) for f, p in side], cyclic=False)
 
     hitp = {'Spine1': (-14, 0, 6), 'Spine2': (-8, 0, 0), 'Head': (-12, 0, 0),
             **mirror({'Arm': (-20, -25, 0), 'ForeArm': (-30, 0, 0)}), 'loc': (0, 0.04, -0.02)}

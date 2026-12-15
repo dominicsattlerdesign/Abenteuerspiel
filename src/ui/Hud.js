@@ -1,6 +1,16 @@
 import { FOREST } from '../data/forest.js';
 import { CLASS_NAMES, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
 import { meetsNeeds } from '../systems/Loadout.js';
+import { PLAYER } from '../data/config.js';
+
+/** Symbol für „Ausweichen“: Figur im schnellen Seitschritt mit Bewegungsstrichen (gedämpfte Farben) */
+const DODGE_ICON = `<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
+  <g fill="none" stroke="#d9c9a3" stroke-width="2.6" stroke-linecap="round" opacity="0.75">
+    <path d="M4 15h9M2 21h10M5 27h8"/></g>
+  <g fill="#e8dcc0" stroke="#3a2e24" stroke-width="1.6" stroke-linejoin="round">
+    <circle cx="27" cy="8.5" r="4"/>
+    <path d="M24 13.5l-6 8 4 1.5-3.5 9 3 1.5 5.5-9 4 2.5 2.5 6.5 3-1.5-3-8.5-4-3 3-5 4 3 2-2.5-6-5z"/></g>
+</svg>`;
 
 /**
  * HUD: Lebens- und Manabalken, Aktionsleiste mit passenden Tastensymbolen,
@@ -114,11 +124,13 @@ export class Hud {
     };
     this.el.hotbar.innerHTML =
       slot('attack', basicIcon, 'Angriff') + skillSlot(0) + skillSlot(1) + skillSlot(2) +
-      slot('dodge', '💨', 'Rolle') +
+      slot('dodge', DODGE_ICON, 'Ausweichen', `<div class="dodge-pips">${'<i><b></b></i>'.repeat(PLAYER.dodge.charges)}</div>`) +
       slot('potionHealth', '🧪', 'Leben', '<div class="slot-count" data-c="health"></div>') +
       slot('potionMana', '🫙', 'Mana', '<div class="slot-count" data-c="mana"></div>');
     this.el.potHealth = this.el.hotbar.querySelector('[data-c="health"]');
     this.el.potMana = this.el.hotbar.querySelector('[data-c="mana"]');
+    this.el.dodgeSlot = this.el.hotbar.querySelector('[data-a="dodge"]');
+    this.el.dodgePips = [...this.el.hotbar.querySelectorAll('.dodge-pips b')];
     this.el.skillSlots = [1, 2, 3].map((i) => {
       const el = this.el.hotbar.querySelector(`[data-a="skill${i}"]`);
       return { el, cd: el.querySelector('.slot-cd'), txt: el.querySelector('.slot-cdtext') };
@@ -245,6 +257,13 @@ export class Hud {
     if (this.el.skillSlots) {
       this.el.potHealth.textContent = player.potions.health;
       this.el.potMana.textContent = player.potions.mana;
+      // Ausweich-Ladungen: volle Kugeln, die nächste füllt sich sichtbar
+      this.el.dodgePips.forEach((b, i) => {
+        const f = i < player.dodgeCharges ? 1 : i === player.dodgeCharges ? player.dodgeCharge : 0;
+        b.style.height = `${Math.round(f * 100)}%`;
+        b.parentElement.classList.toggle('full', f >= 1);
+      });
+      this.el.dodgeSlot.classList.toggle('disabled', player.dodgeCharges <= 0);
       // Fähigkeiten: ausgegraut ohne Mana, Abklingzeit als dunkler Balken + Sekunden
       player.skillSlots.forEach((id, i) => {
         if (!id) return;

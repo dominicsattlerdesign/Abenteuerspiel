@@ -47,6 +47,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .slot-label { font-size: 12px; font-weight: bold; text-align: center; }
 .slot-cost { position: absolute; bottom: -10px; right: -6px; font-size: 12px; background: #24539e;
   padding: 1px 6px; border-radius: 8px; }
+.dodge-pips { position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%); display: flex; gap: 5px; }
+.dodge-pips i { position: relative; width: 12px; height: 12px; border-radius: 50%; overflow: hidden;
+  background: #2b241e; border: 2px solid #8a7a5e; box-sizing: border-box; }
+.dodge-pips i b { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #b9a678; }
+.dodge-pips i.full { border-color: #e3d3a8; }
+.dodge-pips i.full b { background: #d9c48e; }
 .slot-count { position: absolute; top: -10px; right: -8px; font-size: 16px; font-weight: bold; background: #b5763f;
   min-width: 22px; height: 22px; border-radius: 11px; display: flex; align-items: center; justify-content: center; }
 .btn { display: inline-flex; align-items: center; justify-content: center;

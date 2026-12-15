@@ -30,7 +30,7 @@ import { NPC_BODIES } from './npcs.js';
 const CHAR_ANIMS = {
   idle: ['idle', 'Idle'], walk: ['walk', 'Walk', 'run', 'Run'],
   attack: ['attack', 'Attack'], cast: ['cast', 'Cast', 'attack', 'Attack'],
-  dodge: ['dodge', 'Dodge', 'roll', 'Roll'], faint: ['faint', 'Faint', 'death', 'Death'],
+  dodgeF: ['dodge', 'Dodge'], dodgeB: ['dodge', 'Dodge'], dodgeL: ['dodge', 'Dodge'], dodgeR: ['dodge', 'Dodge'], faint: ['faint', 'Faint', 'death', 'Death'],
   cheer: ['cheer', 'Cheer', 'cast', 'Cast'],
 };
 /** Dorfbewohner: zusätzlich Winken und Arbeiten (Hämmern / Umrühren / Fegen) */

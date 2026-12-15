@@ -50,10 +50,10 @@ export const INTERIOR_NPCS = {
 export const TAVERN_TIPS = [
   '„Grummelpilze sind langsam. Lauf einfach drumherum und hau zu!“',
   '„Wenn ein Gegner gelb leuchtet und eine Krone trägt, ist er besonders stark – aber er lässt tolle Beute fallen!“',
-  '„Mit der Ausweichrolle kommst du aus jeder Klemme. Rollen, rollen, rollen!“',
+  '„Ein schneller Schritt zur Seite, und das Monster haut daneben! Zweimal hintereinander geht auch.“',
   '„Die Wegsteine im Wald merken sich, wo du warst. Vom Dorf-Portal kannst du direkt hinreisen.“',
   '„Orange Gegenstände sind legendär! Die findest du vor allem in Goldtruhen.“',
-  '„Spinnchen schießen Netze. Wenn du klebst, roll dich frei!“',
+  '„Spinnchen schießen Netze. Wenn du klebst, weich mit einem Satz aus!“',
   '„Mathilda verkauft Tränke. Nimm immer ein paar mit in den Wald!“',
   '„Ich hab gehört, in einem der Wohnhäuser steht eine versteckte Truhe … hinter einem Vorhang!“',
   '„Bruno kauft dir alte Ausrüstung ab. Gold kann man immer brauchen!“',

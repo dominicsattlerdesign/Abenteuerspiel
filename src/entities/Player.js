@@ -71,7 +71,8 @@ export class Player {
     this.buffs = {};          // { armor: {value, time}, speed: {...}, regen: {...} }
     this.fainted = false;
     this.invulnerable = 0;
-    this.dodgeTimer = 0; this.dodgeCooldown = 0; this.dodgeDir = new THREE.Vector3();
+    this.dodgeTimer = 0; this.dodgeRecover = 0; this.dodgeSafe = 0; this.dodgeDir = new THREE.Vector3(); this.dodgeAnim = 'dodgeF';
+    this.dodgeCharges = PLAYER.dodge.charges; this.dodgeCharge = 0; // Ladungen + Fortschritt der nächsten (0..1)
     this.dash = null;
     this.action = null;
     this.queued = null;
@@ -101,7 +102,7 @@ export class Player {
   recalcStats() {
     const s = this.def.stats;
     const sum = { damage: 0, attackSpeed: 0, health: 0, mana: 0, crit: 0, moveSpeed: 0, manaRegen: 0, armor: 0, block: 0,
-      arrowChance: 0, dualSpeed: 0, healthRegen: 0 };
+      arrowChance: 0, dualSpeed: 0, healthRegen: 0, dodgeRecharge: 0 };
     const specials = {};
     // Vertraute Waffen: aus allen gelernten Startknoten (eigene Klasse + erreichte fremde Klassen)
     this.familiar = new Set();
@@ -155,7 +156,7 @@ export class Player {
       weaponDamage: w ? w.damage : WEAPON.baseDamage,
       // Blocken nur mit Schild (Grundwert des Schilds + Fertigkeitsbaum), höchstens BLOCK.max
       block: L.shield ? Math.min(BLOCK.max, shieldBlock(L.shield) + (sum.block || 0)) : 0,
-      dual: L.dual, offMult, arrows,
+      dual: L.dual, offMult, arrows, dodgeRecharge: sum.dodgeRecharge,
       familiarMain: isFamiliar(w, this.familiar),
     };
     this.specials = specials;
@@ -171,7 +172,8 @@ export class Player {
 
   get maxHealth() { return this.stats.maxHealth; }
   get maxMana() { return this.stats.maxMana; }
-  get isDodging() { return this.dodgeTimer > 0 || !!this.dash; }
+  /** Unverwundbar durch Ausweichen oder Schildsprung */
+  get isDodging() { return this.dodgeSafe > 0 || !!this.dash; }
 
   /** Richtung, in die Fähigkeiten wirken (zum Ziel, sonst Blickrichtung) */
   aimDir() {
@@ -430,16 +432,14 @@ export class Player {
     if (input.pressed('potionHealth')) this._drink('health');
     if (input.pressed('potionMana')) this._drink('mana');
 
-    // Ausweichrolle
-    this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
-    if (input.pressed('dodge') && !this.isDodging && this.dodgeCooldown <= 0) {
-      this.dodgeTimer = PLAYER.dodgeDuration;
-      this.dodgeCooldown = PLAYER.dodgeCooldown;
-      this.events.push({ type: 'dodge' });
-      this.action = null;
-      this.dodgeDir.copy(moving ? mv.clone().normalize()
-        : new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing)));
+    // Ausweichen: Ladungen füllen sich nacheinander wieder auf
+    const D = PLAYER.dodge;
+    if (this.dodgeCharges < D.charges) {
+      this.dodgeCharge += dt / (D.recharge / (1 + (st.dodgeRecharge || 0) / 100));
+      if (this.dodgeCharge >= 1) { this.dodgeCharges++; this.dodgeCharge = this.dodgeCharges < D.charges ? this.dodgeCharge - 1 : 0; }
     }
+    this.dodgeSafe = Math.max(0, this.dodgeSafe - dt);
+    if (input.pressed('dodge') && this.dodgeTimer <= 0 && !this.dash && this.dodgeCharges > 0) this._startDodge(moving ? mv : null, target);
 
     // Angriffe/Fähigkeiten starten. Fähigkeiten, die während eines laufenden
     // Angriffs gedrückt werden, merken wir uns kurz (Eingabepuffer) –
@@ -472,21 +472,20 @@ export class Player {
         if (d.impact) this.pendingCasts.push({ def: d.impact });
       }
     } else if (this.dodgeTimer > 0) {
+      // schnell am Anfang, sanft auslaufend (die Strecke ergibt genau d.dist)
+      const d = this.dodgeMove, t0 = 1 - this.dodgeTimer / D.time;
       this.dodgeTimer -= dt;
-      // Legendärer Funkel-Effekt: nach der Rolle kurz viel schneller
+      const t1 = 1 - Math.max(0, this.dodgeTimer) / D.time, ease = (t) => 1 - (1 - t) ** 2;
+      this.position.addScaledVector(this.dodgeDir, d * (ease(t1) - ease(t0)));
       if (this.dodgeTimer <= 0 && this.specials.sparkStep) this.addBuff({ speed: 1.6, time: 2 }, 0xfff27a);
-      this.position.addScaledVector(this.dodgeDir, PLAYER.dodgeSpeed * dt);
-      const k = 1 - Math.max(0, this.dodgeTimer) / PLAYER.dodgeDuration;
-      if (!P.anim?.has('dodge')) { // ohne eigene Blender-Animation: Purzelbaum
-        P.body.rotation.x = k * Math.PI * 2;
-        P.body.position.y = -Math.sin(k * Math.PI) * 0.35;
-      }
-      this.facing = Math.atan2(this.dodgeDir.x, this.dodgeDir.z);
+      if (!P.anim) P.body.position.y = Math.sin(t1 * Math.PI) * 0.25; // einfache Figur: kleiner Hüpfer
+      if (targetAngle !== null && target) this.facing = lerpAngle(this.facing, targetAngle, Math.min(1, PLAYER.turnSpeed * dt));
     } else {
       P.body.rotation.x = 0;
       const speedBuff = this.buffs.speed ? this.buffs.speed.value : 1;
       const sticky = this.slowTimer > 0 ? 0.5 : 1; // Spinnennetz: halb so schnell
-      const speed = st.moveSpeed * speedBuff * sticky * (this.action ? 0.45 : 1);
+      this.dodgeRecover = Math.max(0, this.dodgeRecover - dt);
+      const speed = st.moveSpeed * speedBuff * sticky * (this.action ? 0.45 : 1) * (this.dodgeRecover > 0 ? 0.5 : 1);
       this.position.addScaledVector(mv, speed * dt);
       if (targetAngle !== null) this.facing = lerpAngle(this.facing, targetAngle, Math.min(1, PLAYER.turnSpeed * dt));
       if (moving) this.walkTime += dt * 10 * mv.length() * speedBuff;
@@ -510,14 +509,16 @@ export class Player {
       const basic = act?.basic;
       const swing = act?.def.hand === 'L' ? 'attackL' : 'attack';
       this.blockT = Math.max(0, (this.blockT || 0) - dt);
-      const state = this.dash ? 'attack' : this.dodgeTimer > 0 ? 'dodge'
+      const state = this.dash ? 'attack' : (this.dodgeTimer > 0 || (this.dodgeRecover > 0 && !act)) ? this.dodgeAnim
         : a === 'shoot' ? 'shoot' : a === 'cast' ? (basic ? 'attack' : 'cast') : a === 'cheer' ? 'cheer'
         : a === 'spin' ? 'spin' : a ? swing
         : this.blockT > 0 ? 'block' : moving ? 'walk' : 'idle';
-      P.anim.play(state, state === 'dodge' || state === 'block');
+      const dodging = state === this.dodgeAnim;
+      P.anim.play(state, dodging || state === 'block', dodging && this._dodgeRestart);
+      this._dodgeRestart = false;
       // Tempo: Angriffe passen in ihre Dauer, Laufen passt zur Geschwindigkeit
-      if (act && !this.dash && state !== 'dodge') P.anim.setSpeed(Math.min(3, P.anim.duration(state) / Math.max(0.25, act.def.duration)));
-      else if (state === 'dodge') P.anim.setSpeed(P.anim.duration('dodge') / PLAYER.dodgeDuration);
+      if (act && !this.dash && !dodging) P.anim.setSpeed(Math.min(3, P.anim.duration(state) / Math.max(0.25, act.def.duration)));
+      else if (dodging) P.anim.setSpeed(P.anim.duration(state) / (D.time + D.recover + 0.06));
       else if (state === 'block') P.anim.setSpeed(P.anim.duration('block') / 0.35);
       else if (state === 'walk') P.anim.setSpeed(Math.max(0.5, mv.length() * (this.buffs.speed ? this.buffs.speed.value : 1)));
       else P.anim.setSpeed(1);
@@ -609,6 +610,31 @@ export class Player {
   }
 
   /** Schaden abbekommen. Gibt den tatsächlichen Schaden zurück (0 = ausgewichen/geschützt). */
+  /**
+   * Ausweichschritt starten: in Stick-Richtung, ohne Richtung kurz nach hinten (weg vom
+   * nächsten Gegner). Bricht einen laufenden Angriff ab. Die Animation (vorne/hinten/links/rechts)
+   * richtet sich nach der Blickrichtung.
+   */
+  _startDodge(mv, target) {
+    const D = PLAYER.dodge;
+    if (mv) this.dodgeDir.copy(mv).normalize();
+    else if (target) this.dodgeDir.copy(this.position).sub(target.position).setY(0).normalize();
+    else this.dodgeDir.set(-Math.sin(this.facing), 0, -Math.cos(this.facing));
+    if (this.dodgeDir.lengthSq() < 0.01) this.dodgeDir.set(-Math.sin(this.facing), 0, -Math.cos(this.facing));
+    this.dodgeMove = mv ? D.distance : D.backDistance;
+    // Mit Ziel bleibt der Blick beim Gegner, sonst schaut die Figur in Laufrichtung
+    if (!target) this.facing = mv ? Math.atan2(this.dodgeDir.x, this.dodgeDir.z) : this.facing;
+    const rel = Math.atan2(this.dodgeDir.x, this.dodgeDir.z) - this.facing;
+    const fx = Math.cos(rel), sx = Math.sin(rel); // vorne/hinten, links/rechts (aus Sicht der Figur)
+    this.dodgeAnim = Math.abs(fx) >= Math.abs(sx) ? (fx > 0 ? 'dodgeF' : 'dodgeB') : (sx > 0 ? 'dodgeL' : 'dodgeR');
+    this.dodgeTimer = D.time; this.dodgeRecover = D.recover; this.dodgeSafe = D.safe;
+    if (this.dodgeCharges === D.charges) this.dodgeCharge = 0;
+    this.dodgeCharges--;
+    this.action = null; this.queued = null;
+    this._dodgeRestart = true; // gleiche Richtung zweimal: Animation neu starten
+    this.events.push({ type: 'dodge', dir: this.dodgeDir.clone(), anim: this.dodgeAnim });
+  }
+
   takeDamage(amount, info = {}) {
     if (this.fainted || this.isDodging || this.invulnerable > 0) return 0;
     this.combatT = 5;
@@ -643,7 +669,7 @@ export class Player {
     this.health = this.maxHealth;
     this.mana = this.maxMana;
     this.position.copy(this.spawn);
-    this.action = null; this.dodgeTimer = 0; this.dash = null; this.buffs = {}; this.slowTimer = 0;
+    this.action = null; this.dodgeTimer = 0; this.dodgeRecover = 0; this.dodgeSafe = 0; this.dash = null; this.buffs = {}; this.slowTimer = 0;
     this.invulnerable = 1.5;
     this.mesh.rotation.z = 0;
     this.parts.body.visible = true;

@@ -181,7 +181,7 @@ export const LEGENDARY_EFFECTS = [
   { id: 'goldMagnet', prefix: 'Glücks', slots: ['gloves', 'body', 'boots'],
     text: 'Mehr Gold und Gold fliegt dir von weiter weg zu' },
   { id: 'sparkStep', prefix: 'Funkel', slots: ['boots', 'helm'],
-    text: 'Nach der Ausweichrolle bist du 2 Sekunden lang viel schneller' },
+    text: 'Nach dem Ausweichen bist du 2 Sekunden lang viel schneller' },
 ];
 
 /** Namensvorsilben für seltene Gegenstände (z. B. „Sturm-Eisenhelm“) */

@@ -255,8 +255,9 @@ export class Audio {
       case 'buff': // Stärkung
         [523, 784, 1047].forEach((f, i) => this._tone(f, t + i * 0.05, 0.25, { type: 'sine', vol: 0.12 }));
         break;
-      case 'dodge':
-        this._noiseSweep(t, 0.18, 600, 1800, 0.06);
+      case 'dodge': // kurzes Luftgeräusch („wusch“)
+        this._noiseSweep(t, 0.16, 400, 2600, 0.07);
+        this._noiseSweep(t + 0.08, 0.14, 2200, 700, 0.035);
         break;
       case 'drink': // Gluck-gluck
         [330, 392, 494].forEach((f, i) => this._tone(f, t + i * 0.08, 0.09, { type: 'sine', vol: 0.18, slide: 1.4 }));

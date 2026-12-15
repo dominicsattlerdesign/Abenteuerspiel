@@ -8,9 +8,16 @@
  */
 export const PLAYER = {
   turnSpeed: 14,         // wie schnell sich die Figur dreht
-  dodgeSpeed: 16,        // Geschwindigkeit der Ausweichrolle
-  dodgeDuration: 0.28,   // Sekunden (währenddessen unverwundbar)
-  dodgeCooldown: 0.6,
+  // Ausweichen: schneller Schritt in Stick-Richtung (ohne Richtung: kurz nach hinten, weg vom Gegner)
+  dodge: {
+    distance: 3.6,       // Meter
+    backDistance: 2.4,   // Meter beim Schritt nach hinten ohne Stick-Richtung
+    time: 0.22,          // Sekunden für den Schritt
+    recover: 0.12,       // kurzes Abfangen danach (Laufen und Angreifen gehen schon wieder)
+    safe: 0.2,           // Sekunden unverwundbar
+    charges: 2,          // Ladungen
+    recharge: 1.5,       // Sekunden je Ladung (eine nach der anderen)
+  },
   hurtInvulnerable: 0.5, // kurze Schonzeit nach einem Treffer
   critChance: 0.1,       // Standard-Krit-Chance (Klassen können sie überschreiben)
   critMultiplier: 1.6,

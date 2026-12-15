@@ -74,8 +74,8 @@ export class Animator {
   has(state) { return !!this._clip(state); }
 
   /** Zustand wechseln (weiche Überblendung). `once`: nicht wiederholen, am Ende stehen bleiben. */
-  play(state, once = false) {
-    if (state === this.state) return;
+  play(state, once = false, restart = false) {
+    if (state === this.state && !restart) return;
     this.state = state;
     const clip = this._clip(state);
     if (!clip) { // keine passende Aktion: laufende ausblenden -> Grundhaltung
@@ -84,7 +84,7 @@ export class Animator {
       return;
     }
     const action = this.mixer.clipAction(clip);
-    if (this.current?.getClip() === clip) return;
+    if (this.current?.getClip() === clip) { if (restart) action.reset().play(); return; }
     action.enabled = true; action.setEffectiveWeight(1);
     action.reset();
     action.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
@@ -380,7 +380,7 @@ function mergeGroup(parts, mats) {
     mesh.morphTargetInfluences = [...first.morphTargetInfluences].fill(0);
   }
   // Außerhalb von Bild und Schattenbereich weglassen: Hülle aus der Ruhehaltung, großzügig für
-  // ausgestreckte Arme, Waffen und Rolle
+  // ausgestreckte Arme und Waffen
   mesh.castShadow = true;
   mesh.computeBoundingSphere();
   mesh.boundingSphere.radius *= 1.5;

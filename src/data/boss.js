@@ -1,7 +1,7 @@
 /**
  * Endboss „Königin Kribbelbein“ – eine große, eitle Cartoon-Spinne mit Krone.
  * Kampf in 3 Phasen (je nach verbleibendem Leben). Jeder Angriff wird
- * vorher deutlich am Boden angezeigt (rote Flächen) – raus da oder Ausweichrolle!
+ * vorher deutlich am Boden angezeigt (rote Flächen) – raus da oder ausweichen!
  *
  * Angriffe:
  *   sweep   Beinhieb: roter Fächer vor ihr
