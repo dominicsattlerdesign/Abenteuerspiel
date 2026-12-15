@@ -162,30 +162,11 @@ export const RARE_PREFIXES = ['Sonnen', 'Mond', 'Sturm', 'Honig', 'Wolken', 'Fee
 /** Verkaufswert: (base + Stufe * perLevel) * Seltenheits-Preisfaktor */
 export const PRICES = { base: 5, perLevel: 4 };
 
-/** Was Gegner fallen lassen (Chancen 0..1) */
-export const ENEMY_DROPS = {
-  goldChance: 0.65, gold: [2, 6],
-  potionChance: 0.12,
-  itemChance: 0.2,
-  /**
-   * Bessere Beute von stärkeren Gegnern:
-   *   gold        Goldmenge × Faktor
-   *   itemChance  Chance auf einen Gegenstand (ersetzt die normale)
-   *   items       zusätzliche garantierte Gegenstände [min, max]
-   *   minRarity   Mindest-Seltenheit der Gegenstände
-   */
-  tiers: {
-    normal: { gold: 1, itemChance: 0.2, items: [0, 0], minRarity: 'common', legendaryChance: null },
-    strong: { gold: 2, itemChance: 0.5, items: [0, 0], minRarity: 'common', legendaryChance: null },
-    elite:  { gold: 4, itemChance: 1, items: [1, 2], minRarity: 'magic', legendaryChance: 0.1 },
-  },
-};
-
-/** Truhen: Anzahl Gegenstände (wie viele pro Zone: src/data/forest.js → zones[].chests), Mindest-Seltenheit, Gold, Chance auf Legendär */
+/** Truhen: Aussehen (wie viele pro Zone: src/data/forest.js → zones[].chests; Inhalt: src/data/loot.js) */
 export const CHEST_TYPES = {
-  wood:   { name: 'Holztruhe',   color: 0x9a6236, trim: 0x6b4226, items: [1, 2], minRarity: 'common', gold: [8, 15],  legendaryChance: 0.02 },
-  silver: { name: 'Silbertruhe', color: 0xb8c4d4, trim: 0x7d8796, items: [2, 3], minRarity: 'magic',  gold: [15, 30], legendaryChance: 0.08 },
-  gold:   { name: 'Goldtruhe',   color: 0xffc83a, trim: 0xd18a1a, items: [3, 4], minRarity: 'rare',   gold: [40, 70], legendaryChance: 0.35 },
+  wood:   { name: 'Holztruhe',   color: 0x8a6240, trim: 0x5e4230 },
+  silver: { name: 'Silbertruhe', color: 0xa8b0b8, trim: 0x6e767e },
+  gold:   { name: 'Goldtruhe',   color: 0xc9a24e, trim: 0x9a7228 },
 };
 
 export const INVENTORY = { columns: 8, rows: 5, maxPotions: 9 };

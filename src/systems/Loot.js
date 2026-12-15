@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { Gear } from './Gear.js';
 import { addOutline } from './Materials.js';
 import { ToonMaterial } from './Materials.js';
-import { RARITIES, ENEMY_DROPS, CHEST_TYPES, INVENTORY, slotUsable } from '../data/items.js';
-import { randomLoot, rollRarity, generateItem } from './Items.js';
+import { RARITIES, CHEST_TYPES, INVENTORY } from '../data/items.js';
+import { randomLoot } from './Items.js';
+import { LootRoller } from './LootTable.js';
 import { Chest } from '../entities/Chest.js';
 import { Settings } from './Settings.js';
 
@@ -115,39 +116,36 @@ export class Loot {
     this.drops.splice(this.drops.indexOf(d), 1);
   }
 
-  /** Beute eines besiegten Gegners würfeln */
-  enemyDrop(at, level, tierId = 'normal') {
-    const p = this.game.player;
-    const T = ENEMY_DROPS.tiers[tierId];
-    if (tierId !== 'normal' || Math.random() < ENEMY_DROPS.goldChance) {
-      let amount = Math.round(ENEMY_DROPS.gold[0] + Math.random() * (ENEMY_DROPS.gold[1] - ENEMY_DROPS.gold[0]));
-      amount = Math.round(amount * (1 + (level - 1) * 0.4) * T.gold * (p.specials.goldMagnet ? 1.5 : 1));
-      this._spawn('gold', at, { amount });
-    }
-    // Schwierigkeit „Mutig“: mehr Beute; Pauls Glücksstein: noch etwas mehr
-    const more = Settings.difficulty.loot * (this.game.quest?.luck ? 1.3 : 1);
-    if (Math.random() < ENEMY_DROPS.potionChance * more * (tierId === 'elite' ? 4 : 1)) this._spawn('potion', at, { potion: Math.random() < 0.6 ? 'health' : 'mana' });
-    let n = Math.random() < T.itemChance * more ? 1 : 0;
-    n += T.items[0] + Math.floor(Math.random() * (T.items[1] - T.items[0] + 1));
-    for (let i = 0; i < n; i++) {
-      const rarity = rollRarity(T.minRarity, i === 0 ? T.legendaryChance : null);
-      this._spawn('item', at, { item: randomLoot(level, rarity, p.classId) });
-    }
+  /** Zähler für den Glücksbonus (steht im Spielstand) */
+  get roller() {
+    const st = (this.game.lootState ??= { sinceLegendary: 0 });
+    if (this._roller?.state !== st) this._roller = new LootRoller(st);
+    return this._roller;
   }
 
-  /** Garantierte Boss-Beute: viel Gold, Legendäres, Seltenes, Tränke */
-  bossDrop(at, level, L) {
+  /** Gegenstände einer Seltenheit erzeugen (passend zur Klasse bevorzugt, siehe loot.js) */
+  _items(at, rarities, level) {
+    const cls = this.game.player.classId;
+    for (const r of rarities) this._spawn('item', at, { item: randomLoot(level, r, cls) });
+  }
+
+  /** Beute eines besiegten Gegners würfeln (Chancen: src/data/loot.js) */
+  enemyDrop(at, level, tierId = 'normal') {
     const p = this.game.player;
-    const gold = L.gold[0] + Math.floor(Math.random() * (L.gold[1] - L.gold[0]));
-    for (let i = 0; i < 5; i++) this._spawn('gold', at, { amount: Math.round(gold / 5) });
-    for (let i = 0; i < L.legendary; i++) { // Legendäres immer passend zur eigenen Klasse
-      const slots = ['weapon', 'weapon', 'helm', 'body', 'gloves', 'boots', 'shield'].filter((s) => slotUsable(s, p.classId));
-      const slot = slots[Math.floor(Math.random() * slots.length)];
-      this._spawn('item', at, { item: generateItem({ level: level + 1, rarity: 'legendary', slot, classId: p.classId }) });
-    }
-    for (let i = 0; i < L.rare; i++) this._spawn('item', at, { item: randomLoot(level + 1, 'rare', p.classId) });
-    for (let i = 0; i < L.magic; i++) this._spawn('item', at, { item: randomLoot(level, 'magic', p.classId) });
-    for (let i = 0; i < L.potions; i++) this._spawn('potion', at, { potion: i % 2 ? 'mana' : 'health' });
+    // Schwierigkeit „Mutig“: mehr Beute; Pauls Glücksstein: noch etwas mehr
+    const more = Settings.difficulty.loot * (this.game.quest?.luck ? 1.3 : 1);
+    const d = this.roller.enemy(tierId, level, { more, goldMore: p.specials.goldMagnet ? 1.5 : 1 });
+    if (d.gold) this._spawn('gold', at, { amount: d.gold });
+    if (d.potions) this._spawn('potion', at, { potion: Math.random() < 0.6 ? 'health' : 'mana' });
+    this._items(at, d.items, level);
+  }
+
+  /** Beute des Endbosses: 2–3 Gegenstände (mind. 1× selten), viel Gold, Tränke */
+  bossDrop(at, level) {
+    const d = this.roller.boss();
+    for (let i = 0; i < 5; i++) this._spawn('gold', at, { amount: Math.round(d.gold / 5) });
+    this._items(at, d.items, level + 1);
+    for (let i = 0; i < d.potions; i++) this._spawn('potion', at, { potion: i % 2 ? 'mana' : 'health' });
   }
 
   /** Gegenstand bewusst fallen lassen (Wegwerfen im Inventar) */
@@ -160,14 +158,10 @@ export class Loot {
     const colors = { wood: [0xffd84a, 0xffffff], silver: [0xdfe8ff, 0x9fd0ff, 0xffffff], gold: [0xffd84a, 0xff9a2a, 0xfff6b0] }[chest.type];
     fx.puff(chest.position, colors);
     fx.sparkleUp(chest.position, colors[0]);
-    const gold = Math.round(d.gold[0] + Math.random() * (d.gold[1] - d.gold[0]));
-    this._spawn('gold', chest.position, { amount: gold });
-    const n = d.items[0] + Math.floor(Math.random() * (d.items[1] - d.items[0] + 1));
-    for (let i = 0; i < n; i++) {
-      const rarity = rollRarity(d.minRarity, i === 0 ? d.legendaryChance : null);
-      this._spawn('item', chest.position, { item: randomLoot(level + (chest.type === 'gold' ? 1 : 0), rarity, p.classId) });
-    }
-    if (Math.random() < 0.5) this._spawn('potion', chest.position, { potion: 'health' });
+    const loot = this.roller.chest(chest.type);
+    this._spawn('gold', chest.position, { amount: loot.gold });
+    this._items(chest.position, loot.items, level + (chest.type === 'gold' ? 1 : 0));
+    if (loot.potions) this._spawn('potion', chest.position, { potion: 'health' });
     this.game.input.rumble(0.5, 200);
     return CHEST_TYPES[chest.type].name;
   }

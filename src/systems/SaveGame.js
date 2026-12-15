@@ -28,6 +28,7 @@ export const SaveGame = {
       waypoints: game.waypoints,
       lastWaypoint: game.lastWaypoint,
       mapReveal: game.mapData?.serialize(),
+      lootState: game.lootState,          // Glücksbonus-Zähler (Gegenstände seit dem letzten Legendären)
       defeated: game.enemies.defeated,
     };
     try {

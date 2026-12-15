@@ -35,7 +35,7 @@ export const BOSS = {
   maxMinions: 4,             // so viele Spinnchen dürfen gleichzeitig herumlaufen
   roarTime: 2.0,             // Phasenwechsel: so lange brüllt sie (unverwundbar)
   /** Garantierte Beute */
-  loot: { gold: [250, 400], legendary: 1, rare: 2, magic: 1, potions: 3 },
+  // Beute: src/data/loot.js → BOSS_DROP
   /** Belohnung von Oma Linde nach dem Sieg */
   reward: { gold: 300 },
 };

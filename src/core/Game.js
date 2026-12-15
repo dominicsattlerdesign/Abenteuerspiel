@@ -190,6 +190,7 @@ export class Game {
         this.townPortalPos = null;
         this.waypoints = [...START_WAYPOINTS];
         this.lastWaypoint = 'dorf';
+        this.lootState = { sinceLegendary: 0 };
         this.mapData.reset();
         this.mapData.revealAll('village');
         this.shopStock = makeShopStock(1, c.classId, SHOP.stockSize);
@@ -985,7 +986,7 @@ export class Game {
     this.input.rumble(1, 800);
     this.shake = 0.5;
     // Garantierte Beute + XP
-    this.loot.bossDrop(at, boss.level, BOSS.loot);
+    this.loot.bossDrop(at, boss.level);
     const bossXp = enemyXp('boss', BOSS.level, p.level);
     this.effects.number(at, `+${bossXp} XP`, 'xp');
     if (p.gainXp(bossXp) > 0) this._levelUp();
@@ -1698,6 +1699,7 @@ export class Game {
     this.waypoints = [...new Set([...START_WAYPOINTS, ...(d.waypoints || [])])];
     this.lastWaypoint = this.waypoints.includes(d.lastWaypoint) ? d.lastWaypoint : 'dorf';
     this.mapData.restore(d.mapReveal);
+    this.lootState = { sinceLegendary: 0, ...(d.lootState || {}) };
     this.mapData.revealAll('village');
     for (const w of this.waypointStones) setWaypointLit(w, this.waypoints.includes(w.id), true);
     this._placePlayer(AREAS.village.spawn);

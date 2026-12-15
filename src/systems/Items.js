@@ -1,3 +1,4 @@
+import { OWN_CLASS_CHANCE } from '../data/loot.js';
 import {
   RARITIES, RARITY_ORDER, AFFIXES, LEGENDARY_EFFECTS, RARE_PREFIXES, PRICES,
   WEAPON, ARMOR_GROWTH, TIER_TINTS, SLOTS, SLOT_ORDER, STUFEN, WEAPON_KIND, ITEM_TYPES, itemTypesFor, slotUsable,
@@ -16,17 +17,6 @@ export function ensureNextId(items) {
 const rand = (a, b) => a + Math.random() * (b - a);
 const randInt = (a, b) => Math.floor(rand(a, b + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-
-/** Zufällige Seltenheit nach Gewichtung, mindestens `min` */
-export function rollRarity(min = 'common', legendaryChance = null) {
-  const allowed = RARITY_ORDER.slice(RARITY_ORDER.indexOf(min));
-  if (legendaryChance !== null && Math.random() < legendaryChance) return 'legendary';
-  const pool = allowed.filter((r) => legendaryChance === null || r !== 'legendary');
-  const total = pool.reduce((s, r) => s + RARITIES[r].weight, 0);
-  let x = Math.random() * total;
-  for (const r of pool) { x -= RARITIES[r].weight; if (x <= 0) return r; }
-  return pool[0];
-}
 
 /** Datenmodell-Felder eines Katalog-Typs an einen Gegenstand hängen */
 function applyType(item, t) {
@@ -141,7 +131,8 @@ export function shopStock(level, classId, count = 10) {
 
 /** Zufällige Beute: meist für die eigene Klasse (85 %), sonst für eine andere */
 export function randomLoot(level, rarity, classId) {
-  const cls = Math.random() < 0.85 ? classId : pick(CLASS_ORDER);
+  // meist etwas, das die eigene Klasse gut nutzen kann (OWN_CLASS_CHANCE in loot.js), sonst Zufall
+  const cls = Math.random() * 100 < OWN_CLASS_CHANCE ? classId : pick(CLASS_ORDER);
   const slots = ['weapon', 'weapon', 'helm', 'body', 'gloves', 'boots', 'shield'].filter((s) => slotUsable(s, cls));
   return generateItem({ level, rarity, slot: pick(slots), classId: cls });
 }
