@@ -59,8 +59,8 @@ export const MODELS = {
   spinnchen:     { file: 'spinnchen.glb',     height: 0.9, anims: ENEMY_ANIMS },
 
   // --- Endboss ---
-  kribbelbein: { file: 'koenigin_kribbelbein.glb', height: 4.6,
-    anims: { ...ENEMY_ANIMS, roar: ['roar', 'Roar', 'attack', 'Attack'], jump: ['jump', 'Jump', 'attack', 'Attack'] } },
+  // blender/build_boss.py – 1 Einheit = 1 m; Beine laufen prozedural (src/entities/BossRig.js), keine Clips
+  kribbelbein: { file: 'koenigin_kribbelbein.glb', scale: 1 },
 
   // --- Dorfgebäude (aus blender/build_village.py, 1 Einheit = 1 m, daher feste Skalierung) ---
   house_smithy: { file: 'house_smithy.glb', scale: 1 },

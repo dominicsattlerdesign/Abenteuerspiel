@@ -199,7 +199,7 @@ export class Gallery {
       for (let i = 0; i < 40 && c.attack !== atk; i++) { c.attack = null; c._chooseAttack(p, x); }
       c.facing = -Math.PI / 2;
       const steps = Math.round((c.windupTime * 0.8) / DT);
-      for (let i = 0; i < steps; i++) { c.stateTimer -= DT; c._animateTele(); c._animate(DT, false); }
+      for (let i = 0; i < steps; i++) { c.stateTimer -= DT; c._animateTele(); c._windupPose?.(); c._animate(DT, false); }
       c.mesh.position.set(c.position.x, 0, c.position.z); c.mesh.rotation.y = c.facing;
       return;
     }

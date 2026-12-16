@@ -1,40 +1,57 @@
 /**
- * Endboss „Königin Kribbelbein“ – eine große, eitle Cartoon-Spinne mit Krone.
- * Kampf in 3 Phasen (je nach verbleibendem Leben). Jeder Angriff wird
- * vorher deutlich am Boden angezeigt (rote Flächen) – raus da oder ausweichen!
+ * Endboss „Königin Kribbelbein“ – eine lauernde Spinnenkönigin (Bösewicht wie aus einem Trickfilm,
+ * bedrohlich, aber nie gruselig). Modell: blender/build_boss.py, Verhalten: src/entities/Boss.js.
+ * Kampf in 3 Phasen (je nach verbleibendem Leben). Jeder Angriff wird vorher angekündigt:
+ * Markierung am Boden, deutliches Ausholen und hell glühende Augen – raus da oder ausweichen!
  *
  * Angriffe:
- *   sweep   Beinhieb: roter Fächer vor ihr
+ *   sweep   Beinhieb: ein Vorderbein fegt im Bogen vor ihr über den Boden (roter Fächer)
+ *   lunge   Vorstoß: sie duckt sich und schießt blitzschnell nach vorn (roter Streifen)
  *   leap    Sprung: roter Zielkreis unter der Figur, Landung mit Schockwelle
  *   web     Netzschuss: Netzkugeln im Fächer (Warnstreifen), Treffer machen langsam
+ *   spit    Giftspucke: grüne Kreise → Tropfen landen als Pfützen, die kurz schaden und dann verdampfen
  *   summon  ruft Spinnchen aus Eiern am Arenarand (ab Phase 2)
  *   rain    Netzregen: mehrere Kreise füllen sich, dann fällt Netz herab (Phase 3)
+ *
+ * Phase 2: Augen glühen stärker, mehr Spinnchen, schneller.
+ * Phase 3: Muster auf dem Hinterleib pulsiert rot, die Arena wird dunkler, Netze am Rand ziehen die Fläche zusammen.
+ *
+ * Abstimmung (Abschluss-Test, siehe FEHLERBERICHT.md): Level 5–6 mit ordentlicher Ausrüstung ≈ 2–3 Minuten Kampf.
  */
 export const BOSS = {
   name: 'Königin Kribbelbein',
-  level: 9,                  // Mindestlevel; ist die Figur höher, wächst der Boss mit
-  health: 6500,              // Leben auf Level 9 (Test: Level-9-Ritter mit magischer Ausrüstung ≈ 60–90 s Kampf)
-  healthPerLevel: 0.12,      // +12 % Leben pro Level über 9
-  damagePerLevel: 0.08,      // +8 % Schaden pro Level über 9
-  radius: 2.2,
-  // Schaden der Angriffe auf Level 9
-  damage: { sweep: [20, 28], leap: [28, 38], web: [12, 16], rain: [18, 24], shockwave: [12, 16] },
-  sweep: { range: 5.6, arc: 1.9 },         // Fächer: Reichweite, Öffnungswinkel (Bogenmaß)
-  leap: { radius: 3.4, time: 0.85, height: 7 },
-  web: { speed: 9, range: 16, radius: 0.5, slow: 2.2 }, // slow = Sekunden langsamer laufen
+  level: 6,                  // Mindestlevel; ist die Figur höher, wächst der Boss mit
+  health: 7600,              // Leben auf Level 6
+  healthPerLevel: 0.15,      // +15 % Leben pro Level über 6
+  damagePerLevel: 0.08,      // +8 % Schaden pro Level über 6
+  radius: 2.4,
+  // Schaden der Angriffe auf Level 6 (Spucke = Aufprall, puddle = je Tick in der Pfütze)
+  damage: { sweep: [14, 19], lunge: [15, 21], leap: [17, 23], web: [7, 9], spit: [7, 9], puddle: [3, 4],
+    rain: [11, 15], shockwave: [7, 9] },
+  // Ankündigungszeit je Angriff in Sekunden (× Phasen-Faktor `windup`)
+  windup: { sweep: 0.75, lunge: 0.65, leap: 0.9, web: 0.75, spit: 0.85, summon: 0.9, rain: 1.25 },
+  sweep: { range: 5.8, arc: 2.0, strike: 0.22 }, // Fächer: Reichweite, Öffnungswinkel (Bogenmaß), Dauer des Hiebs
+  lunge: { dist: 7, time: 0.3, width: 2.4 },     // Vorstoß: Strecke, Dauer, Breite
+  leap: { radius: 3.4, time: 0.72, height: 6 },
+  web: { speed: 12, range: 16, radius: 0.5, slow: 2.0 }, // slow = Sekunden langsamer laufen
+  spit: { radius: 1.6, flight: 0.75, puddleTime: 4, tick: 0.5 },
   rain: { radius: 2.3 },
+  arena: { radius: 12.5, shrinkTo: 8.5, shrinkTime: 25 }, // Phase 3: Netzwand von 12,5 m auf 8,5 m in 25 s
+  intro: { full: 6.6, short: 2.4 },  // Sekunden; beim ersten Kampf lang, danach kurz (A überspringt)
   /**
-   * Phasen: ab welchem Leben-Anteil, Tempo, Ankündigungszeit (Faktor, kleiner = schneller),
-   * Pause zwischen Angriffen, Angriffs-Gewichte, Netzkugeln pro Schuss, Spinnchen pro Ruf, Kreise beim Netzregen
+   * Phasen: ab welchem Leben-Anteil, Tempo beim Anpirschen, Ankündigungszeit (Faktor, kleiner = schneller),
+   * Pause zwischen Angriffen, Angriffs-Gewichte, Netzkugeln pro Schuss, Spucktropfen, Spinnchen pro Ruf,
+   * höchstens gleichzeitig lebende Spinnchen, Kreise beim Netzregen
    */
   phases: [
-    { from: 1.0, speed: 2.4, windup: 1.0, pause: 1.7, attacks: { sweep: 3, leap: 2, web: 2 }, shots: 3, summon: 0, rain: 0 },
-    { from: 0.66, speed: 2.8, windup: 0.85, pause: 1.3, attacks: { sweep: 3, leap: 2, web: 2, summon: 1 }, shots: 5, summon: 2, rain: 0 },
-    { from: 0.33, speed: 3.3, windup: 0.75, pause: 1.0, attacks: { sweep: 2, leap: 2, web: 2, summon: 1, rain: 2 }, shots: 7, summon: 3, rain: 6 },
+    { from: 1.0, speed: 2.2, windup: 1.0, pause: 1.25, attacks: { sweep: 3, lunge: 2, leap: 2, web: 2, spit: 2 },
+      shots: 3, spit: 3, summon: 0, maxMinions: 0, rain: 0 },
+    { from: 0.66, speed: 2.7, windup: 0.85, pause: 0.95, attacks: { sweep: 3, lunge: 2, leap: 2, web: 2, spit: 2, summon: 1.5 },
+      shots: 5, spit: 4, summon: 3, maxMinions: 5, rain: 0 },
+    { from: 0.33, speed: 3.2, windup: 0.75, pause: 0.75, attacks: { sweep: 2, lunge: 2, leap: 2, web: 2, spit: 2, summon: 1, rain: 2 },
+      shots: 7, spit: 5, summon: 3, maxMinions: 5, rain: 5 },
   ],
-  maxMinions: 4,             // so viele Spinnchen dürfen gleichzeitig herumlaufen
-  roarTime: 2.0,             // Phasenwechsel: so lange brüllt sie (unverwundbar)
-  /** Garantierte Beute */
+  roarTime: 1.8,             // Phasenwechsel: so lange zischt sie (unverwundbar)
   // Beute: src/data/loot.js → BOSS_DROP
   /** Belohnung von Oma Linde nach dem Sieg */
   reward: { gold: 300 },

@@ -359,12 +359,15 @@ export class Enemy {
       const e = new THREE.Mesh(GEO.eye, SHARED.white); e.scale.setScalar(0.45); e.position.set(sx, 0.8, 0.46);
       this.bodyGroup.add(e);
     }
-    // 8 Beine mit Knick (wippen beim Laufen)
+    // 8 Beine mit Knick (wippen beim Laufen): 4 je Seite, fächerförmig von vorn nach hinten.
+    // Früher zeigten die Vorderbeine nach hinten und die Hinterbeine nach vorn – sie lagen übereinander
+    // und man sah nur 6 Beine. Winkel b > 0 = nach vorn (+z).
+    const LEG_B = [0.95, 0.32, -0.3, -0.9];
     for (let i = 0; i < 8; i++) {
-      const side = i < 4 ? -1 : 1, k = i % 4;
+      const side = i < 4 ? -1 : 1, k = i % 4, b = LEG_B[k];
       const leg = new THREE.Group();
-      leg.position.set(side * 0.2, 0.6, 0.25 - k * 0.2);
-      leg.rotation.y = side * (0.5 - k * 0.35) + (side < 0 ? Math.PI : 0);
+      leg.position.set(side * 0.22, 0.6, 0.3 - k * 0.17);
+      leg.rotation.y = side > 0 ? -b : Math.PI + b;
       const up = new THREE.Mesh(GEO.stick, bellyM); up.scale.set(0.035, 0.5, 0.035); up.rotation.z = -1.0;
       const low = new THREE.Mesh(GEO.stick, bodyM); low.scale.set(0.03, 0.62, 0.03);
       low.position.set(0.42, 0.27, 0); low.rotation.z = 2.7;

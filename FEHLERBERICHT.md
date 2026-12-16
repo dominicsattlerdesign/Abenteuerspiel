@@ -347,3 +347,111 @@ Die Deko-Kisten im Dorf (`crate_stack`) lagen schief: die obere Kiste lag halb a
 Kiste und hing über. Jetzt sind beide unteren Kisten gleich hoch, und die obere liegt mittig darauf.
 
 Übersichtskarte: `docs/truhen_funkelwald.png`.
+
+## 8. Endboss Königin Kribbelbein
+
+### Warum der alte Boss nur 6 Beine zu haben schien
+
+- Der Platzhalter-Boss und die Spinnchen bauten ihre Beine im Code.
+- Beim Winkel der Beine war das Vorzeichen für die vorderen Beine falsch: die Vorderbeine zeigten nach hinten.
+- Dadurch lagen sie fast deckungsgleich über den hinteren Beinen. Von oben sah man nur 6 statt 8.
+- Vorher: `docs/boss/vorher_platzhalter.png`.
+
+Behoben:
+
+- **Spinnchen und Helfer** (`Enemy._spider`): feste Fächerwinkel je Beinpaar (vorn, vorn-mitte, hinten-mitte, hinten), Anordnung jetzt spiegelgleich links/rechts.
+  - Draufsicht: `docs/boss/helfer_draufsicht.png`.
+- **Königin Kribbelbein**: komplett neues Modell aus Blender (`blender/build_boss.py` → `assets/models/koenigin_kribbelbein.glb`).
+  - Das Skript zählt beim Bauen nach und bricht ab, wenn etwas nicht stimmt:
+    ```
+    BEINE links 4 / rechts 4
+    Bein L1..R4: je 4 Knochen (Hüfte, Oberschenkel, Unterschenkel, Fuß)
+    KNOCHEN gesamt: 38 · Augen: 8 · SYMMETRISCH: True
+    ```
+  - Draufsicht mit Beschriftung L1–L4 / R1–R4: `docs/boss/beine_draufsicht.png`.
+  - Drehteller (8 Ansichten): `docs/boss/drehteller.png`.
+
+### Neues Aussehen
+
+- Farben:
+  - Körper dunkle Aubergine bis Schwarzbraun mit rostroten und bernsteinfarbenen Zeichnungen
+  - 8 glühende bernsteinrote Augen (2 groß, 6 klein) unter schräg gestellten Stirnplatten, dadurch ein schmaler, stechender Blick
+- Körper:
+  - gebogene Kieferklauen, die sich beim Zischen öffnen
+  - Panzerplatten auf Kopf und Rücken
+  - Borsten an Beinen und Hinterleib, Dornen an den Beingelenken
+  - dunkler Dornenreif statt Krone
+  - großer Hinterleib mit leuchtendem Winkelmuster; ab Phase 3 pulsiert es rot
+- Laufen (`src/entities/BossRig.js`):
+  - Jedes Bein wird mit inverser Kinematik gestellt: die Füße stehen fest auf dem Boden und setzen um, wenn sie zu weit zurückbleiben.
+  - Die Beine wechseln sich in zwei Gruppen ab (L1 R2 L3 R4 / R1 L2 R3 L4).
+- Haltung und Bewegung: tief geduckt, schleicht langsam seitwärts und plötzlich vor.
+- Geräusche: Zischen, Klicken, Trippeln, Grollen.
+
+### Ablauf des Kampfes
+
+**Intro** (`Boss._updateIntro`, `Game._bossIntro`)
+- Die Kamera fährt nach oben, die Königin seilt sich am Faden aus dem Blätterdach ab.
+- Landung mit Staubwolke, sie bäumt sich auf und zischt; dann erscheinen Name und Lebensbalken.
+- A überspringt das Intro. Ab dem zweiten Versuch ist es kurz (2,4 statt 6,6 s; Spielstand `quest.bossIntroSeen`).
+
+**Angriffe** (alle mit Bodenmarkierung, Ausholbewegung und aufglühenden Augen)
+
+| Angriff | Neu? | Ankündigung |
+|---|---|---|
+| Beinhieb | neu | Vorderbein hebt sich, roter Fächer, dann Bogenschlag |
+| Vorstoß | neu | roter Streifen, dann schneller Sprint |
+| Sprung | schneller, Schockwelle | Zielkreis, Beine angezogen |
+| Netzschuss | schneller | Warnstreifen |
+| Giftspucke | neu | grüne Kreise; grüne Pfützen schaden kurz (alle 0,5 s) und verdampfen nach 4 s |
+| Spinnen rufen | ab Phase 2 | Eier am Arenarand |
+| Netzregen | Phase 3 | rote Kreise füllen sich |
+
+**Phasen** (`src/data/boss.js`)
+
+| | Phase 1 | Phase 2 (ab 66 %) | Phase 3 (ab 33 %) |
+|---|---|---|---|
+| Tempo | 2,2 | 2,7 | 3,2 |
+| Ausholzeit | ×1,0 | ×0,85 | ×0,75 |
+| Augen | glühen | stärker | am stärksten |
+| Sonstiges | – | ruft Helfer (max. 5) | Hinterleib pulsiert rot, Arena wird dunkler, Netzwände verkleinern die Arena in 25 s von 12,5 auf 8,5 m |
+
+**Besiegt**
+- Keine Sterne und kein Konfetti mehr.
+- Sie bricht zusammen, die Beine knicken weg, die Augen erlöschen nacheinander.
+- Sie zerfällt in dunklen Staub und Lichtpartikel.
+- Die Arena wird wieder hell, die Netze lösen sich auf.
+
+Bilder: `docs/boss/intro.png`, `docs/boss/angriffe.png`, `docs/boss/phasen.png`, `docs/boss/besiegt.png`.
+
+### Abstimmung
+
+Testskript mit einer Spielfigur, die von selbst kämpft: ausweichen, wenn eine Markierung unter ihr liegt; Tränke unter 35 % Leben. Es weicht mit 65 % Wahrscheinlichkeit richtig aus.
+
+| Boss-Leben | Klasse | Level | Dauer | erlittener Schaden | Tränke |
+|---|---|---|---|---|---|
+| 4830 | Ritter | 7 | 95 s | 139 | – |
+| 4830 | Waldläuferin | 7 | 75 s | 313 | – (am Ende 17 Leben) |
+| 6800 | Waldläuferin | 6 | 87 s | 379 | 3 |
+| 7820 (Level 7) | Zauberin | 7 | 124 s | 261 | 6 |
+| 7820 (Level 7) | Ritter | 7 | 155 s | 185 | 0 |
+
+Danach Leben auf **7600** gesetzt (Level 6), damit der Kampf bei Level 5–6 etwa 2–3 Minuten dauert.
+
+### Abschluss-Test: neuer Ritter, Dorf → Boss
+
+Der Test läuft im echten Spiel:
+
+- alle Aufträge annehmen, alle Lager besiegen, alle Truhen öffnen, Aufträge abgeben
+- die beste gefundene Ausrüstung anlegen, dann der echte Bosskampf (dieselbe kämpfende Testfigur wie oben, Level 6, 7600 Leben)
+
+| | Ergebnis |
+|---|---|
+| Gegner besiegt | 46 |
+| Truhen geöffnet | 9 |
+| Level vor dem Boss | **5** (4.555 XP: 4.285 aus Gegnern, 270 aus Aufträgen) |
+| Gegenstände | **10**: 5 gewöhnlich, 3 magisch, 2 selten, 0 legendär (davon 3 aus Aufträgen) |
+| Ausrüstung im Kampf | Waffe magisch, Schild selten, Helm magisch, Brust/Handschuhe gewöhnlich, Stiefel magisch · 233 Leben, 98 Rüstung |
+| Bosskampf | **2:34 min** bis zum Sieg (Phase 2 nach 48 s, Phase 3 nach 98 s) |
+| erlittener Schaden | 172 (am Ende 160 von 233 Leben), 0 Tränke, 22-mal ausgewichen |
+| Fehler in der Konsole | keine |

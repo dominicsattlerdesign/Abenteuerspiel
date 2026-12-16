@@ -6,7 +6,7 @@ const lam = (c, extra) => new ToonMaterial({ color: c, flatShading: true, ...ext
 
 let _webTex = null;
 /** Spinnennetz als Textur (weiße Fäden auf durchsichtig) */
-function webTexture() {
+export function webTexture() {
   if (_webTex) return _webTex;
   const cv = document.createElement('canvas'); cv.width = cv.height = 256;
   const g = cv.getContext('2d');
@@ -36,7 +36,7 @@ const webMat = () => new THREE.MeshBasicMaterial({ map: webTexture(), transparen
  *  - Wegsteine (Schnellreise) am Anfang der Zonen 2–4
  *  - Zonen-Deko: Leuchtpilze (Pilzhain), Dornenranken (Dornendickicht), Spinnweben (Spinnenweg)
  *  - Boss-Arena am Ende mit Spinnennetz-Tor
- * @returns {{ gate: object, arenaCenter: THREE.Vector3 }}
+ * @returns {{ gate: object, arenaCenter: THREE.Vector3, arenaWebs: THREE.Mesh[] }}
  */
 export function buildForest(world) {
   const root = world.root;
@@ -123,13 +123,14 @@ export function buildForest(world) {
     r.castShadow = true; root.add(r);
     world.obstacles.push({ x, z, r: 1.2 * sc });
   }
-  // Große Spinnweben in der Arena
+  // Große Spinnweben in der Arena (lösen sich auf, wenn die Königin besiegt ist)
+  const arenaWebs = [];
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + 0.6;
     const web = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), wm);
     web.position.set(ax + Math.cos(a) * (A.radius - 1), 2.8, A.z + Math.sin(a) * (A.radius - 1));
     web.lookAt(ax, 2.8, A.z);
-    root.add(web);
+    root.add(web); arenaWebs.push(web);
   }
 
   // Tor aus Spinnennetz quer über den Weg; links und rechts dichter Wald (Felsen) bis zum Rand
@@ -156,7 +157,7 @@ export function buildForest(world) {
   }
   const gate = { pos: new THREE.Vector3(gx, 0, gz + 1.6), web: gateWeb, obstacles: gateObs, open: false };
 
-  return { gate, arenaCenter };
+  return { gate, arenaCenter, arenaWebs };
 }
 
 /** Spinnennetz-Tor öffnen oder schließen (Hindernisse und Netz ein/aus) */

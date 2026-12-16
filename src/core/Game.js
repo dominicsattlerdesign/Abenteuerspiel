@@ -48,6 +48,9 @@ import { TAVERN_TIPS } from '../data/interiors.js';
 import { CLASSES } from '../data/classes.js';
 import { CLASS_NAMES, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
 
+/** Eingabe ohne Tasten (Figur steht still, z. B. im Boss-Intro) */
+const NO_INPUT = { move: { x: 0, y: 0 }, pressed: () => false, held: () => false };
+
 /** Schilder über den Haustüren (nur Häuser, in denen jemand etwas anbietet) */
 const DOOR_SIGNS = {
   smithy: '⚒️ Schmiede', witch: '🧪 Hexenhütte', tavern: '🍄 Taverne',
@@ -323,6 +326,8 @@ export class Game {
     if (!p.fainted && this.input.pressed('townPortal')) this._openTownPortal();
     if (!p.fainted && this.input.pressed('map') && !this.interior) { this._openMap(); return; }
 
+    if (this._bossIntro(dt)) { this._updateBossFight(); return; }
+
     // Auto-Zielerkennung: nächster Gegner in Reichweite der Klasse
     const target = this.enemies.nearest(p.position, p.stats.autoTargetRange);
     // Hit Stop: Figur, Gegner und Geschosse stehen kurz still (Funken, Staub und Kamera laufen weiter)
@@ -368,7 +373,15 @@ export class Game {
     this.world.updateFading(dt, p.position);
     // Sprungangriff: Kamera geht ein Stück mit nach oben, damit die Figur im Bild bleibt
     const jumpY = p.parts?.body?.position.y || 0;
-    this.rig.update(dt, jumpY > 0.05 ? this._camT.copy(p.position).setY(p.position.y + jumpY * 0.7) : p.position);
+    let camT = jumpY > 0.05 ? this._camT.copy(p.position).setY(p.position.y + jumpY * 0.7) : p.position;
+    // Bosskampf: Kamera schaut ein Stück zur Königin, damit beide im Bild sind
+    const boss = this.bossFight?.state === 'fighting' ? this.bossFight.boss : null;
+    if (boss && !boss.dead) {
+      this._camB ||= new THREE.Vector3();
+      const y = camT.y;
+      camT = this._camB.copy(camT).lerp(boss.position, 0.32).setY(y);
+    }
+    this.rig.update(dt, camT);
     this.hud.update(dt, p, this.enemies.defeated);
     this.hud.updateWorldLabels(this.rig.camera, p.position);
   }
@@ -931,6 +944,7 @@ export class Game {
       }
     }
     this._updateBossFight();
+    this._fadeArenaWebs(1 / 60);
     // Fortschritt: vom Start (z=4) bis zur Arena
     const t = (4 - p.position.z) / (4 - FOREST.arena.z);
     this.hud.setProgress(Math.max(0, Math.min(1, t)));
@@ -1120,38 +1134,167 @@ export class Game {
       setGate(this.world, f.gate, false);
       f.gate.web.material.color.setHex(0xff9ad0);
       const level = Math.max(BOSS.level, p.level);
-      bf.boss = this.enemies.spawnBoss(f.arenaCenter, level);
+      // Intro: beim ersten Mal mit Kamerafahrt, bei späteren Versuchen kurz (A überspringt)
+      bf.boss = this.enemies.spawnBoss(f.arenaCenter, level, { shortIntro: !!this.quest.bossIntroSeen });
+      this.quest.bossIntroSeen = true;
+      bf.showBar = false;
+      bf.camK = 0;
       this.rig.zoomTarget = 1.3;
       this.music.setTrack('boss'); this.music.setBirds(null);
-      this.hud.showBanner('👑 Königin Kribbelbein', 'Weiche den roten Flächen aus!', 3);
+      this.audio.play('rumble');
       this.input.rumble(0.5, 400);
     }
-    if (bf.state === 'fighting') this.hud.setBoss(bf.boss);
+    if (bf.state === 'fighting') this.hud.setBoss(bf.showBar ? bf.boss : null);
+    // Phase 3 wird es dunkel, nach dem Sieg heller als vorher
+    const boss = bf.boss;
+    const gloom = boss ? boss.gloom : 0;
+    bf.bright = Math.max(0, (bf.bright || 0) - (bf.state === 'won' ? 0.0015 : 0.02));
+    this._arenaLight(gloom * 0.45 - (bf.bright || 0) * 0.25);
   }
 
-  /** Ereignisse des Bosses: Sound, Wackeln, Banner */
+  /** Arena-Licht: k > 0 dunkler, k < 0 heller (Sonne + Himmelslicht) */
+  _arenaLight(k) {
+    const w = this.world;
+    if (!w.sun || !w.hemi) return;
+    if (this._lightBase === undefined || this._lightWorld !== w) {
+      this._lightBase = { sun: w.sun.intensity, hemi: w.hemi.intensity };
+      this._lightWorld = w;
+    }
+    if (Math.abs(k - (this._lightK || 0)) < 1e-4) return;
+    this._lightK = k;
+    w.sun.intensity = this._lightBase.sun * (1 - k);
+    w.hemi.intensity = this._lightBase.hemi * (1 - k * 0.8);
+  }
+
+  /**
+   * Intro des Bosskampfs: Kamera schwenkt hoch zu den Baumkronen, folgt der Königin beim Abseilen
+   * und kehrt zur Spielkamera zurück. Die Figur steht still. A (Angriff/Bestätigen) überspringt.
+   * @returns {boolean} true, solange das Intro läuft
+   */
+  _bossIntro(dt) {
+    const bf = this.bossFight, boss = bf?.boss;
+    if (!boss || bf.state !== 'fighting' || boss.state !== 'intro') return false;
+    if (this.input.pressed('attack') || this.input.pressed('confirm') || this.input.pressed('interact')) {
+      boss.skipIntro();
+      return false;
+    }
+    const p = this.player;
+    p.update(dt, NO_INPUT, null, this.world);
+    this.enemies.update(dt, p, this.rig.camera, () => {});
+    this.world.followTarget(p.position);
+    // Kamera: Mitte zwischen Figur und Königin; beim langen Intro tief und nach oben schauend
+    const mid = this._camT.copy(p.position).lerp(boss.position, 0.5);
+    this.rig.update(dt, mid);
+    if (!boss.introShort) {
+      const t = boss.introT, D = boss.introDur;
+      const k = Math.min(1, t / 0.8) * Math.min(1, Math.max(0, (D - t) / 0.9));
+      bf.camK = k * k * (3 - 2 * k);
+      const cam = this.rig.camera;
+      const dir = p.position.clone().sub(boss.position).setY(0).normalize();
+      const low = boss.position.clone().addScaledVector(dir, 15).setY(3.2);
+      const look = new THREE.Vector3(boss.position.x, boss.jumpY + 1.6, boss.position.z);
+      const normalLook = new THREE.Vector3(this.rig.focus.x, this.rig.focus.y + 0.8, this.rig.focus.z);
+      cam.position.lerp(low, bf.camK);
+      cam.lookAt(normalLook.lerp(look, bf.camK));
+    }
+    this.hud.update(dt, p, this.enemies.defeated);
+    this.hud.updateWorldLabels(this.rig.camera, p.position);
+    return true;
+  }
+
+  /** Ereignisse des Bosses: Sound, Wackeln, Staub, Licht, Banner */
   _bossEvent(ev) {
     const bf = this.bossFight;
     if (!bf || bf.state !== 'fighting') {
-      if (ev.type === 'land') this.audio.play('thump');
+      if (ev.type === 'land' || ev.type === 'bossLand') this.audio.play('thump');
       return;
     }
+    const fx = this.effects;
     switch (ev.type) {
-      case 'roar': this.audio.play('roar'); this.rig.shake(0.7); this.input.rumble(0.8, 500); break;
+      case 'bossLand':
+        this.audio.play('thump'); this.audio.play('skitter');
+        fx.impact.dustCloud(ev.at, ev.radius, 0xb8a88a);
+        fx.ring(ev.at, ev.radius, 0xd8c8b0);
+        if (ev.big) { fx.impact.shockwave(ev.at, ev.radius * 1.2, 0xe8dcc8); this.rig.shake(0.63); this.input.rumble(1, 300); }
+        break;
+      case 'introName':
+        bf.showBar = true;
+        this.hud.showBanner('🕷️ Königin Kribbelbein', 'Herrin des Spinnenwegs', 2.6);
+        this.audio.play('rumble');
+        break;
+      case 'hiss': this.audio.play('hiss'); this.audio.play('click'); if (ev.big) { this.rig.shake(0.35); this.input.rumble(0.6, 400); } break;
+      case 'roar': this.audio.play('hiss'); this.rig.shake(0.5); this.input.rumble(0.8, 500); break;
       case 'land': this.audio.play('thump'); if (ev.big) { this.rig.shake(0.63); this.input.rumble(1, 300); } break;
-      case 'telegraph': if (ev.attack === 'web') this.audio.play('web'); break;
-      case 'sweep': this.effects.ring(ev.at, BOSS.sweep.range, 0xff9ad0); this.audio.play('hit'); break;
+      case 'telegraph':
+        this.audio.play(ev.attack === 'web' ? 'web' : ev.attack === 'spit' ? 'click' : 'warn');
+        if (ev.attack === 'lunge' || ev.attack === 'sweep') this.audio.play('hiss', 0.5);
+        break;
+      case 'skitter': this.audio.play('skitter', 0.7); break;
+      case 'lunge': this.audio.play('whooshHeavy'); break;
+      case 'leap': this.audio.play('jump'); break;
+      case 'snap': this.audio.play('click'); this.rig.shake(0.25); break;
+      case 'sweep': fx.ring(ev.at, BOSS.sweep.range, 0xff8a5a); this.audio.play('whooshHeavy'); this.rig.shake(0.3); break;
+      case 'spit': this.audio.play('spit'); break;
+      case 'splat':
+        this.audio.play('splat', 0.8);
+        fx.puff(new THREE.Vector3(ev.at.x, 0.3, ev.at.z), [0x8fd14f, 0xb8f070, 0x5fae38]);
+        break;
+      case 'steam':
+        fx._emit(ev.at.x + (Math.random() - 0.5) * 1.6, 0.2, ev.at.z + (Math.random() - 0.5) * 1.6,
+          { life: 0.9, vx: 0, vy: 1.4, vz: 0, size: 0.5, color: 0x7fb84a, drag: 1 });
+        break;
       case 'rain':
-        for (const at of ev.at) { this.effects.rain(at, ev.radius, 0xffffff); this.effects.ring(at, ev.radius, 0xe8dcff); }
+        for (const at of ev.at) { fx.rain(at, ev.radius, 0xffffff); fx.ring(at, ev.radius, 0xe8dcff); }
         this.audio.play('thump'); this.rig.shake(0.28);
         break;
       case 'summon': this.hud.toast('Spinnchen, zu Hilfe! 🕷️'); break;
       case 'phase': {
-        const txt = { 2: ['Phase 2!', 'Kribbelbein ist sauer und ruft ihre Spinnchen!'], 3: ['Phase 3!', 'Jetzt wird sie richtig wütend – Netzregen!'] }[ev.phase];
-        this.hud.showBanner(`😠 ${txt[0]}`, txt[1], 2.6);
-        this.audio.play('roar'); this.rig.shake(0.84); this.input.rumble(1, 600);
+        const txt = { 2: ['Phase 2!', 'Ihre Augen glühen – sie ruft ihre Spinnchen!'], 3: ['Phase 3!', 'Es wird dunkel – die Netze ziehen sich zusammen!'] }[ev.phase];
+        this.hud.showBanner(`⚠️ ${txt[0]}`, txt[1], 2.6);
+        this.audio.play('rumble'); this.rig.shake(0.84); this.input.rumble(1, 600);
         break;
       }
+      // --- Besiegt ---
+      case 'dying':
+        bf.showBar = false;
+        this.hud.setBoss(null);
+        for (const m of bf.boss.minions.alive) m.dead = true;
+        this.music.setTrack(null);
+        this.audio.play('hiss'); this.audio.play('rumble');
+        this.rig.shake(0.5); this.input.rumble(0.8, 600);
+        break;
+      case 'eyeOut':
+        this.audio.play('eyeOut');
+        for (let i = 0; i < 6; i++) {
+          fx._emit(ev.at.x, ev.at.y, ev.at.z, { life: 0.7, vx: (Math.random() - 0.5) * 1.5, vy: 0.8 + Math.random(), vz: (Math.random() - 0.5) * 1.5,
+            size: 0.3, color: 0xff7a3a, drag: 2 });
+        }
+        break;
+      case 'dissolve':
+        this.audio.play('dissolve');
+        bf.bright = 1;
+        bf.websFade = 1;
+        break;
+      case 'motes':
+        for (let i = 0; i < 4; i++) {
+          const a = Math.random() * Math.PI * 2, r = Math.random() * 2.6;
+          fx._emit(ev.at.x + Math.cos(a) * r, 0.5 + Math.random() * 1.8, ev.at.z + Math.sin(a) * r, {
+            life: 1.6 + Math.random(), vx: 0, vy: 0.8 + Math.random() * 1.2, vz: 0, size: 0.28 + Math.random() * 0.2,
+            color: [0xfff2c8, 0xffd27a, 0xe8f4ff][i % 3], drag: 0.6 });
+        }
+        break;
+    }
+  }
+
+  /** Arena-Netze lösen sich nach dem Sieg auf */
+  _fadeArenaWebs(dt) {
+    const bf = this.bossFight, webs = this.forest?.arenaWebs;
+    if (!bf?.websFade || !webs) return;
+    bf.websFade = Math.max(0, bf.websFade - dt * 0.6);
+    for (const w of webs) {
+      if (!w.material.userData.own) { w.material = w.material.clone(); w.material.userData.own = true; }
+      w.material.opacity = 0.8 * bf.websFade;
+      w.visible = bf.websFade > 0;
     }
   }
 
@@ -1164,17 +1307,11 @@ export class Game {
     this.rig.zoomTarget = 1;
     // Übrige Spinnchen verpuffen mit (werden im nächsten Frame normal entfernt)
     for (const m of boss.minions.alive) m.dead = true;
-    // Riesiges Konfetti
+    // Kein Konfetti: sie ist schon zu Staub und Lichtpunkten zerfallen (Boss._updateDying), die Arena wird hell
     const at = boss.position.clone();
-    this.effects.levelUp(at);
-    for (let i = 0; i < 6; i++) {
-      setTimeout(() => this.effects.puff(new THREE.Vector3(at.x + (Math.random() - 0.5) * 8, 3 + Math.random() * 4, at.z + (Math.random() - 0.5) * 8),
-        [0xff6fa8, 0xffd84d, 0x6fc8ff, 0xb784ff, 0x7dff8a]), i * 250);
-    }
     this.audio.play('victory');
     this.music.setTrack('victory');
-    this.input.rumble(1, 800);
-    this.rig.shake(0.7);
+    this.input.rumble(0.6, 500);
     // Garantierte Beute + XP
     this.loot.bossDrop(at, boss.level);
     const bossXp = enemyXp('boss', BOSS.level, p.level);
@@ -1190,7 +1327,7 @@ export class Game {
       () => this.travel('village', AREAS.village.arrive));
     this._refreshLabels();
     setTimeout(() => this.hud.showBanner('🏆 Gewonnen! 🏆',
-      first ? 'Kribbelbein gibt auf und krabbelt weit, weit weg. Der Funkelwald ist gerettet!' : 'Revanche gewonnen! Wieder tolle Beute!', 5), 900);
+      first ? 'Kribbelbein ist zu Staub zerfallen, ihre Netze lösen sich auf. Der Funkelwald ist gerettet!' : 'Revanche gewonnen! Wieder tolle Beute!', 5), 900);
     this._save(false);
   }
 

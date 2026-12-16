@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { Enemy } from '../entities/Enemy.js';
 import { Boss } from '../entities/Boss.js';
+
+/** Ereignisse, die das Spiel (Sound, Kamera, Licht, Banner) vom Boss bekommt */
+const BOSS_EVENTS = new Set(['phase', 'roar', 'telegraph', 'sweep', 'rain', 'summon', 'land', 'bossLand', 'hiss', 'snap',
+  'lunge', 'leap', 'spit', 'splat', 'steam', 'skitter', 'introName', 'introEnd', 'dying', 'eyeOut', 'dissolve', 'motes']);
 import { ENEMIES, ACTIVE_RANGE } from '../data/enemies.js';
 import { SPAWNS, forestCamps } from '../data/spawns.js';
 import { ARROWS } from '../data/combat.js';
@@ -340,8 +344,8 @@ export class EnemyManager {
   }
 
   /** Endboss in der Arena erscheinen lassen */
-  spawnBoss(center, level) {
-    const boss = new Boss(this.scene, center, level);
+  spawnBoss(center, level, opts = {}) {
+    const boss = new Boss(this.scene, center, level, opts);
     this.enemies.push(boss);
     return boss;
   }
@@ -374,7 +378,7 @@ export class EnemyManager {
         this.enemies.push(e);
       }
     }
-    if (this.onBossEvent && ['phase', 'roar', 'telegraph', 'sweep', 'rain', 'summon', 'land'].includes(ev.type)) this.onBossEvent(ev);
+    if (this.onBossEvent && BOSS_EVENTS.has(ev.type)) this.onBossEvent(ev);
   }
 
   /** Pusteball-Geschosse: fliegen langsam geradeaus, man kann gut ausweichen */

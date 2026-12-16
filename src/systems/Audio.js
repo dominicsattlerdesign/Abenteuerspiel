@@ -302,6 +302,37 @@ export class Audio {
         this._tone(180, t, 0.7, { type: 'sawtooth', vol: 0.18, slide: 0.45 });
         this._tone(240, t + 0.05, 0.6, { type: 'square', vol: 0.08, slide: 0.5 });
         break;
+      // --- Königin Kribbelbein ---
+      case 'hiss': // Zischen: helles Rauschen, das abfällt
+        this._noiseSweep(t, 0.85, 6500, 2600, 0.2);
+        this._noiseSweep(t + 0.05, 0.7, 4200, 1800, 0.12);
+        break;
+      case 'click': // Kieferklauen klacken
+        for (let i = 0; i < 3; i++) this._tone(1800 + Math.random() * 500, t + i * 0.07, 0.035, { type: 'square', vol: 0.07, slide: 0.6 });
+        break;
+      case 'skitter': // viele Beine trippeln
+        for (let i = 0; i < 5; i++) this._noiseSweep(t + i * (0.025 + Math.random() * 0.03), 0.03, 3200 + Math.random() * 1500, 1800, 0.06);
+        break;
+      case 'rumble': // tiefes Grollen
+        this._tone(46, t, 1.6, { type: 'sine', vol: 0.4, slide: 0.8 });
+        this._tone(69, t + 0.05, 1.3, { type: 'triangle', vol: 0.16, slide: 0.75 });
+        this._noiseSweep(t, 1.2, 260, 120, 0.1);
+        break;
+      case 'spit': // feuchtes Ausspucken
+        this._tone(380, t, 0.16, { type: 'sine', vol: 0.18, slide: 0.45 });
+        this._noiseSweep(t, 0.18, 1600, 500, 0.12);
+        break;
+      case 'splat': // Tropfen landet
+        this._noiseSweep(t, 0.2, 700, 220, 0.14);
+        this._tone(150, t, 0.15, { type: 'sine', vol: 0.15, slide: 0.6 });
+        break;
+      case 'eyeOut': // ein Auge erlischt: leiser, fallender Ton
+        this._tone(520 + Math.random() * 60, t, 0.35, { type: 'sine', vol: 0.09, slide: 0.5 });
+        break;
+      case 'dissolve': // zerfällt zu Lichtstaub: weiches, aufsteigendes Glitzern
+        [392, 523, 659, 784, 1047].forEach((f, i) => this._tone(f, t + i * 0.16, 0.9, { type: 'sine', vol: 0.1 }));
+        this._noiseSweep(t, 1.6, 900, 5000, 0.05);
+        break;
       case 'thump': // schwere Landung
         this._tone(90, t, 0.35, { type: 'sine', vol: 0.45, slide: 0.4 });
         break;
