@@ -8,6 +8,7 @@ import { SPAWNS } from '../data/spawns.js';
 import { Models } from '../systems/Models.js';
 import { Settings } from '../systems/Settings.js';
 import { makeRig } from './EnemyRig.js';
+import { DESERT_AI } from './desertAI.js';
 import { glowTexture } from '../systems/World.js';
 
 // Geteilte Geometrien für alle Gegner (spart Speicher)
@@ -103,6 +104,9 @@ export class Enemy {
     this.mesh.position.copy(this.position);
     this.mesh.scale.setScalar(T.scale);
     scene.add(this.mesh);
+    // Wüstengegner: eigenes Verhalten (src/entities/desertAI.js)
+    this.ai = DESERT_AI[def.ai] || null;
+    this.ai?.init(this);
   }
 
   // =====================================================================
@@ -185,8 +189,9 @@ export class Enemy {
     this.warn.visible = false;
     g.add(this.warn);
     // Warnstreifen (Rollangriff) – zeigt genau den Weg
-    if (this.def.ai === 'charge') {
-      const len = this.def.charge.speed * this.def.charge.time;
+    if (this.def.ai === 'charge' || this.def.roll) {
+      const R = this.def.charge || this.def.roll;
+      const len = R.speed * R.time;
       this.strip = new THREE.Mesh(new THREE.PlaneGeometry(1.3, len),
         new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0, depthWrite: false }));
       this.strip.rotation.x = -Math.PI / 2;
@@ -196,7 +201,7 @@ export class Enemy {
       g.add(this.strip);
     }
     // Zielkreis (Sprung) – liegt in der Welt, nicht am Gegner
-    if (this.def.ai === 'leap' || this.def.ai === 'prowl') {
+    if (this.def.ai === 'leap' || this.def.ai === 'prowl' || this.def.ring) {
       this.targetRing = new THREE.Mesh(new THREE.RingGeometry(0.75, 1, 32),
         new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0, depthWrite: false }));
       this.targetRing.rotation.x = -Math.PI / 2;
@@ -364,7 +369,8 @@ export class Enemy {
   /** Schaden nehmen. fromPos = von wo der Treffer kam (für den Rückstoß). */
   takeDamage(amount, fromPos, feel = null) {
     if (this.dead) return;
-    if (this.hidden) this._emerge();
+    if (this.ai) { if (this.state === 'idle' || this.hidden) this.ai.wake(this, true); }
+    else if (this.hidden) this._emerge();
     if (this.def.shell && !this.inShell && Math.random() < this.def.shell.afterHitChance) this.shellT = this.def.shell.time;
     this.health -= amount;
     this.flash = 0.16;
@@ -424,7 +430,8 @@ export class Enemy {
   /** Aggro (z. B. wenn die Gruppe angegriffen wird) */
   alert() {
     if (this.state !== 'idle' || !this._mayEngage()) return;
-    if (this.hidden) this._emerge(); else this._setState('chase', 0);
+    if (this.ai) this.ai.wake(this, false);
+    else if (this.hidden) this._emerge(); else this._setState('chase', 0);
   }
 
   /** Höchstens SPAWNS.maxAttackers Gegner greifen gleichzeitig an (der Rest wartet) */
@@ -453,11 +460,14 @@ export class Enemy {
 
     // Betäubt: nichts tun, nur Sternchen über dem Kopf (ein Sprung/Rollen läuft aber zu Ende)
     this.stunTimer = Math.max(0, this.stunTimer - dt);
-    const dizzy = this.state === 'recover' && this.def.ai === 'charge' && this.stateTimer > 0.3;
+    const dizzy = this.state === 'recover' && (this.def.ai === 'charge' || this.dizzy) && this.stateTimer > 0.3;
     this.stars.visible = (this.stunTimer > 0 && !(this.frozenT > 0)) || dizzy;   // im Eisblock keine Sternchen
     if (this.stars.visible) this.stars.rotation.y += dt * 5;
     if (this.stunTimer > 0 && this.state !== 'action') {
       this.stateTimer = Math.max(this.stateTimer, 0.1);
+    } else if (this.ai) {
+      const r = this.ai.update(this, dt, { player, toPlayer, dist, canSee, reach, world });
+      moveDir = r.moveDir; moveSpeed = r.moveSpeed; attackDamage = r.damage || 0;
     } else switch (this.state) {
       case 'idle':
         // Ein bisschen herumschlurfen
@@ -556,6 +566,7 @@ export class Enemy {
     this._animate(dt, moveSpeed);
     this.mesh.position.copy(this.position);
     if (this.state === 'action' && (d.ai === 'leap' || d.ai === 'prowl')) this.mesh.position.y = this.jumpY;
+    if (this.flyY) this.mesh.position.y += this.flyY;   // Geier in der Luft
     // Hochgeschleudert (Bodenstampfen): kurzer Flug, Landung mit Staub
     if (this.airV || this.airY) {
       this.airV = (this.airV || 0) - 24 * dt;
@@ -577,6 +588,7 @@ export class Enemy {
   _startWindup(player, toPlayer) {
     const d = this.def;
     this._setState('windup', d.windup);
+    this.windupT = d.windup;
     if (d.ai === 'charge') {
       this.lockDir.copy(toPlayer).normalize();
       this.facing = Math.atan2(this.lockDir.x, this.lockDir.z);
@@ -663,11 +675,11 @@ export class Enemy {
       l.rotation.x = l.userData.r0 + (walking ? Math.sin(wt + i * 1.7) * 0.4 : 0);
     });
     if (this.crown) this.crown.rotation.y += dt * 0.8;
-    const windupK0 = this.state === 'windup' ? 1 - Math.max(0, this.stateTimer) / d.windup : 0;
+    const windupK0 = this.state === 'windup' ? 1 - Math.max(0, this.stateTimer) / (this.windupT || d.windup) : 0;
     this.rig?.update(dt, this, { walking, windupK: windupK0, crouch: this.crouch });
 
     let sq = 1;
-    const windupK = this.state === 'windup' ? 1 - Math.max(0, this.stateTimer) / d.windup : 0;
+    const windupK = windupK0;
     this.bodyGroup.position.x = this.state === 'windup' ? Math.sin(this.time * 60) * 0.03 : 0;
 
     // --- Ankündigungen ---
@@ -677,6 +689,7 @@ export class Enemy {
       this.warn.scale.setScalar(((d.attackRange + 0.4) / this.scale) * (0.3 + windupK * 0.7));
       this.warn.position.set(0, 0.06, d.attackRange * 0.5 / this.scale);
     } else this.warn.material.opacity = Math.max(0, this.warn.material.opacity - dt * 4);
+    if (this.ai) sq = this.ai.animate(this, dt, windupK);
 
     if (d.ai === 'ranged') {
       // Aufpusten vor dem Schuss
@@ -857,10 +870,12 @@ export class Enemy {
     this.mesh.visible = !v;
     if (v && this.state !== 'idle') { this._setState('idle', 1); this.position.copy(this.home); }
     if (v && this.isWolf) this.hidden = true;   // Schattenwolf lauert wieder in seiner Pfütze
+    this.ai?.sleep?.(this, v);
   }
 
   dispose() {
     this.scene.remove(this.mesh);
+    this.ai?.dispose?.(this);
     this.mats.forEach((m) => m.dispose());
     this.warn.geometry.dispose(); this.warn.material.dispose();
     if (this.strip) { this.strip.geometry.dispose(); this.strip.material.dispose(); }

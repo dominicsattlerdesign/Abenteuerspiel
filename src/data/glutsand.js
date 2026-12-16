@@ -8,7 +8,7 @@ import { PALETTE as P } from './palette.js';
  *
  * Zonen (z wird nach Norden kleiner):
  *   level   Gegnerlevel [von, bis] (Gebietsstufe 8–14, Boss 16: areas.js)
- *   mix     Gegnerarten der Lager (Platzhalter aus Gebiet 1, bis Schritt 7 die Wüstengegner bringt)
+ *   mix     Gegnerarten der Lager mit Gewicht (Wüstengegner aus src/data/enemies.js)
  *   flora   Pflanzen pro 1000 m² (Kakteen, Büsche, Steine …, siehe FLORA unten)
  *   light   Nebelfarbe/Licht, weich überblendet
  *   bar     Farbe der Zone in der Fortschrittsleiste oben
@@ -18,19 +18,19 @@ export const GLUTSAND = {
   zMax: 12, zMin: -300,
   zones: [
     { id: 'steppe', bar: '#b8c06a99', name: 'Kaktussteppe', icon: '🌵', from: 12, to: -75, level: [8, 9], cap: 14,
-      mix: { grummelpilz: 2, schnecke: 2, pusteblume: 2 },
+      mix: { kaktus: 4, skorpion: 2, schlange: 1 },
       flora: { saguaro: 6.6, feige: 4.8, fass: 4.2, busch: 7.2, gras: 18, stein: 3.6 },
       light: { fog: 0xd9c49e, hemi: 1.25, sun: 2.9 } },
     { id: 'duenen', bar: '#e8c07899', name: 'Dünenmeer', icon: '🏜️', from: -75, to: -150, level: [10, 11], cap: 14,
-      mix: { schnecke: 2, pusteblume: 2, schattenwolf: 1 },
+      mix: { schlange: 3, skorpion: 3, kaktus: 1, geier: 1 },
       flora: { saguaro: 1.2, feige: 1.5, fass: 1.8, busch: 2.7, gras: 6, stein: 4.8 },
       light: { fog: 0xe3c79a, hemi: 1.3, sun: 3.0 } },
     { id: 'schlucht', bar: '#d0705099', name: 'Geierschlucht', icon: '🦅', from: -150, to: -215, level: [12, 13], cap: 14,
-      mix: { schattenwolf: 2, spinnchen: 2, pusteblume: 1 },
+      mix: { geier: 3, skorpion: 2, schlange: 2, kaktus: 1 },
       flora: { saguaro: 2.1, feige: 2.4, fass: 2.4, busch: 6, gras: 9, stein: 7.8 },
       light: { fog: 0xcf9f80, hemi: 1.1, sun: 2.6 } },
     { id: 'tempel', bar: '#e8a040cc', name: 'Sonnentempel', icon: '☀️', from: -215, to: -300, level: [13, 14], cap: 14,
-      mix: { spinnchen: 2, schattenwolf: 2, grummelpilz: 1 },
+      mix: { skorpion: 3, geier: 2, schlange: 2, kaktus: 2 },
       flora: { saguaro: 1.8, feige: 1.8, fass: 1.8, busch: 3.6, gras: 7.5, stein: 4.2, palme: 0.9 },
       light: { fog: 0xe0b888, hemi: 1.2, sun: 2.9 } },
   ],

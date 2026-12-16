@@ -16,6 +16,17 @@ const FEEL_ORDER = ['ranged', 'light', 'skill', 'medium', 'heavy', 'finisher', '
 const SHOT_GEO = new THREE.IcosahedronGeometry(1, 1);
 const SHOT_MAT = new THREE.MeshBasicMaterial({ color: 0xfffbe8 });
 const WEB_MAT = new THREE.MeshBasicMaterial({ color: 0xe8dcff });
+/** Wüste: Kaktusstachel (längliche Spitze) und Giftspucke der Schlange */
+const SPINE_GEO = new THREE.ConeGeometry(0.28, 1.6, 4).rotateX(Math.PI / 2);
+const SPINE_MAT = new THREE.MeshBasicMaterial({ color: 0xf2e6c2 });
+const VENOM_MAT = new THREE.MeshBasicMaterial({ color: 0x9aff5a });
+const PUDDLE_GEO = new THREE.CircleGeometry(1, 24);
+const SHOT_LOOK = {
+  spine: { geo: SPINE_GEO, mat: SPINE_MAT, size: 0.32, trail: 0xe8dcb4, puff: [0xe8dcb4, 0xc8a878], spin: false },
+  venom: { geo: SHOT_GEO, mat: VENOM_MAT, size: 0.26, trail: 0x8aff4a, puff: [0x9aff5a, 0x4a8a2a], spin: true },
+  web: { geo: SHOT_GEO, mat: WEB_MAT, size: 0.42, trail: 0xffffff, puff: [0xffffff, 0xfdfcf0], spin: true },
+  puff: { geo: SHOT_GEO, mat: SHOT_MAT, size: 0.3, trail: 0xffffff, puff: [0xffffff, 0xfdfcf0], spin: true },
+};
 /** Eisblock um eingefrorene Gegner (Frostpfeile) */
 const ICE_GEO = new THREE.IcosahedronGeometry(1, 0);
 const ICE_MAT = new THREE.MeshStandardMaterial({ color: 0xbfe6f2, emissive: 0x3a6a80, roughness: 0.15,
@@ -58,6 +69,7 @@ export class EnemyManager {
     this.enemies = [];
     this.groups = [];
     this.shots = [];   // Pusteball-Geschosse der Gegner
+    this.puddles = []; // Giftpfützen der Elite-Schlange
     this.defeated = 0;
     this.hits = 0; // Treffer seit dem letzten Frame (für Vibration)
     this.hitFeel = null; // stärkster Treffer seit dem letzten Frame (Hit Stop, Kamerawackeln, Geräusch)
@@ -101,6 +113,8 @@ export class EnemyManager {
     this.dissolving = [];
     for (const s of this.shots) this.scene.remove(s.mesh);
     this.shots = [];
+    for (const p of this.puddles) { this.scene.remove(p.mesh); p.mesh.material.dispose(); }
+    this.puddles = [];
     this.enemies = [];
     this.groups = [];
     if (world) this.world = world;
@@ -142,6 +156,7 @@ export class EnemyManager {
   nearest(pos, range) {
     let best = null, bestD = range;
     for (const e of this.enemies) {
+      if (e.untargetable) continue;   // eingegraben / abgetaucht
       // Große Gegner (Boss) zählen ab ihrem Rand, nicht ab der Mitte
       const d = e.position.distanceTo(pos) - (e.heavy ? e.radius - 0.6 : 0);
       if (d < bestD) { best = e; bestD = d; }
@@ -155,7 +170,7 @@ export class EnemyManager {
    * @param owner  die Spielfigur (für Krit-Chance & Schadensbonus)
    */
   damage(e, def, owner, fromPos, quiet = false) {
-    if (e.dead) return;
+    if (e.dead || e.untargetable) return;
     if (e.invulnerable > 0) { // Boss beim Brüllen: kein Schaden
       if (Math.random() < 0.15) this.effects.number(e.position, '🛡️', 'info');
       return;
@@ -437,6 +452,7 @@ export class EnemyManager {
       e.events.length = 0;
     }
     this._updateShots(dt, player, onPlayerHit);
+    if (this.puddles.length) this._updatePuddles(dt, player, onPlayerHit);
     // Gegner nicht ineinander schieben lassen
     for (let i = 0; i < active.length; i++) {
       for (let j = i + 1; j < active.length; j++) {
@@ -509,17 +525,22 @@ export class EnemyManager {
   /** Ereignisse der Gegner: Geschosse, Sprung-Landung, Spinnchen rufen; Boss-Ereignisse gehen ans Spiel */
   _enemyEvent(ev) {
     if (ev.type === 'shot') {
-      const web = ev.kind === 'web';
-      const mesh = new THREE.Mesh(SHOT_GEO, web ? WEB_MAT : SHOT_MAT);
-      const def = web ? ev : ENEMIES.pusteblume.shot;
-      mesh.scale.setScalar(web ? 0.42 : 0.3);
+      const look = SHOT_LOOK[ev.kind] || SHOT_LOOK.puff;
+      const mesh = new THREE.Mesh(look.geo, look.mat);
+      const def = ev.speed ? ev : ENEMIES.pusteblume.shot;
+      mesh.scale.setScalar(look.size);
       mesh.position.copy(ev.from);
+      if (!look.spin) mesh.lookAt(mesh.position.clone().add(ev.dir));
       this.scene.add(mesh);
-      this.shots.push({ mesh, dir: ev.dir, damage: ev.damage, travelled: 0, speed: def.speed, range: def.range,
-        radius: def.radius, slow: ev.slow || 0, t: 0, tier: ev.tier || 'normal' });
+      this.shots.push({ mesh, look, dir: ev.dir, damage: ev.damage, travelled: 0, speed: def.speed, range: def.range,
+        radius: def.radius, slow: ev.slow || 0, puddle: ev.puddle || null, t: 0, tier: ev.tier || 'normal' });
+    } else if (ev.type === 'dust') {
+      // Sand: aufgewirbelt beim Eingraben, Wellenlinie der Schlange, Sandhügel des Skorpions
+      this.effects.dust(ev.at, ev.n || 4, { low: ev.low });
     } else if (ev.type === 'land') {
-      this.effects.ring(ev.at, ev.radius, 0xd8c8ff);
-      this.effects.puff(ev.at, [0xd9c8a0, 0xffffff, 0xb8a888]);
+      this.effects.ring(ev.at, ev.radius, ev.sand ? 0xffd08a : 0xd8c8ff);
+      this.effects.puff(ev.at, ev.sand ? [0xd8bc88, 0xc8a070, 0xf0e0b8] : [0xd9c8a0, 0xffffff, 0xb8a888]);
+      if (ev.sand) this.effects.dust(ev.at, 24);
       if (ev.big) { this.effects.ring(ev.at, ev.radius * 1.4, 0xffffff); this.effects.puff(ev.at, [0xb784ff, 0xffffff]); }
       this.landed = ev.big ? 'big' : true; // für Kamerawackeln
     } else if (ev.type === 'smoke') {
@@ -554,9 +575,9 @@ export class EnemyManager {
       const step = s.speed * dt;
       s.mesh.position.addScaledVector(s.dir, step);
       s.mesh.position.y = Math.max(0.5, s.mesh.position.y - dt * 0.5) + Math.sin(s.t * 10) * 0.01;
-      s.mesh.rotation.y += dt * 6;
+      if (s.look.spin) s.mesh.rotation.y += dt * 6;
       s.travelled += step;
-      if (Math.random() < 0.5) this.effects.trail(s.mesh.position, 0xffffff);
+      if (Math.random() < 0.5) this.effects.trail(s.mesh.position, s.look.trail);
       const p = player.position;
       const hit = !player.fainted && !player.isDodging && Math.hypot(p.x - s.mesh.position.x, p.z - s.mesh.position.z) < s.radius + 0.45;
       if (hit) {
@@ -564,10 +585,40 @@ export class EnemyManager {
         if (s.slow) player.applySlow(s.slow); // Netz klebt: kurz langsamer
       }
       if (hit || s.travelled > s.range) {
-        this.effects.puff(s.mesh.position, [0xffffff, 0xfdfcf0]);
+        this.effects.puff(s.mesh.position, s.look.puff);
+        if (s.puddle) this._addPuddle(s.mesh.position, s.puddle, s.tier);
         this.scene.remove(s.mesh);
         this.shots.splice(i, 1);
       }
+    }
+  }
+
+  /** Giftpfütze (Elite-Schlange): grün blubbernd, kleiner Schaden, solange man drinsteht */
+  _addPuddle(at, P, tier) {
+    const mesh = new THREE.Mesh(PUDDLE_GEO, new THREE.MeshBasicMaterial({ color: 0x7ad83a, transparent: true, opacity: 0, depthWrite: false }));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(at.x, 0.06, at.z);
+    mesh.scale.setScalar(P.radius);
+    mesh.renderOrder = 1;
+    this.scene.add(mesh);
+    this.puddles.push({ mesh, r: P.radius, life: P.time, max: P.time, damage: P.damage, tick: 0, tier });
+  }
+
+  _updatePuddles(dt, player, onPlayerHit) {
+    for (let i = this.puddles.length - 1; i >= 0; i--) {
+      const p = this.puddles[i];
+      p.life -= dt;
+      const age = p.max - p.life;
+      p.mesh.material.opacity = 0.55 * Math.min(1, age * 4) * Math.min(1, p.life * 2);
+      p.mesh.scale.setScalar(p.r * (1 + Math.sin(age * 5) * 0.04));
+      if (Math.random() < dt * 6) this.effects.trail({ x: p.mesh.position.x + (Math.random() - 0.5) * p.r * 1.4, y: 0.15, z: p.mesh.position.z + (Math.random() - 0.5) * p.r * 1.4 }, 0x9aff5a);
+      p.tick -= dt;
+      const pp = player.position;
+      if (p.tick <= 0 && !player.fainted && Math.hypot(pp.x - p.mesh.position.x, pp.z - p.mesh.position.z) < p.r) {
+        p.tick = 0.6;
+        onPlayerHit(p.damage, { tier: p.tier, unblockable: true, shot: true, poison: true });
+      }
+      if (p.life <= 0) { this.scene.remove(p.mesh); p.mesh.material.dispose(); this.puddles.splice(i, 1); }
     }
   }
 }

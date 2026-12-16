@@ -87,6 +87,17 @@ export class Effects {
     }
   }
 
+  /** Aufgewirbelter Sand (Wüstengegner graben sich ein, Schlangen-Wellenlinie). low = flach am Boden */
+  dust(at, n = 4, o = {}) {
+    const cols = [0xd8bc88, 0xc8a070, 0xe8d4a8];
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = (o.low ? 0.6 : 1.5) + Math.random() * (o.low ? 0.8 : 2.5);
+      this._emit(at.x + Math.cos(a) * 0.3, 0.15, at.z + Math.sin(a) * 0.3, {
+        life: 0.5 + Math.random() * 0.4, vx: Math.cos(a) * s, vy: (o.low ? 0.6 : 2) + Math.random() * (o.low ? 0.6 : 2.5), vz: Math.sin(a) * s,
+        size: 0.3 + Math.random() * 0.35, color: cols[i % 3], drag: 3, grav: -5 });
+    }
+  }
+
   /** Leuchtspur hinter Geschossen */
   trail(at, color) {
     this._emit(at.x, at.y, at.z, { life: 0.25, vx: 0, vy: 0.3, vz: 0, size: 0.35, color, drag: 1 });

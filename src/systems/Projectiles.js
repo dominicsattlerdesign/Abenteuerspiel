@@ -120,7 +120,7 @@ export class Projectiles {
 
       let hit = null;
       for (const e of enemies.enemies) {
-        if (pr.hitSet.has(e)) continue;
+        if (pr.hitSet.has(e) || e.untargetable) continue;
         if (e.position.distanceTo(pr.mesh.position.clone().setY(0)) < e.radius + (pr.def.size ?? 0.2)) { hit = e; break; }
       }
       // Durchschlagende Geschosse fliegen weiter und treffen jeden Gegner einmal

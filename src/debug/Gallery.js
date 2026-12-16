@@ -124,6 +124,8 @@ export class Gallery {
     } else {
       this.current = new Enemy(scene, ENEMIES[e.gegner], 0, 0, { tier: e.tier, level: e.level });
       this.current.hidden = false;   // Schattenwolf: nicht in der Pfütze verstecken
+      // Wüste: Schlange aufgetaucht, Kaktus wach (Gesicht zu sehen), nichts eingegraben
+      Object.assign(this.current, this.current.ai ? { sink: 0, camo: 0, awake: true, untargetable: false } : {});
     }
     this.entry = e;
   }
@@ -206,6 +208,16 @@ export class Gallery {
     }
     const d = c.def;
     const toward = (dist) => { this._place(dist, 0, -Math.PI / 2); return new THREE.Vector3(-dist, 0, 0); };
+    if (c.ai) {
+      // Wüstengegner: Ankündigung zu 85 % (Zielkreis, Schatten, Warnstreifen sichtbar)
+      const dist = c.ai.pose(c, new THREE.Vector3(0, 0, 0));
+      this._place(dist, 0, -Math.PI / 2);
+      const steps = Math.round((c.windupT * 0.85) / DT);
+      for (let i = 0; i < steps; i++) { c.stateTimer -= DT; c._animate(DT, 0); }
+      c.mesh.position.set(c.position.x, c.flyY || 0, c.position.z);
+      c.mesh.rotation.y = c.facing;
+      return;
+    }
     if (d.ai === 'melee' || d.ai === 'ranged') {
       const dist = d.ai === 'melee' ? Math.max(1.2, d.attackRange * 0.9 + (c.radius - d.radius)) : 6.2;
       c._startWindup(p, toward(dist));

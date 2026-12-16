@@ -11,6 +11,12 @@
  *   'leap'    Zielkreis am Boden, dann draufspringen
  *   'prowl'   Schattenwolf: taucht aus einer Schattenpfütze auf, umkreist geduckt die Figur,
  *             springt dann (immer nur einer aus dem Rudel zugleich) mit Zielkreis an
+ *
+ * Wüstengegner (Gebiet 2, Verhalten in src/entities/desertAI.js):
+ *   'cactus'  Lebender Kaktus: getarnt, Stachel-Fächer; Elite rollt (Warnstreifen)
+ *   'burrow'  Skorpion: zwickt; gräbt sich ein, Sandhügel + Zielkreis, bricht heraus; Elite packt zu
+ *   'snake'   Schlange: Wellenlinie unter dem Sand, taucht auf, spuckt Gift; Elite: Giftpfützen
+ *   'vulture' Geier: kreist, Schatten + Zielkreis kündigen den Sturzflug an, danach kurz am Boden
  */
 export const ENEMIES = {
   grummelpilz: {
@@ -67,6 +73,60 @@ export const ENEMIES = {
     leap: { time: 0.55, radius: 1.5, height: 2.2 },
     colors: { body: 0x423a54, belly: 0x7c6c9a, eyes: 0xffffff },
     puff: [0x8a7cae, 0xd2c8e0, 0xf0ecdf],
+  },
+
+  // ------------------------------------------------------------------ Glutsand-Weiten (Gebiet 2)
+  kaktus: {
+    name: 'Lebender Kaktus', model: 'cactus', ai: 'cactus',
+    weak: 'fire', resist: 'nature',
+    eliteName: 'Blühender Stachelkönig',
+    health: 40, speed: 1.4, radius: 0.5, damage: [8, 11],
+    aggroRange: 8,        // getarnt: wacht erst auf, wenn man nah vorbeigeht
+    attackRange: 9, keepDistance: 6, windup: 0.85, recover: 1.4,
+    // Stachel-Fächer: count Stacheln (stark +1, Elite eliteCount), jeder macht damage × Grundschaden
+    volley: { count: 3, eliteCount: 5, spread: 0.26, speed: 8.5, range: 11, radius: 0.3, damage: 0.8 },
+    // Elite: jeder 3. Angriff ist ein Rollangriff mit Warnstreifen
+    roll: { every: 3, windup: 0.8, speed: 9, time: 0.85 },
+    colors: { body: 0x4a6e46 },
+    puff: [0x6a9a5a, 0xe8dcb4, 0xd8607a],
+  },
+  skorpion: {
+    name: 'Skorpion', model: 'scorpion', ai: 'burrow',
+    weak: 'frost', resist: 'fire',
+    eliteName: 'Zangenfürst',
+    health: 48, speed: 3.0, radius: 0.6, damage: [9, 13],
+    aggroRange: 11, attackRange: 1.4, windup: 0.6, recover: 0.9,
+    // Eingraben: ab minDist Abstand; als Sandhügel unterwegs (speed, höchstens maxTime s),
+    // dann Zielkreis (windup s) und Herausbrechen (radius, damage × Grundschaden)
+    burrow: { minDist: 3.5, dig: 0.45, speed: 5.5, maxTime: 2.2, windup: 0.85, radius: 1.4, damage: 1.2, cooldown: [3.5, 6] },
+    grab: { time: 0.9, damage: 0.6 },   // Elite: hält die Figur fest und zwickt nach
+    ring: true,
+    colors: { shell: 0x6a3e22 },
+    puff: [0xc08a4a, 0xd8bc88, 0xff9a3a],
+  },
+  schlange: {
+    name: 'Sandschlange', model: 'snake', ai: 'snake',
+    weak: 'frost', resist: 'nature',
+    eliteName: 'Giftzunge',
+    health: 34, speed: 4.5, radius: 0.5, damage: [9, 12],
+    aggroRange: 12, attackRange: 9, keepDistance: 5.5, windup: 0.75, recover: 0.9,
+    swim: { maxTime: 3 },                                   // so lange höchstens unter dem Sand
+    spit: { speed: 9, range: 11, radius: 0.32 },
+    puddle: { radius: 1.3, time: 4.5, damage: 0.25 },      // Elite: Giftpfütze, Schaden alle 0,6 s
+    colors: { scale: 0xc29a5c },
+    puff: [0xc29a5c, 0x9aff5a, 0xe6cf9e],
+  },
+  geier: {
+    name: 'Geier', model: 'vulture', ai: 'vulture',
+    weak: 'lightning', resist: 'fire',
+    eliteName: 'Aasfürst Schattenschwinge',
+    health: 36, speed: 5.0, radius: 0.55, damage: [11, 15],
+    aggroRange: 13, attackRange: 99, windup: 1.1, recover: 1.7,
+    // Flug: Kreis (Radius circle) in Höhe height; nach circleTime Sturzflug (dive s) auf den Zielkreis
+    fly: { height: 3.6, circle: 4.8, circleTime: [1.8, 3.2], takeoff: 0.7, dive: 0.42, radius: 1.35 },
+    ring: true,
+    colors: { feather: 0x3c2c28 },
+    puff: [0x3c2c28, 0xd8c8b0, 0xffe14d],
   },
 };
 

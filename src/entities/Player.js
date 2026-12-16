@@ -472,6 +472,7 @@ export class Player {
     this._input = input;
     this._updateBuffs(dt);
     this.slowTimer = Math.max(0, (this.slowTimer || 0) - dt);
+    this.holdTimer = Math.max(0, (this.holdTimer || 0) - dt);
     const st = this.stats;
     this.invulnerable = Math.max(0, this.invulnerable - dt);
     // Schutz im Sprungangriff: wie unverwundbar, aber ohne Treffer-Blinken (sonst verschwindet die Figur in der Luft)
@@ -498,7 +499,7 @@ export class Player {
       if (this.dodgeCharge >= 1) { this.dodgeCharges++; this.dodgeCharge = this.dodgeCharges < D.charges ? this.dodgeCharge - 1 : 0; }
     }
     this.dodgeSafe = Math.max(0, this.dodgeSafe - dt);
-    if (input.pressed('dodge') && this.dodgeTimer <= 0 && !this.dash && this.dodgeCharges > 0) this._startDodge(moving ? mv : null, target);
+    if (input.pressed('dodge') && !(this.holdTimer > 0) && this.dodgeTimer <= 0 && !this.dash && this.dodgeCharges > 0) this._startDodge(moving ? mv : null, target);
 
     // Angriffe/Fähigkeiten starten. Fähigkeiten, die während eines laufenden
     // Angriffs gedrückt werden, merken wir uns kurz (Eingabepuffer) –
@@ -556,7 +557,7 @@ export class Player {
     } else {
       P.body.rotation.x = 0;
       const speedBuff = this.buffs.speed ? this.buffs.speed.value : 1;
-      const sticky = this.slowTimer > 0 ? 0.5 : 1; // Spinnennetz: halb so schnell
+      const sticky = this.holdTimer > 0 ? 0 : this.slowTimer > 0 ? 0.5 : 1; // Skorpion packt: fest; Spinnennetz: halb so schnell
       this.dodgeRecover = Math.max(0, this.dodgeRecover - dt);
       const actMove = !this.action ? 1 : this.action.def.anim === 'stomp' ? 0 : this.action.def.anim === 'whirl' ? WHIRL.moveSpeed
         : this.action.striking ? 0.15 : 0.45;   // im Schlag selbst fast stehen (Ausfallschritt übernimmt)
@@ -923,13 +924,21 @@ export class Player {
     this.slowTimer = Math.max(this.slowTimer || 0, time);
   }
 
+  /** Elite-Skorpion packt die Figur mit der Schere: für `time` Sekunden kein Laufen und kein Ausweichen */
+  hold(time) {
+    if (this.fainted || this.isDodging) return false;
+    if (!(this.holdTimer > 0)) this.events.push({ type: 'held' });
+    this.holdTimer = Math.max(this.holdTimer || 0, time);
+    return true;
+  }
+
   /** Nach der Ohnmacht am Startpunkt aufwachen */
   wakeUp() {
     this.fainted = false;
     this.health = this.maxHealth;
     this.mana = this.maxMana;
     this.position.copy(this.spawn);
-    this.action = null; this.dodgeTimer = 0; this.dodgeRecover = 0; this.dodgeSafe = 0; this.dash = null; this.buffs = {}; this.slowTimer = 0;
+    this.action = null; this.dodgeTimer = 0; this.dodgeRecover = 0; this.dodgeSafe = 0; this.dash = null; this.buffs = {}; this.slowTimer = 0; this.holdTimer = 0;
     this.invulnerable = 1.5;
     this.mesh.rotation.z = 0;
   }

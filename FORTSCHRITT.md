@@ -10,8 +10,8 @@ Die Schritte folgen dem Abschnitt „VORGEHEN“ im Auftrag. ⏸ = Halt, Bild ze
 | 3 | Fertigkeitsbaum ⏸ Aufbau als Bild zeigen | ✅ erledigt |
 | 4 | Gegner Gebiet 1 neu ⏸ Übersichtsbild | ✅ erledigt |
 | 5 | Level-Skalierung, Gegenstandslevel | ✅ erledigt |
-| 6 | Gebiet 2 ⏸ Übersichtskarte | ⏸ Karte gezeigt, wartet auf OK |
-| 7 | Gegner Gebiet 2 | offen |
+| 6 | Gebiet 2 ⏸ Übersichtskarte | ✅ erledigt |
+| 7 | Gegner Gebiet 2 | ✅ erledigt |
 | 8 | Riesenskorpion | offen |
 | 9 | Handelsposten, NPCs, Quests Gebiet 2, Freischaltung | offen |
 | 10 | Teil E ⏸ Dorfplan, 5 NPCs mit Gebäuden | offen |
@@ -229,7 +229,7 @@ Durchlauf im echten Spiel mit der Debug-Statistik (neuer Ritter, alle Lager, Tru
   - Zonen 1–6 mit XP-Faktor 0,8: Ergebnis Level 8–9, das war zu hoch.
 - Skillpunkte: 1 pro Level, also 29 bis Level 30, plus Auftragspunkte (Funkelwald: 3). Sie verteilen sich damit von selbst über alle Gebiete.
 
-## 6. Gebiet 2: Glutsand-Weiten, Landschaft (⏸ wartet auf OK)
+## 6. Gebiet 2: Glutsand-Weiten, Landschaft (erledigt)
 
 Übersichtskarte: `docs/bilder/glutsand_uebersicht.png`. Daten: `src/data/glutsand.js`, Szene: `src/areas/glutsand/`, Modelle: `blender/build_glutsand.py` (glutsand.glb, obelisk.glb).
 
@@ -260,7 +260,7 @@ Durchlauf im echten Spiel mit der Debug-Statistik (neuer Ritter, alle Lager, Tru
   - wolkenloser Himmel
   - eigene Wüstenmusik mit Windböen und Falkenruf
 - **Lager und Truhen:**
-  - 16 Gegnerlager entlang des Wegs, je Zone mit einem Wächter-Lager mit Elite. Die Gegner sind bis Schritt 7 Platzhalter aus Gebiet 1.
+  - 16 Gegnerlager entlang des Wegs, je Zone mit einem Wächter-Lager mit Elite. Seit Schritt 7 mit den Wüstengegnern.
   - 8 Truhen (4 Holz, 3 Silber, 1 Gold) mit Level 8–14.
 - Das Gebiet bleibt „in Entwicklung“. Die Freischaltung kommt in Schritt 9.
 - **Allgemeine Erweiterungen**, an anderen Gebieten ändert sich nichts:
@@ -278,6 +278,46 @@ Durchlauf im echten Spiel mit der Debug-Statistik (neuer Ritter, alle Lager, Tru
   - **Ursache:** Wegrand und Lagerplätze wechselten auf weniger als einem Meter von hell nach dunkel, feiner als das Bodenraster (1,1 m). Im Wald verdeckt Gras das.
   - **Lösung:** weicher Wegrand (`pathSoft`) und ein hellerer Weg.
 - Ein Lager hinter dem Tempel und der Weg durch die Arena wurden behoben: Lager stehen nur noch vor dem Tempel, und der Weg endet im Tempelhof.
+
+## 7. Gegner Gebiet 2 (erledigt)
+
+Übersichtsbild: `docs/gegner/gebiet2_uebersicht.png`, Einzelbilder in `screenshots/gegner/`, Tabelle in `GEGNER.md`.
+Modelle: `blender/build_desert_enemies.py` (kaktus.glb, skorpion.glb, schlange.glb, geier.glb, je mit `tier2_*`/`elite_*`-Teilen).
+Verhalten: `src/entities/desertAI.js`, Bewegung der Teile: `src/entities/EnemyRig.js`, Werte: `src/data/enemies.js`.
+
+| Gegner | Schwach / Widersteht | Verhalten | Elite |
+|---|---|---|---|
+| Lebender Kaktus | Feuer / Natur | steht getarnt zwischen echten Kakteen (Gesicht eingezogen), wacht nah auf, hält Abstand, Stachel-Fächer (3, Stufe 2: 4) | „Blühender Stachelkönig“: Blüte, 5 Stacheln, jeder 3. Angriff Rollangriff mit Warnstreifen |
+| Skorpion | Frost / Feuer | zwickt mit Warnring; ist die Figur weiter weg, gräbt er sich ein (unangreifbar), wandert als Sandhügel unter sie, Zielkreis, bricht heraus | „Zangenfürst“: packt zu – Figur 0,9 s festgehalten („🦂 Gepackt!“), zwickt nach |
+| Sandschlange | Frost / Natur | schwimmt als Wellenlinie unter dem Sand (unangreifbar), taucht auf Abstand auf, spuckt Gift, taucht wieder ab | „Giftzunge“: spuckt zweimal, Giftpfützen (4,5 s) |
+| Geier | Blitz / Feuer | sitzt am Boden, hebt ab, kreist über der Figur; Schatten gleitet zum Ziel und wird dunkler + Zielkreis, dann Sturzflug; danach 1,7 s am Boden (gut zu treffen). Immer nur einer stürzt zugleich | „Aasfürst Schattenschwinge“ |
+
+- **Zonen-Mischung** (`src/data/glutsand.js`):
+  - Kaktussteppe: vor allem Kakteen
+  - Dünenmeer: Schlangen und Skorpione
+  - Geierschlucht: Geier
+  - Sonnentempel: alle vier gemischt
+- **Neu im Spiel allgemein:**
+  - Spielfigur kann festgehalten werden (`Player.hold`)
+  - Gegner können unangreifbar sein (`untargetable`, z. B. eingegraben)
+  - Geschoss-Arten Stachel und Giftkugel
+  - Giftpfützen
+  - Sandstaub-Effekt (`Effects.dust`)
+  - fliegende Gegner (`flyY`) mit Bodenschatten
+  - die Galerie zeigt auch die Wüstengegner im Angriff
+- **XP:** Die echten Lager haben 58 Gegner, etwas mehr als die Hochrechnung in `tools/sim_xp.mjs` (52). Mit 58 Gegnern: Ende Gebiet 2 vor dem Boss knapp Level 14 (Level 13 mit 9075/10118 XP, Spanne 12–14), nach dem Boss Level 14. Das Ziel ist erreicht, deshalb sind keine Änderungen nötig.
+
+### Prüfung
+
+- Glutsand mit echten Lagern: 58 Gegner, 5 Wegsteine, 8 Truhen, keine Fehler. Funkelwald, Dorf und Vorlage-Gebiet sind unverändert, der Build läuft.
+- Test mit allen 4 Gegnern in allen 3 Stufen neben der Figur, keine Fehler in der Konsole. Alle Angriffe treffen und lassen sich ausweichen:
+  - Kaktus: Stachel-Fächer
+  - Skorpion: Zwicken, Packen (Elite), Eingraben, Sandhügel, Ausbruch
+  - Schlange: Abtauchen, Auftauchen, Spucke, Giftpfützen (Elite)
+  - Geier: Abheben, Kreisen, Schatten, Sturzflug, Landen
+- **Anpassungen nach dem Test:**
+  - Kaktus bemerkt die Figur etwas früher (8 statt 7,5)
+  - Giftpfütze macht weniger Schaden (0,25 statt 0,35 × Grundschaden), weil man sonst zu schnell viel verliert
 
 ## Entscheidungen
 

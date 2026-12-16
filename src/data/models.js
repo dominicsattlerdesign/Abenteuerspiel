@@ -59,6 +59,11 @@ export const MODELS = {
   pusteblume:   { file: 'pusteblume.glb',   height: 1.6,  anims: ENEMY_ANIMS },
   schattenwolf: { file: 'schattenwolf.glb', height: 1.25, anims: ENEMY_ANIMS },
   spinnchen:    { file: 'spinnchen.glb',    height: 0.85, anims: ENEMY_ANIMS },
+  // Wüste (blender/build_desert_enemies.py)
+  kaktus:       { file: 'kaktus.glb',       height: 1.4,  anims: ENEMY_ANIMS },
+  skorpion:     { file: 'skorpion.glb',     height: 1.0,  anims: ENEMY_ANIMS },
+  schlange:     { file: 'schlange.glb',     height: 1.0,  anims: ENEMY_ANIMS },
+  geier:        { file: 'geier.glb',        height: 1.15, anims: ENEMY_ANIMS },
 
   // --- Tierfreund der Druidin (blender/build_companions.py, Teile body/head/tail/leg_*, prozedural bewegt) ---
   waldwolf: { file: 'waldwolf.glb', height: 1.15 },

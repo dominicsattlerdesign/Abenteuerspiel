@@ -528,6 +528,7 @@ export class Game {
         this.hud.toast(`${ev.name} – benötigt ${needsText(ev.needs)}`);
       }
       else if (ev.type === 'sticky') this.effects.number(p.position, '🕸️ Klebrig!', 'info');
+      else if (ev.type === 'held') this.effects.number(p.position, '🦂 Gepackt!', 'info');
       else if (ev.type === 'full') this.hud.toast(ev.kind === 'health' ? 'Leben ist schon voll ❤️' : 'Mana ist schon voll 💧');
     }
     p.events.length = 0;
