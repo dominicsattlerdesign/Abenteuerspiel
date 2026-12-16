@@ -38,6 +38,10 @@ Skilltree freigeschaltet. Welche Fähigkeit auf X/□, Y/△ und B/○ liegt, w�
   - Kleine Knoten: +Schaden, +Leben, +Mana, +Tempo usw.
   - Große Knoten: neue Fähigkeit oder Verbesserung (mit „+“), z. B. „Feuerball +40 % Schaden“.
   - Lernbar ist ein Knoten, wenn er mit einem gelernten verbunden ist (pulsierender Rand).
+- **Gebietsstufen:** Funkelwald Gegnerlevel 1–6 (Boss 8, man endet bei Level 7–8), Glutsand-Weiten 8–14
+  (Boss 16, Ende 14–15), spätere Gebiete bis 30. Gegner 3–5 Level unter der Figur geben nur 25 % XP,
+  noch schwächere 5 %. Beute hat das Level des Gegners. Waffen und Rüstung brauchen mindestens
+  Gegenstandslevel − 1. Die Weltkarte zeigt das empfohlene Level jedes Gebiets.
 
 ## Dorf Sonnental, Speichern & Reisen
 
@@ -255,7 +259,8 @@ src/data/        Alle anpassbaren Spielwerte
 | Tränke (Heilmenge, Startanzahl)            | `src/data/config.js` → `POTIONS`, `PLAYER.potions` |
 | Gegnerwerte (Leben, Tempo, Schaden, XP, Verhalten) | `src/data/enemies.js` → `ENEMIES` |
 | Stark/Elite: Leben, Schaden, Größe, XP     | `src/data/enemies.js` → `TIERS`      |
-| Stärke pro Gegnerlevel                     | `src/data/enemies.js` → `LEVEL_SCALING` |
+| Stärke, XP und Beute pro Level, XP-Abzug, Mindeststufe, Händler-Level | `src/data/scaling.js` |
+| Gegnerlevel, Boss-Level, Ziel-Level je Gebiet | `src/data/areas.js` → `GEBIETE[].stufe` |
 | Zonen: Gegnerlevel, Gegner-Mischung, Gruppen, Elite-Chance, Truhen, Licht | `src/data/forest.js` → `FOREST.zones` |
 | Länge/Breite des Walds, Boss-Arena, Deko-Dichte | `src/data/forest.js` → `FOREST` |
 | Verlauf des Waldwegs                       | `src/data/forest.js` → `forestPathX` |

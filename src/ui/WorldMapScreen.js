@@ -194,6 +194,7 @@ export class WorldMapScreen {
     prev.appendChild(img);
     if (!a.open) {
       this.q('.wm-rows').innerHTML = `<p class="wm-unknown">Dieses Gebiet ist noch unerforscht.</p>
+        <div class="wm-row"><span>⚔️ Empfohlenes Level</span><b>${a.empfohlenesLevel[0]}–${a.empfohlenesLevel[1]}</b></div>
         ${inf.unlock ? `<p class="wm-hint">🔑 ${inf.unlock}</p>` : ''}`;
     } else {
       const row = (icon, label, val) => `<div class="wm-row"><span>${icon} ${label}</span><b>${val}</b></div>`;
@@ -360,6 +361,7 @@ export class WorldMapScreen {
         ctx.font = `${r * 0.6}px "Segoe UI Emoji", "Noto Color Emoji", sans-serif`; ctx.fillText('🔒', x + r * 0.72, ty + r * 0.62);
       }
       this._label(ctx, x, ty + r + 17, a.open ? a.name : '???', sel, a.open);
+      if (a.empfohlenesLevel) this._levelTag(ctx, x, ty + r + 17 + (sel ? 21 : 19), a.empfohlenesLevel, a.open);
       if (this.opts.current === a.id) this._pin(ctx, x + r * 0.9, ty - r * 0.9);
     }
   }
@@ -388,6 +390,18 @@ export class WorldMapScreen {
     ctx.fillStyle = open ? 'rgba(244,232,204,.92)' : 'rgba(220,210,190,.85)'; ctx.fill();
     ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(74,56,38,.7)'; ctx.stroke();
     ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y + 1);
+  }
+
+  /** Kleines Schild unter dem Namen: empfohlenes Level des Gebiets */
+  _levelTag(ctx, x, y, [from, to], open) {
+    const text = `⚔️ Level ${from}–${to}`;
+    ctx.font = '13px Alegreya, Georgia, serif';
+    const w = ctx.measureText(text).width + 12, h = 17;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x - w / 2, y - h / 2, w, h, 4) : ctx.rect(x - w / 2, y - h / 2, w, h);
+    ctx.fillStyle = open ? 'rgba(120,70,40,.85)' : 'rgba(96,86,74,.75)'; ctx.fill();
+    ctx.fillStyle = '#f6ead0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(text, x, y + 1);
   }
 

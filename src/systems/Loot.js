@@ -200,7 +200,7 @@ export class Loot {
     const d = this.roller.boss();
     for (let i = 0; i < 5; i++) this._spawn('gold', at, { amount: Math.round(d.gold / 5) });
     Stats.gold('boss', d.gold);
-    this._items(at, d.items, level + 1, 'boss');
+    this._items(at, d.items, level, 'boss');   // Gegenstandslevel = Gegnerlevel
     for (let i = 0; i < d.potions; i++) this._spawn('potion', at, { potion: i % 2 ? 'mana' : 'health' });
   }
 

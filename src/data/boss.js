@@ -16,17 +16,19 @@
  * Phase 2: Augen glühen stärker, mehr Spinnchen, schneller.
  * Phase 3: Muster auf dem Hinterleib pulsiert rot, die Arena wird dunkler, Netze am Rand ziehen die Fläche zusammen.
  *
- * Abstimmung (Abschluss-Test, siehe FEHLERBERICHT.md): Level 5–6 mit ordentlicher Ausrüstung ≈ 2–3 Minuten Kampf.
+ * Abstimmung (Abschluss-Test, siehe FEHLERBERICHT.md): Level 7–8 mit ordentlicher Ausrüstung ≈ 2–3 Minuten Kampf.
+ * Boss-Level 8 (Gebietsstufe in areas.js), Figuren erreichen ihn mit etwa Level 7 (scaling.js, FORTSCHRITT.md Schritt 5).
  */
 export const BOSS = {
   weak: 'fire', resist: 'nature',   // Schwäche / Widerstand (src/data/elements.js)
   name: 'Königin Kribbelbein',
-  level: 6,                  // Mindestlevel; ist die Figur höher, wächst der Boss mit
-  health: 7600,              // Leben auf Level 6
-  healthPerLevel: 0.15,      // +15 % Leben pro Level über 6
-  damagePerLevel: 0.08,      // +8 % Schaden pro Level über 6
+  level: 8,                  // Boss-Level (= AREA_LEVELS.forest.boss); ist die Figur höher, wächst der Boss mit
+  recommended: 7,            // „Empfohlen ab Level …“ vor dem Kampf
+  health: 7600,              // Leben auf Level 8
+  healthPerLevel: 0.15,      // +15 % Leben pro Level über 8
+  damagePerLevel: 0.08,      // +8 % Schaden pro Level über 8
   radius: 2.4,
-  // Schaden der Angriffe auf Level 6 (Spucke = Aufprall, puddle = je Tick in der Pfütze)
+  // Schaden der Angriffe auf Level 8 (Spucke = Aufprall, puddle = je Tick in der Pfütze)
   damage: { sweep: [14, 19], lunge: [15, 21], leap: [17, 23], web: [7, 9], spit: [7, 9], puddle: [3, 4],
     rain: [11, 15], shockwave: [7, 9] },
   // Ankündigungszeit je Angriff in Sekunden (× Phasen-Faktor `windup`)

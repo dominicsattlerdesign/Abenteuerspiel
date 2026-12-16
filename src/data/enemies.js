@@ -1,6 +1,6 @@
 /**
  * Gegner-Werte. Alle Zahlen gelten für Gegnerstufe 1 und die Stufe „normal“.
- * Höhere Gegnerlevel und die Stufen „stark“/„Elite“ werden unten (LEVEL_SCALING, TIERS) draufgerechnet.
+ * Höhere Gegnerlevel (Formel in scaling.js) und die Stufen „stark“/„Elite“ (TIERS unten) werden draufgerechnet.
  *
  * weak / resist = Element-Schwäche und -Widerstand (fire, frost, lightning, nature, physical)
  *
@@ -82,8 +82,6 @@ export const TIERS = {
   elite:  { name: 'Elite', health: 4.5, damage: 1.6, speed: 1.12, scale: 1.4, outline: 0xffd23a },
 };
 
-/** Wie stark Gegner pro Gegnerlevel werden (+35 % Leben, +20 % Schaden pro Level über 1) */
-export const LEVEL_SCALING = { health: 0.35, damage: 0.2 };
 
 /** Gegner weiter weg als das „schlafen“ (sparen Rechenzeit) */
 export const ACTIVE_RANGE = 38;

@@ -1,5 +1,6 @@
 import { INVENTORY } from '../data/items.js';
 import { handsOf, offhandProblem, offhandFits, isFreeItem } from './Loadout.js';
+import { requiredLevel } from '../data/scaling.js';
 
 /**
  * Rucksack (Raster), angelegte Ausrüstung und Gold.
@@ -12,6 +13,7 @@ export class Inventory {
     this.equipment = { weapon: null, offhand: null, helm: null, body: null, gloves: null, boots: null };
     this.lastProblem = null;   // Grund, warum etwas nicht angelegt werden konnte
     this.gold = 0;
+    this.ownerLevel = () => 1; // Level der Figur (setzt Player) – für die Mindeststufe zum Tragen
   }
 
   get freeSlots() { return this.bag.filter((x) => !x).length; }
@@ -43,6 +45,8 @@ export class Inventory {
 
   /** Grund, warum `item` nicht nach `slot` darf (oder null) */
   problem(item, slot = this.targetSlot(item)) {
+    const need = requiredLevel(item);
+    if (need > this.ownerLevel()) return `Dafür brauchst du Level ${need} – du bist Level ${this.ownerLevel()}.`;
     if (slot === 'offhand') return offhandProblem(this.equipment.weapon, item);
     return null;
   }

@@ -43,7 +43,7 @@ const GEGNER_MIX = { grummelpilz: 3, schnecke: 2, pusteblume: 2, schattenwolf: 1
 
 export default function vorlage(gebiet) {
   const art = LANDSCHAFT[gebiet.landschaft] || LANDSCHAFT.wald;
-  const [lvFrom, lvTo] = gebiet.empfohlenesLevel || [1, 3];
+  const [lvFrom, lvTo] = gebiet.stufe?.gegner || [1, 3];
 
   // --- Größe und Weg -------------------------------------------------------
   const LENGTH = 150, WIDTH = 46;

@@ -1,4 +1,5 @@
 import { iconHtml } from './Icons.js';
+import { requiredLevel } from '../data/scaling.js';
 import { CharacterPreview } from './CharacterPreview.js';
 import { FocusNav } from './FocusNav.js';
 import { tabsHtml } from './SkillTreeScreen.js';
@@ -68,6 +69,7 @@ export class InventoryScreen {
     if (extraClass.includes('bag')) {
       const p = this.player;
       if (!p.inventory.canEquip(item, p.classId)) arrow = '<span class="arrow no">🚫</span>';
+      else if (requiredLevel(item) > p.level) arrow = '<span class="arrow no">🔒</span>';
       else {
         const cur = p.inventory.equipment[p.inventory.targetSlot(item)];
         const diff = itemScore(item) - itemScore(cur);
@@ -250,9 +252,17 @@ export function itemTooltipHtml(item, compare, p, extra = '') {
   }
   return `<div class="tt-col"><div class="tt-head r-${item.rarity}">${iconHtml(item, 104, 'tt-icon')}<div>
     <div class="tt-name" style="color:${r.ink}">${item.name}</div>
-    <div class="tt-type">${item.type} · Stufe ${item.level} · <span style="color:${r.ink}">${r.name}</span></div></div></div>
-    ${lines.join('')}
+    <div class="tt-type">${item.type} · Level ${item.level} · <span style="color:${r.ink}">${r.name}</span></div></div></div>
+    ${reqLine(item, p)}${lines.join('')}
     ${extra || `<div class="tt-value">Wert: ${item.value} 🪙</div>`}</div>${cmp}`;
+}
+
+/** „Benötigt Level X“ – rot, wenn die Figur noch zu niedrig ist */
+function reqLine(item, p) {
+  const need = requiredLevel(item);
+  if (!need) return '';
+  const ok = (p?.level || 1) >= need;
+  return `<div class="tt-req${ok ? '' : ' tt-req-no'}">${ok ? '' : '🔒 '}Benötigt Level ${need}</div>`;
 }
 
 /**

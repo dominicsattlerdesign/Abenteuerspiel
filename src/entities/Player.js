@@ -64,6 +64,7 @@ export class Player {
     this.skillSlots = [this.def.skills[0].id, null, null]; // X, Y, B
     this.cooldownById = {};
     this.inventory = new Inventory();
+    this.inventory.ownerLevel = () => this.level;
     this.inventory.equipment.weapon = starterWeapon(classId);
     Object.assign(this.inventory.equipment, starterGear(classId));
     this.potions = { ...PLAYER.potions };

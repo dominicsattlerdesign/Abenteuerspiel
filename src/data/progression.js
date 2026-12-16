@@ -1,3 +1,5 @@
+import { xpLevelMult, xpPenalty } from './scaling.js';
+
 /**
  * Erfahrung und Level.
  */
@@ -6,7 +8,7 @@ export const LEVELS = {
   // XP für den Aufstieg von Level L auf L+1: 150 × L^1,8 (gerundet)
   //   Level 1 → 150, 2 → 522, 3 → 1.081, 5 → 2.709, 10 → 9.464, 20 → 32.968
   // Ziel: beim ersten Erreichen des Endbosses etwa Level 5–6 (geprüft mit dem Durchlauf, FEHLERBERICHT.md).
-  xpBase: 150,
+  xpBase: 100,
   xpGrowth: 1.8,
   pointsPerLevel: 1,     // Skillpunkte pro Level-Up
   startPoints: 1,        // Startbonus, damit die erste Fähigkeit schon auf Level 2 klappt
@@ -17,19 +19,15 @@ export const LEVELS = {
 /**
  * Erfahrung pro besiegtem Gegner.
  *  - Grundwert nach Gegner-Stufe: Stufe 1 (normal), Stufe 2 (stark), Elite (Stufe 3), Endboss
- *  - perLevel: jedes Gegner-Level über 1 gibt so viel mehr (tiefer im Wald lohnt es sich mehr).
- *    Achtung: das ist der größte Hebel! Ein Stufe-1-Gegner auf Level 8 gibt 10 × (1 + 0,8 × 7) = 66 XP.
- *  - Gegner, die `lowGap` oder mehr Level unter der Figur sind, geben nur `lowFactor` (25 %)
+ *  - wächst mit dem Gegnerlevel nach der Formel in scaling.js (xpLevelMult, auch für Bosse)
+ *  - Abzug für zu schwache Gegner: 3–5 Level unter der Figur 25 %, mehr als 5 Level 5 % (scaling.js)
  *  - Helfer des Bosses (Spinnchen aus den Eiern): `minionFactor`
  */
 export const ENEMY_XP = {
-  normal: 10,
-  strong: 25,
-  elite: 70,
-  boss: 1000,
-  perLevel: 0.8,
-  lowGap: 3,
-  lowFactor: 0.25,
+  normal: 20,
+  strong: 50,
+  elite: 140,
+  boss: 230,             // × xpLevelMult(Boss-Level): Königin Kribbelbein (Level 8) ≈ 2.300 XP
   minionFactor: 0.25,
 };
 
@@ -39,11 +37,9 @@ export function xpToNext(level) {
 
 /** XP für einen Gegner der Stufe tierId ('normal' | 'strong' | 'elite' | 'boss') auf Level enemyLevel */
 export function enemyXp(tierId, enemyLevel, playerLevel) {
-  const X = ENEMY_XP;
-  let xp = (X[tierId] ?? X.normal);
-  if (tierId !== 'boss') xp *= 1 + X.perLevel * (Math.max(1, enemyLevel) - 1);
-  if (tierId !== 'boss' && playerLevel - enemyLevel >= X.lowGap) xp *= X.lowFactor;
-  return Math.round(xp);
+  const lv = Math.max(1, enemyLevel);
+  const xp = (ENEMY_XP[tierId] ?? ENEMY_XP.normal) * xpLevelMult(lv) * xpPenalty(playerLevel - lv);
+  return Math.max(1, Math.round(xp));
 }
 
 // Der Fertigkeitsbaum steht in src/data/skilltree.js.

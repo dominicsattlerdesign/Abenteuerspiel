@@ -1,4 +1,5 @@
 import { iconHtml } from './Icons.js';
+import { requiredLevel } from '../data/scaling.js';
 import { FocusNav } from './FocusNav.js';
 import { RARITIES, INVENTORY, SHOP } from '../data/items.js';
 import { itemScore } from '../systems/Items.js';
@@ -60,6 +61,7 @@ export class ShopScreen {
     const p = this.player;
     let arrow = '';
     if (!p.inventory.canEquip(item, p.classId)) arrow = '<span class="arrow no">🚫</span>';
+    else if (requiredLevel(item) > p.level) arrow = '<span class="arrow no">🔒</span>';
     else {
       const diff = itemScore(item) - itemScore(p.inventory.equipment[p.inventory.targetSlot(item)]);
       if (diff > 0.5) arrow = '<span class="arrow up">▲</span>';

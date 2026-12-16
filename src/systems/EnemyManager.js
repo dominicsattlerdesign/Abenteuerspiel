@@ -121,7 +121,8 @@ export class EnemyManager {
       const pos = new THREE.Vector3(g.x + Math.cos(a) * 1.8, 0, g.z + Math.sin(a) * 1.8);
       this.world.resolveCollision(pos, 0.7);
       const tier = g.elite && i === 0 ? 'elite' : Math.random() < (g.cfg?.strong ?? 0) ? 'strong' : 'normal';
-      const level = randInt(...zone.level) + (g.guardian ? 1 : 0);
+      // Wächter sind 1 Level höher, aber nie über dem höchsten Gegnerlevel des Gebiets (zone.cap)
+      const level = Math.min(zone.cap ?? Infinity, randInt(...zone.level) + (g.guardian ? 1 : 0));
       const e = new Enemy(this.scene, ENEMIES[type], pos.x, pos.z, { level, tier });
       e.group = g;
       e.manager = this;

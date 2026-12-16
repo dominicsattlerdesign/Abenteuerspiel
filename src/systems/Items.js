@@ -1,7 +1,9 @@
 import { OWN_CLASS_CHANCE } from '../data/loot.js';
+import { weaponMult, armorMult, shopItemLevel, SHOP_LEVELS } from '../data/scaling.js';
+import { AREA_LEVELS } from '../data/areas.js';
 import {
   RARITIES, RARITY_ORDER, AFFIXES, LEGENDARY_EFFECTS, RARE_PREFIXES, PRICES,
-  WEAPON, ARMOR_GROWTH, TIER_TINTS, SLOTS, SLOT_ORDER, STUFEN, WEAPON_KIND, ITEM_TYPES, itemTypesFor, slotUsable,
+  WEAPON, TIER_TINTS, SLOTS, SLOT_ORDER, STUFEN, WEAPON_KIND, ITEM_TYPES, itemTypesFor, slotUsable,
 } from '../data/items.js';
 import { CLASSES, CLASS_ORDER } from '../data/classes.js';
 import { WEAPON_FAMILIES } from '../data/combat.js';
@@ -48,11 +50,11 @@ export function generateItem({ level = 1, rarity = 'common', slot = null, classI
   const baseName = t.name;
 
   if (slot === 'weapon') {
-    const g = 1 + WEAPON.growth * (level - 1);
+    const g = weaponMult(level);
     const roll = rand(0.9, 1.1) * R.power * g;
     item.damage = [Math.round(WEAPON.baseDamage[0] * roll), Math.round(WEAPON.baseDamage[1] * roll)];
   } else if (t.armor) {
-    item.armor = Math.round(rand(t.armor[0], t.armor[1]) * (1 + ARMOR_GROWTH * (level - 1)) * R.power);
+    item.armor = Math.round(rand(t.armor[0], t.armor[1]) * armorMult(level) * R.power);
   }
 
   // Bonuswerte würfeln (jeder Typ höchstens einmal)
@@ -123,13 +125,17 @@ export function upgradeItem(item, classId) {
   return item;
 }
 
-/** Angebot des Schmieds: Waffen, Schilde, Köcher und Rüstung um das Level der Figur, selten auch Seltenes */
-export function shopStock(level, classId, count = 10) {
+/**
+ * Angebot eines Händlers: Waffen, Schilde, Köcher und Rüstung um das Level der Figur, aber passend zum Gebiet
+ * (areaLevels = AREA_LEVELS[höchstes freigeschaltetes Gebiet], kind 'village' | 'tradingPost', siehe scaling.js)
+ */
+export function shopStock(level, classId, count = 10, areaLevels = AREA_LEVELS.forest, kind = 'village') {
   const out = [];
+  const chances = SHOP_LEVELS[kind].rarity;
   for (let i = 0; i < count; i++) {
-    const lvl = Math.max(1, level + Math.floor(Math.random() * 3) - 1);
-    const r = Math.random();
-    const rarity = r < 0.45 ? 'common' : r < 0.85 ? 'magic' : r < 0.98 ? 'rare' : 'legendary';
+    const lvl = shopItemLevel(level, areaLevels, kind);
+    let r = Math.random() * 100, rarity = 'common';
+    for (const k of ['common', 'magic', 'rare', 'legendary']) { if (r < chances[k]) { rarity = k; break; } r -= chances[k]; }
     const armorSlots = ['helm', 'body', 'gloves', 'boots', 'shield', 'quiver'];
     const slot = i < 3 ? 'weapon' : armorSlots[i % armorSlots.length];
     // Schild/Köcher bekommt jeder; die Waffe ab und zu auch aus einer anderen Familie

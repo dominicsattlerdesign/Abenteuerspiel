@@ -35,7 +35,7 @@ import { Afterimages } from '../systems/Afterimages.js';
 import { Loot } from '../systems/Loot.js';
 import { RARITIES, SHOP, INVENTORY } from '../data/items.js';
 import { FAINT } from '../data/config.js';
-import { AREAS, VILLAGE, doorOf, GEBIETE, gebietById, gebietOffen, bedingungText, WORLD_HOME } from '../data/areas.js';
+import { AREAS, VILLAGE, doorOf, GEBIETE, gebietById, gebietOffen, bedingungText, WORLD_HOME, AREA_LEVELS } from '../data/areas.js';
 import { Quests } from '../systems/Quests.js';
 import { QuestDialog } from '../ui/QuestDialog.js';
 import { QUESTS, QUEST_GIVERS } from '../data/quests.js';
@@ -615,6 +615,18 @@ export class Game {
       questDone: (id) => this.quests?.st(id) === 'done' };
   }
 
+  /** Gebietsstufe für die Händler im Dorf: das höchste freigeschaltete Gebiet (AREA_LEVELS in areas.js) */
+  _shopArea() {
+    let best = AREA_LEVELS.forest;
+    for (const g of GEBIETE) if (this.areaOpen(g.id) && AREA_LEVELS[g.id].boss > best.boss) best = AREA_LEVELS[g.id];
+    return best;
+  }
+
+  /** Neue Ware beim Schmied (nach jeder Rückkehr ins Dorf) */
+  _restockShop() {
+    this.shopStock = makeShopStock(this.player.level, this.player.classId, SHOP.stockSize, this._shopArea());
+  }
+
   /** Bereisbar? (status 'offen', oder 'gesperrt' mit erfüllter Bedingung) */
   areaOpen(id) { return id === 'village' || gebietOffen(gebietById(id), this._areaCtx()); }
 
@@ -712,7 +724,7 @@ export class Game {
     this.hud.showBanner(to === 'village' ? `🏡 ${A.name}` : `${g?.symbol || '🌲'} ${A.name}`,
       to === 'village' ? 'Hier bist du sicher.' : 'Pass gut auf dich auf!', 2.2);
     if (to === 'village') {
-      if (from === 'forest') this.shopStock = makeShopStock(this.player.level, this.player.classId, SHOP.stockSize);
+      if (from !== 'village') this._restockShop();
       this._save(true);
     }
   }
@@ -1113,7 +1125,7 @@ export class Game {
       text: again
         ? 'Die Königin ist zurück und will eine Revanche! Noch einmal kämpfen? (wieder mit toller Beute)'
         : `Hinter dem Netz wartet <b>Königin Kribbelbein</b>.<br>Rote Flächen am Boden zeigen ihre Angriffe – raus da oder ${this.hud.btn('dodge')} ausweichen!<br>
-           <small>Tipp: Nimm genug Tränke mit. Empfohlen ab Level ${BOSS.level}, du bist Level ${this.player.level}.</small>`,
+           <small>Tipp: Nimm genug Tränke mit. Empfohlen ab Level ${BOSS.recommended}, du bist Level ${this.player.level}.</small>`,
       focus: 0,
       options: [
         { label: '⚔️ Netz zerreißen – los geht’s!', action: () => { this.menu.close(); this._openGate(); } },
@@ -2061,7 +2073,7 @@ export class Game {
     p.mesh.visible = true;
     this.stash = (d.stash || []).slice(0, SHOP.stashSize);
     while (this.stash.length < SHOP.stashSize) this.stash.push(null);
-    this.shopStock = d.shopStock?.length ? d.shopStock : makeShopStock(p.level, p.classId, SHOP.stockSize);
+    this.shopStock = d.shopStock?.length ? d.shopStock : makeShopStock(p.level, p.classId, SHOP.stockSize, this._shopArea());
     this.quest = { talkedToElder: false, bossDefeated: false, ...d.quest, log: { ...(d.quest?.log || {}) } };
     this.enemies.defeated = d.defeated || 0;
     // ältere Stände: Dorf-Wegstein ist immer aktiv

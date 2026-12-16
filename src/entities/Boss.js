@@ -694,7 +694,7 @@ export class Boss {
       const ang = Math.random() * Math.PI * 2, r = Math.min(9, this.arenaR - 1.5);
       at.push(new THREE.Vector3(this.center.x + Math.cos(ang) * r, 0, this.center.z + Math.sin(ang) * r));
     }
-    if (count) this.events.push({ type: 'summon', at, level: Math.max(2, this.level - 2) });
+    if (count) this.events.push({ type: 'summon', at, level: Math.max(2, this.level - 3) });
   }
 
   // ---------------------------------------------------------------------

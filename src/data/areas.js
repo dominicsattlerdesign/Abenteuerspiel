@@ -93,7 +93,9 @@ export function streamZ(x) {
  *                       'gesperrt'       → unter Nebel; wird offen, sobald freischaltBedingung erfüllt ist
  *                       'in Entwicklung' → unter Nebel, nie bereisbar (Gebiet ist noch nicht fertig)
  *   freischaltBedingung null oder { boss: 'gebiet-id' } | { level: 10 } | { quest: 'quest-id' }
- *   empfohlenesLevel    [von, bis]
+ *   stufe               { gegner: [von, bis], boss: Level, ziel: [von, bis] } – Gegnerlevel, Boss-Level und
+ *                       Figur-Level am Ende des Gebiets (Formeln dazu: scaling.js). Daraus ergibt sich
+ *                       empfohlenesLevel (wird auf der Weltkarte angezeigt) und das Angebot der Händler.
  *   szene               () => import('../areas/<ordner>/index.js') – wird erst beim Betreten geladen
  *   vorschaubild        Bild im Gebiets-Info-Feld (aus assets/areas/), null = gezeichnetes Symbol
  *   symbol, landschaft  Symbol und Landschaftsart für die Zeichnung ('wald', 'berge', 'kueste',
@@ -107,47 +109,60 @@ export const WORLD_HOME = { id: 'village', name: 'Sonnental', position: { x: 500
 export const GEBIETE = [
   {
     id: 'forest', name: 'Funkelwald', position: { x: 340, y: 215 },
-    status: 'offen', freischaltBedingung: null, empfohlenesLevel: [1, 10],
+    status: 'offen', freischaltBedingung: null,
+    stufe: { gegner: [1, 6], boss: 8, ziel: [7, 8] },
     szene: () => import('../areas/funkelwald/index.js'),
     vorschaubild: 'funkelwald', symbol: '🌲', landschaft: 'wald', umriss: 120,
   },
   {
     id: 'frostgipfel', name: 'Frostgipfel', position: { x: 560, y: 95 },
-    status: 'in Entwicklung', freischaltBedingung: { boss: 'forest' }, empfohlenesLevel: [10, 14],
+    status: 'in Entwicklung', freischaltBedingung: { boss: 'glutsand' },
+    stufe: { gegner: [16, 19], boss: 20, ziel: [18, 19] },
     szene: () => import('../areas/_vorlage/index.js'),
     vorschaubild: null, symbol: '🏔️', landschaft: 'berge', umriss: 125,
   },
   {
     id: 'himmelsfels', name: 'Himmelsfels', position: { x: 850, y: 120 },
-    status: 'in Entwicklung', freischaltBedingung: { level: 22 }, empfohlenesLevel: [22, 26],
+    status: 'in Entwicklung', freischaltBedingung: { level: 25 },
+    stufe: { gegner: [26, 30], boss: 32, ziel: [29, 30] },
     szene: () => import('../areas/_vorlage/index.js'),
     vorschaubild: null, symbol: '☁️', landschaft: 'himmel', umriss: 80,
   },
   {
-    id: 'glutsand', name: 'Glutsandwüste', position: { x: 860, y: 420 },
-    status: 'in Entwicklung', freischaltBedingung: { level: 16 }, empfohlenesLevel: [16, 20],
+    id: 'glutsand', name: 'Glutsand-Weiten', position: { x: 860, y: 420 },
+    status: 'in Entwicklung', freischaltBedingung: { boss: 'forest' },
+    stufe: { gegner: [8, 14], boss: 16, ziel: [14, 15] },
     szene: () => import('../areas/_vorlage/index.js'),
     vorschaubild: null, symbol: '🏜️', landschaft: 'wueste', umriss: 120,
   },
   {
     id: 'nebelmoor', name: 'Nebelmoor', position: { x: 520, y: 600 },
-    status: 'in Entwicklung', freischaltBedingung: { level: 12 }, empfohlenesLevel: [12, 16],
+    status: 'in Entwicklung', freischaltBedingung: { level: 17 },
+    stufe: { gegner: [18, 21], boss: 22, ziel: [21, 22] },
     szene: () => import('../areas/_vorlage/index.js'),
     vorschaubild: null, symbol: '🪷', landschaft: 'sumpf', umriss: 115,
   },
   {
     id: 'muschelkueste', name: 'Muschelküste', position: { x: 165, y: 420 },
-    status: 'in Entwicklung', freischaltBedingung: { level: 14 }, empfohlenesLevel: [14, 18],
+    status: 'in Entwicklung', freischaltBedingung: { level: 20 },
+    stufe: { gegner: [20, 24], boss: 25, ziel: [24, 25] },
     szene: () => import('../areas/_vorlage/index.js'),
     vorschaubild: null, symbol: '🐚', landschaft: 'kueste', umriss: 105,
   },
   {
     id: 'schildkroeteninsel', name: 'Schildkröteninsel', position: { x: 150, y: 625 },
-    status: 'in Entwicklung', freischaltBedingung: { level: 20 }, empfohlenesLevel: [20, 24],
+    status: 'in Entwicklung', freischaltBedingung: { level: 22 },
+    stufe: { gegner: [23, 27], boss: 28, ziel: [27, 28] },
     szene: () => import('../areas/_vorlage/index.js'),
     vorschaubild: null, symbol: '🐢', landschaft: 'insel', umriss: 70,
   },
 ];
+
+// Empfohlenes Level: vom niedrigsten Gegnerlevel bis zum Boss-Level
+for (const g of GEBIETE) g.empfohlenesLevel = [g.stufe.gegner[0], g.stufe.boss];
+
+/** Gegner-/Boss-/Ziel-Level pro Gebiet: { forest: { enemies: [1, 6], boss: 8, target: [7, 8] }, … } */
+export const AREA_LEVELS = Object.fromEntries(GEBIETE.map((g) => [g.id, { enemies: g.stufe.gegner, boss: g.stufe.boss, target: g.stufe.ziel }]));
 
 export const gebietById = (id) => GEBIETE.find((g) => g.id === id);
 

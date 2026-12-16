@@ -211,6 +211,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .tooltip { margin-top: 14px; flex: 1; background: #0c1222aa; border-radius: 16px; padding: 12px 16px; font-size: 17px; overflow: hidden; }
 .tt-name { font-size: 24px; font-weight: bold; }
 .tt-type { opacity: .85; margin-bottom: 6px; }
+.tt-req { font-size: 14px; opacity: .9; margin: -2px 0 6px; }
+.tt-req-no { color: #ff8a7a; opacity: 1; font-weight: 700; }
 .tt-main b { color: #ffe58a; }
 .tt-affix { color: #9fc8ff; }
 .tt-special { color: #ff9a2a; font-weight: bold; }

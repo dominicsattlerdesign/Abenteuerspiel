@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AREAS } from '../data/areas.js';
-import { ENEMIES, TIERS, LEVEL_SCALING } from '../data/enemies.js';
+import { ENEMIES, TIERS } from '../data/enemies.js';
+import { enemyHealthMult, enemyDamageMult } from '../data/scaling.js';
 import { BOSS } from '../data/boss.js';
 import { CLASSES, PALETTES } from '../data/classes.js';
 import { CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
@@ -34,7 +35,7 @@ function buildEntries() {
   for (let ph = 1; ph <= 3; ph++) {
     list.push({ id: 'kribbelbein', gegner: 'kribbelbein', name: BOSS.name, stufe: `phase${ph}`, stufeName: `Phase ${ph}`, boss: true, phase: ph, level: BOSS.level });
   }
-  list.push({ id: 'spinnenhelfer', gegner: 'spinnchen', name: 'Spinnen-Helfer', stufe: 'helfer', tier: 'normal', stufeName: 'Helfer (Boss)', level: 5 });
+  list.push({ id: 'spinnenhelfer', gegner: 'spinnchen', name: 'Spinnen-Helfer', stufe: 'helfer', tier: 'normal', stufeName: 'Helfer (Boss)', level: BOSS.level - 3 });   // wie Boss.js: Boss-Level − 3
   return list;
 }
 
@@ -87,9 +88,8 @@ export class Gallery {
         lebenZahl: hp, schaden: dmg, schadenKurz: `${BOSS.damage.web[0]}–${BOSS.damage.leap[1]}`, xp: enemyXp('boss', BOSS.level, BOSS.level) };
     }
     const def = ENEMIES[e.gegner], T = TIERS[e.tier];
-    const lv = e.level - 1;
-    const hp = Math.round(def.health * (1 + LEVEL_SCALING.health * lv) * T.health);
-    const mult = (1 + LEVEL_SCALING.damage * lv) * T.damage;
+    const hp = Math.round(def.health * enemyHealthMult(e.level) * T.health);
+    const mult = enemyDamageMult(e.level) * T.damage;
     const d = `${Math.round(def.damage[0] * mult)}–${Math.round(def.damage[1] * mult)}`;
     return { level: e.level, leben: String(hp), lebenZahl: hp, schaden: d, schadenKurz: d, xp: enemyXp(e.tier, e.level, e.level) };
   }

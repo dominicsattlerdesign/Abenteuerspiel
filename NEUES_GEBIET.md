@@ -52,7 +52,8 @@ Den Eintrag in `src/data/areas.js` → `GEBIETE` auf den neuen Ordner zeigen las
 {
   id: 'frostgipfel', name: 'Frostgipfel', position: { x: 560, y: 95 },
   status: 'in Entwicklung',                 // während der Arbeit: noch nicht für Spieler
-  freischaltBedingung: { boss: 'forest' }, empfohlenesLevel: [10, 14],
+  freischaltBedingung: { boss: 'glutsand' },
+  stufe: { gegner: [16, 19], boss: 20, ziel: [18, 19] },   // Gegnerlevel, Boss-Level, Figur-Level am Ende
   szene: () => import('../areas/frostgipfel/index.js'),
   vorschaubild: null, symbol: '🏔️', landschaft: 'berge', umriss: 125,
 },
@@ -61,6 +62,7 @@ Den Eintrag in `src/data/areas.js` → `GEBIETE` auf den neuen Ordner zeigen las
 - `id` darf sich später **nicht mehr ändern**: es steht im Spielstand.
 - `position` ist der Ort auf der Weltkarte: x 0…1000 nach Osten, y 0…700 nach Süden. Sonnental liegt bei (500, 370).
 - `landschaft` bestimmt die Zeichnung auf der Karte: `wald`, `berge`, `kueste`, `sumpf`, `wueste`, `insel` oder `himmel`.
+- `stufe` legt die Level fest: `gegner` = Gegnerlevel von–bis, `boss` = Boss-Level, `ziel` = Level der Figur am Ende des Gebiets. Daraus entstehen das empfohlene Level auf der Weltkarte und die Ware der Händler; wie Leben, Schaden, XP und Beute mit dem Level wachsen, steht in `src/data/scaling.js`.
 - `umriss` ist die ungefähre Größe des Gebiets auf der Karte (Radius in Kartenpunkten).
 
 ### 3. Gebiet zum Testen öffnen

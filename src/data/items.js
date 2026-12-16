@@ -150,10 +150,8 @@ export const familyOf = (item) => item?.modelId ? item.modelId.split('_')[0] : n
 /** Farbe je Seltenheitsstufe (Beute am Boden, Platzhalter-Figur) */
 export const TIER_TINTS = [0x9a6b45, 0xa3adb8, 0x6f8fe0, 0xc9a8ff];
 
-/** Waffenschaden: Grundwert bei Stufe 1, wächst pro Stufe um weaponGrowth (25 %) */
-export const WEAPON = { baseDamage: [8, 12], growth: 0.25, referenceAvg: 10 };
-/** Rüstung wächst pro Stufe um diesen Anteil */
-export const ARMOR_GROWTH = 0.3;
+/** Waffenschaden: Grundwert bei Gegenstandslevel 1 (wie Waffen und Rüstung mit dem Level wachsen: scaling.js) */
+export const WEAPON = { baseDamage: [8, 12], referenceAvg: 10 };
 
 /**
  * Bonuswerte (Affixe). min/max gelten für Stufe 1, perLevel kommt pro Stufe dazu.

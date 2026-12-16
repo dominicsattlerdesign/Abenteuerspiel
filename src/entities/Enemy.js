@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { ToonMaterial, addOutline, FACE_PUSH } from '../systems/Materials.js';
 import { OUTLINE } from '../data/palette.js';
 import { lerpAngle } from './Player.js';
-import { TIERS, LEVEL_SCALING } from '../data/enemies.js';
+import { TIERS } from '../data/enemies.js';
+import { enemyHealthMult, enemyDamageMult } from '../data/scaling.js';
 import { SPAWNS } from '../data/spawns.js';
 import { Models } from '../systems/Models.js';
 import { Settings } from '../systems/Settings.js';
@@ -65,14 +66,13 @@ export class Enemy {
     this.level = opts.level || 1;
     this.tierId = opts.tier || 'normal';
     const T = this.tier = TIERS[this.tierId];
-    const lv = this.level - 1;
     this.position = new THREE.Vector3(x, 0, z);
     this.home = this.position.clone();
     this.scale = T.scale;
     this.radius = def.radius * T.scale;
-    this.maxHealth = Math.round(def.health * (1 + LEVEL_SCALING.health * lv) * T.health * Settings.difficulty.enemyHealth);
+    this.maxHealth = Math.round(def.health * enemyHealthMult(this.level) * T.health * Settings.difficulty.enemyHealth);
     this.health = this.maxHealth;
-    this.damageMult = (1 + LEVEL_SCALING.damage * lv) * T.damage;
+    this.damageMult = enemyDamageMult(this.level) * T.damage;
     this.speed = this.baseSpeed = def.speed * T.speed;
     this.aggro = def.aggroRange * SPAWNS.aggroScale; // ab hier bemerkt er die Figur
     this.name = this.tierId === 'elite' && def.eliteName ? def.eliteName : T.name ? `${T.name} ${def.name}` : def.name;

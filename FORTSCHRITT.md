@@ -8,8 +8,8 @@ Die Schritte folgen dem Abschnitt „VORGEHEN“ im Auftrag. ⏸ = Halt, Bild ze
 | 1 | Elemente-System mit Schwächen und Widerständen | ✅ erledigt |
 | 2 | Zauberin, Waldläufer, Druidin: Combos und Fähigkeiten | ✅ erledigt |
 | 3 | Fertigkeitsbaum ⏸ Aufbau als Bild zeigen | ✅ erledigt |
-| 4 | Gegner Gebiet 1 neu ⏸ Übersichtsbild | ⏸ Bild gezeigt, warte auf OK |
-| 5 | Level-Skalierung, Gegenstandslevel | offen |
+| 4 | Gegner Gebiet 1 neu ⏸ Übersichtsbild | ✅ erledigt |
+| 5 | Level-Skalierung, Gegenstandslevel | ✅ erledigt |
 | 6 | Gebiet 2 ⏸ Übersichtskarte | offen |
 | 7 | Gegner Gebiet 2 | offen |
 | 8 | Riesenskorpion | offen |
@@ -138,7 +138,7 @@ Bildfolgen und Videos: `docs/kampf/klassen/`
 - Neue Fähigkeiten (Aufgeladener Schuss, Rückwärtssprung-Schuss, Dornenhaut) sind jetzt erlernbar.
 - Bilder: `docs/baum/baum_spiel_nah.png`, `docs/baum/baum_spiel_filter_blitz.png`
 
-## 4. Gegner Gebiet 1 (⏸ Übersichtsbild gezeigt)
+## 4. Gegner Gebiet 1 (erledigt)
 
 - Neue Modelle im Stil von Königin Kribbelbein:
   - Skript `blender/build_enemies.py`: Grummelpilz, Panzerschnecke, Dornpuste („Pusteblume“), Spinnchen
@@ -169,6 +169,65 @@ Bildfolgen und Videos: `docs/kampf/klassen/`
 - Auftrag „Eisen für die Esse“: Die Eisenbrocken kommen jetzt von Panzerschnecken.
 - Galerie, Screenshots, `GEGNER.md` (neue Spalte Schwach/Widersteht) und README sind aktualisiert.
 - Übersichtsbild: `docs/gegner/gebiet1_uebersicht.png`
+
+## 5. Level-Skalierung (erledigt)
+
+- Alle Formeln stehen in `src/data/scaling.js`:
+  - Gegner: Leben ×(1 + 0,3·(L−1))·1,045^(L−1), Schaden ×(1 + 0,18·(L−1))·1,03^(L−1)
+    - Leben: Level 6 ×3,1 · Level 8 ×4,1 · Level 14 ×8,7
+    - Schaden: Level 6 ×2,2 · Level 14 ×4,9
+    - Gegner in Gebiet 2 sind dadurch deutlich stärker als in Gebiet 1.
+  - XP pro Gegner: Grundwert × (1 + 0,7·(L−1))·1,065^(L−1). Grundwerte in `progression.js`: normal 20, stark 50, Elite 140, Boss 230.
+  - XP-Abzug für zu schwache Gegner: 3–5 Level unter der Figur 25 %, mehr als 5 Level 5 %.
+  - Ausrüstung: Waffenschaden ×(1 + 0,25·(L−1))·1,03^(L−1), Rüstung ×(1 + 0,3·(L−1))·1,03^(L−1). Höhere Gebiete geben also bessere Grundwerte.
+- Gebietsstufen stehen in `areas.js` (`stufe` pro Gebiet, `AREA_LEVELS`):
+
+  | Gebiet | Gegnerlevel | Boss | Figur am Ende |
+  |---|---|---|---|
+  | Funkelwald | 1–6 | 8 | 7–8 |
+  | Glutsand-Weiten | 8–14 | 16 | 14–15 |
+  | Frostgipfel, Nebelmoor, Muschelküste, Schildkröteninsel, Himmelsfels | 16–30 | 20–32 | bis 30 |
+
+  - Funkelwald-Zonen: Lichtung 1–2, Pilzhain 3–4, Dornen 4–5, Spinnenweg 5–6. Wächter sind 1 Level höher, aber höchstens 6 (`cap`).
+  - Truhen haben Level 2–6, die Goldtruhe +1.
+  - Königin Kribbelbein ist jetzt Level 8 und wird „ab Level 7“ empfohlen. Leben und Schaden sind gleich geblieben. Ihre Helfer haben Boss-Level − 3.
+  - Glutsand heißt jetzt „Glutsand-Weiten“. Freischaltung: Sieg über den Funkelwald-Boss. Das Gebiet bleibt bis Schritt 6 „in Entwicklung“.
+- Gegenstandslevel = Gegnerlevel. Der Boss gibt jetzt Level 8 statt Level + 1.
+- Mindeststufe zum Tragen = Gegenstandslevel − 1. Das gilt für Waffen, Schilde, Köcher und Rüstung.
+  - Tooltip: „Benötigt Level X“, rot mit 🔒, wenn die Figur zu niedrig ist.
+  - Rucksack und Schmied zeigen ein 🔒 statt ▲/▼.
+  - Anlegen wird verweigert: „Dafür brauchst du Level 6 – du bist Level 3.“
+- Händler: Die Ware richtet sich nach dem höchsten freigeschalteten Gebiet.
+  - Gegenstandslevel = Figur-Level, begrenzt auf die Gegnerlevel des Gebiets + 1.
+  - Neue Ware nach jeder Rückkehr aus einem Gebiet.
+  - Für den Handelsposten in Gebiet 2 steht schon eine eigene, bessere Einstellung bereit (`SHOP_LEVELS.tradingPost`: Level bis +2, mehr Seltenes).
+- Weltkarte: Unter jedem Gebiet steht ein Schild „⚔️ Level von–bis“, auch bei unerforschten Gebieten. Das Seitenfeld zeigt das empfohlene Level.
+- Auftrags-XP ×2,5, passend zu den neuen Gegner-XP.
+
+### Prüfung
+
+`node tools/sim_xp.mjs`: Gebiet 1 nutzt die echten Lager, Gebiet 2 ist eine Hochrechnung, bis es gebaut ist.
+
+| | Level (Spanne) |
+|---|---|
+| Gebiet 1 vor dem Boss | 7 (7–8) |
+| Gebiet 1 nach dem Boss | 8 (7–8) |
+| Gebiet 2 nach dem Boss (Hochrechnung, 1,3× so viele Gegner) | 14 (13–15) |
+
+Durchlauf im echten Spiel mit der Debug-Statistik (neuer Ritter, alle Lager, Truhen und Aufträge, dann der Boss), 4 Durchgänge:
+
+| Durchgang | Gegner | XP vor dem Boss | Level vor dem Boss | XP nach dem Boss | Level nach dem Boss |
+|---|---|---|---|---|---|
+| 1 | 44 | 9.671 | 7 | 11.780 | 8 |
+| 2 | 45 | 9.503 | 7 | 11.612 | 8 |
+| 3 | 45 | 8.534 | 7 | 10.643 | 8 |
+| 4 | 46 | 9.183 | 7 | 11.292 | 8 |
+
+- Ziel 7–8 ist erreicht. Gebiet 2 wird nach dem Bau (Schritte 6–8) mit dem echten Durchlauf geprüft und nachgestellt.
+- Zwei Zwischenstände wurden verworfen:
+  - Zonen 1–5 mit XP-Faktor 0,8: Der Abzug für schwache Gegner griff zu früh, weil die Figur schneller stieg als die Zonen. Ergebnis: Level 7.
+  - Zonen 1–6 mit XP-Faktor 0,8: Ergebnis Level 8–9, das war zu hoch.
+- Skillpunkte: 1 pro Level, also 29 bis Level 30, plus Auftragspunkte (Funkelwald: 3). Sie verteilen sich damit von selbst über alle Gebiete.
 
 ## Entscheidungen
 
