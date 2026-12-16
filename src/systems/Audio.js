@@ -208,8 +208,86 @@ export class Audio {
       case 'chest':
         [392, 494, 587, 784, 988].forEach((f, i) => this._tone(f, t + i * 0.06, 0.25, { type: 'triangle', vol: 0.3 }));
         break;
-      case 'hit':
-        this._tone(220 + Math.random() * 60, t, 0.08, { type: 'square', vol: 0.08, slide: 0.5 });
+      // --- Treffer (geschichtet, mehrere Varianten durch Zufall in Tonhöhe und Filter) ---
+      case 'hit': { // normaler Treffer: dumpfes „Tock“ + kurzes Klacken
+        const f = 160 + Math.random() * 70;
+        this._tone(f, t, 0.09, { type: 'triangle', vol: 0.22, slide: 0.45 });
+        this._noiseSweep(t, 0.05, 2600 + Math.random() * 1500, 900, 0.07);
+        if (Math.random() < 0.5) this._tone(1200 + Math.random() * 500, t, 0.05, { type: 'sine', vol: 0.03, slide: 0.8 });
+        break;
+      }
+      case 'hitHeavy': { // starker Treffer: tiefer, voller
+        const f = 110 + Math.random() * 40;
+        this._tone(f, t, 0.16, { type: 'triangle', vol: 0.3, slide: 0.4 });
+        this._tone(f * 2.02, t, 0.07, { type: 'square', vol: 0.05, slide: 0.5 });
+        this._noiseSweep(t, 0.09, 1800 + Math.random() * 1200, 500, 0.1);
+        break;
+      }
+      case 'hitSoft': // Pfeil/Zauber trifft: weiches „Plopp“
+        this._tone(300 + Math.random() * 120, t, 0.07, { type: 'sine', vol: 0.16, slide: 0.55 });
+        this._noiseSweep(t, 0.04, 2200, 1200, 0.04);
+        break;
+      case 'umpf': // tiefes „Umpf“ unter starken Treffern
+        this._tone(70 + Math.random() * 18, t + 0.005, 0.22, { type: 'sine', vol: 0.5, slide: 0.55 });
+        break;
+      case 'critDing': // Kritischer Treffer: helles Glitzern obendrauf
+        this._tone(1568 + Math.random() * 200, t + 0.02, 0.18, { type: 'sine', vol: 0.07, slide: 1.3 });
+        this._tone(2093, t + 0.06, 0.16, { type: 'triangle', vol: 0.04 });
+        break;
+      case 'whoosh': { // Schwert-Wusch, jedes Mal etwas anders
+        const a = 900 + Math.random() * 700, b = 3000 + Math.random() * 1800;
+        this._noiseSweep(t, 0.1 + Math.random() * 0.04, a, b, 0.1);
+        break;
+      }
+      case 'whooshHeavy': { // schwerer, langsamerer Wusch (Abschluss-Schlag, Axt, Kolben)
+        const a = 500 + Math.random() * 300, b = 1800 + Math.random() * 900;
+        this._noiseSweep(t, 0.2, a, b, 0.14);
+        this._noiseSweep(t + 0.06, 0.16, b * 0.8, a, 0.06);
+        break;
+      }
+      case 'whirl': // drei schnelle Wusch-Drehungen
+        for (let i = 0; i < 3; i++) this._noiseSweep(t + i * 0.19, 0.17, 700 + i * 150, 3200 + i * 300, 0.09);
+        break;
+      case 'bash': // Schildstoß: dumpfes Holz/Metall
+        this._tone(140, t, 0.12, { type: 'square', vol: 0.08, slide: 0.6 });
+        this._tone(95, t, 0.15, { type: 'sine', vol: 0.3, slide: 0.6 });
+        break;
+      case 'stompCharge': // Ausholen zum Sprung: aufsteigendes Brummen
+        this._tone(110, t, 0.3, { type: 'triangle', vol: 0.12, slide: 2.2 });
+        this._noiseSweep(t, 0.28, 300, 1400, 0.05);
+        break;
+      case 'jump': // Absprung
+        this._noiseSweep(t, 0.22, 400, 2400, 0.08);
+        this._tone(160, t, 0.12, { type: 'sine', vol: 0.18, slide: 1.6 });
+        break;
+      case 'wumms': // Aufprall: tiefer, langer „Wumms“
+        this._tone(58, t, 0.6, { type: 'sine', vol: 0.75, slide: 0.5 });
+        this._tone(92, t, 0.35, { type: 'triangle', vol: 0.3, slide: 0.45 });
+        this._noiseSweep(t, 0.35, 900, 120, 0.3);
+        break;
+      case 'crumble': // Steine bröckeln nach
+        for (let i = 0; i < 9; i++) {
+          const d = 0.06 + i * 0.045 + Math.random() * 0.03;
+          this._noiseSweep(t + d, 0.05, 1500 + Math.random() * 2000, 500, 0.05 * (1 - i / 11));
+          this._tone(180 + Math.random() * 260, t + d, 0.04, { type: 'triangle', vol: 0.04 });
+        }
+        break;
+      case 'bowDraw': // Sehne spannen: knarzen
+        this._tone(90, t, 0.22, { type: 'sawtooth', vol: 0.03, slide: 1.4 });
+        this._noiseSweep(t, 0.2, 600, 1000, 0.03);
+        break;
+      case 'bowRelease': { // Sehne schnalzt, Pfeil zischt los
+        const f = 150 + Math.random() * 40;
+        this._tone(f, t, 0.12, { type: 'triangle', vol: 0.24, slide: 0.55 });
+        this._noiseSweep(t + 0.01, 0.12, 3200, 1300 + Math.random() * 500, 0.06);
+        break;
+      }
+      case 'staffCharge': // Licht sammelt sich an der Stabspitze
+        this._tone(440 + Math.random() * 60, t, 0.2, { type: 'sine', vol: 0.06, slide: 1.8 });
+        break;
+      case 'natureRise': // Stab in den Boden: dumpfer Stoß, Blätter rascheln hoch
+        this._tone(120, t, 0.14, { type: 'sine', vol: 0.25, slide: 0.6 });
+        this._noiseSweep(t + 0.03, 0.3, 1200, 4200, 0.05);
         break;
       case 'hurt':
         this._tone(330, t, 0.18, { type: 'sawtooth', vol: 0.12, slide: 0.5 });

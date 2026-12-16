@@ -92,7 +92,7 @@ export class Animator {
   has(state) { return !!this._clip(state); }
 
   /** Zustand wechseln (weiche Überblendung). `once`: nicht wiederholen, am Ende stehen bleiben. */
-  play(state, once = false, restart = false) {
+  play(state, once = false, restart = false, fade = MODEL_SETTINGS.fadeTime) {
     if (state === this.state && !restart) return;
     this.state = state;
     const clip = this._clip(state);
@@ -103,15 +103,19 @@ export class Animator {
     }
     const action = this.mixer.clipAction(clip);
     if (this.current?.getClip() === clip) { if (restart) action.reset().play(); return; }
+    action.timeScale = 1;
     action.enabled = true; action.setEffectiveWeight(1);
     action.reset();
     action.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
     action.clampWhenFinished = once;
     action.play();
-    if (this.current) action.crossFadeFrom(this.current, MODEL_SETTINGS.fadeTime, false);
-    else action.fadeIn(MODEL_SETTINGS.fadeTime);
+    if (this.current) action.crossFadeFrom(this.current, fade, false);
+    else action.fadeIn(fade);
     this.current = action;
   }
+
+  /** Laufende Animation an eine feste Stelle setzen (Sekunden); sie steht dann, bis das Spiel sie weiterstellt */
+  setTime(t) { if (this.current) { this.current.timeScale = 0; this.current.time = Math.max(0, t); } }
 
   /** Abspieltempo der laufenden Animation (1 = normal) */
   setSpeed(k) { if (this.current) this.current.timeScale = k; }

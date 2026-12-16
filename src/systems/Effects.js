@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { glowTexture } from './World.js';
+import { ImpactFx } from './ImpactFx.js';
 
 const MAX_PARTICLES = 800;
 const PUFF_COLORS = [0xff6fa8, 0xffd84d, 0x7ee0ff, 0xb784ff, 0x8dff8a, 0xffffff, 0xff9a3d];
@@ -56,6 +57,7 @@ export class Effects {
     this.numberLayer.className = 'numbers';
     hudRoot.appendChild(this.numberLayer);
     this.numbers = [];
+    this.impact = new ImpactFx(scene);   // Sterne, Glanz, Staub, Brocken, Risse (src/systems/ImpactFx.js)
     addEventListener('resize', () => { mat.uniforms.scale.value = innerHeight / 2; });
   }
 
@@ -145,13 +147,24 @@ export class Effects {
     this.lines.push({ line: pillar, life: 1.2, max: 1.2 });
   }
 
-  /** Kleine Funken beim Treffer */
-  hitSpark(at) {
-    for (let i = 0; i < 10; i++) {
-      const a = Math.random() * Math.PI * 2, s = 3 + Math.random() * 3;
-      this._emit(at.x, 0.8, at.z, { life: 0.3, vx: Math.cos(a) * s, vy: Math.random() * 3, vz: Math.sin(a) * s,
-        size: 0.3, color: 0xfff2a0, drag: 6 });
+  /**
+   * Treffer: Funken + Sternchen + Metallglanz. feel = Schlagstärke (src/data/attacks.js → FEEL),
+   * from = Position des Angreifers (Funken spritzen von ihm weg), r = Radius des Gegners.
+   */
+  hitSpark(at, feel = null, from = null, r = 0.5, color = null) {
+    const dir = from ? new THREE.Vector3(at.x - from.x, 0, at.z - from.z) : new THREE.Vector3();
+    if (dir.lengthSq() > 1e-4) dir.normalize();
+    // Treffpunkt: Vorderseite des Gegners, auf Brusthöhe
+    const p = new THREE.Vector3(at.x - dir.x * r * 0.6, 0.85, at.z - dir.z * r * 0.6);
+    const n = feel?.spark ?? 10;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = 3 + Math.random() * 4;
+      this._emit(p.x, p.y, p.z, { life: 0.22 + Math.random() * 0.12,
+        vx: Math.cos(a) * s + dir.x * 5, vy: 1 + Math.random() * 4, vz: Math.sin(a) * s + dir.z * 5,
+        size: 0.22 + Math.random() * 0.12, color: color ?? (i % 3 ? 0xffe9a8 : 0xffffff), drag: 6, grav: -10 });
     }
+    if (feel?.stars) this.impact.starBurst(p, feel.stars, dir);
+    if (feel?.flash) this.impact.glint(p, feel.flash);
   }
 
   /** Geblockt: Metallfunken spritzen vom Schild (Punkt `at`, Höhe y) */
@@ -186,6 +199,7 @@ export class Effects {
   }
 
   update(dt) {
+    this.impact.update(dt);
     for (let i = 0; i < MAX_PARTICLES; i++) {
       const p = this.parts[i];
       if (p.life <= 0) { this.size[i] = 0; continue; }
@@ -233,10 +247,13 @@ export class Effects {
       // Ganze Pixel und keine Skalierung: sonst rastert der Browser die Zahl unscharf (FEHLERBERICHT.md, Punkt 5).
       // Das „Aufploppen“ übernehmen Deckkraft und ein kurzer Sprung nach oben.
       if (!n.w) { n.w = n.el.offsetWidth; n.h = n.el.offsetHeight; }
-      const pop = t < 0.12 ? (1 - t / 0.12) * 10 : 0;
+      // Herausploppen: schnell hoch, leicht zurückfedern. Krit: höher und wackelt kurz hin und her.
+      const crit = n.el.classList.contains('num-crit');
+      const pop = t < 0.1 ? -(t / 0.1) * (crit ? 26 : 16) : -(crit ? 26 : 16) + Math.min(1, (t - 0.1) / 0.12) * (crit ? 12 : 8);
       const x = Math.round((v.x + 1) / 2 * innerWidth + n.vx * t - n.w / 2);
-      const y = Math.round((1 - v.y) / 2 * innerHeight - t * 70 + pop - n.h / 2);
-      n.el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      const y = Math.round((1 - v.y) / 2 * innerHeight - t * 60 + pop - n.h / 2);
+      const wob = crit && t < 0.45 ? Math.sin(t * 46) * 11 * (1 - t / 0.45) : 0;
+      n.el.style.transform = wob ? `translate3d(${x}px, ${y}px, 0) rotate(${wob.toFixed(1)}deg)` : `translate3d(${x}px, ${y}px, 0)`;
       n.el.style.opacity = Math.min(1, n.life * 2.5, t / 0.08);
     }
   }

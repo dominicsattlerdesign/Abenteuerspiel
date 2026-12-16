@@ -77,6 +77,8 @@ import { Minimap } from '../ui/Minimap.js';
 import { MenuScreen } from '../ui/MenuScreen.js';
 import { ShopScreen } from '../ui/ShopScreen.js';
 import { needsText } from '../systems/Loadout.js';
+import { AttackFx } from '../systems/AttackFx.js';
+import { FEEL, HIT_STOP_MAX, DEBUG_SLOWMO, SHAKE_LEVELS } from '../data/attacks.js';
 
 /**
  * Hauptklasse: Renderer, Szene, Spielschleife.
@@ -113,12 +115,20 @@ export class Game {
       if (e.code === 'F9' && this.debug && !this.gallery) location.search = '?galerie&debug';
       // F8 im Debug-Modus: Render-Debug (Effekte einzeln abschalten, src/debug/RenderDebug.js)
       if (e.code === 'F8' && this.debug) this.loadRenderDebug().then((d) => d.toggle());
+      // F7 im Debug-Modus: Zeitlupe 25 % an/aus (Angriffe genau ansehen)
+      if (e.code === 'F7' && this.debug) { this.debugSlow = !this.debugSlow; this.hud.toast(this.debugSlow ? 'Zeitlupe 25 %' : 'Zeitlupe aus'); }
     });
     this.input = new Input(this.renderer.domElement);
     this.world = new World(this.scene, 'village');
     this.player = new Player(this.scene);
+    this.attackFx = new AttackFx(this);
     this.hud = new Hud(hudRoot);
     this.effects = new Effects(this.scene, this.rig.camera, hudRoot);
+    // Treffergefühl: Hit Stop (Spiel friert kurz ein), Zeitlupe (Debug: 25 %, Sprung-Stampfer: am höchsten Punkt)
+    this.hitStop = 0;
+    this._camT = new THREE.Vector3();
+    this.debugSlow = /[?&]zeitlupe/.test(location.search);
+    this._slow = null;
     // Staubwölkchen beim Laufen/Ausweichen (weiche Cartoon-Puffs, nicht leuchtend)
     this.dust = new PuffSystem(this.scene, 160);
     this._dustT = 0; this._dustLast = new THREE.Vector3();
@@ -159,7 +169,6 @@ export class Game {
     this.clock = new THREE.Clock();
     this.time = 0;
     this.faintTimer = 0;
-    this.shake = 0;
 
     // Spielstand-Daten außerhalb der Figur
     this.stash = new Array(SHOP.stashSize).fill(null);   // Lagertruhe
@@ -243,7 +252,14 @@ export class Game {
   }
 
   tick() {
-    const dt = Math.min(this.clock.getDelta(), 0.05); // große Sprünge (Tab-Wechsel) abfangen
+    let dt = Math.min(this.clock.getDelta(), 0.05); // große Sprünge (Tab-Wechsel) abfangen
+    // Zeitlupe: Debug-Schalter (25 %) und kurze Momente im Spiel (z. B. Sprung-Stampfer am höchsten Punkt)
+    if (this.debugSlow) dt *= DEBUG_SLOWMO;
+    if (this._slow && this.state === 'play') {
+      this._slow.t -= dt;
+      dt *= this._slow.scale;
+      if (this._slow.t <= 0) this._slow = null;
+    }
     this.time += dt;
     this.input.update();
     if (this.input.padActive) this.audio.unlock(); // Ton auch per Controller freischalten
@@ -305,30 +321,34 @@ export class Game {
 
     // Auto-Zielerkennung: nächster Gegner in Reichweite der Klasse
     const target = this.enemies.nearest(p.position, p.stats.autoTargetRange);
-    p.update(dt, this.input, target, this.world);
+    // Hit Stop: Figur, Gegner und Geschosse stehen kurz still (Funken, Staub und Kamera laufen weiter)
+    const wdt = this.hitStop > 0 ? 0 : dt;
+    this.hitStop = Math.max(0, this.hitStop - dt);
+    p.update(wdt, this.input, target, this.world);
 
     // Angriffe/Fähigkeiten wirken lassen
     this.enemies.hits = 0;
     for (const cast of p.pendingCasts) { this._skillSound(cast.def); executeSkill(this, cast.def); }
     p.pendingCasts.length = 0;
     this._handlePlayerEvents();
+    this.attackFx.update(dt);
 
-    this.projectiles.update(dt);
-    this.companions.update(dt);
-    this.skillObjects.update(dt, this.time);
-    this.enemies.update(dt, p, this.rig.camera, (dmg, info = {}) => {
+    this.projectiles.update(wdt);
+    this.companions.update(wdt);
+    this.skillObjects.update(wdt, this.time);
+    this.enemies.update(wdt, p, this.rig.camera, (dmg, info = {}) => {
       const taken = p.takeDamage(dmg * Settings.difficulty.enemyDamage, info); // Schwierigkeit (Optionen)
       if (taken > 0) {
         this.audio.play('hurt');
         this.effects.number(p.position, `-${taken}`, 'hurt');
         this.hud.hurtFlash();
         this.input.rumble(0.8, 200);
-        this.shake = 0.25;
+        this.rig.shake(0.35);
       }
     });
-    if (this.enemies.hits > 0) { this.input.rumble(0.35, 90); this.shake = Math.max(this.shake, 0.08); this.audio.play('hit'); }
+    if (this.enemies.hits > 0) this._hitFeedback();
 
-    if (this.enemies.landed) { this.enemies.landed = false; this.shake = Math.max(this.shake, 0.15); this.input.rumble(0.3, 120); }
+    if (this.enemies.landed) { this.enemies.landed = false; this.rig.shake(0.21); this.input.rumble(0.3, 120); }
     if (this.forest) this._updateForest();
     this.music.setCombat(this.forest && this._enemiesNearby() ? 1 : 0);
 
@@ -342,16 +362,30 @@ export class Game {
     this._updateFaint(dt);
     this.world.followTarget(p.position);
     this.world.updateFading(dt, p.position);
-    this.rig.update(dt, p.position);
-    // Kleines Kamerawackeln bei Treffern
-    if (this.shake > 0) {
-      this.shake = Math.max(0, this.shake - dt);
-      const s = this.shake * 0.6;
-      this.rig.camera.position.x += (Math.random() - 0.5) * s;
-      this.rig.camera.position.y += (Math.random() - 0.5) * s;
-    }
+    // Sprungangriff: Kamera geht ein Stück mit nach oben, damit die Figur im Bild bleibt
+    const jumpY = p.parts?.body?.position.y || 0;
+    this.rig.update(dt, jumpY > 0.05 ? this._camT.copy(p.position).setY(p.position.y + jumpY * 0.7) : p.position);
     this.hud.update(dt, p, this.enemies.defeated);
     this.hud.updateWorldLabels(this.rig.camera, p.position);
+  }
+
+  /** Kurze Zeitlupe (scale = Tempo, t = Dauer in Spielzeit) */
+  slowMo(scale, t) { this._slow = { scale, t }; }
+
+  /**
+   * Treffer-Rückmeldung nach Schlagstärke (src/data/attacks.js → FEEL): Hit Stop, Kamerawackeln,
+   * Vibration und geschichtetes Geräusch (Treffer + bei starken Schlägen ein tiefes „Umpf“).
+   */
+  _hitFeedback() {
+    const E = this.enemies, id = E.hitFeel || 'skill', f = FEEL[id] || FEEL.skill;
+    const many = Math.min(3, E.hits);
+    if (f.hitStop) this.hitStop = Math.min(HIT_STOP_MAX, Math.max(this.hitStop, f.hitStop + (many - 1) * 0.01));
+    this.rig.shake(f.shake * (1 + (many - 1) * 0.15));
+    this.input.rumble(Math.min(1, f.rumble[0] + (E.hitCrit ? 0.15 : 0)), f.rumble[1]);
+    this.audio.play(id === 'ranged' ? 'hitSoft' : f.umpf ? 'hitHeavy' : 'hit');
+    if (f.umpf) this.audio.play('umpf');
+    if (E.hitCrit) this.audio.play('critDing');
+    E.hitFeel = null; E.hitCrit = false;
   }
 
   _openMenu(which) {
@@ -376,7 +410,7 @@ export class Game {
     if (e.tierId === 'elite') {
       this.hud.toast(`👑 ${e.name} besiegt!`);
       this.input.rumble(0.7, 300);
-      this.shake = Math.max(this.shake, 0.2);
+      this.rig.shake(0.28);
     }
     this.effects.number(e.position, `+${xp} XP`, 'xp');
     const ups = p.gainXp(xp);
@@ -443,6 +477,7 @@ export class Game {
   _handlePlayerEvents() {
     const p = this.player;
     for (const ev of p.events) {
+      this.attackFx.onEvent(ev);
       if (ev.type === 'drink') {
         const heal = ev.kind === 'health';
         this.effects.sparkleUp(p.position, heal ? 0x7dff8a : 0x6fb8ff);
@@ -1095,19 +1130,19 @@ export class Game {
       return;
     }
     switch (ev.type) {
-      case 'roar': this.audio.play('roar'); this.shake = 0.5; this.input.rumble(0.8, 500); break;
-      case 'land': this.audio.play('thump'); if (ev.big) { this.shake = 0.45; this.input.rumble(1, 300); } break;
+      case 'roar': this.audio.play('roar'); this.rig.shake(0.7); this.input.rumble(0.8, 500); break;
+      case 'land': this.audio.play('thump'); if (ev.big) { this.rig.shake(0.63); this.input.rumble(1, 300); } break;
       case 'telegraph': if (ev.attack === 'web') this.audio.play('web'); break;
       case 'sweep': this.effects.ring(ev.at, BOSS.sweep.range, 0xff9ad0); this.audio.play('hit'); break;
       case 'rain':
         for (const at of ev.at) { this.effects.rain(at, ev.radius, 0xffffff); this.effects.ring(at, ev.radius, 0xe8dcff); }
-        this.audio.play('thump'); this.shake = 0.2;
+        this.audio.play('thump'); this.rig.shake(0.28);
         break;
       case 'summon': this.hud.toast('Spinnchen, zu Hilfe! 🕷️'); break;
       case 'phase': {
         const txt = { 2: ['Phase 2!', 'Kribbelbein ist sauer und ruft ihre Spinnchen!'], 3: ['Phase 3!', 'Jetzt wird sie richtig wütend – Netzregen!'] }[ev.phase];
         this.hud.showBanner(`😠 ${txt[0]}`, txt[1], 2.6);
-        this.audio.play('roar'); this.shake = 0.6; this.input.rumble(1, 600);
+        this.audio.play('roar'); this.rig.shake(0.84); this.input.rumble(1, 600);
         break;
       }
     }
@@ -1132,7 +1167,7 @@ export class Game {
     this.audio.play('victory');
     this.music.setTrack('victory');
     this.input.rumble(1, 800);
-    this.shake = 0.5;
+    this.rig.shake(0.7);
     // Garantierte Beute + XP
     this.loot.bossDrop(at, boss.level);
     const bossXp = enemyXp('boss', BOSS.level, p.level);
@@ -1732,15 +1767,17 @@ export class Game {
         { label: '🔊 Geräusche', note: bars(S.get('sfx')), action: () => { stepVol('sfx'); this.audio.play('coin'); this._showOptions(1); } },
         { label: '📳 Vibration', note: S.get('rumble') ? 'an' : 'aus', action: () => {
           S.set('rumble', !S.get('rumble')); this.input.rumble(0.6, 200); this._showOptions(2); } },
+        { label: '📷 Kamerawackeln', note: SHAKE_LEVELS[S.get('shake') ?? 2].name, action: () => {
+          S.set('shake', ((S.get('shake') ?? 2) + 1) % SHAKE_LEVELS.length); this._showOptions(3); } },
         { label: '🖼️ Grafik', note: GRAPHICS[S.get('graphics')].name, action: () => {
           const i = GRAPHICS_ORDER.indexOf(S.get('graphics'));
           this._setGraphics(GRAPHICS_ORDER[(i + 1) % GRAPHICS_ORDER.length]);
           S.set('autoGraphics', false); // selbst gewählt: nicht mehr automatisch ändern
-          this._showOptions(3); } },
+          this._showOptions(4); } },
         { label: '🎯 Schwierigkeit', note: diff.name, action: () => {
           const i = DIFFICULTY_ORDER.indexOf(S.get('difficulty'));
           S.set('difficulty', DIFFICULTY_ORDER[(i + 1) % DIFFICULTY_ORDER.length]);
-          this._showOptions(4); } },
+          this._showOptions(5); } },
         { label: '↩️ Zurück', action: () => this._openPause(6) },
       ],
     });
@@ -1805,6 +1842,9 @@ export class Game {
 
   /** Passendes Geräusch zu Angriff/Fähigkeit */
   _skillSound(def) {
+    // Nahkampf-Combos, Wirbel und Stampfen: Wusch kommt schon zum Schlagbeginn (src/systems/AttackFx.js)
+    if (def.anim === 'whirlHit' || def.anim === 'stompHit' || def.anim === 'bash' || (def.combo && def.type === 'melee')) return;
+    if (def.clip === 'Attack_Bow' || def.clip === 'Attack_Bow_Fast') { this.audio.play('bowRelease'); return; }
     const byAnim = { swing: 'swing', spin: 'spin', cast: 'cast', shoot: 'shoot', dash: 'dodge' };
     const name = def.type === 'buff' || def.type === 'summon' ? 'buff' : byAnim[def.anim] || 'cast';
     this.audio.play(name);

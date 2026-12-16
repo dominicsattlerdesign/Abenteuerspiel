@@ -9,13 +9,20 @@ export function executeSkill(game, def) {
   const dir = p.aimDir();
   const fx = game.effects;
   switch (def.type) {
-    case 'melee':
+    case 'melee': {
       game.enemies.hitArea(p.position, dir, def.range, def.arc, def, p);
+      // Abschluss-Schlag einer Combo: Staubring am Boden, wo die Waffe aufschlägt
+      if (def.combo?.ring) {
+        const at = p.position.clone().addScaledVector(dir, Math.min(1.4, def.range * 0.55));
+        fx.impact.dustRing(at, 1.3, 18);
+        fx.impact.shockwave(at, def.range * 0.8, 0xf4e6c0);
+      }
       break;
+    }
 
     case 'nova':
       game.enemies.hitArea(p.position, null, def.range, Math.PI, def, p);
-      fx.ring(p.position, def.range, def.color ?? 0xffffff);
+      if (!def.noRing) fx.ring(p.position, def.range, def.color ?? 0xffffff);
       break;
 
     case 'projectile': {

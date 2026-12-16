@@ -48,6 +48,7 @@ export const DEFAULT_SETTINGS = {
   music: 0.6,          // Musiklautstärke 0…1
   sfx: 0.8,            // Geräusche 0…1
   rumble: true,        // Controller-Vibration
+  shake: 2,            // Kamerawackeln: 0 aus, 1 wenig, 2 normal (src/data/attacks.js → SHAKE_LEVELS)
   difficulty: 'adventure',
   graphics: 'high',
   autoGraphics: true,  // bei Ruckeln automatisch eine Stufe runter

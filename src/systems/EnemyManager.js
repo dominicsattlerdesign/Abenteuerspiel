@@ -4,6 +4,9 @@ import { Boss } from '../entities/Boss.js';
 import { ENEMIES, ACTIVE_RANGE } from '../data/enemies.js';
 import { SPAWNS, forestCamps } from '../data/spawns.js';
 import { ARROWS } from '../data/combat.js';
+import { FEEL } from '../data/attacks.js';
+
+const FEEL_ORDER = ['ranged', 'light', 'skill', 'medium', 'heavy', 'finisher', 'slam'];
 
 const SHOT_GEO = new THREE.IcosahedronGeometry(1, 1);
 const SHOT_MAT = new THREE.MeshBasicMaterial({ color: 0xfffbe8 });
@@ -31,6 +34,8 @@ export class EnemyManager {
     this.shots = [];   // Pusteball-Geschosse der Gegner
     this.defeated = 0;
     this.hits = 0; // Treffer seit dem letzten Frame (für Vibration)
+    this.hitFeel = null; // stärkster Treffer seit dem letzten Frame (Hit Stop, Kamerawackeln, Geräusch)
+    this.hitCrit = false;
   }
 
   /** Alle Gegnergruppen des Funkelwalds erzeugen (beim Betreten) – Lager & Mengen aus spawns.js */
@@ -126,13 +131,20 @@ export class EnemyManager {
     let dmg = (def.damage[0] + Math.random() * (def.damage[1] - def.damage[0])) * st.damageMult * (def.handMult || 1);
     if (crit) dmg *= st.critMultiplier;
     dmg = Math.max(1, Math.round(dmg));
-    e.takeDamage(dmg, fromPos);
+    // Schlagstärke (src/data/attacks.js → FEEL): bestimmt Rückstoß, Taumeln, Funken, Hit Stop
+    const feelId = def.feel || (def.type === 'projectile' || def.arrow ? 'ranged' : 'skill');
+    const feel = FEEL[feelId] || FEEL.skill;
+    e.takeDamage(dmg, fromPos, feel);
     if (def.slow) e.applySlow(def.slow.amount, def.slow.time);
     if (def.root) e.applyRoot(def.root.time);
     if (def.stun) e.applyStun(def.stun);
-    this.effects.hitSpark(e.position);
+    this.effects.hitSpark(e.position, feel, fromPos, e.radius, def.isArrowFx ? null : def.sparkColor);
     this.effects.number(e.position, crit ? `${dmg}!` : `${dmg}`, crit ? 'crit' : 'dmg');
-    if (!quiet) this.hits++;
+    if (!quiet) {
+      this.hits++;
+      if (!this.hitFeel || FEEL_ORDER.indexOf(feelId) > FEEL_ORDER.indexOf(this.hitFeel)) this.hitFeel = feelId;
+      if (crit) this.hitCrit = true;
+    }
     // Legendäre Effekte
     if (owner.specials.heartLeech && !def.isRainbow) owner.health = Math.min(owner.maxHealth, owner.health + 2);
     if (owner.specials.rainbow && !def.isRainbow && Math.random() < 0.35) this._rainbow(e.position, dmg, owner);

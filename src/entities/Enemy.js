@@ -379,15 +379,26 @@ export class Enemy {
   // =====================================================================
 
   /** Schaden nehmen. fromPos = von wo der Treffer kam (für den Rückstoß). */
-  takeDamage(amount, fromPos) {
+  takeDamage(amount, fromPos, feel = null) {
     if (this.dead) return;
     this.health -= amount;
-    this.flash = 0.15;
+    this.flash = 0.16;
     this.hitSq = 0.3;      // Quetschen & Federn (Squash & Stretch)
+    this.hitPow = Math.min(1.6, feel?.knock ?? 1);   // stärkere Schläge quetschen stärker
     this.hpBar.visible = true;
+    const heavyFoe = this.tierId === 'elite' || this.tierId === 'boss';
     if (this.state !== 'action') {
-      const away = this.position.clone().sub(fromPos).setY(0).normalize();
-      this.knock.copy(away).multiplyScalar(7 / this.scale);
+      const away = this.position.clone().sub(fromPos).setY(0);
+      if (away.lengthSq() < 1e-4) away.set(Math.sin(this.facing), 0, Math.cos(this.facing)).negate();
+      away.normalize();
+      this.knock.copy(away).multiplyScalar(7 / this.scale * (feel?.knock ?? 1) * (heavyFoe ? 0.5 : 1));
+      // Starke Treffer: Gegner taumelt (kurz kein Angriff, kippt nach hinten weg)
+      if (feel?.stagger && !heavyFoe) {
+        this.staggerT = this.staggerMax = feel.stagger;
+        if (this.state === 'windup' || this.state === 'chase') this._setState('recover', feel.stagger);
+      }
+      // Bodenstampfen: hochgeschleudert
+      if (feel?.launch && !heavyFoe) this.airV = Math.max(this.airV || 0, feel.launch / Math.max(0.8, this.scale));
     }
     // Ein Treffer bricht einen gerade erst angekündigten Schubser ab (nur bei normalen Nahkämpfern)
     if (this.def.ai === 'melee' && this.tierId === 'normal' && this.state === 'windup' && this.stateTimer > this.def.windup * 0.5) {
@@ -499,6 +510,13 @@ export class Enemy {
     this._animate(dt, moveSpeed);
     this.mesh.position.copy(this.position);
     if (this.state === 'action' && d.ai === 'leap') this.mesh.position.y = this.jumpY;
+    // Hochgeschleudert (Bodenstampfen): kurzer Flug, Landung mit Staub
+    if (this.airV || this.airY) {
+      this.airV = (this.airV || 0) - 24 * dt;
+      this.airY = (this.airY || 0) + this.airV * dt;
+      if (this.airY <= 0) { this.airY = 0; this.airV = 0; this.hitSq = 0.3; this.hitPow = 0.8; }
+      this.mesh.position.y += this.airY;
+    }
     this.mesh.rotation.y = this.facing;
     // Lebensbalken zur Kamera drehen
     if (this.hpBar.visible) {
@@ -645,14 +663,21 @@ export class Enemy {
     if (this.hitSq > 0) {
       this.hitSq = Math.max(0, this.hitSq - dt);
       const k = this.hitSq / 0.3;
-      sq *= 1 - Math.sin((1 - k) * Math.PI * 2.5) * k * 0.28;
+      sq *= 1 - Math.sin((1 - k) * Math.PI * 2.5) * k * 0.28 * (this.hitPow ?? 1);
     }
+    // Taumeln: nach hinten kippen und zurückfedern
+    if (this.staggerT > 0) {
+      this.staggerT = Math.max(0, this.staggerT - dt);
+      const k = 1 - this.staggerT / this.staggerMax;
+      this.bodyGroup.rotation.x = -Math.sin(Math.min(1, k * 2.2) * Math.PI) * 0.32 * (1 - k * 0.5)
+        + Math.sin(k * Math.PI * 3) * 0.06 * (1 - k);
+    } else if (this.bodyGroup.rotation.x) this.bodyGroup.rotation.x = 0;
     this.bodyGroup.scale.set(1 + (1 - sq) * 0.6, sq, 1 + (1 - sq) * 0.6);
 
     // Treffer-Aufleuchten. Färbung: weiß = getroffen, gelb = betäubt, grün = festgehalten, blau = verlangsamt
     this.flash = Math.max(0, this.flash - dt);
     const tint = this._tint ||= new THREE.Color();
-    if (this.flash > 0) tint.setRGB(0.8, 0.8, 0.8);
+    if (this.flash > 0) { const f = Math.min(1, this.flash / 0.08); tint.setRGB(f, f, f * 0.95); } // weißes Aufblitzen
     else if (this.frozenT > 0) tint.setRGB(0.25, 0.42, 0.55);              // eingefroren: eisblau
     else if (this.burnT > 0) tint.setRGB(0.5 + Math.sin(this.time * 18) * 0.12, 0.17, 0.02);   // brennt: orange Glut
     else if (this.stunTimer > 0) tint.setRGB(0.35, 0.3, 0.05);

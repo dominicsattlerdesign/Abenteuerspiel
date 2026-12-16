@@ -12,6 +12,7 @@ import { LEVELS, xpToNext } from '../data/progression.js';
 import { FAMILIARITY, DUAL_WIELD, BLOCK } from '../data/combat.js';
 import { loadout, shieldBlock, blockChanceVs, quiverArrows, isFamiliar, meetsNeeds } from '../systems/Loadout.js';
 import { familyOf } from '../data/items.js';
+import { COMBOS, timingOf, WHIRL, STOMP } from '../data/attacks.js';
 
 /** Alle Fähigkeiten aller Klassen (Baum: auch fremde Fähigkeiten lernbar) */
 const SKILL_INDEX = new Map();
@@ -205,8 +206,28 @@ export class Player {
     const duration = slot < 0 ? def.duration / this.stats.attackSpeed : def.duration;
     // Pfeile aus dem Köcher: Standardangriff und Bogen-Fähigkeiten
     if (this.stats.arrows?.kind && def.arrow && (slot < 0 || def.needs === 'bow')) def = { ...def, quiverArrow: this.stats.arrows };
-    this.action = { def, timer: 0, duration, cast: false, basic: slot < 0 };
+    if (slot >= 0) { this.comboStep = null; this.comboT = 0; }
+    // Wirbelschlag und Bodenstampfen haben eigene Abläufe (src/data/attacks.js → WHIRL, STOMP)
+    let dur = duration;
+    if (def.anim === 'whirl') { const t = timingOf(WHIRL.clip); dur = t.total; def = { ...def, castAt: 2, tm: t }; }
+    if (def.anim === 'stomp') {
+      const S = STOMP;
+      dur = S.antic + S.rise + S.apex + S.fall + S.impactHold + S.recover;
+      def = { ...def, castAt: 2 };
+    }
+    this.action = { def, timer: 0, duration: dur, cast: false, basic: slot < 0, id: ++this._actionId || (this._actionId = 1) };
     this.combatT = 5;
+  }
+
+  /** Combo-Art nach Ausrüstung: Schwert / schwere Waffe / beidhändig / Bogen / Stäbe (src/data/attacks.js → COMBOS) */
+  _combo() {
+    const L = this.loadout;
+    if (L.dual) return { c: COMBOS.dual, set: 'Dual' };
+    if (L.family === 'bow') return { c: COMBOS.bow };
+    if (L.family === 'staff') return { c: COMBOS.staff };
+    if (L.family === 'nature') return { c: COMBOS.nature };
+    const heavy = L.family === 'axe' || L.family === 'mace';
+    return { c: heavy ? COMBOS.heavy : COMBOS.sword, set: L.shield ? 'Shield' : 'Sword' };
   }
 
   cooldown(id) { return this.cooldownById[id] || 0; }
@@ -218,9 +239,26 @@ export class Player {
   basicAttack() {
     const L = this.loadout;
     const base = (CLASSES[L.basicClass] || this.def).basic;
-    if (!L.dual) return base;
-    this.dualLeft = !this.dualLeft;
-    return this.dualLeft ? { ...base, handMult: this.stats.offMult, hand: 'L' } : { ...base, hand: 'R' };
+    // Combo: innerhalb des Zeitfensters kommt der nächste Schlag, sonst beginnt sie von vorn
+    const { c, set } = this._combo();
+    let i = this.comboT > 0 && this.comboStep != null ? this.comboStep + 1 : 0;
+    if (i >= c.steps.length) i = c.loopFrom ?? 0;
+    this.comboStep = i;
+    this.comboT = 0;
+    const st = c.steps[i];
+    const clip = typeof st.clip === 'number' ? `Combo_${set}_${st.clip}` : st.clip;
+    const tm = timingOf(clip);
+    const def = { ...base, damage: [base.damage[0] * st.dmg, base.damage[1] * st.dmg], feel: st.feel,
+      duration: tm.total / c.tempo, castAt: tm.hitAt, clip, tm,
+      combo: { i, of: c.steps.length, step: st.step || 0, ring: !!st.ring, bash: !!st.bash && set === 'Shield', window: c.window } };
+    if (st.range) def.range = st.range;
+    if (st.arc) def.arc = st.arc;
+    if (L.dual) {
+      def.hand = st.hand || 'R';
+      if (def.hand === 'L') def.handMult = this.stats.offMult;
+      if (def.hand === 'X') def.handMult = (1 + this.stats.offMult) / 2;
+    }
+    return def;
   }
 
   /** Bauteile der Ausrüstung, die Haltung/Animation ändern (Neuaufbau des Modells nötig) */
@@ -419,6 +457,8 @@ export class Player {
     this.slowTimer = Math.max(0, (this.slowTimer || 0) - dt);
     const st = this.stats;
     this.invulnerable = Math.max(0, this.invulnerable - dt);
+    // Schutz im Sprungangriff: wie unverwundbar, aber ohne Treffer-Blinken (sonst verschwindet die Figur in der Luft)
+    this.safeT = Math.max(0, (this.safeT || 0) - dt);
     this.mana = Math.min(st.maxMana, this.mana + st.manaRegen * dt);
     const regen = st.healthRegen + (this.buffs.regen ? this.buffs.regen.value : 0);
     this.health = Math.min(st.maxHealth, this.health + regen * dt);
@@ -449,9 +489,19 @@ export class Player {
     const pressedSkill = SKILL_ACTIONS.findIndex((a) => input.pressed(a));
     if (pressedSkill >= 0) this.queued = { slot: pressedSkill, time: 0.5 };
     if (this.queued) { this.queued.time -= dt; if (this.queued.time <= 0) this.queued = null; }
-    if (!this.action && !this.isDodging) {
+    // Angriff während eines Schlags gedrückt: gemerkt, damit die Combo flüssig weiterläuft
+    if (input.pressed('attack')) this.attackBuf = 0.45;
+    this.attackBuf = Math.max(0, (this.attackBuf || 0) - dt);
+    if (!this.action) this.comboT = Math.max(0, (this.comboT || 0) - dt);
+    const act0 = this.action;
+    if (act0?.basic && act0.def.tm && !this.queued && !this.isDodging
+      && act0.timer >= act0.duration * act0.def.tm.chainAt && (input.held('attack') || this.attackBuf > 0)) {
+      // Combo: nach dem Nachschwingen direkt der nächste Schlag (ohne Rückkehr in die Haltung)
+      this.action = null; this.comboT = act0.def.combo?.window || 0.3; this.attackBuf = 0;
+      this._tryUse(-1);
+    } else if (!this.action && !this.isDodging) {
       if (this.queued) { this._tryUse(this.queued.slot); this.queued = null; }
-      else if (input.held('attack')) this._tryUse(-1);
+      else if (input.held('attack') || this.attackBuf > 0) { this.attackBuf = 0; this._tryUse(-1); }
     }
 
     // Auto-Zielerkennung: zum Gegner drehen, sonst in Laufrichtung
@@ -487,8 +537,11 @@ export class Player {
       const speedBuff = this.buffs.speed ? this.buffs.speed.value : 1;
       const sticky = this.slowTimer > 0 ? 0.5 : 1; // Spinnennetz: halb so schnell
       this.dodgeRecover = Math.max(0, this.dodgeRecover - dt);
-      const speed = st.moveSpeed * speedBuff * sticky * (this.action ? 0.45 : 1) * (this.dodgeRecover > 0 ? 0.5 : 1);
+      const actMove = !this.action ? 1 : this.action.def.anim === 'stomp' ? 0 : this.action.def.anim === 'whirl' ? WHIRL.moveSpeed
+        : this.action.striking ? 0.15 : 0.45;   // im Schlag selbst fast stehen (Ausfallschritt übernimmt)
+      const speed = st.moveSpeed * speedBuff * sticky * actMove * (this.dodgeRecover > 0 ? 0.5 : 1);
       this.position.addScaledVector(mv, speed * dt);
+      if (this.action?.leap) targetAngle = this.action.leap.angle;
       if (targetAngle !== null) this.facing = lerpAngle(this.facing, targetAngle, Math.min(1, PLAYER.turnSpeed * dt));
       if (moving) this.walkTime += dt * 10 * mv.length() * speedBuff;
       else this.walkTime *= 0.8;
@@ -519,6 +572,16 @@ export class Player {
         : a === 'spin' ? 'spin' : a ? swing
         : this.blockT > 0 ? 'block' : moving ? 'walk' : 'idle';
       const dodging = state === this.dodgeAnim;
+      // Neue Angriffe (Combo-Schläge, Wirbel, Stampfen): Blender-Aktion direkt, Bild für Bild am Angriffs-Zeitgeber
+      // ausgerichtet – so passen Treffer, Hit Stop und Zeitlupe genau zur Pose.
+      const clip = act && !this.dash && !dodging ? this._clipFor(act) : null;
+      if (clip) {
+        P.anim.play(clip, true, act.id !== this._animActId, 0.07);
+        this._animActId = act.id;
+        P.anim.setTime(Math.min(P.anim.duration(clip) - 0.001, act.timer * P.anim.duration(clip) / act.duration));
+        P.anim.update(dt);
+        return;
+      }
       P.anim.play(state, dodging || state === 'block', dodging && this._dodgeRestart);
       this._dodgeRestart = false;
       // Tempo: Angriffe passen in ihre Dauer, Laufen passt zur Geschwindigkeit
@@ -531,6 +594,16 @@ export class Player {
     }
   }
 
+  /** Blender-Aktion zum laufenden Angriff (null = alte Zuordnung über den Spielzustand) */
+  _clipFor(act) {
+    const A = this.parts.anim;
+    const d = act.def;
+    let name = d.clip;
+    if (d.anim === 'whirl') name = this.loadout.dual ? 'Whirl_Dual' : 'Whirl';
+    if (d.anim === 'stomp') name = 'Stomp';
+    return name && A.has(name) ? name : null;
+  }
+
   /** Animation des laufenden Angriffs + Auslösen der Wirkung */
   _updateAction(dt) {
     const P = this.parts, a = this.action;
@@ -538,20 +611,51 @@ export class Player {
     P.arm.rotation.set(0, 0, 0);
     P.swoosh.material.opacity = 0;
     if (!a) return;
+    const t0 = a.timer;
     a.timer += dt;
     const k = Math.min(1, a.timer / a.duration);
     const wave = Math.sin(k * Math.PI);
+    if (a.def.anim === 'whirl') return this._updateWhirl(a, t0);
+    if (a.def.anim === 'stomp') return this._updateStomp(a, dt);
+    // Combo-Schlag: Ausfallschritt während Schlag und Nachschwingen
+    const tm = a.def.tm;
+    if (tm) {
+      const sc = a.duration / tm.total;
+      const s0 = tm.antic * sc, s1 = (tm.antic + tm.strike + tm.follow * 0.5) * sc;
+      a.striking = a.timer >= s0 * 0.7 && a.timer < s1;
+      const step = a.def.combo?.step || 0;
+      if (step && a.timer > s0 * 0.6 && t0 < s1) {
+        const ease = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 2;
+        const f0 = ease((t0 - s0 * 0.6) / (s1 - s0 * 0.6)), f1 = ease((a.timer - s0 * 0.6) / (s1 - s0 * 0.6));
+        let dist = step * (f1 - f0);
+        // nicht in den Gegner hineinlaufen
+        if (this.target) dist = Math.min(dist, Math.max(0, this.target.position.distanceTo(this.position) - (this.target.radius || 0.5) - 0.7));
+        const dir = this.aimDir();
+        this.position.addScaledVector(dir, dist);
+        if (!a.stepped && dist > 0) { a.stepped = true; this.events.push({ type: 'attackStep', dir }); }
+      }
+      // Mit Schild: der Abschluss-Schlag beginnt mit einem Schildstoß
+      if (a.def.combo?.bash && !a.bashed && a.timer >= tm.antic * sc * 0.45) {
+        a.bashed = true;
+        const d = a.def;
+        this.pendingCasts.push({ def: { type: 'melee', anim: 'bash', damage: [d.damage[0] * 0.3, d.damage[1] * 0.3],
+          range: 1.7, arc: 1.1, feel: 'medium', stun: 0.3 } });
+        this.events.push({ type: 'bash' });
+      }
+    }
+    // Alter flacher Schwung-Bogen nur noch für die Ersatzfigur ohne Animationen (sonst: WeaponTrail)
+    const oldFx = !this._clipFor(a);
     switch (a.def.anim) {
       case 'swing':
         P.arm.rotation.y = 0.9 - wave * 2.4;
         P.swoosh.rotation.z = Math.PI / 2; P.swoosh.scale.setScalar(1);
-        P.swoosh.material.opacity = wave * 0.45;
+        P.swoosh.material.opacity = oldFx ? wave * 0.45 : 0;
         break;
       case 'spin':
         P.body.rotation.y = k * Math.PI * 2;
         P.arm.rotation.y = -1.2;
         P.swoosh.rotation.z = k * Math.PI * 2; P.swoosh.scale.setScalar(a.def.range / 2);
-        P.swoosh.material.opacity = wave * 0.6;
+        P.swoosh.material.opacity = oldFx ? wave * 0.6 : 0;
         break;
       case 'cast': // Stab nach vorn strecken
         P.arm.rotation.x = wave * 1.2;
@@ -569,7 +673,82 @@ export class Player {
       a.cast = true;
       this.pendingCasts.push({ def: a.def });
     }
-    if (k >= 1) this.action = null;
+    if (k >= 1) {
+      this.action = null;
+      if (a.basic && a.def.combo) this.comboT = a.def.combo.window;
+    }
+  }
+
+  /** Wirbelschlag: ausholen, mehrere schnelle Drehungen mit je einem Treffer, abfangen */
+  _updateWhirl(a, t0) {
+    const P = this.parts, W = WHIRL, tm = a.def.tm;
+    const s0 = tm.antic, s1 = tm.antic + tm.strike;
+    const spinK = Math.min(1, Math.max(0, (a.timer - s0) / tm.strike));
+    // weich anlaufen und auslaufen, dazwischen schnell
+    const e = spinK < 0.12 ? (spinK / 0.12) ** 2 * 0.06 : spinK > 0.9 ? 1 - ((1 - spinK) / 0.1) ** 2 * 0.05 : 0.06 + (spinK - 0.12) / 0.78 * 0.89;
+    P.body.rotation.y = e * Math.PI * 2 * W.spins;   // gegen den Uhrzeigersinn: die Schwerthand führt
+    a.striking = a.timer >= s0 && a.timer < s1;
+    a.spinAngle = this.facing + P.body.rotation.y;
+    for (let i = 0; i < W.spins; i++) {
+      const at = s0 + tm.strike * (i + 0.5) / W.spins;
+      if (t0 < at && a.timer >= at) {
+        const d = a.def;
+        this.pendingCasts.push({ def: { ...d, type: 'nova', anim: 'whirlHit', damage: [d.damage[0] * W.dmgPerSpin, d.damage[1] * W.dmgPerSpin],
+          feel: W.feel, noRing: true, spin: i } });
+      }
+    }
+    if (a.timer >= a.duration) { this.action = null; P.body.rotation.y = 0; }
+  }
+
+  /**
+   * Bodenstampfen als Sprungangriff: Ausholen → Sprung zum Ziel (kurze Zeitlupe oben) → Absturz →
+   * Aufprall (Druckwelle, Risse, Brocken, Staub) → Waffe herausziehen. Zeiten: src/data/attacks.js → STOMP.
+   */
+  _updateStomp(a, dt) {
+    const S = STOMP, P = this.parts;
+    if (!a.leap) {
+      const from = this.position.clone();
+      let to;
+      if (this.target && this.target.position.distanceTo(from) < S.reach + (this.target.radius || 0)) {
+        const d = this.target.position.clone().sub(from).setY(0);
+        const len = d.length();
+        to = from.clone().addScaledVector(d.normalize(), Math.max(0, len - S.landBefore - (this.target.heavy ? (this.target.radius || 1) - 0.6 : 0)));
+      } else {
+        to = from.clone().add(new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing)).multiplyScalar(S.hop));
+      }
+      const dir = to.clone().sub(from).setY(0);
+      a.leap = { from, to, angle: dir.lengthSq() > 0.01 ? Math.atan2(dir.x, dir.z) : this.facing, phase: 'antic' };
+      this.events.push({ type: 'stompStart', to: to.clone(), range: a.def.range, fire: !!a.def.fireCracks });
+    }
+    const L = a.leap, t = a.timer;
+    const tRise = S.antic, tApex = tRise + S.rise, tFall = tApex + S.apex, tLand = tFall + S.fall, tRec = tLand + S.impactHold;
+    this.facing = lerpAngle(this.facing, L.angle, Math.min(1, dt * 18));
+    let y = 0, h = 0;
+    if (t < tRise) { L.phase = 'antic'; }
+    else if (t < tLand) {
+      // Flug: waagerecht gleichmäßig, senkrecht schnell hoch, oben kurz schweben, dann hinunterstürzen
+      const air = (t - tRise) / (tLand - tRise);
+      h = air;
+      if (t < tApex) { const u = (t - tRise) / S.rise; y = S.height * (1 - (1 - u) ** 2.2); L.phase = 'rise'; }
+      else if (t < tFall) { y = S.height; L.phase = 'apex'; }
+      else { const u = (t - tFall) / S.fall; y = S.height * (1 - u * u); L.phase = 'fall'; }
+      const hx = h < 0.5 ? 2 * h * h : 1 - (-2 * h + 2) ** 2 / 2;
+      const p = L.from.clone().lerp(L.to, hx);
+      this.position.x = p.x; this.position.z = p.z;
+      this.safeT = Math.max(this.safeT || 0, 0.15);
+    } else {
+      L.phase = t < tRec ? 'impact' : 'recover';
+      if (!a.cast) {
+        a.cast = true;
+        this.position.x = L.to.x; this.position.z = L.to.z;
+        this.safeT = Math.max(this.safeT || 0, 0.25);
+        this.pendingCasts.push({ def: { ...a.def, type: 'nova', anim: 'stompHit', feel: S.feel, noRing: true, unblockable: true } });
+        this.events.push({ type: 'stompImpact', at: this.position.clone(), range: a.def.range, fire: !!a.def.fireCracks });
+      }
+    }
+    P.body.position.y = y;
+    a.striking = t >= tRise;
+    if (t >= a.duration) { this.action = null; P.body.position.y = 0; }
   }
 
   startDash(def) {
@@ -636,12 +815,14 @@ export class Player {
     if (this.dodgeCharges === D.charges) this.dodgeCharge = 0;
     this.dodgeCharges--;
     this.action = null; this.queued = null;
+    this.comboStep = null; this.comboT = 0; this.attackBuf = 0;   // Ausweichen bricht jede Combo ab
+    this.parts.body.rotation.y = 0; this.parts.body.position.y = 0;
     this._dodgeRestart = true; // gleiche Richtung zweimal: Animation neu starten
     this.events.push({ type: 'dodge', dir: this.dodgeDir.clone(), anim: this.dodgeAnim });
   }
 
   takeDamage(amount, info = {}) {
-    if (this.fainted || this.isDodging || this.invulnerable > 0) return 0;
+    if (this.fainted || this.isDodging || this.invulnerable > 0 || this.safeT > 0) return 0;
     this.combatT = 5;
     // Schild: Nahkampf und Geschosse können geblockt werden, Sprung- und Bodenangriffe nicht
     if (!info.unblockable && this.tryBlock(info.tier || 'normal')) return 0;

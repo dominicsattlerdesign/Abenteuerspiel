@@ -1039,7 +1039,7 @@ def animate(rig):
     nock = add(aim, {'RightArm@': (-0.2, -1, 0.0), 'RightForeArm@': (0.3, -1, 0.1)})
     draw = add(aim, {'RightArm@': (-0.85, 0.5, 0.15), 'RightForeArm@': (0.75, -0.65, 0.15)})
     loose = add(aim, {'RightArm@': (-0.75, 0.6, 0.3), 'RightForeArm@': (-0.5, 0.6, 0.5)})
-    action(rig, 'Attack_Bow', [(0, {}), (5, nock), (12, draw), (15, loose), (24, {})], cyclic=False)
+    # Attack_Bow: neu in animate_combat()
 
     # Stab: mit beiden Händen hochreißen und nach vorne stoßen
     raise_ = {'RightArm@': (-0.25, -0.45, 1), 'RightForeArm@': (0.25, -0.5, 1), 'LeftArm@': (0.3, -0.6, 0.6),
@@ -1047,7 +1047,7 @@ def animate(rig):
     slam = {'RightArm@': (-0.2, -1, -0.15), 'RightForeArm@': (0.1, -1, -0.3), 'LeftArm@': (0.25, -1, -0.35),
             'LeftForeArm@': (-0.1, -1, -0.15), 'Spine1': (16, 0, 0), 'Spine2': (8, 0, 0),
             'LeftUpLeg': (-25, 0, 0), 'LeftLeg': (22, 0, 0), 'RightUpLeg': (12, 0, 0), 'loc': (0, 0, -0.05)}
-    action(rig, 'Attack_Staff', [(0, {}), (7, raise_), (11, slam), (15, slam), (22, {})], cyclic=False)
+    # Attack_Staff: neu in animate_combat()
 
     # Zauber: Hände vor der Brust sammeln, dann nach vorne öffnen
     def both(arm, fore, extra=None):
@@ -1152,6 +1152,252 @@ def animate(rig):
                 'RightArm@': (-0.55, -0.1, 1), 'RightForeArm@': (-0.25 - 0.2 * j, -0.1, 1),
                 'Spine1': (-8, 0, 0), 'Head': (-12, 0, 0), 'loc': (0, 0, 0.06 * j)}
     action(rig, 'Cheer', cycle(24, cheer))
+    animate_combat(rig)
+
+
+# ---------------------------------------------------------------------------
+#  Kampfanimationen mit Wucht (Zeiten aus src/data/attacks.js → ANIM_TIMING)
+#  Jeder Schlag: Ausholen (Körper dreht weg, Gewicht nach hinten, Waffe hinter den Körper)
+#  → sehr schneller Schlag (Hüfte → Schulter → Arm → Waffe) → Nachschwingen → zurück in die Haltung.
+#  Posen bewusst übertrieben (Cartoon). Rumpf-Drehung rz: + = nach links, − = nach rechts.
+# ---------------------------------------------------------------------------
+def anim_timing():
+    import json, re
+    src = open(os.path.join(ROOT, 'src', 'data', 'attacks.js'), encoding='utf-8').read()
+    block = re.search(r'ANIM_TIMING = (\{.*?\});', src, re.S).group(1)
+    return json.loads(block)
+
+
+def timeline(rig, name, keys, base=None):
+    """keys: [(Abschnitt, Anteil, Pose)] mit Abschnitt in antic/strike/follow/recover und Anteil 0..1
+    innerhalb des Abschnitts. Die letzte Pose liegt genau auf der Gesamtdauer."""
+    T = TIMING[name]
+    start = {'antic': 0, 'strike': T['antic'], 'follow': T['antic'] + T['strike'],
+             'recover': T['antic'] + T['strike'] + T['follow']}
+    total = sum(T[k] for k in ('antic', 'strike', 'follow', 'recover'))
+    frames = []
+    for sec, k, pose in keys:
+        t = start[sec] + T[sec] * k if sec != 'end' else total
+        f = round(t * FPS * 4) / 4
+        frames.append((f, add(base or {}, pose)))
+    frames[-1] = (round(total * FPS), frames[-1][1])
+    action(rig, name, frames, cyclic=False)
+
+
+TIMING = {}
+
+
+def animate_combat(rig):
+    TIMING.update(anim_timing())
+    SW = HOLDS['Sword']
+    stance = add(SW, {'Spine1': (4, 0, -6), 'LeftUpLeg': (-8, 0, 0), 'RightUpLeg': (6, 0, 0),
+                      'LeftLeg': (8, 0, 0), 'RightLeg': (8, 0, 0), 'loc': (0, 0, -0.03)})
+    free_l = {'LeftArm@': (0.4, -0.35, -0.85), 'LeftForeArm@': (0.25, -0.75, -0.6)}
+
+    # --- Schlag 1: schräg von rechts oben nach links unten, kleiner Schritt ---
+    s1_wind = {'Hips': (0, 0, -10), 'Spine': (-4, 0, -8), 'Spine1': (-8, 0, -24), 'Spine2': (-4, 0, -12), 'Neck': (4, 0, 14),
+               'RightArm@': (-0.62, 0.3, 0.72), 'RightForeArm@': (-0.25, 0.55, 0.8), 'curlR': (0.6, 0, 0), 'RightHand': (-55, 0, 0),
+               'LeftArm@': (0.5, -0.75, -0.3), 'LeftForeArm@': (0.25, -0.95, 0.15),
+               'LeftUpLeg': (-12, 0, 0), 'LeftLeg': (10, 0, 0), 'RightUpLeg': (10, 0, 0), 'RightLeg': (16, 0, 0),
+               'loc': (0, 0.04, -0.05)}
+    s1_hit = {'Hips': (0, 0, 12), 'Spine': (6, 0, 8), 'Spine1': (14, 0, 26), 'Spine2': (6, 0, 12), 'Neck': (-8, 0, -16),
+              'RightArm@': (0.4, -0.85, -0.32), 'RightForeArm@': (0.65, -0.5, -0.58), 'curlR': (0.6, 0, 0), 'RightHand': (60, 0, 0),
+              'LeftArm@': (0.55, 0.35, -0.75), 'LeftForeArm@': (0.35, 0.6, -0.7),
+              'LeftUpLeg': (-34, 0, 0), 'LeftLeg': (28, 0, 0), 'RightUpLeg': (16, 0, 0), 'RightLeg': (14, 0, 0),
+              'loc': (0, -0.06, -0.09)}
+    s1_over = add(s1_hit, {'Spine1': (4, 0, 10), 'Spine2': (2, 0, 4), 'loc': (0, -0.07, -0.1),
+                           'RightArm@': (0.62, -0.42, -0.62), 'RightForeArm@': (0.78, -0.05, -0.62)})
+    s1_settle = add(s1_over, {'Spine1': (-2, 0, -6), 'RightArm@': (0.5, -0.55, -0.6), 'RightForeArm@': (0.6, -0.35, -0.7)})
+    sw1 = [('antic', 0, stance), ('antic', 0.55, add(s1_wind, {'Spine1': (0, 0, 6), 'loc': (0, 0.03, -0.04)})),
+           ('antic', 1, s1_wind), ('strike', 1, s1_hit), ('follow', 0.5, s1_over), ('follow', 1, s1_settle),
+           ('end', 1, stance)]
+
+    # --- Schlag 2: waagerechter Rückhandschlag von links nach rechts, Hüfte dreht mit ---
+    s2_wind = {'Hips': (0, 0, 16), 'Spine': (2, 0, 10), 'Spine1': (6, 0, 34), 'Spine2': (2, 0, 14), 'Neck': (-4, 0, -22),
+               'RightArm@': (0.65, -0.62, 0.1), 'RightForeArm@': (0.75, 0.45, 0.2), 'curlR': (0.6, 0, 0), 'RightHand': (0, -70, 0),
+               'LeftArm@': (0.62, 0.3, -0.7), 'LeftForeArm@': (0.3, 0.7, -0.6),
+               'LeftUpLeg': (-20, 0, 0), 'LeftLeg': (22, 0, 0), 'RightUpLeg': (12, 0, 0), 'RightLeg': (14, 0, 0),
+               'loc': (0, -0.02, -0.08)}
+    s2_hit = {'Hips': (0, 0, -16), 'Spine': (4, 0, -10), 'Spine1': (10, 0, -32), 'Spine2': (4, 0, -14), 'Neck': (-6, 0, 24),
+              'RightArm@': (-0.9, -0.42, 0.05), 'RightForeArm@': (-0.85, 0.3, 0.12), 'curlR': (0.6, 0, 0), 'RightHand': (0, -70, 0),
+              'LeftArm@': (0.45, -0.8, -0.35), 'LeftForeArm@': (0.15, -0.95, 0.1),
+              'LeftUpLeg': (-26, 0, 0), 'LeftLeg': (24, 0, 0), 'RightUpLeg': (18, 0, 0), 'RightLeg': (16, 0, 0),
+              'loc': (0, -0.05, -0.1)}
+    s2_over = add(s2_hit, {'Spine1': (2, 0, -10), 'Hips': (0, 0, -4),
+                           'RightArm@': (-0.75, 0.45, 0.02), 'RightForeArm@': (-0.3, 0.9, 0.05)})
+    sw2 = [('antic', 0, s1_settle), ('antic', 1, s2_wind), ('strike', 1, s2_hit), ('follow', 0.6, s2_over),
+           ('follow', 1, add(s2_over, {'Spine1': (0, 0, 4)})), ('end', 1, stance)]
+
+    # --- Schlag 3 (Abschluss): Überkopfschlag mit beiden Händen, tiefer Ausfallschritt ---
+    up = {'RightArm@': (-0.22, 0.3, 0.93), 'RightForeArm@': (0.1, 0.72, 0.68), 'curlR': (0.6, 0, 0), 'RightHand': (-55, 0, 0), 'LeftHand': (-55, 0, 0),
+          'LeftArm@': (0.22, 0.28, 0.93), 'LeftForeArm@': (-0.12, 0.72, 0.68), 'curlL': (0.6, 0, 0)}
+    s3_dip = add(stance, {'Spine1': (10, 0, 0), 'loc': (0, 0, -0.1), 'LeftLeg': (18, 0, 0), 'RightLeg': (18, 0, 0)})
+    s3_wind = add(up, {'Spine': (-8, 0, 0), 'Spine1': (-16, 0, -4), 'Spine2': (-8, 0, 0), 'Neck': (16, 0, 0),
+                       'LeftUpLeg': (-16, 0, 0), 'LeftLeg': (6, 0, 0), 'RightUpLeg': (14, 0, 0), 'loc': (0, 0.05, 0.03)})
+    down = {'RightArm@': (-0.12, -0.78, -0.6), 'RightForeArm@': (0.02, -0.5, -0.86), 'curlR': (0.6, 0, 0), 'RightHand': (60, 0, 0), 'LeftHand': (60, 0, 0),
+            'LeftArm@': (0.12, -0.78, -0.6), 'LeftForeArm@': (-0.02, -0.5, -0.86), 'curlL': (0.6, 0, 0)}
+    s3_hit = add(down, {'Spine': (10, 0, 0), 'Spine1': (30, 0, 2), 'Spine2': (12, 0, 0), 'Neck': (-22, 0, 0),
+                        'LeftUpLeg': (-50, 0, 0), 'LeftLeg': (58, 0, 0), 'RightUpLeg': (24, 0, 0), 'RightLeg': (30, 0, 0),
+                        'LeftFoot': (-10, 0, 0), 'loc': (0, -0.1, -0.24)})
+    s3_over = add(s3_hit, {'Spine1': (6, 0, 0), 'loc': (0, -0.01, -0.04)})
+    sw3 = [('antic', 0, stance), ('antic', 0.3, s3_dip), ('antic', 1, s3_wind), ('strike', 1, s3_hit),
+           ('follow', 0.4, s3_over), ('follow', 1, s3_over),
+           ('recover', 0.45, add(stance, {'Spine1': (12, 0, 0), 'loc': (0, -0.02, -0.12)})), ('end', 1, stance)]
+
+    for n, keys in (('1', sw1), ('2', sw2), ('3', sw3)):
+        timeline(rig, 'Combo_Sword_' + n, keys)
+
+    # --- Mit Schild: Schild bleibt vor dem Körper; Abschluss mit Schildstoß ---
+    guard = {'LeftArm@': (0.38, -0.8, -0.35), 'LeftForeArm@': (-0.82, -0.5, 0.22), 'curlL': (0.55, 0, 0)}
+    sh_stance = add(stance, guard)
+    def g(p):
+        return add(p, guard)
+    sh1 = [(a, b, g(p)) for a, b, p in sw1]
+    sh2 = [(a, b, g(p)) for a, b, p in sw2]
+    bash_in = add(stance, {'LeftArm@': (0.5, -0.2, -0.6), 'LeftForeArm@': (-0.3, -0.9, 0.3), 'Spine1': (-4, 0, 14),
+                           'loc': (0, 0.03, -0.06)})
+    bash_out = add(stance, {'LeftArm@': (0.18, -0.97, -0.05), 'LeftForeArm@': (-0.25, -0.95, 0.12),
+                            'Spine': (6, 0, 0), 'Spine1': (12, 0, 22), 'Spine2': (4, 0, 10),
+                            'RightArm@': (-0.55, 0.35, 0.55), 'RightForeArm@': (-0.2, 0.6, 0.75),
+                            'LeftUpLeg': (-30, 0, 0), 'LeftLeg': (22, 0, 0), 'RightUpLeg': (14, 0, 0), 'loc': (0, -0.05, -0.08)})
+    chop_wind = g({'Spine': (-4, 0, 0), 'Spine1': (-10, 0, -16), 'Spine2': (-6, 0, -6), 'Neck': (10, 0, 10),
+                   'RightArm@': (-0.35, 0.25, 0.9), 'RightForeArm@': (0.05, 0.75, 0.66), 'curlR': (0.6, 0, 0), 'RightHand': (-55, 0, 0),
+                   'LeftUpLeg': (-18, 0, 0), 'RightUpLeg': (12, 0, 0), 'loc': (0, 0.03, -0.02)})
+    chop_hit = g({'Spine': (8, 0, 0), 'Spine1': (28, 0, 14), 'Spine2': (10, 0, 6), 'Neck': (-20, 0, -8),
+                  'RightArm@': (-0.25, -0.82, -0.5), 'RightForeArm@': (-0.05, -0.55, -0.83), 'curlR': (0.6, 0, 0), 'RightHand': (60, 0, 0),
+                  'LeftUpLeg': (-48, 0, 0), 'LeftLeg': (55, 0, 0), 'RightUpLeg': (22, 0, 0), 'RightLeg': (28, 0, 0),
+                  'loc': (0, -0.09, -0.22)})
+    sh3 = [('antic', 0, sh_stance), ('antic', 0.25, bash_in), ('antic', 0.5, bash_out), ('antic', 1, chop_wind),
+           ('strike', 1, chop_hit), ('follow', 0.4, add(chop_hit, {'Spine1': (6, 0, 0), 'loc': (0, 0, -0.03)})),
+           ('follow', 1, add(chop_hit, {'Spine1': (6, 0, 0), 'loc': (0, 0, -0.03)})),
+           ('recover', 0.45, add(sh_stance, {'Spine1': (12, 0, 0), 'loc': (0, -0.02, -0.12)})), ('end', 1, sh_stance)]
+    for n, keys in (('1', sh1), ('2', sh2), ('3', sh3)):
+        timeline(rig, 'Combo_Shield_' + n, keys)
+
+    # --- Zwei Waffen: R, L, R schnell, dann Kreuzschlag mit beiden Klingen ---
+    DU = HOLDS['Dual']
+    d_stance = add(stance, DU)
+    left_ready = {k: v for k, v in DU.items() if k.startswith(('Left', 'curlL'))}
+    right_only = lambda p: {k: v for k, v in p.items() if not k.startswith(('Left', 'curlL')) or k.startswith('LeftUpLeg')
+                            or k.startswith('LeftLeg') or k.startswith('LeftFoot')}
+    du1 = [('antic', 0, d_stance), ('antic', 1, add(right_only(s1_wind), left_ready)),
+           ('strike', 1, add(right_only(s1_hit), left_ready)), ('follow', 1, add(right_only(s1_over), left_ready)),
+           ('end', 1, d_stance)]
+    du2 = [(a, b, mirror_pose(p)) for a, b, p in du1]
+    du2[0] = ('antic', 0, add(right_only(s1_over), left_ready))
+    du3 = [('antic', 0, mirror_pose(add(right_only(s1_over), left_ready))), ('antic', 1, add(right_only(s2_wind), left_ready)),
+           ('strike', 1, add(right_only(s2_hit), left_ready)), ('follow', 1, add(right_only(s2_over), left_ready)),
+           ('end', 1, d_stance)]
+    x_wind = {'RightArm@': (-0.72, 0.15, 0.68), 'RightForeArm@': (-0.35, 0.45, 0.82), 'curlR': (0.6, 0, 0), 'RightHand': (-50, 0, 0), 'LeftHand': (-50, 0, 0),
+              'LeftArm@': (0.72, 0.15, 0.68), 'LeftForeArm@': (0.35, 0.45, 0.82), 'curlL': (0.6, 0, 0),
+              'Spine': (-6, 0, 0), 'Spine1': (-14, 0, 0), 'Spine2': (-6, 0, 0), 'Neck': (14, 0, 0),
+              'LeftUpLeg': (-14, 0, 0), 'RightUpLeg': (10, 0, 0), 'loc': (0, 0.05, -0.02)}
+    x_hit = {'RightArm@': (0.38, -0.85, -0.38), 'RightForeArm@': (0.7, -0.42, -0.58), 'curlR': (0.6, 0, 0), 'RightHand': (60, 0, 0), 'LeftHand': (60, 0, 0),
+             'LeftArm@': (-0.38, -0.85, -0.38), 'LeftForeArm@': (-0.7, -0.42, -0.58), 'curlL': (0.6, 0, 0),
+             'Spine': (8, 0, 0), 'Spine1': (24, 0, 0), 'Spine2': (10, 0, 0), 'Neck': (-18, 0, 0),
+             'LeftUpLeg': (-46, 0, 0), 'LeftLeg': (52, 0, 0), 'RightUpLeg': (22, 0, 0), 'RightLeg': (26, 0, 0),
+             'loc': (0, -0.09, -0.2)}
+    du4 = [('antic', 0, d_stance), ('antic', 0.35, add(d_stance, {'loc': (0, 0, -0.09), 'Spine1': (8, 0, 0)})),
+           ('antic', 1, x_wind), ('strike', 1, x_hit), ('follow', 0.5, add(x_hit, {'Spine1': (4, 0, 0)})),
+           ('follow', 1, add(x_hit, {'Spine1': (4, 0, 0)})), ('end', 1, d_stance)]
+    for n, keys in (('1', du1), ('2', du2), ('3', du3), ('4', du4)):
+        timeline(rig, 'Combo_Dual_' + n, keys)
+
+    # --- Wirbelschlag: einrollen, dann Oberkörper vorgeneigt, Arme weit (das Spiel dreht die Figur) ---
+    coil = {'Hips': (0, 0, -12), 'Spine1': (6, 0, -36), 'Spine2': (2, 0, -14), 'Neck': (0, 0, 30),
+            'RightArm@': (-0.55, 0.65, -0.3), 'RightForeArm@': (-0.2, 0.9, -0.2), 'curlR': (0.6, 0, 0),
+            'LeftArm@': (0.6, -0.7, -0.3), 'LeftForeArm@': (0.3, -0.9, 0.1),
+            'LeftUpLeg': (-18, 0, 0), 'LeftLeg': (30, 0, 0), 'RightUpLeg': (-6, 0, 0), 'RightLeg': (30, 0, 0), 'loc': (0, 0, -0.12)}
+    spin = {'Spine': (10, 0, 0), 'Spine1': (18, 0, 6), 'Spine2': (6, 0, 0), 'Neck': (-12, 0, 0),
+            'RightArm@': (-0.98, -0.18, -0.05), 'RightForeArm@': (-0.92, -0.38, 0.05), 'curlR': (0.6, 0, 0), 'RightHand': (0, -35, 0), 'LeftHand': (0, 35, 0),
+            'LeftArm@': (0.97, 0.2, 0.02), 'LeftForeArm@': (0.9, 0.4, 0.05),
+            'LeftUpLeg': (-20, 0, 6), 'RightUpLeg': (-20, 0, -6), 'LeftLeg': (32, 0, 0), 'RightLeg': (32, 0, 0),
+            'loc': (0, 0, -0.12)}
+    wh = [('antic', 0, stance), ('antic', 1, coil), ('strike', 0.1, spin), ('strike', 1, spin),
+          ('follow', 1, add(spin, {'Spine1': (-6, 0, 0)})), ('end', 1, stance)]
+    timeline(rig, 'Whirl', wh)
+    timeline(rig, 'Whirl_Dual', [(a, b, add(p, {'curlL': (0.6, 0, 0)}) if b or a != 'antic' else d_stance)
+                                for a, b, p in wh][:-1] + [('end', 1, d_stance)])
+
+    # --- Bodenstampfen: Ausholen (tief in die Knie, Waffe beidhändig hoch), Sprung (strecken),
+    #     Absturz, Waffe in den Boden, tiefe Hocke, Waffe herausziehen ---
+    st_crouch = add(up, {'Spine': (6, 0, 0), 'Spine1': (8, 0, 0), 'Neck': (-6, 0, 0),
+                         'LeftUpLeg': (-58, 0, 6), 'RightUpLeg': (-58, 0, -6), 'LeftLeg': (100, 0, 0), 'RightLeg': (100, 0, 0),
+                         'LeftFoot': (-30, 0, 0), 'RightFoot': (-30, 0, 0), 'loc': (0, 0.06, -0.38)})
+    st_stretch = add({'RightArm@': (-0.15, 0.15, 0.98), 'RightForeArm@': (0.05, 0.35, 0.94), 'curlR': (0.6, 0, 0), 'RightHand': (-30, 0, 0), 'LeftHand': (-30, 0, 0),
+                      'LeftArm@': (0.15, 0.13, 0.98), 'LeftForeArm@': (-0.07, 0.35, 0.94), 'curlL': (0.6, 0, 0)},
+                     {'Spine': (-8, 0, 0), 'Spine1': (-12, 0, 0), 'Spine2': (-4, 0, 0), 'Neck': (8, 0, 0),
+                      'LeftUpLeg': (8, 0, 0), 'RightUpLeg': (14, 0, 0), 'LeftLeg': (12, 0, 0), 'RightLeg': (22, 0, 0),
+                      'LeftFoot': (30, 0, 0), 'RightFoot': (30, 0, 0), 'loc': (0, 0, 0.02)})
+    st_apex = add(up, {'RightArm@': (-0.22, 0.55, 0.8), 'RightForeArm@': (0.1, 0.92, 0.35),
+                       'LeftArm@': (0.22, 0.53, 0.8), 'LeftForeArm@': (-0.12, 0.92, 0.35),
+                       'Spine': (-10, 0, 0), 'Spine1': (-18, 0, 0), 'Spine2': (-8, 0, 0), 'Neck': (14, 0, 0),
+                       'LeftUpLeg': (-50, 0, 0), 'RightUpLeg': (-30, 0, 0), 'LeftLeg': (80, 0, 0), 'RightLeg': (70, 0, 0),
+                       'loc': (0, 0, 0)})
+    st_slam = {'RightArm@': (-0.1, -0.62, -0.78), 'RightForeArm@': (0.0, -0.3, -0.95), 'curlR': (0.6, 0, 0), 'RightHand': (75, 0, 0), 'LeftHand': (75, 0, 0),
+               'LeftArm@': (0.1, -0.62, -0.78), 'LeftForeArm@': (0.0, -0.3, -0.95), 'curlL': (0.6, 0, 0),
+               'Spine': (14, 0, 0), 'Spine1': (34, 0, 0), 'Spine2': (12, 0, 0), 'Neck': (-26, 0, 0),
+               'LeftUpLeg': (-72, 0, 8), 'LeftLeg': (104, 0, 0), 'RightUpLeg': (-8, 0, -8), 'RightLeg': (118, 0, 0),
+               'LeftFoot': (-22, 0, 0), 'RightFoot': (30, 0, 0), 'loc': (0, -0.04, -0.46)}
+    st_pull = add(st_slam, {'Spine1': (-12, 0, 0), 'RightArm@': (-0.15, -0.55, -0.4), 'RightForeArm@': (0.0, -0.75, 0.2),
+                            'LeftArm@': (0.15, -0.55, -0.4), 'LeftForeArm@': (0.0, -0.75, 0.2), 'loc': (0, -0.02, -0.3)})
+    S = TIMING['Stomp']
+    air = S['strike']
+    # Flugphasen wie im Spiel (STOMP: rise 0.3, apex 0.07, fall 0.12)
+    stp = [('antic', 0, stance), ('antic', 0.35, add(stance, {'loc': (0, 0, -0.06)})), ('antic', 1, st_crouch),
+           ('strike', 0.18 / air, st_stretch), ('strike', 0.3 / air, st_apex), ('strike', 0.37 / air, st_apex),
+           ('strike', 1, st_slam), ('follow', 1, add(st_slam, {'loc': (0, 0, -0.02)})),
+           ('recover', 0.45, st_pull), ('end', 1, stance)]
+    timeline(rig, 'Stomp', stp)
+
+    # --- Bogen: Pfeil aus dem Köcher, auflegen, Sehne sichtbar ziehen (zurücklehnen), Schnappen + Rückstoß ---
+    BW = HOLDS['Bow']
+    aim = {'LeftArm@': (0.12, -1, 0.08), 'LeftForeArm@': (0.08, -1, 0.1), 'curlL': (0.6, 0, 0), 'Spine1': (0, 0, -24),
+           'Neck': (0, 0, 16), 'Head': (0, 0, 8), 'LeftUpLeg': (-10, 0, 0), 'RightUpLeg': (10, 0, 0)}
+    quiver = add(BW, {'RightArm@': (-0.4, 0.15, 0.9), 'RightForeArm@': (0.15, 0.75, 0.62), 'curlR': (0.8, 0, 0),
+                      'Spine1': (0, 0, 8), 'Head': (0, 0, -14)})
+    nock = add(aim, {'RightArm@': (-0.15, -0.98, 0.05), 'RightForeArm@': (0.35, -0.94, 0.05), 'curlR': (0.7, 0, 0)})
+    drawn = add(aim, {'RightArm@': (-0.88, 0.45, 0.15), 'RightForeArm@': (0.72, -0.68, 0.15), 'curlR': (0.7, 0, 0),
+                      'Spine': (-4, 0, 0), 'Spine1': (-10, 0, -30), 'Neck': (6, 0, 20), 'loc': (0, 0.03, -0.02)})
+    loose = add(aim, {'LeftArm@': (0.14, -0.94, 0.3), 'LeftForeArm@': (0.1, -0.9, 0.42),
+                      'RightArm@': (-0.78, 0.55, 0.3), 'RightForeArm@': (-0.55, 0.62, 0.55), 'curlR': (0.0, 0, 0),
+                      'Spine': (-6, 0, 0), 'Spine1': (-14, 0, -30), 'Neck': (10, 0, 20), 'loc': (0, 0.05, -0.01)})
+    settle = add(aim, {'RightArm@': (-0.6, 0.15, -0.6), 'RightForeArm@': (-0.2, -0.4, -0.85), 'curlR': (0.3, 0, 0)})
+    timeline(rig, 'Attack_Bow', [('antic', 0, BW), ('antic', 0.3, quiver), ('antic', 0.55, nock), ('antic', 1, drawn),
+                                 ('strike', 1, loose), ('follow', 1, add(loose, {'Spine1': (4, 0, 0)})),
+                                 ('recover', 0.5, settle), ('end', 1, BW)])
+    timeline(rig, 'Attack_Bow_Fast', [('antic', 0, add(aim, settle)), ('antic', 0.4, nock), ('antic', 1, drawn),
+                                      ('strike', 1, loose), ('follow', 1, loose), ('end', 1, settle)])
+
+    # --- Zauberstab: ausholen, freie Hand formt den Zauber, Licht an der Spitze, Rückstoß beim Abfeuern ---
+    STF = HOLDS['Staff']
+    s_back = add(STF, {'RightArm@': (-0.55, 0.3, 0.55), 'RightForeArm@': (-0.25, 0.25, 0.93), 'Spine1': (-6, 0, -22),
+                       'Spine2': (-2, 0, -8), 'LeftArm@': (0.45, -0.55, -0.6), 'LeftForeArm@': (-0.35, -0.85, 0.35),
+                       'LeftHand': (-30, 0, 0), 'curlL': (0.0, 0, 0), 'loc': (0, 0.03, -0.04)})
+    s_charge = add(STF, {'RightArm@': (-0.3, -0.55, 0.78), 'RightForeArm@': (-0.1, -0.55, 0.83), 'Spine1': (-10, 0, -8),
+                         'LeftArm@': (0.35, -0.75, 0.2), 'LeftForeArm@': (-0.35, -0.6, 0.72), 'LeftHand': (-50, 0, 0),
+                         'curlL': (0.05, 0, 0), 'Neck': (8, 0, 0), 'loc': (0, 0.02, -0.02)})
+    s_fire = add(STF, {'RightArm@': (-0.18, -0.98, 0.1), 'RightForeArm@': (-0.04, -0.97, 0.22), 'Spine': (6, 0, 0),
+                       'Spine1': (14, 0, 6), 'LeftArm@': (0.25, -0.97, 0.05), 'LeftForeArm@': (0.1, -0.98, 0.12),
+                       'LeftHand': (-55, 0, 0), 'curlL': (0.0, 0, 0), 'LeftUpLeg': (-24, 0, 0), 'LeftLeg': (18, 0, 0),
+                       'RightUpLeg': (12, 0, 0), 'loc': (0, -0.05, -0.08)})
+    s_recoil = add(s_fire, {'RightArm@': (-0.25, -0.78, 0.4), 'RightForeArm@': (-0.1, -0.7, 0.68), 'Spine1': (-16, 0, 0),
+                            'Spine': (-4, 0, 0), 'loc': (0, 0.03, -0.06)})
+    timeline(rig, 'Attack_Staff', [('antic', 0, STF), ('antic', 0.45, s_back), ('antic', 1, s_charge), ('strike', 1, s_fire),
+                                   ('follow', 0.6, s_recoil), ('follow', 1, s_recoil), ('end', 1, STF)])
+
+    # --- Naturstab: Stab mit beiden Händen hoch, dann kräftig in den Boden stoßen ---
+    n_up = add(STF, {'RightArm@': (-0.25, -0.42, 0.87), 'RightForeArm@': (-0.02, -0.25, 0.97),
+                     'LeftArm@': (0.22, -0.5, 0.83), 'LeftForeArm@': (-0.12, -0.3, 0.95), 'curlL': (0.6, 0, 0),
+                     'Spine1': (-12, 0, 0), 'Spine2': (-6, 0, 0), 'Neck': (10, 0, 0), 'loc': (0, 0.02, 0.03)})
+    n_down = add(STF, {'RightArm@': (-0.2, -0.78, -0.58), 'RightForeArm@': (-0.04, -0.35, -0.93),
+                       'LeftArm@': (0.18, -0.8, -0.55), 'LeftForeArm@': (-0.08, -0.38, -0.92), 'curlL': (0.6, 0, 0),
+                       'Spine': (8, 0, 0), 'Spine1': (24, 0, 0), 'Spine2': (8, 0, 0), 'Neck': (-16, 0, 0),
+                       'LeftUpLeg': (-38, 0, 0), 'LeftLeg': (48, 0, 0), 'RightUpLeg': (12, 0, 0), 'RightLeg': (40, 0, 0),
+                       'loc': (0, -0.06, -0.18)})
+    timeline(rig, 'Attack_Nature', [('antic', 0, STF), ('antic', 0.3, add(STF, {'loc': (0, 0, -0.05), 'Spine1': (6, 0, 0)})),
+                                    ('antic', 1, n_up), ('strike', 1, n_down), ('follow', 1, add(n_down, {'loc': (0, 0, -0.02)})),
+                                    ('recover', 0.5, add(n_down, {'Spine1': (-12, 0, 0), 'loc': (0, 0, 0.1)})), ('end', 1, STF)])
 
 
 # ---------------------------------------------------------------------------

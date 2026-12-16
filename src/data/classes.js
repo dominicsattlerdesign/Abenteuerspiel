@@ -4,6 +4,8 @@
  * Fähigkeits-Typen (werden in src/systems/Skills.js ausgeführt):
  *   melee      – Schlag im Bogen vor der Figur (range, arc)
  *   nova       – trifft alles rundherum (range), optional slow/root
+ *                anim 'whirl' = Wirbelschlag (mehrere Drehungen), anim 'stomp' = Sprung-Stampfer
+ *                (Abläufe und Zeiten: src/data/attacks.js → WHIRL, STOMP)
  *   projectile – Geschoss(e) zum Ziel (speed, count, spread, explode = Explosionsradius)
  *   rain       – Flächenangriff am Ziel nach kurzer Ankündigung (radius, delay)
  *   dash       – Sprung nach vorn, danach "impact"-Angriff
@@ -41,7 +43,7 @@ export const CLASSES = {
     skills: [
       { id: 'whirl', needs: 'melee', name: 'Wirbelschlag', icon: '🌀', manaCost: 14, cooldown: 1.5,
         text: 'Drehung mit dem Schwert, trifft alle Gegner rundherum.',
-        type: 'nova', damage: [14, 20], range: 2.8, duration: 0.45, castAt: 0.5, anim: 'spin', color: 0xffffff },
+        type: 'nova', damage: [14, 20], range: 2.8, duration: 1.0, castAt: 0.5, anim: 'whirl', color: 0xffffff },
       { id: 'shieldLeap', needs: 'melee', name: 'Schildsprung', icon: '🛡️', manaCost: 14, cooldown: 4,
         text: 'Springt zum Gegner und stößt alle in der Nähe weg.',
         type: 'dash', distance: 6, dashTime: 0.28, duration: 0.1, castAt: 0, anim: 'dash',
@@ -50,15 +52,15 @@ export const CLASSES = {
         text: 'Für 8 Sekunden nur halber Schaden.',
         type: 'buff', buff: { armor: 0.5, time: 8 }, duration: 0.5, castAt: 0.4, anim: 'cheer', color: 0xffd04a },
       { id: 'stomp', name: 'Erdbebenstampfer', icon: '🦶', manaCost: 20, cooldown: 6,
-        text: 'Stampft auf den Boden – Gegner rundherum sind kurz betäubt.',
-        type: 'nova', damage: [12, 16], range: 3.4, stun: 1.6, duration: 0.45, castAt: 0.55, anim: 'cheer', color: 0xc8a070 },
+        text: 'Springt hoch und rammt die Waffe in den Boden – Gegner rundherum fliegen weg und sind kurz betäubt.',
+        type: 'nova', damage: [14, 19], range: 3.4, stun: 1.6, duration: 1.36, castAt: 0.5, anim: 'stomp', color: 0xc8a070 },
       { id: 'swordThrow', needs: 'melee', name: 'Schwertwurf', icon: '🗡️', manaCost: 12, cooldown: 2,
         text: 'Wirft ein leuchtendes Schwert, das durch alle Gegner fliegt.',
         type: 'projectile', damage: [14, 20], speed: 16, range: 11, size: 0.3, color: 0xdfe8ff, arrow: true, pierce: true,
         duration: 0.35, castAt: 0.5, anim: 'swing' },
       { id: 'thunderStrike', needs: 'melee', name: 'Donnerhieb', icon: '⚡', manaCost: 18, cooldown: 4,
         text: 'Mächtiger Schlag nach vorn, der Gegner betäubt.',
-        type: 'melee', damage: [24, 32], range: 2.8, arc: 1.0, stun: 1.2, duration: 0.5, castAt: 0.6, anim: 'swing', color: 0xffe14d },
+        type: 'melee', damage: [24, 32], range: 2.8, arc: 1.0, stun: 1.2, duration: 0.5, castAt: 0.6, anim: 'swing', color: 0xffe14d, feel: 'heavy' },
       { id: 'shieldWall', name: 'Heldenschild', icon: '🔰', manaCost: 20, cooldown: 12,
         text: 'Ein Schutzschild fängt 50 Schaden ab.',
         type: 'buff', buff: { shield: 50, time: 10 }, duration: 0.4, castAt: 0.4, anim: 'cheer', color: 0x7fd0ff },
@@ -69,7 +71,7 @@ export const CLASSES = {
     upgrades: [
       { skill: 'whirl', name: 'Mega-Wirbel', text: 'Wirbelschlag: +40 % Schaden und größer', mods: { damage: 1.4, range: 1.25 } },
       { skill: 'shieldLeap', name: 'Weiter Sprung', text: 'Schildsprung: weiter und kürzere Abklingzeit', mods: { distance: 1.4, cooldown: 0.6 } },
-      { skill: 'stomp', name: 'Großes Beben', text: 'Erdbebenstampfer: größer und längere Betäubung', mods: { range: 1.3, stun: 1.6 } },
+      { skill: 'stomp', name: 'Großes Beben', text: 'Erdbebenstampfer: größer, längere Betäubung und glühende Risse', mods: { range: 1.3, stun: 1.6 }, add: { fireCracks: true } },
       { skill: 'swordThrow', name: 'Drei Schwerter', text: 'Schwertwurf: wirft 3 Schwerter auf einmal', countAdd: 2, mods: { spread: 1 } },
       { skill: 'banner', name: 'Großes Banner', text: 'Banner: heilt mehr und steht länger', mods: { heal: 1.6, time: 1.5 } },
     ],
