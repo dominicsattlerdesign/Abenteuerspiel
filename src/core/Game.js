@@ -64,6 +64,7 @@ import { SaveGame } from '../systems/SaveGame.js';
 import { setGate } from '../systems/ForestBuilder.js';
 import { loadArea, loadedArea } from '../systems/AreaLoader.js';
 import { BOSS } from '../data/boss.js';
+import { SANDBOSS } from '../data/sandboss.js';
 import { generateItem } from '../systems/Items.js';
 import { FOREST, zoneAt, forestPathX } from '../data/forest.js';
 import { WAYPOINT_LIST, waypointById, arrivalAt, START_WAYPOINTS, firstWaypointOf } from '../data/waypoints.js';
@@ -369,7 +370,10 @@ export class Game {
 
     if (this.enemies.landed) { this.enemies.landed = false; this.rig.shake(0.21); this.input.rumble(0.3, 120); }
     if (this.forest) this._updateForest();
-    else if (this.world.areaId !== 'village') loadedArea(this.world.areaId)?.update?.(this, dt);   // Gebiets-Modul (Zonen, Effekte)
+    else if (this.world.areaId !== 'village') {
+      loadedArea(this.world.areaId)?.update?.(this, dt);   // Gebiets-Modul (Zonen, Effekte)
+      if (this.bossFight?.cfg) this._updateBossFight();     // Boss eines Gebiets-Moduls (z. B. Sandtyrann)
+    }
     this.music.setCombat(this.world.areaId !== 'village' && this._enemiesNearby() ? 1 : 0);
 
     // Beute: aufsammeln, Truhen, Hinweis „RT Aufheben“
@@ -390,7 +394,7 @@ export class Game {
     if (boss && !boss.dead) {
       this._camB ||= new THREE.Vector3();
       const y = camT.y;
-      camT = this._camB.copy(camT).lerp(boss.position, 0.32).setY(y);
+      camT = this._camB.copy(camT).lerp(boss.position, boss.C?.camLook || 0.32).setY(y);
     }
     this.rig.update(dt, camT);
     this.hud.update(dt, p, this.enemies.defeated);
@@ -548,7 +552,7 @@ export class Game {
       this.audio.play('faint');
       this._faintStars = this._makeFaintStars();
       this.scene.add(this._faintStars);
-      this._faintInBoss = this.bossFight?.state === 'fighting';
+      this._faintInBoss = this.bossFight?.state === 'fighting' ? (this.bossFight.cfg || BOSS) : null;
     }
     this.faintTimer += dt;
     p.mesh.rotation.z = Math.min(Math.PI / 2, this.faintTimer * 4); // umkippen
@@ -570,15 +574,17 @@ export class Game {
       p.inventory.gold -= lost;
       this.townPortalPos = null;
       // Ziel: im Bosskampf der Wegstein vor der Arena, sonst der zuletzt besuchte
-      const wpId = boss ? 'arena' : (this.waypoints.includes(this.lastWaypoint) ? this.lastWaypoint : 'dorf');
-      if (boss && !this.waypoints.includes('arena')) this.waypoints.push('arena');
+      const bossWp = boss ? (boss === BOSS ? 'arena' : this.bossFight?.faintWp || 'dorf') : null;
+      const wpId = boss ? bossWp : (this.waypoints.includes(this.lastWaypoint) ? this.lastWaypoint : 'dorf');
+      if (boss && !this.waypoints.includes(bossWp)) this.waypoints.push(bossWp);
       const w = waypointById(wpId);
       this.lastWaypoint = w.id;
       this.travel(w.area, arrivalAt(w), () => {
         this.effects.sparkleUp(p.position, 0xfff3b0);
         const goldTxt = lost > 0 ? ` Leider sind ${lost} 🪙 aus der Tasche gefallen.` : '';
         this.hud.showBanner('☀️ Ausgeschlafen!', `${w.icon} ${w.name}`, 2.4);
-        this.hud.toast(boss ? `Kribbelbein hat sich erholt – versuch’s nochmal!${goldTxt}` : `Wieder ganz fit!${goldTxt}`);
+        const rec = boss && boss !== BOSS ? boss.text.recovered : 'Kribbelbein hat sich erholt – versuch’s nochmal!';
+        this.hud.toast(boss ? `${rec}${goldTxt}` : `Wieder ganz fit!${goldTxt}`);
       });
       this.travelInfo.t = 0.4;   // schon dunkel: gleich umbauen, dann aufblenden
       this.travelInfo.slow = true;
@@ -613,7 +619,7 @@ export class Game {
   /** Zustand für die Freischalt-Bedingungen der Weltkarte */
   _areaCtx() {
     return { level: this.player.level, unlocked: this.areasUnlocked,
-      bossDefeated: (id) => id === 'forest' && !!this.quest.bossDefeated,
+      bossDefeated: (id) => (id === 'forest' && !!this.quest.bossDefeated) || (id === 'glutsand' && !!this.quest.sandBossDefeated),
       questDone: (id) => this.quests?.st(id) === 'done' };
   }
 
@@ -1026,8 +1032,8 @@ export class Game {
       preview: g?.vorschaubild ? AREA_PREVIEWS[g.vorschaubild] : null,
       waypoints: [wps.filter((w) => this.waypoints.includes(w.id)).length, wps.length],
       quests,
-      boss: id === 'forest' ? !!this.quest.bossDefeated : null,
-      bossName: id === 'forest' ? 'Königin Kribbelbein' : '',
+      boss: id === 'forest' ? !!this.quest.bossDefeated : id === 'glutsand' ? !!this.quest.sandBossDefeated : null,
+      bossName: id === 'forest' ? 'Königin Kribbelbein' : id === 'glutsand' ? SANDBOSS.name : '',
       unlock: g?.status === 'gesperrt' ? bedingungText(g.freischaltBedingung) : null,
     };
   }
@@ -1152,19 +1158,24 @@ export class Game {
     const bf = this.bossFight, f = this.forest;
     if (!bf) return;
     const p = this.player;
-    const inArena = p.position.distanceTo(f.arenaCenter) < FOREST.arena.radius - 2;
+    // Arena: Funkelwald (Netz-Tor) oder ein anderes Gebiet (bf.center/bf.radius/bf.cfg vom Szenen-Modul)
+    const center = bf.center || f.arenaCenter, cfg = bf.cfg || BOSS;
+    const introKey = bf.introKey || 'bossIntroSeen';
+    const inArena = p.position.distanceTo(center) < (bf.radius || FOREST.arena.radius) - 2;
     if (bf.state === 'open' && inArena) {
       // Kampf beginnt: Tor schließt sich hinter der Figur, die Königin seilt sich ab
       bf.state = 'fighting';
-      setGate(this.world, f.gate, false);
-      f.gate.web.material.color.setHex(0xff9ad0);
-      const level = Math.max(BOSS.level, p.level);
+      if (!bf.cfg) {
+        setGate(this.world, f.gate, false);
+        f.gate.web.material.color.setHex(0xff9ad0);
+      }
+      const level = Math.max(cfg.level, p.level);
       // Intro: beim ersten Mal mit Kamerafahrt, bei späteren Versuchen kurz (A überspringt)
-      bf.boss = this.enemies.spawnBoss(f.arenaCenter, level, { shortIntro: !!this.quest.bossIntroSeen });
-      this.quest.bossIntroSeen = true;
+      bf.boss = this.enemies.spawnBoss(center, level, { shortIntro: !!this.quest[introKey], cfg: bf.cfg });
+      this.quest[introKey] = true;
       bf.showBar = false;
       bf.camK = 0;
-      this.rig.zoomTarget = 1.3;
+      this.rig.zoomTarget = cfg.camZoom || 1.3;
       this.music.setTrack('boss'); this.music.setBirds(null);
       this.audio.play('rumble');
       this.input.rumble(0.5, 400);
@@ -1244,7 +1255,8 @@ export class Game {
         break;
       case 'introName':
         bf.showBar = true;
-        this.hud.showBanner('🕷️ Königin Kribbelbein', 'Herrin des Spinnenwegs', 2.6);
+        if (bf.cfg) this.hud.showBanner(`${bf.cfg.icon} ${bf.cfg.name}`, bf.cfg.title, 2.6);
+        else this.hud.showBanner('🕷️ Königin Kribbelbein', 'Herrin des Spinnenwegs', 2.6);
         this.audio.play('rumble');
         break;
       case 'hiss': this.audio.play('hiss'); this.audio.play('click'); if (ev.big) { this.rig.shake(0.35); this.input.rumble(0.6, 400); } break;
@@ -1258,7 +1270,7 @@ export class Game {
       case 'lunge': this.audio.play('whooshHeavy'); break;
       case 'leap': this.audio.play('jump'); break;
       case 'snap': this.audio.play('click'); this.rig.shake(0.25); break;
-      case 'sweep': fx.ring(ev.at, BOSS.sweep.range, 0xff8a5a); this.audio.play('whooshHeavy'); this.rig.shake(0.3); break;
+      case 'sweep': fx.ring(ev.at, (bf.cfg || BOSS).sweep.range, 0xff8a5a); this.audio.play('whooshHeavy'); this.rig.shake(0.3); break;
       case 'spit': this.audio.play('spit'); break;
       case 'splat':
         this.audio.play('splat', 0.8);
@@ -1269,12 +1281,26 @@ export class Game {
           { life: 0.9, vx: 0, vy: 1.4, vz: 0, size: 0.5, color: 0x7fb84a, drag: 1 });
         break;
       case 'rain':
-        for (const at of ev.at) { fx.rain(at, ev.radius, 0xffffff); fx.ring(at, ev.radius, 0xe8dcff); }
+        for (const at of ev.at) {
+          fx.rain(at, ev.radius, ev.color || 0xffffff); fx.ring(at, ev.radius, ev.color || 0xe8dcff);
+          if (ev.spines) fx.dust(at, 6);
+        }
         this.audio.play('thump'); this.rig.shake(0.28);
         break;
-      case 'summon': this.hud.toast('Spinnchen, zu Hilfe! 🕷️'); break;
+      case 'summon': this.hud.toast(bf.cfg?.text.summon || 'Spinnchen, zu Hilfe! 🕷️'); break;
+      // --- Sandtyrann ---
+      case 'sting':
+        this.audio.play('thump'); this.audio.play('splat', 0.7);
+        fx.ring(ev.at, (bf.cfg || BOSS).sting?.radius || 2, 0xffa040);
+        fx.puff(new THREE.Vector3(ev.at.x, 0.3, ev.at.z), [0xffb050, 0xd8bc88, 0xff7a1a]);
+        fx.dust(ev.at, 10);
+        this.rig.shake(0.45); this.input.rumble(0.8, 250);
+        break;
+      case 'burrow': this.audio.play(ev.out ? 'thump' : 'rumble'); this.rig.shake(ev.out ? 0.5 : 0.3); this.input.rumble(0.6, 350); break;
+      case 'quake': this.rig.shake(0.12 + ev.k * 0.3); this.input.rumble(0.3 + ev.k * 0.4, 200); if (Math.random() < 0.4) this.audio.play('rumble', 0.5); break;
+      case 'spines': this.audio.play('whooshHeavy'); break;
       case 'phase': {
-        const txt = { 2: ['Phase 2!', 'Ihre Augen glühen – sie ruft ihre Spinnchen!'], 3: ['Phase 3!', 'Es wird dunkel – die Netze ziehen sich zusammen!'] }[ev.phase];
+        const txt = (bf.cfg?.text.phase || { 2: ['Phase 2!', 'Ihre Augen glühen – sie ruft ihre Spinnchen!'], 3: ['Phase 3!', 'Es wird dunkel – die Netze ziehen sich zusammen!'] })[ev.phase];
         this.hud.showBanner(`⚠️ ${txt[0]}`, txt[1], 2.6);
         this.audio.play('rumble'); this.rig.shake(0.84); this.input.rumble(1, 600);
         break;
@@ -1292,7 +1318,7 @@ export class Game {
         this.audio.play('eyeOut');
         for (let i = 0; i < 6; i++) {
           fx._emit(ev.at.x, ev.at.y, ev.at.z, { life: 0.7, vx: (Math.random() - 0.5) * 1.5, vy: 0.8 + Math.random(), vz: (Math.random() - 0.5) * 1.5,
-            size: 0.3, color: 0xff7a3a, drag: 2 });
+            size: 0.3, color: bf.cfg ? 0xffc04a : 0xff7a3a, drag: 2 });
         }
         break;
       case 'dissolve':
@@ -1325,6 +1351,7 @@ export class Game {
 
   /** Sieg! */
   _bossDefeated(boss) {
+    if (this.bossFight?.cfg) { this._areaBossDefeated(boss); return; }
     const p = this.player, bf = this.bossFight, f = this.forest;
     const first = !this.quest.bossDefeated;
     bf.state = 'won';
@@ -1353,6 +1380,33 @@ export class Game {
     this._refreshLabels();
     setTimeout(() => this.hud.showBanner('🏆 Gewonnen! 🏆',
       first ? 'Kribbelbein ist zu Staub zerfallen, ihre Netze lösen sich auf. Der Funkelwald ist gerettet!' : 'Revanche gewonnen! Wieder tolle Beute!', 5), 900);
+    this._save(false);
+  }
+
+  /** Sieg über den Boss eines anderen Gebiets (z. B. Sandtyrann Glutstachel): Beute, XP, Heimweg-Portal */
+  _areaBossDefeated(boss) {
+    const p = this.player, bf = this.bossFight, cfg = bf.cfg;
+    const first = !this.quest[bf.doneKey];
+    bf.state = 'won';
+    this.hud.setBoss(null);
+    this.rig.zoomTarget = 1;
+    for (const m of boss.minions.alive) m.dead = true;
+    const at = boss.position.clone();
+    this.audio.play('victory');
+    this.music.setTrack('victory');
+    this.input.rumble(0.6, 500);
+    this.loot.bossDrop(at, boss.level);
+    const bossXp = enemyXp('boss', cfg.level, p.level);
+    this.effects.number(at, `+${bossXp} XP`, 'xp');
+    Stats.xp('boss', cfg.name, bossXp);
+    if (p.gainXp(bossXp) > 0) this._levelUp();
+    this.quest[bf.doneKey] = true;
+    if (first) { p.inventory.gold += cfg.reward.gold; this.effects.number(at.clone().setY(2), `+${cfg.reward.gold} 🪙`, 'gold'); }
+    setTimeout(() => this._checkAreaUnlocks(), 6000);
+    this._addPortal({ x: bf.center.x, z: bf.center.z - 5 }, 0xffd23a, '🏡 Heimreise', 'Reisen: Dorf Sonnental',
+      () => this.travel('village', AREAS.village.arrive));
+    this._refreshLabels();
+    setTimeout(() => this.hud.showBanner('🏆 Gewonnen! 🏆', first ? cfg.text.win : cfg.text.rematch, 5), 900);
     this._save(false);
   }
 

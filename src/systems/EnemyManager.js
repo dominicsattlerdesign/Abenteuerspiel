@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { Enemy } from '../entities/Enemy.js';
 import { Boss } from '../entities/Boss.js';
+import { SandBoss } from '../entities/SandBoss.js';
 import { ShadowFx } from './ShadowFx.js';
 
 /** Ereignisse, die das Spiel (Sound, Kamera, Licht, Banner) vom Boss bekommt */
 const BOSS_EVENTS = new Set(['phase', 'roar', 'telegraph', 'sweep', 'rain', 'summon', 'land', 'bossLand', 'hiss', 'snap',
-  'lunge', 'leap', 'spit', 'splat', 'steam', 'skitter', 'introName', 'introEnd', 'dying', 'eyeOut', 'dissolve', 'motes']);
+  'lunge', 'leap', 'spit', 'splat', 'steam', 'skitter', 'introName', 'introEnd', 'dying', 'eyeOut', 'dissolve', 'motes', 'sting', 'burrow', 'quake', 'spines']);
 import { ENEMIES, ACTIVE_RANGE } from '../data/enemies.js';
 import { SPAWNS, forestCamps } from '../data/spawns.js';
 import { ELEMENTS, ELEMENT_ORDER, ELEMENT_RULES, elementOf } from '../data/elements.js';
@@ -517,7 +518,7 @@ export class EnemyManager {
 
   /** Endboss in der Arena erscheinen lassen */
   spawnBoss(center, level, opts = {}) {
-    const boss = new Boss(this.scene, center, level, opts);
+    const boss = opts.cfg?.id === 'sandtyrann' ? new SandBoss(this.scene, center, level, opts) : new Boss(this.scene, center, level, opts);
     this.enemies.push(boss);
     return boss;
   }
@@ -555,8 +556,10 @@ export class EnemyManager {
     } else if (ev.type === 'summon') {
       const boss = this.enemies.find((e) => e.isBoss);
       for (const at of ev.at) {
-        this.effects.puff(at, [0xd8c8ff, 0xffffff, 0x8a6bd8]);
-        const e = new Enemy(this.scene, ENEMIES.spinnchen, at.x, at.z, { level: ev.level, tier: 'normal' });
+        const sand = ev.kind === 'skorpion';
+        this.effects.puff(at, sand ? [0xd8bc88, 0xc8a070, 0xf0e0b8] : [0xd8c8ff, 0xffffff, 0x8a6bd8]);
+        if (sand) this.effects.dust(at, 10);
+        const e = new Enemy(this.scene, ENEMIES[ev.kind] || ENEMIES.spinnchen, at.x, at.z, { level: ev.level, tier: 'normal' });
         e.group = boss ? boss.minions : null;
         e.minion = true;   // Helfer des Bosses: wenig XP, keine Gegenstände (siehe Game._enemyDefeated)
         e.group?.alive.push(e);

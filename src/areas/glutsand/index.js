@@ -10,6 +10,7 @@ import {
   GLUTSAND_CHESTS, GLUTSAND_LOOK, FLORA, OASIS, TRADING_POST,
 } from '../../data/glutsand.js';
 import { DesertFx } from './fx.js';
+import { SANDBOSS } from '../../data/sandboss.js';
 
 /**
  * Szenen-Modul der Glutsand-Weiten (Gebiet 2): Kaktussteppe → Dünenmeer → Geierschlucht → Sonnentempel.
@@ -146,7 +147,7 @@ export default function glutsand(gebiet) {
     scene,
     waypoints,
     camps: CAMPS,
-    prepare: () => Promise.all([Models.load('glutsand'), Models.load('obelisk')]),
+    prepare: () => Promise.all([Models.load('glutsand'), Models.load('obelisk'), Models.load('sandtyrann')]),
 
     build(game, world) {
       // 1. Stimmungsorte (Handelsposten, Oase, Tempel, Ruinen, Tafelberge, Felsbogen)
@@ -168,6 +169,11 @@ export default function glutsand(gebiet) {
       // 4. Wind: Staubteufel und Steppenroller
       fx = new DesertFx(world, { devils: 3, weeds: 5 });
       this.zone = null;
+      // 5. Boss im Tempelhof: betritt man den Hof, bricht der Sandtyrann aus dem Sand (Game._updateBossFight)
+      game.bossFight = { state: 'open', boss: null, area: 'glutsand', cfg: SANDBOSS,
+        center: new THREE.Vector3(ARENA.x, 0, ARENA.z), radius: ARENA.r,
+        faintWp: 'gs_tempel', introKey: 'sandIntroSeen', doneKey: 'sandBossDefeated' };
+      this.warned = false;
     },
 
     update(game, dt) {
@@ -186,6 +192,14 @@ export default function glutsand(gebiet) {
         }
       }
       game.hud.setProgress(Math.max(0, Math.min(1, (4 - p.z) / (4 - ARENA.z))), PROGRESS);
+      // Vorwarnung kurz vor dem Tempelhof
+      const bf = game.bossFight;
+      if (bf?.state === 'open' && !this.warned && Math.hypot(p.x - ARENA.x, p.z - ARENA.z) < ARENA.r + 9) {
+        this.warned = true;
+        game.hud.showBanner(`${SANDBOSS.icon} Sonnentempel`, `${SANDBOSS.text.approach} Empfohlen ab Level ${SANDBOSS.recommended}.`, 3.2);
+        game.audio.play('rumble');
+        game.rig.shake(0.2);
+      }
     },
 
     mapSymbols(mini) {

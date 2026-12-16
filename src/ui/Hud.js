@@ -172,7 +172,7 @@ export class Hud {
     this.el.bossFill.style.width = `${f * 100}%`;
     this._bossLag = this._bossLag > f ? Math.max(f, this._bossLag - 0.004) : f;
     this.el.bossLag.style.width = `${this._bossLag * 100}%`;
-    const html = `🕷️ ${boss.name} <small>· Phase ${boss.phase}/3</small>`;
+    const html = `${boss.C?.icon || "🕷️"} ${boss.name} <small>· Phase ${boss.phase}/3</small>`;
     if (this._bossHtml !== html) { this._bossHtml = html; this.el.bossName.innerHTML = html; }
     this.el.boss.classList.toggle('roar', boss.invulnerable > 0);
   }

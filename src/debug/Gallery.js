@@ -3,6 +3,9 @@ import { AREAS } from '../data/areas.js';
 import { ENEMIES, TIERS } from '../data/enemies.js';
 import { enemyHealthMult, enemyDamageMult } from '../data/scaling.js';
 import { BOSS } from '../data/boss.js';
+import { SANDBOSS } from '../data/sandboss.js';
+import { SandBoss } from '../entities/SandBoss.js';
+import { Models } from '../systems/Models.js';
 import { CLASSES, PALETTES } from '../data/classes.js';
 import { CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
 import { enemyXp } from '../data/progression.js';
@@ -35,6 +38,9 @@ function buildEntries() {
   for (let ph = 1; ph <= 3; ph++) {
     list.push({ id: 'kribbelbein', gegner: 'kribbelbein', name: BOSS.name, stufe: `phase${ph}`, stufeName: `Phase ${ph}`, boss: true, phase: ph, level: BOSS.level });
   }
+  for (let ph = 1; ph <= 3; ph++) {
+    list.push({ id: 'sandtyrann', gegner: 'sandtyrann', name: SANDBOSS.name, stufe: `phase${ph}`, stufeName: `Phase ${ph}`, boss: true, sand: true, phase: ph, level: SANDBOSS.level });
+  }
   list.push({ id: 'spinnenhelfer', gegner: 'spinnchen', name: 'Spinnen-Helfer', stufe: 'helfer', tier: 'normal', stufeName: 'Helfer (Boss)', level: BOSS.level - 3 });   // wie Boss.js: Boss-Level − 3
   return list;
 }
@@ -43,6 +49,7 @@ export class Gallery {
   constructor(game) {
     this.game = game;
     this.entries = buildEntries();
+    this.ready = Models.load('sandtyrann');   // Boss-Modell der Glutsand-Weiten lädt sonst erst mit dem Gebiet
     this.ids = [...new Set(this.entries.map((e) => e.id))];
     this.index = 0;
     this.view = 'spiel';
@@ -81,11 +88,13 @@ export class Gallery {
   /** Leben, Schaden, XP eines Eintrags (Gegnerlevel wie in e.level) */
   stats(e) {
     if (e.boss) {
-      const P = BOSS.phases[e.phase - 1], next = BOSS.phases[e.phase];
-      const hp = BOSS.health;
-      const dmg = Object.entries(BOSS.damage).map(([k, v]) => `${k} ${v[0]}–${v[1]}`).join(', ');
-      return { level: BOSS.level, leben: `${Math.round(hp * (next ? P.from - next.from : P.from))} (${Math.round(P.from * 100)}–${Math.round((next?.from || 0) * 100)} % von ${hp})`,
-        lebenZahl: hp, schaden: dmg, schadenKurz: `${BOSS.damage.web[0]}–${BOSS.damage.leap[1]}`, xp: enemyXp('boss', BOSS.level, BOSS.level) };
+      const C = e.sand ? SANDBOSS : BOSS;
+      const P = C.phases[e.phase - 1], next = C.phases[e.phase];
+      const hp = C.health;
+      const dmg = Object.entries(C.damage).map(([k, v]) => `${k} ${v[0]}–${v[1]}`).join(', ');
+      const all = Object.values(C.damage).flat();
+      return { level: C.level, leben: `${Math.round(hp * (next ? P.from - next.from : P.from))} (${Math.round(P.from * 100)}–${Math.round((next?.from || 0) * 100)} % von ${hp})`,
+        lebenZahl: hp, schaden: dmg, schadenKurz: `${Math.min(...all)}–${Math.max(...all)}`, xp: enemyXp('boss', C.level, C.level) };
     }
     const def = ENEMIES[e.gegner], T = TIERS[e.tier];
     const hp = Math.round(def.health * enemyHealthMult(e.level) * T.health);
@@ -117,8 +126,9 @@ export class Gallery {
     this._clear();
     const scene = this.game.scene;
     if (e.boss) {
-      const b = new Boss(scene, new THREE.Vector3(0, 0, 0), BOSS.level);
+      const b = e.sand ? new SandBoss(scene, new THREE.Vector3(0, 0, 3), SANDBOSS.level) : new Boss(scene, new THREE.Vector3(0, 0, 0), BOSS.level);
       b.phase = e.phase; b.state = 'move'; b.invulnerable = 0; b.jumpY = 0;
+      if (e.sand) { b.position.set(0, 0, 0); b.mesh.visible = true; b.untargetable = false; b.rig?.plantAll(); }
       b.thread.visible = false;
       this.current = b;
     } else {
@@ -133,7 +143,7 @@ export class Gallery {
   /** Größe des Gegners (Höhe, Radius) */
   _size() {
     const c = this.current;
-    if (c.isBoss) return { h: 4.2, r: c.radius };
+    if (c.isBoss) return c.C?.id === 'sandtyrann' ? { h: 5.2, r: 4.2 } : { h: 4.2, r: c.radius };
     return { h: (c.top || 1) * c.scale, r: c.radius };
   }
 
@@ -195,8 +205,9 @@ export class Gallery {
     this._placePlayer(0, 0, Math.PI / 2);
     p.parts.anim?.play('idle');
     if (c.isBoss) {
-      const atk = ['sweep', 'web', 'rain'][c.phase - 1];
-      const x = { sweep: 4.4, web: 7.5, rain: 6.5 }[atk];
+      const sand = c.C?.id === 'sandtyrann';
+      const atk = (sand ? ['sweep', 'sting', 'rain'] : ['sweep', 'web', 'rain'])[c.phase - 1];
+      const x = { sweep: sand ? 5.2 : 4.4, web: 7.5, rain: 6.5, sting: 6.5 }[atk];
       this._place(x, -0.5, -Math.PI / 2);
       c.center.set(x * 0.5, 0, 0);
       for (let i = 0; i < 40 && c.attack !== atk; i++) { c.attack = null; c._chooseAttack(p, x); }

@@ -19,7 +19,7 @@ const COLORS = { bossBody: 0x3b2256, bossDark: 0x1f1424, bossPlate: 0x553270, bo
   bossHair: 0x150c13, bossFang: 0x2a1a1c, bossThorn: 0x261820 };
 
 /** Gewichtete Zufallsauswahl */
-function pick(weights) {
+export function pick(weights) {
   const e = Object.entries(weights).filter(([, w]) => w > 0);
   let x = Math.random() * e.reduce((s, [, w]) => s + w, 0);
   for (const [k, w] of e) { x -= w; if (x <= 0) return k; }
@@ -41,21 +41,23 @@ function pick(weights) {
 export class Boss {
   constructor(scene, center, level, opts = {}) {
     this.isBoss = true;
-    this.weak = BOSS.weak; this.resist = BOSS.resist;   // Element-Schwäche/-Widerstand
+    this.C = opts.cfg || BOSS;      // Zahlen (src/data/boss.js oder sandboss.js)
+    this.floorY = this.C.floorY || 0;   // Bodenmarkierungen über einem Arena-Boden (z. B. Tempel-Steinplatten)
+    this.weak = this.C.weak; this.resist = this.C.resist;   // Element-Schwäche/-Widerstand
     this.heavy = true;          // wird nicht von kleinen Gegnern geschoben
     this.scene = scene;
     this.center = center.clone();
     this.level = level;
-    const extra = Math.max(0, level - BOSS.level);
-    this.maxHealth = Math.round(BOSS.health * (1 + BOSS.healthPerLevel * extra) * Settings.difficulty.enemyHealth);
+    const extra = Math.max(0, level - this.C.level);
+    this.maxHealth = Math.round(this.C.health * (1 + this.C.healthPerLevel * extra) * Settings.difficulty.enemyHealth);
     this.health = this.maxHealth;
-    this.damageMult = 1 + BOSS.damagePerLevel * extra;
-    this.def = { name: BOSS.name, radius: BOSS.radius, puff: [0x3a2131, 0x9a4320, 0xc27a2e, 0x221418] };
-    this.name = BOSS.name;
+    this.damageMult = 1 + this.C.damagePerLevel * extra;
+    this.def = { name: this.C.name, radius: this.C.radius, puff: [0x3a2131, 0x9a4320, 0xc27a2e, 0x221418] };
+    this.name = this.C.name;
     this.tierId = 'elite';
     this.blockTier = 'boss';         // Schild blockt den Boss seltener (combat.js → BLOCK.vsTier)
     this.hitUnblockable = false;     // Sprung, Spucke und Netzregen kann kein Schild abhalten
-    this.radius = BOSS.radius;
+    this.radius = this.C.radius;
     this.group = null;
     this.minions = { alive: [] };   // gerufene Spinnchen
     this.position = new THREE.Vector3(center.x, 0, center.z - 4);
@@ -79,7 +81,7 @@ export class Boss {
     this.strafeT = 2;
     // Intro: beim ersten Mal lang (Kamerafahrt), danach kurz; mit A überspringbar (Game)
     this.introShort = !!opts.shortIntro;
-    this.introDur = this.introShort ? BOSS.intro.short : BOSS.intro.full;
+    this.introDur = this.introShort ? this.C.intro.short : this.C.intro.full;
     this.introT = 0;
     this.introFlags = {};
     // Haltung (wird in _animate weich nachgeführt)
@@ -88,7 +90,7 @@ export class Boss {
     this.airborne = 0;
     this.legOverrides = {};
     // Phase 3: Netze am Rand ziehen die Arena zusammen, es wird dunkler
-    this.arenaR = BOSS.arena.radius;
+    this.arenaR = this.C.arena.radius;
     this.gloom = 0;
     this.dyingT = 0;
     this.globs = [];
@@ -96,7 +98,7 @@ export class Boss {
     this._build();
   }
 
-  get P() { return BOSS.phases[this.phase - 1]; }
+  get P() { return this.C.phases[this.phase - 1]; }
 
   // =====================================================================
   //  Modell
@@ -109,7 +111,7 @@ export class Boss {
     this.bodyMats = [];
     this.glowMat = null;
 
-    const custom = Models.create('kribbelbein');
+    const custom = Models.create(this.C.model || 'kribbelbein');
     if (custom) {
       this.model.add(custom.object);
       custom.object.traverse((o) => {
@@ -125,7 +127,8 @@ export class Boss {
             m.emissive?.setHex(0xe0602a);
             this.glowMat = m;
           } else {
-            if (COLORS[n] !== undefined) m.color.setHex(COLORS[n]);
+            const cols = this.C.colors || COLORS;
+            if (cols[n] !== undefined) m.color.setHex(cols[n]);
             this.bodyMats.push(m);
           }
         }
@@ -141,25 +144,25 @@ export class Boss {
 
     // --- Ankündigungen am Boden ---
     // Fächer vor ihr (Beinhieb) – hängt am Boss und dreht sich mit
-    const sw = BOSS.sweep;
+    const sw = this.C.sweep;
     const fan = new THREE.CircleGeometry(sw.range, 32, -Math.PI / 2 - sw.arc / 2, sw.arc);
     fan.rotateX(-Math.PI / 2);
     this.sweepTele = new THREE.Mesh(fan, tele());
-    this.sweepTele.position.y = 0.08;
+    this.sweepTele.position.y = 0.08 + this.floorY;
     this.mesh.add(this.sweepTele);
     // Vorstoß: roter Streifen nach vorn
-    const lg = new THREE.PlaneGeometry(BOSS.lunge.width, BOSS.lunge.dist + 2.4); lg.rotateX(-Math.PI / 2); lg.translate(0, 0, (BOSS.lunge.dist + 2.4) / 2);
+    const lg = new THREE.PlaneGeometry(this.C.lunge.width, this.C.lunge.dist + 2.4); lg.rotateX(-Math.PI / 2); lg.translate(0, 0, (this.C.lunge.dist + 2.4) / 2);
     this.lungeTele = new THREE.Mesh(lg, tele());
-    this.lungeTele.position.y = 0.08;
+    this.lungeTele.position.y = 0.08 + this.floorY;
     this.mesh.add(this.lungeTele);
     // Sprung-Zielkreis
-    this.leapRing = new THREE.Mesh(new THREE.RingGeometry(BOSS.leap.radius - 0.3, BOSS.leap.radius, 40), tele());
-    this.leapFill = new THREE.Mesh(new THREE.CircleGeometry(BOSS.leap.radius, 40), tele());
+    this.leapRing = new THREE.Mesh(new THREE.RingGeometry(this.C.leap.radius - 0.3, this.C.leap.radius, 40), tele());
+    this.leapFill = new THREE.Mesh(new THREE.CircleGeometry(this.C.leap.radius, 40), tele());
     for (const m of [this.leapRing, this.leapFill]) { m.rotation.x = -Math.PI / 2; this.scene.add(m); }
     // Warnstreifen für Netzkugeln
     this.strips = [];
-    const stripGeo = new THREE.PlaneGeometry(0.7, BOSS.web.range); stripGeo.rotateX(-Math.PI / 2); stripGeo.translate(0, 0, BOSS.web.range / 2);
-    for (let i = 0; i < 8; i++) { const s = new THREE.Mesh(stripGeo, tele(0xffffff)); s.position.y = 0.07; this.scene.add(s); this.strips.push(s); }
+    const stripGeo = new THREE.PlaneGeometry(0.7, this.C.web.range); stripGeo.rotateX(-Math.PI / 2); stripGeo.translate(0, 0, this.C.web.range / 2);
+    for (let i = 0; i < 8; i++) { const s = new THREE.Mesh(stripGeo, tele(0xffffff)); s.position.y = 0.07 + this.floorY; this.scene.add(s); this.strips.push(s); }
     // Netzregen-Kreise
     const circleTele = (r, color) => {
       const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.25, r, 32), tele(color));
@@ -168,9 +171,9 @@ export class Boss {
       this.scene.add(ring, fill);
       return { r: ring, f: fill, pos: new THREE.Vector3() };
     };
-    this.rainTele = Array.from({ length: 7 }, () => circleTele(BOSS.rain.radius));
+    this.rainTele = Array.from({ length: 7 }, () => circleTele(this.C.rain.radius));
     // Giftspucke: grüne Zielkreise, fliegende Tropfen, Pfützen
-    this.spitTele = Array.from({ length: 6 }, () => circleTele(BOSS.spit.radius, 0x9be05a));
+    this.spitTele = Array.from({ length: 6 }, () => circleTele(this.C.spit.radius, 0x9be05a));
     const globMat = new THREE.MeshBasicMaterial({ color: 0xb8f070 });
     this.globPool = Array.from({ length: 6 }, () => {
       const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 1), globMat);
@@ -295,14 +298,14 @@ export class Boss {
     this.health -= amount;
     this.flash = 0.12;
     // Phasenwechsel bei 66 % und 33 %
-    const next = BOSS.phases[this.phase];
+    const next = this.C.phases[this.phase];
     if (next && this.health / this.maxHealth <= next.from) {
       this.health = this.maxHealth * next.from;
       this.phase++;
       this._clearTele();
       this.legOverrides = {};
-      this.state = 'roar'; this.stateTimer = BOSS.roarTime;
-      this.invulnerable = BOSS.roarTime;
+      this.state = 'roar'; this.stateTimer = this.C.roarTime;
+      this.invulnerable = this.C.roarTime;
       this.events.push({ type: 'phase', phase: this.phase }, { type: 'hiss' });
       return;
     }
@@ -315,7 +318,7 @@ export class Boss {
   setAsleep() {}
 
   _dmg(kind) {
-    const d = BOSS.damage[kind];
+    const d = this.C.damage[kind];
     return Math.round((d[0] + Math.random() * (d[1] - d[0])) * this.damageMult);
   }
 
@@ -475,8 +478,8 @@ export class Boss {
   _chooseAttack(player, dist) {
     const P = this.P;
     const w = { ...P.attacks };
-    if (dist > BOSS.sweep.range + 0.8) w.sweep = 0;                          // Beinhieb nur aus der Nähe
-    if (dist < 3.5 || dist > BOSS.lunge.dist + 2.5) w.lunge = 0;              // Vorstoß aus mittlerer Entfernung
+    if (dist > this.C.sweep.range + 0.8) w.sweep = 0;                          // Beinhieb nur aus der Nähe
+    if (dist < 3.5 || dist > this.C.lunge.dist + 2.5) w.lunge = 0;              // Vorstoß aus mittlerer Entfernung
     if (dist < 3) w.leap = 0;
     if (this.minions.alive.length >= P.maxMinions || !P.summon) w.summon = 0;
     if (!P.rain) w.rain = 0;
@@ -484,19 +487,19 @@ export class Boss {
     const a = pick(w) || 'web';
     this.attack = a;
     this.state = 'windup';
-    const wt = BOSS.windup[a] * P.windup;
+    const wt = this.C.windup[a] * P.windup;
     this.stateTimer = this.windupTime = wt;
     // Ziele festlegen (damit man ausweichen kann)
     if (a === 'leap') {
       this.target.set(player.position.x, 0, player.position.z);
-      this.leapRing.position.set(this.target.x, 0.08, this.target.z);
-      this.leapFill.position.set(this.target.x, 0.075, this.target.z);
+      this.leapRing.position.set(this.target.x, 0.08 + this.floorY, this.target.z);
+      this.leapFill.position.set(this.target.x, 0.075 + this.floorY, this.target.z);
     } else if (a === 'web') {
       const n = P.shots, base = Math.atan2(player.position.x - this.position.x, player.position.z - this.position.z);
       this.shotAngles = Array.from({ length: n }, (_, i) => base + (i - (n - 1) / 2) * 0.3);
       this.shotAngles.forEach((ang, i) => {
         const s = this.strips[i];
-        s.position.set(this.position.x, 0.07, this.position.z); s.rotation.y = ang;
+        s.position.set(this.position.x, 0.07 + this.floorY, this.position.z); s.rotation.y = ang;
       });
     } else if (a === 'rain') {
       this._pickSpots(this.rainTele, P.rain, player, 2, 9, true);
@@ -524,7 +527,7 @@ export class Boss {
         const off = t.pos.clone().sub(this.center).setY(0);
         if (off.length() > this.arenaR - 1) t.pos.copy(this.center).addScaledVector(off.normalize(), this.arenaR - 1);
       }
-      t.r.position.set(t.pos.x, 0.08, t.pos.z); t.f.position.set(t.pos.x, 0.075, t.pos.z);
+      t.r.position.set(t.pos.x, 0.08 + this.floorY, t.pos.z); t.f.position.set(t.pos.x, 0.075 + this.floorY, t.pos.z);
     }
   }
 
@@ -586,7 +589,7 @@ export class Boss {
       for (const ang of this.shotAngles) {
         this.events.push({ type: 'shot', kind: 'web', from: this._local(0, 1.6, 2.4),
           dir: new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)), damage: this._dmg('web'),
-          speed: BOSS.web.speed, range: BOSS.web.range, radius: BOSS.web.radius, slow: BOSS.web.slow });
+          speed: this.C.web.speed, range: this.C.web.range, radius: this.C.web.radius, slow: this.C.web.slow });
       }
       this._recover(0.4, 0.4);
     } else if (a === 'spit') {
@@ -607,9 +610,9 @@ export class Boss {
       for (let i = 0; i < this.rainCount; i++) {
         const p = this.rainTele[i].pos;
         at.push(p.clone());
-        if (Math.hypot(player.position.x - p.x, player.position.z - p.z) < BOSS.rain.radius + 0.3) dmg = this._dmg('rain');
+        if (Math.hypot(player.position.x - p.x, player.position.z - p.z) < this.C.rain.radius + 0.3) dmg = this._dmg('rain');
       }
-      this.events.push({ type: 'rain', at, radius: BOSS.rain.radius });
+      this.events.push({ type: 'rain', at, radius: this.C.rain.radius });
       this.hitUnblockable = true;
       this._recover(0.5, 0.5);
     }
@@ -621,7 +624,7 @@ export class Boss {
     this.actT += dt;
     if (a === 'sweep') {
       // Beinhieb: Vorderbein fegt im Bogen vor ihr über den Boden
-      const T = BOSS.sweep.strike, k = clamp01(this.actT / T);
+      const T = this.C.sweep.strike, k = clamp01(this.actT / T);
       const ang = this.sweepSide * (1.3 - 2.6 * ease(k));
       const id = this.sweepSide > 0 ? 'L1' : 'R1';
       this.legOverrides = { [id]: this._local(Math.sin(ang) * 4.8, 0.5 + Math.sin(k * Math.PI) * 0.4, Math.cos(ang) * 4.8) };
@@ -631,14 +634,14 @@ export class Boss {
         this.events.push({ type: 'sweep', at: this.position.clone(), facing: this.facing });
         const to = player.position.clone().sub(this.position).setY(0);
         const fwd = new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing));
-        if (to.length() < BOSS.sweep.range + 0.4 && fwd.angleTo(to) < BOSS.sweep.arc / 2 + 0.1) return this._dmg('sweep');
+        if (to.length() < this.C.sweep.range + 0.4 && fwd.angleTo(to) < this.C.sweep.arc / 2 + 0.1) return this._dmg('sweep');
       }
       if (k >= 1) this._recover(0.45, 0.3);
       return 0;
     }
     if (a === 'lunge') {
       // Vorstoß: blitzschnell nach vorn, Kieferklauen schnappen zu
-      const L = BOSS.lunge, k = clamp01(this.actT / L.time);
+      const L = this.C.lunge, k = clamp01(this.actT / L.time);
       this.position.copy(this.start).addScaledVector(this.lockDir, L.dist * (1 - (1 - k) ** 3));
       W.crouch = 0.1; W.head = -0.2; W.jaw = k < 0.8 ? 1 : 0; W.eye = 1;
       if (!this.hitDone) {
@@ -653,28 +656,28 @@ export class Boss {
       return 0;
     }
     // Sprung: Bogen zum Ziel, Beine angezogen, Landung mit Schockwelle
-    const t = clamp01(this.actT / BOSS.leap.time);
+    const t = clamp01(this.actT / this.C.leap.time);
     this.position.lerpVectors(this.start, this.target, t);
-    this.jumpY = Math.sin(Math.PI * t) * BOSS.leap.height;
+    this.jumpY = Math.sin(Math.PI * t) * this.C.leap.height;
     this.airborne = t > 0.08 && t < 0.92 ? 1 : 0;
     this.leapRing.material.opacity = 0.9; this.leapFill.material.opacity = 0.35;
     if (t < 1) return 0;
     this.jumpY = 0;
     this.position.copy(this.target);
-    this.events.push({ type: 'bossLand', at: this.target.clone(), radius: BOSS.leap.radius, big: true });
+    this.events.push({ type: 'bossLand', at: this.target.clone(), radius: this.C.leap.radius, big: true });
     // Phase 3: bei der Landung fliegen Netzkugeln ringsum
     if (this.phase === 3) {
       for (let i = 0; i < 8; i++) {
         const ang = (i / 8) * Math.PI * 2;
         this.events.push({ type: 'shot', kind: 'web', from: this.position.clone().setY(1.2),
           dir: new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)), damage: this._dmg('shockwave'),
-          speed: BOSS.web.speed * 0.75, range: 10, radius: BOSS.web.radius, slow: BOSS.web.slow });
+          speed: this.C.web.speed * 0.75, range: 10, radius: this.C.web.radius, slow: this.C.web.slow });
       }
     }
     const d = Math.hypot(player.position.x - this.target.x, player.position.z - this.target.z);
     this._recover(0.6, 0.7);
     this.hitUnblockable = true;
-    return d < BOSS.leap.radius + 0.3 ? this._dmg('leap') : 0;
+    return d < this.C.leap.radius + 0.3 ? this._dmg('leap') : 0;
   }
 
   /** Nach dem Angriff kurz verschnaufen (Zeit zum Zurückschlagen), dann Pause bis zum nächsten */
@@ -694,14 +697,14 @@ export class Boss {
       const ang = Math.random() * Math.PI * 2, r = Math.min(9, this.arenaR - 1.5);
       at.push(new THREE.Vector3(this.center.x + Math.cos(ang) * r, 0, this.center.z + Math.sin(ang) * r));
     }
-    if (count) this.events.push({ type: 'summon', at, level: Math.max(2, this.level - 3) });
+    if (count) this.events.push({ type: 'summon', at, level: Math.max(2, this.level - 3), kind: this.C.minion });
   }
 
   // ---------------------------------------------------------------------
   //  Giftspucke: Tropfen fliegen im Bogen, landen als grüne Pfützen, die kurz schaden und verdampfen
   // ---------------------------------------------------------------------
   _updateSpit(dt, player) {
-    const S = BOSS.spit;
+    const S = this.C.spit;
     let dmg = 0;
     for (let i = this.globs.length - 1; i >= 0; i--) {
       const g = this.globs[i];
@@ -716,7 +719,7 @@ export class Boss {
       this.globs.splice(i, 1);
       const pm = this.puddlePool.find((p) => !p.visible);
       if (pm) {
-        pm.visible = true; pm.position.set(g.to.x, 0.06, g.to.z); pm.scale.setScalar(0.2);
+        pm.visible = true; pm.position.set(g.to.x, 0.06 + this.floorY, g.to.z); pm.scale.setScalar(0.2);
         this.puddles.push({ m: pm, at: g.to.clone(), life: S.puddleTime, tick: S.tick * 0.5 });
       }
       this.events.push({ type: 'splat', at: g.to.clone() });
@@ -749,7 +752,7 @@ export class Boss {
   //  Phase 3: dunkler, Netzwand zieht sich zusammen
   // ---------------------------------------------------------------------
   _updateArena(dt, player) {
-    const A = BOSS.arena;
+    const A = this.C.arena;
     const p3 = this.phase >= 3 && this.state !== 'dying' && !this.dead;
     this.gloom += ((p3 ? 1 : 0) - this.gloom) * Math.min(1, dt * 0.8);
     if (p3) this.arenaR = Math.max(A.shrinkTo, this.arenaR - ((A.radius - A.shrinkTo) / A.shrinkTime) * dt);
@@ -864,7 +867,7 @@ export class Boss {
     if (this.rig) {
       // Aufgebäumt: Vorderbeine drohend in die Luft
       const ov = { ...this.legOverrides };
-      if (p.rear > 0.35 && this.state !== 'dying') {
+      if (p.rear > 0.35 && this.state !== 'dying' && this.C.rearLegs !== false) {
         for (const [id, s] of [['L1', 1], ['R1', -1]]) {
           if (!ov[id]) ov[id] = this._local(s * (2.3 - p.rear * 0.4), 1.0 + p.rear * 2.6, 2.6 + p.rear * 0.6);
         }

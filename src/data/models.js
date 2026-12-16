@@ -71,6 +71,7 @@ export const MODELS = {
   // --- Endboss ---
   // blender/build_boss.py – 1 Einheit = 1 m; Beine laufen prozedural (src/entities/BossRig.js), keine Clips
   kribbelbein: { file: 'koenigin_kribbelbein.glb', scale: 1 },
+  sandtyrann:  { file: 'sandtyrann.glb', scale: 1, lazy: true },   // lädt mit den Glutsand-Weiten
 
   // --- Dorfgebäude (aus blender/build_village.py, 1 Einheit = 1 m, daher feste Skalierung) ---
   house_smithy: { file: 'house_smithy.glb', scale: 1 },
