@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Enemy } from '../entities/Enemy.js';
 import { Boss } from '../entities/Boss.js';
+import { ShadowFx } from './ShadowFx.js';
 
 /** Ereignisse, die das Spiel (Sound, Kamera, Licht, Banner) vom Boss bekommt */
 const BOSS_EVENTS = new Set(['phase', 'roar', 'telegraph', 'sweep', 'rain', 'summon', 'land', 'bossLand', 'hiss', 'snap',
@@ -61,6 +62,8 @@ export class EnemyManager {
     this.hits = 0; // Treffer seit dem letzten Frame (für Vibration)
     this.hitFeel = null; // stärkster Treffer seit dem letzten Frame (Hit Stop, Kamerawackeln, Geräusch)
     this.hitCrit = false;
+    this.shadowFx = new ShadowFx(scene);   // Schattenrauch der Schattenwölfe
+    this.dissolving = [];                  // besiegte Schattenwölfe, die sich gerade auflösen
   }
 
   /** Alle Gegnergruppen des Funkelwalds erzeugen (beim Betreten) – Lager & Mengen aus spawns.js */
@@ -94,6 +97,8 @@ export class EnemyManager {
   /** Alle Gegner entfernen (Gebietswechsel, z. B. ins Dorf) */
   clear(world) {
     for (const e of this.enemies) { this._dropStatus(e); e.dispose(); }
+    for (const e of this.dissolving) e.dispose();
+    this.dissolving = [];
     for (const s of this.shots) this.scene.remove(s.mesh);
     this.shots = [];
     this.enemies = [];
@@ -108,9 +113,9 @@ export class EnemyManager {
   _spawnGroup(g) {
     g.alive = [];
     const zone = g.zone;
-    // Krabbelkäfer kommen gern im Schwarm
+    // Schattenwölfe jagen im Rudel: ist einer dabei, kommt ein zweiter mit
     const types = Array.from({ length: g.count }, () => pickWeighted(zone.mix));
-    if (types.includes('krabbelkaefer') && types.length < SPAWNS.maxGroup) types.push('krabbelkaefer');
+    if (types.includes('schattenwolf') && types.length < SPAWNS.maxGroup) types.push('schattenwolf');
     types.forEach((type, i) => {
       const a = (i / types.length) * Math.PI * 2;
       const pos = new THREE.Vector3(g.x + Math.cos(a) * 1.8, 0, g.z + Math.sin(a) * 1.8);
@@ -164,6 +169,12 @@ export class EnemyManager {
     if (el !== 'physical' && !def.isElemFx) dmg *= 1 + (st.elem?.[el]?.more || 0) / 100;
     const base = dmg;
     dmg = Math.max(1, Math.round(dmg * this._elemFactor(e, el, !def.isElemFx)));
+    // Panzerschnecke im Haus: viel weniger Schaden (Blitze zucken trotzdem hindurch)
+    if (e.inShell && el !== e.def.shell.pierce) {
+      dmg = Math.max(1, Math.round(dmg * (1 - e.def.shell.guard)));
+      const now = performance.now() / 1000;
+      if (now - (e.shellHintAt || -9) > ELEMENT_RULES.hintGap) { e.shellHintAt = now; this.effects.number(e.position, '🐚 Im Haus!', 'resist'); }
+    }
     // Schlagstärke (src/data/attacks.js → FEEL): bestimmt Rückstoß, Taumeln, Funken, Hit Stop
     const feelId = def.feel || (def.type === 'projectile' || def.arrow ? 'ranged' : 'skill');
     const feel = FEEL[feelId] || FEEL.skill;
@@ -402,6 +413,13 @@ export class EnemyManager {
       e.setAsleep(far);
       if (!far) active.push(e);
     }
+    this.player = player;
+    // Rudelführer Graumähne stärkt Schattenwölfe in seiner Nähe
+    const leaders = active.filter((e) => e.def.pack && e.tierId === 'elite' && !e.hidden);
+    for (const e of active) {
+      if (!e.def.pack) continue;
+      e.packBuff = leaders.some((l) => l !== e && l.position.distanceTo(e.position) < l.def.pack.radius) ? 1 : 0;
+    }
     // Wie viele greifen gerade an? (höchstens SPAWNS.maxAttackers, s. requestEngage)
     this.engaged = 0;
     for (const e of active) if (e.state !== 'idle' && !e.heavy) this.engaged++;
@@ -439,15 +457,22 @@ export class EnemyManager {
         }
       }
     }
-    // Besiegte Gegner verpuffen in einer bunten Sternchenwolke
+    // Besiegte Gegner verpuffen in einer bunten Sternchenwolke (Schattenwölfe lösen sich in Rauch auf)
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       if (!e.dead) continue;
-      this.effects.puff(e.position, e.def.puff);
-      if (e.tierId !== 'normal') this.effects.puff(e.position, [0xffffff, e.tierId === 'elite' ? 0xffd23a : 0x5ea8ff]);
+      if (e.def.dissolve && e.custom) {
+        this.shadowFx.smoke(e.position, 14, { size: 1.2 * e.scale, spread: 0.6 * e.scale, up: 0.8, life: 1.2 });
+        this.effects.puff(e.position, [0x8a6bd8, 0xc9a8ff]);
+        e.startDissolve();
+        this.dissolving.push(e);
+      } else {
+        this.effects.puff(e.position, e.def.puff);
+        if (e.tierId !== 'normal') this.effects.puff(e.position, [0xffffff, e.tierId === 'elite' ? 0xffd23a : 0x5ea8ff]);
+      }
       if (this.onDefeat) this.onDefeat(e);
       this._dropStatus(e);
-      e.dispose();
+      if (!this.dissolving.includes(e)) e.dispose();
       this.enemies.splice(i, 1);
       const g = e.group;
       if (g) {
@@ -456,7 +481,21 @@ export class EnemyManager {
       }
       this.defeated++;
     }
+    for (let i = this.dissolving.length - 1; i >= 0; i--) {
+      const e = this.dissolving[i];
+      if (e.updateDissolve(dt, this.shadowFx)) { e.dispose(); this.dissolving.splice(i, 1); }
+    }
+    this.shadowFx.update(dt);
     // Hinweis: Besiegte Gegner kommen erst beim nächsten Betreten des Walds wieder.
+  }
+
+  /** Darf dieser Schattenwolf jetzt springen? Nur einer aus dem Rudel zugleich (abwechselnd angreifen) */
+  packFree(wolf) {
+    for (const o of this.active || this.enemies) {
+      if (o === wolf || !o.isWolf || o.dead) continue;
+      if ((o.state === 'windup' || o.state === 'action') && o.position.distanceTo(wolf.position) < 14) return false;
+    }
+    return true;
   }
 
   /** Endboss in der Arena erscheinen lassen */
@@ -482,6 +521,15 @@ export class EnemyManager {
       this.effects.puff(ev.at, [0xd9c8a0, 0xffffff, 0xb8a888]);
       if (ev.big) { this.effects.ring(ev.at, ev.radius * 1.4, 0xffffff); this.effects.puff(ev.at, [0xb784ff, 0xffffff]); }
       this.landed = ev.big ? 'big' : true; // für Kamerawackeln
+    } else if (ev.type === 'smoke') {
+      this.shadowFx.smoke(ev.at, ev.big ? 2 : 1, { size: ev.big ? 1.1 : 0.9, spread: 0.25, up: 0.45, life: 1.0, alpha: 0.8 });
+    } else if (ev.type === 'howl') {
+      // Auftauchen: Schattenschwaden aus der Pfütze, dazu ein verzerrtes, hallendes Heulen
+      this.shadowFx.smoke(ev.at, 16, { size: 1.1, spread: 0.7, up: 1.4, life: 1.0 });
+      const p = this.player?.position;
+      const d = p ? Math.hypot(p.x - ev.at.x, p.z - ev.at.z) : 0;
+      const now = performance.now();
+      if (now - (this.howlAt || 0) > 900) { this.howlAt = now; this.sound?.('howl', Math.max(0.25, 1 - d / 30)); }
     } else if (ev.type === 'summon') {
       const boss = this.enemies.find((e) => e.isBoss);
       for (const at of ev.at) {

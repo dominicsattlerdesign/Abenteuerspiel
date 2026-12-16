@@ -9,6 +9,8 @@
  *   'ranged'  Abstand halten, aufpusten, Pusteball schießen (ausweichbar)
  *   'charge'  Warnstreifen am Boden, dann losrollen; danach kurz schwindelig
  *   'leap'    Zielkreis am Boden, dann draufspringen
+ *   'prowl'   Schattenwolf: taucht aus einer Schattenpfütze auf, umkreist geduckt die Figur,
+ *             springt dann (immer nur einer aus dem Rudel zugleich) mit Zielkreis an
  */
 export const ENEMIES = {
   grummelpilz: {
@@ -22,13 +24,16 @@ export const ENEMIES = {
     colors: { cap: 0xb4513f, dots: 0xeee2cc, stem: 0xe0d2b6 },
     puff: [0xd07a6a, 0xeee2cc, 0xd8b85a],
   },
-  krabbelkaefer: {
-    name: 'Krabbelkäfer', model: 'beetle', ai: 'melee',
+  schnecke: {
+    name: 'Panzerschnecke', model: 'snail', ai: 'melee',
     weak: 'lightning', resist: 'physical',   // Schwäche / Widerstand (src/data/elements.js)
-    health: 18, speed: 4.3, radius: 0.42, damage: [3, 5],
-    aggroRange: 10, attackRange: 1.0, windup: 0.45, recover: 0.6,
-    colors: { shell: 0x4f8a64, dots: 0xbcd8c0, body: 0x2e3444 },
-    puff: [0x7ac898, 0xbcd8c0, 0xf0ecdf],
+    health: 30, speed: 2.3, radius: 0.5, damage: [5, 8],
+    aggroRange: 9, attackRange: 1.15, windup: 0.6, recover: 1.1,
+    // Nach jedem Angriff und manchmal nach einem Treffer zieht sie sich ins Haus zurück:
+    // dann nimmt sie viel weniger Schaden. Blitze zucken trotzdem durchs Haus!
+    shell: { guard: 0.65, afterHitChance: 0.3, time: 1.4, pierce: 'lightning' },
+    colors: { shell: 0x5a4636, body: 0x3a3c52, eyes: 0xd8f070 },
+    puff: [0x6ad8ff, 0x9a7a52, 0xf0ecdf],
   },
   pusteblume: {
     name: 'Pusteblume', model: 'dandelion', ai: 'ranged',
@@ -39,14 +44,20 @@ export const ENEMIES = {
     colors: { stem: 0x5e7d44, head: 0xf0ecdc, face: 0xe2c878 },
     puff: [0xf0ecdf, 0xf0ecdc, 0xe8d898],
   },
-  stachelchen: {
-    name: 'Stachelchen', model: 'hedgehog', ai: 'charge',
+  schattenwolf: {
+    name: 'Schattenwolf', model: 'wolf', ai: 'prowl',
     weak: 'fire', resist: 'frost',   // Schwäche / Widerstand (src/data/elements.js)
-    health: 50, speed: 2.2, radius: 0.6, damage: [10, 14],
-    aggroRange: 10, attackRange: 7, windup: 0.85, recover: 1.4,
-    charge: { speed: 13, time: 0.55 },
-    colors: { spikes: 0x6c5478, body: 0xc4a37e, nose: 0x2b1d2b },
-    puff: [0xa08ac0, 0xc4a37e, 0xf0ecdf],
+    eliteName: 'Rudelführer Graumähne',   // Elite-Wolf heißt so (statt „Elite Schattenwolf“)
+    health: 42, speed: 5.4, radius: 0.55, damage: [9, 13],
+    aggroRange: 13, attackRange: 5.2, windup: 0.55, recover: 0.8,
+    // Lauern: im Kreis um die Figur schleichen (Abstand circle), dann nacheinander anspringen
+    prowl: { circle: 4.6, lurk: [1.2, 2.6] },
+    leap: { time: 0.42, radius: 1.15, height: 1.1 },
+    // Rudelführer Graumähne stärkt Wölfe in der Nähe
+    pack: { radius: 9, damage: 0.25, speed: 0.15 },
+    colors: { fur: 0x1e1924, eyes: 0xc9a8ff, ember: 0xff5a2a },
+    puff: [0x4a3f5e, 0x2c2536, 0xc9a8ff],
+    dissolve: true,   // löst sich beim Besiegen in Schattenrauch auf, die Augen erlöschen zuletzt
   },
   spinnchen: {
     name: 'Spinnchen', model: 'spider', ai: 'leap',

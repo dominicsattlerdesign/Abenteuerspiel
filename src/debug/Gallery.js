@@ -123,6 +123,7 @@ export class Gallery {
       this.current = b;
     } else {
       this.current = new Enemy(scene, ENEMIES[e.gegner], 0, 0, { tier: e.tier, level: e.level });
+      this.current.hidden = false;   // Schattenwolf: nicht in der Pfütze verstecken
     }
     this.entry = e;
   }
@@ -225,7 +226,7 @@ export class Gallery {
         c._animate(DT, 0);
       }
     }
-    c.mesh.position.set(c.position.x, d.ai === 'leap' ? c.jumpY : 0, c.position.z);
+    c.mesh.position.set(c.position.x, d.ai === 'leap' || d.ai === 'prowl' ? c.jumpY : 0, c.position.z);
     c.mesh.rotation.y = c.facing;
   }
 

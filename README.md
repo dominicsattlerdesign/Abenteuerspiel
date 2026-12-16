@@ -73,9 +73,9 @@ je weiter man kommt, desto stärker die Gegner. Oben in der Mitte zeigt eine Lei
 
 | Zone | Gegnerstufe | Wer wohnt dort? | Stimmung |
 |------|-------------|-----------------|----------|
-| 🌼 Sonnenlichtung | 1–2 | Grummelpilze, Krabbelkäfer | hell, grün |
+| 🌼 Sonnenlichtung | 1–2 | Grummelpilze, Panzerschnecken | hell, grün |
 | 🍄 Pilzhain | 3–4 | + Pusteblumen | Leuchtpilze, bläulich |
-| 🌹 Dornendickicht | 5–6 | + Stachelchen | Dornenranken mit Rosen, lila |
+| 🌹 Dornendickicht | 5–6 | + Schattenwölfe | Dornenranken mit Rosen, lila |
 | 🕸️ Spinnenweg | 7–8 | Spinnchen & Co. | Spinnweben, dämmrig |
 | 🕷️ Kribbelbeins Reich | 9+ | Endboss Königin Kribbelbein, hinter einem Spinnennetz-Tor | Steinkreis, Riesennetze |
 
@@ -83,11 +83,11 @@ je weiter man kommt, desto stärker die Gegner. Oben in der Mitte zeigt eine Lei
 
 | Gegner | Verhalten | Ankündigung |
 |--------|-----------|-------------|
-| 🍄 Grummelpilz | läuft hin und schubst | oranger Warnring vor ihm |
-| 🐞 Krabbelkäfer | schnell, kommt im Schwarm, schwach | kleiner Warnring |
-| 🌼 Pusteblume | hält Abstand, schießt langsame Pustebälle | pustet sich auf – ausweichen oder Rolle! |
-| 🦔 Stachelchen | rollt geradeaus los, danach kurz schwindelig (Sternchen = Angriffszeit!) | roter Warnstreifen zeigt die Bahn |
-| 🕷️ Spinnchen | springt auf dich | roter Zielkreis am Boden – raus da! |
+| 🍄 Grummelpilz | watschelt hin und schubst mit Wurzelarmen (schwach: Feuer) | oranger Warnring vor ihm |
+| 🐌 Panzerschnecke | langsam, zieht sich nach dem Biss ins Haus zurück – dann kaum Schaden, aber Blitze treffen voll | Warnring, Augenstiele ducken sich |
+| 🌼 Dornpuste (Pusteblume) | hält Abstand, schießt langsame Samenkugeln (schwach: Feuer) | bläht den Kopf auf – ausweichen! |
+| 🐺 Schattenwolf | lauert als Schattenpfütze, heult, umkreist dich im Rudel und springt abwechselnd an; Rudelführer „Graumähne“ stärkt die anderen (schwach: Feuer) | roter Zielkreis am Boden |
+| 🕷️ Spinnchen | springt auf dich (schwach: Feuer) | roter Zielkreis am Boden – raus da! |
 
 **Gegnerstufen:** normal · **stark** (blauer Rand, blauer Lebensbalken, ×2,2 Leben) ·
 **Elite** (gelber Rand + Krone 👑, ×4,5 Leben, immer 2–3 gute Gegenstände). Am Ende jeder Zone wartet

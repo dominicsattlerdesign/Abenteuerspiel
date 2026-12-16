@@ -39,7 +39,7 @@ const LANDSCHAFT = {
 };
 
 /** Gegnerarten für die Platzhalter-Lager (bis das Gebiet eigene Gegner bekommt) */
-const GEGNER_MIX = { grummelpilz: 3, krabbelkaefer: 2, pusteblume: 2, stachelchen: 1 };
+const GEGNER_MIX = { grummelpilz: 3, schnecke: 2, pusteblume: 2, schattenwolf: 1 };
 
 export default function vorlage(gebiet) {
   const art = LANDSCHAFT[gebiet.landschaft] || LANDSCHAFT.wald;

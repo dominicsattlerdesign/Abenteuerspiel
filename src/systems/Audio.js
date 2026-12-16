@@ -303,6 +303,32 @@ export class Audio {
         this._tone(240, t + 0.05, 0.6, { type: 'square', vol: 0.08, slide: 0.5 });
         break;
       // --- Königin Kribbelbein ---
+      case 'howl': { // Schattenwolf: verzerrtes Heulen mit Hall (drei leiser werdende Echos)
+        const c2 = this.ctx;
+        [0, 0.32, 0.64].forEach((d, i) => {
+          for (const det of [1, 1.013]) {   // zwei leicht verstimmte Stimmen = verzerrt, unheimlich
+            const o = c2.createOscillator(), f = c2.createBiquadFilter(), g = c2.createGain();
+            const lfo = c2.createOscillator(), lg = c2.createGain();
+            o.type = 'sawtooth';
+            const s0 = t + d, base = 210 * det;
+            o.frequency.setValueAtTime(base, s0);
+            o.frequency.exponentialRampToValueAtTime(base * 1.55, s0 + 0.35);
+            o.frequency.exponentialRampToValueAtTime(base * 1.4, s0 + 0.9);
+            o.frequency.exponentialRampToValueAtTime(base * 0.8, s0 + 1.3);
+            lfo.frequency.value = 6.5; lg.gain.value = 9;    // Zittern in der Stimme
+            lfo.connect(lg); lg.connect(o.frequency);
+            f.type = 'lowpass'; f.frequency.value = 900 - i * 220; f.Q.value = 6;
+            const v = 0.05 * Math.pow(0.45, i);
+            g.gain.setValueAtTime(0.0001, s0);
+            g.gain.exponentialRampToValueAtTime(v, s0 + 0.12);
+            g.gain.exponentialRampToValueAtTime(v * 0.7, s0 + 0.9);
+            g.gain.exponentialRampToValueAtTime(0.0001, s0 + 1.35);
+            o.connect(f); f.connect(g); g.connect(this._out || this.sfxBus);
+            o.start(s0); lfo.start(s0); o.stop(s0 + 1.4); lfo.stop(s0 + 1.4);
+          }
+        });
+        break;
+      }
       case 'hiss': // Zischen: helles Rauschen, das abfällt
         this._noiseSweep(t, 0.85, 6500, 2600, 0.2);
         this._noiseSweep(t + 0.05, 0.7, 4200, 1800, 0.12);

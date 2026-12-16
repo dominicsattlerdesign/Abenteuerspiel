@@ -152,6 +152,7 @@ export class Game {
     this.enemies.onDefeat = (e) => this._enemyDefeated(e);
     this.enemies.onCampCleared = (id) => { (this.quest.clearedCamps ||= {})[id] = Date.now(); };
     this.enemies.onBossEvent = (ev) => this._bossEvent(ev);
+    this.enemies.sound = (n, vol) => this.audio.play(n, vol);
     const closeMenu = () => { this.state = 'play'; this.hud.root.classList.remove('hidden-hud'); };
     this.inventoryScreen = new InventoryScreen(hudRoot, this.input, this.hud, {
       onChange: () => this._equipmentChanged(),

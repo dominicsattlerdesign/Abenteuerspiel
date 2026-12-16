@@ -52,11 +52,13 @@ export const MODELS = {
   ...Object.fromEntries(NPC_BODIES.map((b) => [`npc_${b}`, { file: `npc_${b}.glb`, scale: 1.2, merge: true, anims: VILLAGER_ANIMS }])),
 
   // --- Gegner (Name = Schlüssel aus src/data/enemies.js) ---
-  grummelpilz:   { file: 'grummelpilz.glb',   height: 1.3, anims: ENEMY_ANIMS },
-  krabbelkaefer: { file: 'krabbelkaefer.glb', height: 0.7, anims: ENEMY_ANIMS },
-  pusteblume:    { file: 'pusteblume.glb',    height: 1.6, anims: ENEMY_ANIMS },
-  stachelchen:   { file: 'stachelchen.glb',   height: 0.9, anims: ENEMY_ANIMS },
-  spinnchen:     { file: 'spinnchen.glb',     height: 0.9, anims: ENEMY_ANIMS },
+  // blender/build_enemies.py + build_shadowwolf.py: keine Clips, benannte Teile bewegt src/entities/EnemyRig.js;
+  // Teile tier2_* / elite_* blendet src/entities/Enemy.js je Stufe ein
+  grummelpilz:  { file: 'grummelpilz.glb',  height: 1.35, anims: ENEMY_ANIMS },
+  schnecke:     { file: 'schnecke.glb',     height: 0.95, anims: ENEMY_ANIMS },
+  pusteblume:   { file: 'pusteblume.glb',   height: 1.6,  anims: ENEMY_ANIMS },
+  schattenwolf: { file: 'schattenwolf.glb', height: 1.25, anims: ENEMY_ANIMS },
+  spinnchen:    { file: 'spinnchen.glb',    height: 0.85, anims: ENEMY_ANIMS },
 
   // --- Tierfreund der Druidin (blender/build_companions.py, Teile body/head/tail/leg_*, prozedural bewegt) ---
   waldwolf: { file: 'waldwolf.glb', height: 1.15 },

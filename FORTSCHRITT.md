@@ -8,7 +8,7 @@ Die Schritte folgen dem Abschnitt „VORGEHEN“ im Auftrag. ⏸ = Halt, Bild ze
 | 1 | Elemente-System mit Schwächen und Widerständen | ✅ erledigt |
 | 2 | Zauberin, Waldläufer, Druidin: Combos und Fähigkeiten | ✅ erledigt |
 | 3 | Fertigkeitsbaum ⏸ Aufbau als Bild zeigen | ✅ erledigt |
-| 4 | Gegner Gebiet 1 neu ⏸ Übersichtsbild | offen |
+| 4 | Gegner Gebiet 1 neu ⏸ Übersichtsbild | ⏸ Bild gezeigt, warte auf OK |
 | 5 | Level-Skalierung, Gegenstandslevel | offen |
 | 6 | Gebiet 2 ⏸ Übersichtskarte | offen |
 | 7 | Gegner Gebiet 2 | offen |
@@ -97,7 +97,7 @@ Bildfolgen und Videos: `docs/kampf/klassen/`
 - Stufen-Teile, je nach Stufe eingeblendet:
   - `tier2_smoke`: dichterer Rauch
   - Graumähne: `elite_mane`, `elite_cracks`, `elite_eyes` (glutrot)
-- Verhalten, kommt mit Schritt 4 ins Spiel:
+- Verhalten (seit Schritt 4 im Spiel):
   - tauchen aus Schattenpfützen auf
   - Rauchspur beim Laufen
   - lauern geduckt, umkreisen den Spieler, springen abwechselnd an
@@ -137,6 +137,38 @@ Bildfolgen und Videos: `docs/kampf/klassen/`
 - Alte Spielstände (Baum-Version 2): alle Punkte zurück, Hinweis „Neuer verwobener Fertigkeitsbaum – mit Elementen!“
 - Neue Fähigkeiten (Aufgeladener Schuss, Rückwärtssprung-Schuss, Dornenhaut) sind jetzt erlernbar.
 - Bilder: `docs/baum/baum_spiel_nah.png`, `docs/baum/baum_spiel_filter_blitz.png`
+
+## 4. Gegner Gebiet 1 (⏸ Übersichtsbild gezeigt)
+
+- Neue Modelle im Stil von Königin Kribbelbein:
+  - Skript `blender/build_enemies.py`: Grummelpilz, Panzerschnecke, Dornpuste („Pusteblume“), Spinnchen
+  - Schattenwolf aus dem Zwischenschritt
+  - Bisher waren alle Gebiet-1-Gegner Platzhalter aus Kugeln und Kegeln im Code.
+- 3 sichtbare Stufen je Gegner:
+  - Teile `tier2_*` und `elite_*` blendet `Enemy.js` ein, nicht benötigte werden entfernt.
+  - Leuchtteile werden je Stufe heller.
+  - Stufen-Kontur: dünner bei feingliedrigen Modellen, Leuchtteile ohne Kontur.
+- Bewegung: `src/entities/EnemyRig.js`. Die Teile werden je Zustand gedreht:
+  - Pilz: Watschelgang und Armstoß
+  - Spinne: Viererschritt
+  - Pflanze: Kopf zieht zurück und bläht sich auf
+  - Schnecke: Augenstiele ein, Haus sinkt
+  - Wolf: Kreuzgang, geduckt, Sprung
+- Ersetzt:
+  - Krabbelkäfer → Panzerschnecke (schwach Blitz, widersteht Waffen). Im Haus nimmt sie nur 35 % Schaden, außer durch Blitz.
+  - Stachelchen → Schattenwolf (schwach Feuer, widersteht Frost)
+- Schattenwolf im Spiel (neues Verhalten `prowl`):
+  - lauert als Schattenpfütze mit blinzelnden Augen
+  - steigt mit verzerrtem, hallendem Heulen auf (`Audio.howl`)
+  - umkreist die Figur geduckt
+  - springt mit Zielkreis an, immer nur einer aus dem Rudel zugleich (`EnemyManager.packFree`)
+  - Rauchspur (`src/systems/ShadowFx.js`, dunkle Schwaden)
+  - Besiegt: löst sich in Rauch auf, die Augen erlöschen zuletzt
+  - Rudelführer Graumähne: Aura-Ring (9 m), Wölfe darin +25 % Schaden, +15 % Tempo, hellere Augen
+  - Ein Wolf im Lager bringt immer einen zweiten mit.
+- Auftrag „Eisen für die Esse“: Die Eisenbrocken kommen jetzt von Panzerschnecken.
+- Galerie, Screenshots, `GEGNER.md` (neue Spalte Schwach/Widersteht) und README sind aktualisiert.
+- Übersichtsbild: `docs/gegner/gebiet1_uebersicht.png`
 
 ## Entscheidungen
 

@@ -52,6 +52,18 @@ export const PALETTE = {
   wolfMuzzle:  0xf0ead8, // Schnauze, Brust
   wolfNose:    0x3a302a,
   leafAlly:    0xa8d870, // leuchtende Blätter-Markierung (Material glowLeafAlly)
+
+  // --- Leuchtfarben der Gegner (Material „glowX“ → Farbe „x“; blender/build_enemies.py, build_shadowwolf.py) ---
+  shadowEye:   0xc9a8ff, // Schattenwolf: blassviolette Augen ohne Pupille
+  ember:       0xff5a2a, // Graumähne: glutrote Augen und Risse
+  spore:       0xffa83a, // Grummelpilz: glimmende Sporen
+  shroomEye:   0xffd050, // Grummelpilz: Augen
+  spiderEye:   0xff5320, // Spinnchen: Bernstein-rote Augen (wie die Königin)
+  spiderMark:  0xe0602a, // Spinnchen (Elite): leuchtendes Muster
+  seed:        0xd8ff7a, // Dornpuste: Samenspitzen
+  plantEye:    0xeaff6a, // Dornpuste: Augen
+  snailEye:    0xd8f070, // Panzerschnecke: Augen
+  crystal:     0x6ad8ff, // Panzerschnecke (Elite): Kristalle und Ader
 };
 
 /** Kontur-Farbe und -Breite (Meter) für Figuren und wichtige Objekte */

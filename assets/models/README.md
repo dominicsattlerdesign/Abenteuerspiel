@@ -10,7 +10,7 @@ Platzhalter-Figuren. Fehlt eine Datei, bleibt einfach der Platzhalter. Kaputt ge
 | `ritter.glb`, `zauberin.glb`, `waldlaeufer.glb`, `druidin.glb` | Spielfigur je Klasse |
 | `held_m.glb`, `held_w.glb` | Spielfigur (Körper, Frisuren, Rüstungen, Waffen; `blender/build_heroes.py`) |
 | `npc_<körper>.glb` | Dorfbewohner je Körperform (`blender/build_villagers.py`, Aussehen in `src/data/npcs.json`) |
-| `grummelpilz.glb`, `krabbelkaefer.glb`, `pusteblume.glb`, `stachelchen.glb`, `spinnchen.glb` | Gegner |
+| `grummelpilz.glb`, `schnecke.glb`, `pusteblume.glb`, `spinnchen.glb` (blender/build_enemies.py), `schattenwolf.glb` (blender/build_shadowwolf.py) | Gegner – benannte Teile + Stufen-Teile `tier2_*`/`elite_*`, bewegt von src/entities/EnemyRig.js |
 | `koenigin_kribbelbein.glb` | Endboss |
 | `truhe.glb` (oder einzeln: `truhe_holz.glb`, `truhe_silber.glb`, `truhe_gold.glb`) | Truhen |
 

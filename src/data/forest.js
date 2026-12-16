@@ -17,16 +17,16 @@ export const FOREST = {
   zMax: 12, zMin: -218,      // südlicher und nördlicher Rand
   zones: [
     { id: 'lichtung', name: 'Sonnenlichtung', icon: '🌼', from: 12, to: -42, level: [1, 2],
-      mix: { grummelpilz: 3, krabbelkaefer: 2 },
+      mix: { grummelpilz: 3, schnecke: 2 },
       light: { fog: 0x6f9aa0, hemi: 1.15, sun: 2.6 }, crowns: [0x3f9a45, 0x4fae4c, 0x6bb83f, 0x3a8f3a] },
     { id: 'pilzhain', name: 'Pilzhain', icon: '🍄', from: -42, to: -94, level: [3, 4],
-      mix: { grummelpilz: 3, krabbelkaefer: 2, pusteblume: 2 },
+      mix: { grummelpilz: 3, schnecke: 2, pusteblume: 2 },
       light: { fog: 0x6f8aa8, hemi: 1.05, sun: 2.3 }, crowns: [0x3f8f6a, 0x2f8a5e, 0x5aa86a, 0x7a9a4a] },
     { id: 'dornen', name: 'Dornendickicht', icon: '🌹', from: -94, to: -144, level: [5, 6],
-      mix: { stachelchen: 3, pusteblume: 2, krabbelkaefer: 2, grummelpilz: 1 },
+      mix: { schattenwolf: 3, pusteblume: 2, schnecke: 2, grummelpilz: 1 },
       light: { fog: 0x7a6f9a, hemi: 0.95, sun: 2.0 }, crowns: [0x4a7a4a, 0x5a6a8a, 0x3f6a5a, 0x6a5a8a] },
     { id: 'spinnenweg', name: 'Spinnenweg', icon: '🕸️', from: -144, to: -184, level: [7, 8],
-      mix: { spinnchen: 4, stachelchen: 1, pusteblume: 1, krabbelkaefer: 1 },
+      mix: { spinnchen: 4, schattenwolf: 1, pusteblume: 1, schnecke: 1 },
       light: { fog: 0x5a5078, hemi: 0.85, sun: 1.7 }, crowns: [0x3a5a5a, 0x4a4a6a, 0x2f4f4f, 0x5a4a6a] },
   ],
   /** Boss-Arena (Phase 8): runder Platz am nördlichen Ende, davor ein Spinnennetz-Tor */

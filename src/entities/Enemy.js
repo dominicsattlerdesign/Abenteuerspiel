@@ -6,6 +6,8 @@ import { TIERS, LEVEL_SCALING } from '../data/enemies.js';
 import { SPAWNS } from '../data/spawns.js';
 import { Models } from '../systems/Models.js';
 import { Settings } from '../systems/Settings.js';
+import { makeRig } from './EnemyRig.js';
+import { glowTexture } from '../systems/World.js';
 
 // Geteilte Geometrien für alle Gegner (spart Speicher)
 const GEO = {
@@ -71,9 +73,15 @@ export class Enemy {
     this.maxHealth = Math.round(def.health * (1 + LEVEL_SCALING.health * lv) * T.health * Settings.difficulty.enemyHealth);
     this.health = this.maxHealth;
     this.damageMult = (1 + LEVEL_SCALING.damage * lv) * T.damage;
-    this.speed = def.speed * T.speed;
+    this.speed = this.baseSpeed = def.speed * T.speed;
     this.aggro = def.aggroRange * SPAWNS.aggroScale; // ab hier bemerkt er die Figur
-    this.name = T.name ? `${T.name} ${def.name}` : def.name;
+    this.name = this.tierId === 'elite' && def.eliteName ? def.eliteName : T.name ? `${T.name} ${def.name}` : def.name;
+    this.isWolf = def.ai === 'prowl';
+    // Schattenwolf: liegt zuerst als Schattenpfütze am Boden und taucht erst auf, wenn er die Figur bemerkt
+    this.hidden = this.isWolf;
+    this.emergeT = 0;
+    this.packBuff = 0;          // > 0: Rudelführer Graumähne ist in der Nähe (stärker, schneller)
+    this.shellT = 0;            // Panzerschnecke: Zeit im Haus
     this.state = 'idle';
     this.stateTimer = Math.random() * 2;
     this.facing = Math.random() * Math.PI * 2;
@@ -109,8 +117,8 @@ export class Enemy {
     this.outlined = []; // Hauptteile, die bei starken/Elite-Gegnern einen Rand bekommen
     this.feet = [];
     this.legs = [];
-    const builders = { mushroom: this._mushroom, beetle: this._beetle, dandelion: this._dandelion, hedgehog: this._hedgehog, spider: this._spider };
-    const info = builders[this.def.model].call(this);
+    const builders = { mushroom: this._mushroom, dandelion: this._dandelion, spider: this._spider };
+    const info = (builders[this.def.model] || this._blob).call(this);
     this.top = info.top; // Höhe des Kopfes (für Krone, Sterne, Lebensbalken)
     this.bodyGroup.traverse((o) => { if (o.isMesh && o.material !== SHARED.white && o.material !== SHARED.black && o.material !== SHARED.brow && o.material !== SHARED.glint) o.castShadow = true; });
 
@@ -119,9 +127,29 @@ export class Enemy {
     const custom = Models.create(this.def.id);
     if (custom) {
       g.traverse((o) => { if (o.isMesh) o.visible = false; });
+      // Stufen-Teile: tier2_* ab Stufe 2, elite_* nur Elite (die anderen ganz entfernen: spart Zeichenaufrufe)
+      const drop = [];
+      custom.object.traverse((o) => {
+        const n = (o.name || '').toLowerCase();
+        if ((n.startsWith('tier2_') && this.tierId === 'normal') || (n.startsWith('elite_') && this.tierId !== 'elite')) drop.push(o);
+      });
+      drop.forEach((o) => o.parent?.remove(o));
       this.bodyGroup.add(custom.object);
-      this.mats = custom.mats.filter((m) => m.emissive);
-      custom.outline(this.tier.outline ?? OUTLINE.color, this.tier.outline ? 0.06 : OUTLINE.width, FACE_PUSH);
+      // Leuchtende Augen/Sporen/Kristalle: je Stufe heller
+      const glowK = { normal: 0.55, strong: 0.85, elite: 1.15 }[this.tierId] || 0.55;
+      this.glowMats = custom.mats.filter((m) => /^glow/i.test(m.name || '') && m.emissive);
+      for (const m of this.glowMats) {
+        m.emissive.copy(m.color); m.emissiveIntensity = glowK;
+        m.userData.glow0 = m.emissiveIntensity;
+      }
+      this.mats = custom.mats.filter((m) => m.emissive && !this.glowMats.includes(m));
+      this.rig = makeRig(this.def.model, custom);
+      // Kontur: Leuchtteile (Augen, Sporen, Kristalle) bleiben ohne Rand; dünnere Stufen-Kontur bei den
+      // neuen, feingliedrigen Modellen (lange Beine, Stacheln, Schwaden)
+      const fine = !!this.rig;
+      addOutline(custom.object, { color: this.tier.outline ?? OUTLINE.color, push: FACE_PUSH,
+        width: this.tier.outline ? (fine ? 0.032 : 0.06) : OUTLINE.width,
+        skip: (m) => /^glow/i.test(m.material?.name || '') });
       this.custom = custom;
       this.anim = custom.anim;
       this.top = custom.height;
@@ -129,8 +157,8 @@ export class Enemy {
 
     // Kontur: normal dunkel, starke/Elite-Gegner dick in der Stufenfarbe (blau/gelb)
     if (!custom) addOutline(this.bodyGroup.parent, { color: this.tier.outline ?? OUTLINE.color, width: this.tier.outline ? 0.07 : OUTLINE.width, push: FACE_PUSH });
-    // Krone für Elite-Gegner
-    if (this.tierId === 'elite') {
+    // Krone für Elite-Gegner (Graumähne erkennt man an Mähne und Glutaugen – keine Krone)
+    if (this.tierId === 'elite' && !this.isWolf) {
       const crown = new THREE.Group();
       crown.add(new THREE.Mesh(GEO.crownBand, SHARED.gold));
       for (let i = 0; i < 5; i++) {
@@ -147,6 +175,8 @@ export class Enemy {
       this.bodyGroup.add(crown);
       this.crown = crown;
     }
+
+    if (this.isWolf) this._buildShadow(g);
 
     // Warnring am Boden vorne (Schubser)
     this.warn = new THREE.Mesh(new THREE.RingGeometry(0.2, 1, 24),
@@ -166,7 +196,7 @@ export class Enemy {
       g.add(this.strip);
     }
     // Zielkreis (Sprung) – liegt in der Welt, nicht am Gegner
-    if (this.def.ai === 'leap') {
+    if (this.def.ai === 'leap' || this.def.ai === 'prowl') {
       this.targetRing = new THREE.Mesh(new THREE.RingGeometry(0.75, 1, 32),
         new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0, depthWrite: false }));
       this.targetRing.rotation.x = -Math.PI / 2;
@@ -253,37 +283,17 @@ export class Enemy {
     return { top: 1.15 };
   }
 
-  _beetle() {
+  /** Platzhalter, falls ein Blender-Modell fehlt (Schnecke, Schattenwolf): ein dunkler Klumpen mit Augen */
+  _blob() {
     const c = this.def.colors;
-    const shellM = this._mat(c.shell, { emissive: c.shell, emissiveIntensity: 0.15 }), bodyM = this._mat(c.body);
-    const shell = new THREE.Mesh(GEO.halfBall, shellM);
-    shell.scale.set(0.42, 0.36, 0.52); shell.position.y = 0.2;
-    const belly = new THREE.Mesh(GEO.ball, bodyM); belly.scale.set(0.38, 0.12, 0.48); belly.position.y = 0.2;
-    const head = new THREE.Mesh(GEO.ball, bodyM); head.scale.setScalar(0.2); head.position.set(0, 0.28, 0.5);
-    const dotMat = new ToonMaterial({ color: c.dots });
-    for (const [x, z] of [[-0.18, 0.1], [0.18, 0.1], [0, -0.2], [-0.15, -0.3], [0.15, -0.3]]) {
-      const d = new THREE.Mesh(GEO.ball, dotMat); d.scale.setScalar(0.06); d.position.set(x, 0.5, z);
-      this.bodyGroup.add(d);
-    }
-    // Fühler
-    for (const sx of [-0.08, 0.08]) {
-      const a = new THREE.Mesh(GEO.stick, bodyM); a.scale.set(0.015, 0.28, 0.015);
-      a.position.set(sx, 0.4, 0.6); a.rotation.set(0.7, 0, sx * 4);
-      this.bodyGroup.add(a);
-    }
-    this._face(0.33, 0.64, 0.08, 0.8, true);
-    this.bodyGroup.add(shell, belly, head);
-    this.outlined.push(shell, head);
-    // 6 Beinchen (wackeln beim Laufen)
-    for (let i = 0; i < 6; i++) {
-      const side = i < 3 ? -1 : 1, k = i % 3;
-      const l = new THREE.Mesh(GEO.stick, bodyM); l.scale.set(0.03, 0.32, 0.03);
-      l.position.set(side * 0.3, 0.18, 0.2 - k * 0.22); l.rotation.z = side * 2.0;
-      this.bodyGroup.add(l); this.legs.push(l);
-    }
-    return { top: 0.6 };
+    const m = this._mat(Object.values(c)[0]);
+    const body = new THREE.Mesh(GEO.fluff, m);
+    body.scale.set(0.42, 0.34, 0.55); body.position.y = 0.36;
+    this.bodyGroup.add(body);
+    this.outlined.push(body);
+    this._face(0.46, 0.42, 0.12, 0.9, true);
+    return { top: 0.8 };
   }
-
   _dandelion() {
     const c = this.def.colors;
     const stemM = this._mat(c.stem), headM = this._mat(c.head, { emissive: 0xffffff, emissiveIntensity: 0.15 });
@@ -314,37 +324,6 @@ export class Enemy {
     this._face(0.02, 0.46, 0.1, 0.85, false);
     this.bodyGroup = save;
     return { top: 1.6 };
-  }
-
-  _hedgehog() {
-    const c = this.def.colors;
-    const bodyM = this._mat(c.body), spikeM = this._mat(c.spikes), noseM = this._mat(c.nose);
-    this.roller = new THREE.Group(); this.roller.position.y = 0.5;
-    const body = new THREE.Mesh(GEO.ball, bodyM); body.scale.set(0.55, 0.45, 0.62);
-    const back = new THREE.Mesh(GEO.halfBall, spikeM); back.scale.set(0.6, 0.55, 0.66); back.rotation.x = -0.35;
-    this.roller.add(body, back);
-    for (let i = 0; i < 18; i++) { // Stacheln über den Rücken
-      const sp = new THREE.Mesh(GEO.cone, spikeM);
-      const a = i * 2.39996;   // goldener Winkel: früher wiederholte sich der Winkel alle 6 Stacheln → 3 Stacheln deckungsgleich übereinander
-      const b = 0.25 + (i % 6) / 6 * 1.0;
-      const dir = new THREE.Vector3(Math.sin(b) * Math.cos(a) * 0.9, Math.cos(b), Math.sin(b) * Math.sin(a) * 0.9 - 0.25).normalize();
-      sp.scale.set(0.1, 0.32, 0.1);
-      sp.position.copy(dir).multiply(new THREE.Vector3(0.55, 0.5, 0.62));
-      sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-      this.roller.add(sp);
-    }
-    const nose = new THREE.Mesh(GEO.ball, noseM); nose.scale.setScalar(0.08); nose.position.set(0, -0.02, 0.66);
-    this.roller.add(nose);
-    this.bodyGroup.add(this.roller);
-    const save = this.bodyGroup; this.bodyGroup = this.roller;
-    this._face(0.1, 0.5, 0.15, 0.9, true);
-    this.bodyGroup = save;
-    this.outlined.push(body, back);
-    for (const [x, z] of [[-0.25, 0.25], [0.25, 0.25], [-0.25, -0.25], [0.25, -0.25]]) {
-      const f = new THREE.Mesh(GEO.foot, bodyM); f.position.set(x, 0.08, z); f.scale.set(0.9, 0.6, 1.1);
-      this.bodyGroup.add(f); this.feet.push(f);
-    }
-    return { top: 1.05 };
   }
 
   _spider() {
@@ -385,6 +364,8 @@ export class Enemy {
   /** Schaden nehmen. fromPos = von wo der Treffer kam (für den Rückstoß). */
   takeDamage(amount, fromPos, feel = null) {
     if (this.dead) return;
+    if (this.hidden) this._emerge();
+    if (this.def.shell && !this.inShell && Math.random() < this.def.shell.afterHitChance) this.shellT = this.def.shell.time;
     this.health -= amount;
     this.flash = 0.16;
     this.hitSq = 0.3;      // Quetschen & Federn (Squash & Stretch)
@@ -420,13 +401,31 @@ export class Enemy {
 
   _setState(s, t) { this.state = s; this.stateTimer = t; }
 
+  /** Panzerschnecke im Haus: nach ihrem Angriff und manchmal nach einem Treffer (weniger Schaden) */
+  get inShell() { return !!this.def.shell && (this.state === 'recover' || this.shellT > 0); }
+
+  /** Schattenwolf steigt aus seiner Schattenpfütze (mit verzerrtem Heulen) */
+  _emerge() {
+    if (!this.hidden) return;
+    this.hidden = false;
+    this.emergeT = this.emergeMax = 0.9;
+    this._setState('emerge', 0.9);
+    this.lurkT = 0.6 + Math.random();
+    this.circleSide = Math.random() < 0.5 ? 1 : -1;
+    this.events.push({ type: 'howl', at: this.position.clone() });
+  }
+
   _rollDamage() {
     const d = this.def.damage;
-    return Math.round((d[0] + Math.random() * (d[1] - d[0])) * this.damageMult);
+    const pack = this.packBuff && this.def.pack ? 1 + this.def.pack.damage : 1;   // Graumähne in der Nähe
+    return Math.round((d[0] + Math.random() * (d[1] - d[0])) * this.damageMult * pack);
   }
 
   /** Aggro (z. B. wenn die Gruppe angegriffen wird) */
-  alert() { if (this.state === 'idle' && this._mayEngage()) this._setState('chase', 0); }
+  alert() {
+    if (this.state !== 'idle' || !this._mayEngage()) return;
+    if (this.hidden) this._emerge(); else this._setState('chase', 0);
+  }
 
   /** Höchstens SPAWNS.maxAttackers Gegner greifen gleichzeitig an (der Rest wartet) */
   _mayEngage() { return !this.manager || this.manager.requestEngage(); }
@@ -448,6 +447,9 @@ export class Enemy {
     const canSee = !player.fainted;
     let moveSpeed = 0, moveDir = null;
     const reach = d.attackRange + (this.radius - d.radius); // größere Gegner reichen weiter
+    if (d.pack) this.speed = this.baseSpeed * (1 + (this.packBuff ? d.pack.speed : 0));
+    this.shellT = Math.max(0, this.shellT - dt);
+    this.crouch = 0;
 
     // Betäubt: nichts tun, nur Sternchen über dem Kopf (ein Sprung/Rollen läuft aber zu Ende)
     this.stunTimer = Math.max(0, this.stunTimer - dt);
@@ -466,7 +468,16 @@ export class Enemy {
           if (Math.random() < 0.4) this.wanderDir.set(0, 0, 0);
         }
         moveDir = this.wanderDir; moveSpeed = this.speed * 0.3;
-        if (canSee && dist < this.aggro && this._mayEngage()) this._setState('chase', 0);
+        if (this.hidden) moveSpeed = 0;   // Schattenpfütze bleibt liegen
+        if (canSee && dist < this.aggro && this._mayEngage()) {
+          if (this.hidden) this._emerge(); else this._setState('chase', 0);
+        }
+        break;
+
+      case 'emerge':
+        // Steigt aus der Pfütze, schaut die Figur an
+        moveDir = toPlayer.clone().normalize();
+        if (this.stateTimer <= 0) this._setState('chase', 0);
         break;
 
       case 'chase':
@@ -476,6 +487,18 @@ export class Enemy {
           // Abstand halten: zu nah -> zurückweichen, passend -> stehen bleiben
           if (dist < d.keepDistance - 1.5) moveDir.negate(), moveSpeed = this.speed * 0.8;
           else if (dist < d.keepDistance + 0.5) moveSpeed = 0;
+        }
+        if (d.ai === 'prowl') {
+          // Schattenwolf: geduckt im Kreis um die Figur schleichen, dann (einer nach dem anderen) anspringen
+          const P = d.prowl;
+          if (dist > P.circle + 1.4) break;          // erst heranrennen
+          const tang = new THREE.Vector3(-toPlayer.z, 0, toPlayer.x).multiplyScalar(this.circleSide / Math.max(0.1, dist));
+          moveDir = tang.addScaledVector(toPlayer, (dist - P.circle) * 0.5 / Math.max(0.1, dist)).normalize();
+          moveSpeed = this.speed * 0.42;
+          this.crouch = 1;
+          this.lurkT -= dt;
+          if (this.lurkT <= 0 && (!this.manager || this.manager.packFree(this))) this._startWindup(player, toPlayer);
+          break;
         }
         if (dist < reach) this._startWindup(player, toPlayer);
         break;
@@ -492,7 +515,15 @@ export class Enemy {
         break;
 
       case 'recover':
-        if (this.stateTimer <= 0) this._setState(canSee && dist < this.aggro * SPAWNS.leash ? 'chase' : 'idle', 0.5);
+        if (this.def.shell) moveSpeed = 0;   // Schnecke bleibt im Haus
+        if (d.ai === 'prowl' && dist < d.prowl.circle) {
+          // nach dem Biss zurück in den Schatten-Kreis
+          moveDir = toPlayer.clone().normalize().negate(); moveSpeed = this.speed * 0.55; this.crouch = 0.6;
+        }
+        if (this.stateTimer <= 0) {
+          this._setState(canSee && dist < this.aggro * SPAWNS.leash ? 'chase' : 'idle', 0.5);
+          if (d.prowl) { this.lurkT = d.prowl.lurk[0] + Math.random() * (d.prowl.lurk[1] - d.prowl.lurk[0]); if (Math.random() < 0.5) this.circleSide *= -1; }
+        }
         break;
     }
 
@@ -501,11 +532,22 @@ export class Enemy {
     this.rootTimer = Math.max(0, this.rootTimer - dt);
     if (this.slowTimer > 0) moveSpeed *= 1 - this.slowAmount;
     if (this.rootTimer > 0) moveSpeed = 0;
+    if (this.shellT > 0) moveSpeed = 0;
 
     // Bewegung + Rückstoß
     if (moveDir && moveSpeed > 0) this.position.addScaledVector(moveDir, moveSpeed * dt);
     if (moveDir && moveDir.lengthSq() > 0 && this.state !== 'action') {
-      this.facing = lerpAngle(this.facing, Math.atan2(moveDir.x, moveDir.z), Math.min(1, 8 * dt));
+      // Schattenwolf schaut beim Umkreisen und Zurückweichen die Figur an
+      const look = this.isWolf && (this.crouch > 0 || this.state === 'emerge') ? toPlayer : moveDir;
+      this.facing = lerpAngle(this.facing, Math.atan2(look.x, look.z), Math.min(1, 8 * dt));
+    }
+    // Rauchspur hinter rennenden Schattenwölfen
+    if (this.isWolf && !this.hidden && (moveSpeed > 1.5 || this.state === 'action')) {
+      this.smokeAcc = (this.smokeAcc || 0) + dt;
+      while (this.smokeAcc > 0.045) {
+        this.smokeAcc -= 0.045;
+        this.events.push({ type: 'smoke', at: new THREE.Vector3(this.position.x, 0.35 * this.scale + (this.jumpY || 0), this.position.z), big: this.tierId !== 'normal' });
+      }
     }
     this.position.addScaledVector(this.knock, dt);
     this.knock.multiplyScalar(Math.exp(-10 * dt));
@@ -513,7 +555,7 @@ export class Enemy {
 
     this._animate(dt, moveSpeed);
     this.mesh.position.copy(this.position);
-    if (this.state === 'action' && d.ai === 'leap') this.mesh.position.y = this.jumpY;
+    if (this.state === 'action' && (d.ai === 'leap' || d.ai === 'prowl')) this.mesh.position.y = this.jumpY;
     // Hochgeschleudert (Bodenstampfen): kurzer Flug, Landung mit Staub
     if (this.airV || this.airY) {
       this.airV = (this.airV || 0) - 24 * dt;
@@ -538,7 +580,7 @@ export class Enemy {
     if (d.ai === 'charge') {
       this.lockDir.copy(toPlayer).normalize();
       this.facing = Math.atan2(this.lockDir.x, this.lockDir.z);
-    } else if (d.ai === 'leap') {
+    } else if (d.ai === 'leap' || d.ai === 'prowl') {
       this.target.set(player.position.x, 0, player.position.z);
       this.targetRing.position.set(this.target.x, 0.07, this.target.z);
       this.targetFill.position.set(this.target.x, 0.065, this.target.z);
@@ -621,6 +663,8 @@ export class Enemy {
       l.rotation.x = l.userData.r0 + (walking ? Math.sin(wt + i * 1.7) * 0.4 : 0);
     });
     if (this.crown) this.crown.rotation.y += dt * 0.8;
+    const windupK0 = this.state === 'windup' ? 1 - Math.max(0, this.stateTimer) / d.windup : 0;
+    this.rig?.update(dt, this, { walking, windupK: windupK0, crouch: this.crouch });
 
     let sq = 1;
     const windupK = this.state === 'windup' ? 1 - Math.max(0, this.stateTimer) / d.windup : 0;
@@ -644,11 +688,11 @@ export class Enemy {
       this.strip.material.opacity = this.state === 'windup' ? 0.2 + windupK * 0.4 : Math.max(0, this.strip.material.opacity - dt * 4);
       if (this.state === 'windup') sq = 1 - windupK * 0.2;
       // Beim Rollen: Igel rollt sich zusammen und dreht sich
-      if (this.state === 'action') { this.roller.rotation.x += dt * 22; this.roller.scale.setScalar(0.85); }
-      else { this.roller.rotation.x *= Math.exp(-dt * 10); this.roller.scale.setScalar(1); }
+      if (this.roller && this.state === 'action') { this.roller.rotation.x += dt * 22; this.roller.scale.setScalar(0.85); }
+      else if (this.roller) { this.roller.rotation.x *= Math.exp(-dt * 10); this.roller.scale.setScalar(1); }
       this.feet.forEach((f) => { f.visible = this.state !== 'action'; });
     }
-    if (d.ai === 'leap') {
+    if (d.ai === 'leap' || d.ai === 'prowl') {
       const show = this.state === 'windup' || this.state === 'action';
       const k = this.state === 'windup' ? windupK : 1;
       this.targetRing.material.opacity = show ? 0.4 + k * 0.5 : Math.max(0, this.targetRing.material.opacity - dt * 4);
@@ -677,6 +721,7 @@ export class Enemy {
         + Math.sin(k * Math.PI * 3) * 0.06 * (1 - k);
     } else if (this.bodyGroup.rotation.x) this.bodyGroup.rotation.x = 0;
     this.bodyGroup.scale.set(1 + (1 - sq) * 0.6, sq, 1 + (1 - sq) * 0.6);
+    if (this.isWolf) this._animShadow(dt);
 
     // Treffer-Aufleuchten. Färbung: weiß = getroffen, gelb = betäubt, grün = festgehalten, blau = verlangsamt
     this.flash = Math.max(0, this.flash - dt);
@@ -696,12 +741,122 @@ export class Enemy {
     }
   }
 
+  /**
+   * Schattenwolf: Schattenpfütze mit lauernden Augen, Auftauchen aus der Pfütze,
+   * Aura des Rudelführers, hellere Augen in Graumähnes Nähe
+   */
+  _animShadow(dt) {
+    const S = this.shadow;
+    let rise = 0;      // 1 = ganz in der Pfütze versunken
+    if (this.hidden) rise = 1;
+    else if (this.state === 'emerge') rise = Math.max(0, this.stateTimer / (this.emergeMax || 0.9));
+    this.bodyGroup.visible = rise < 0.999;
+    this.bodyGroup.position.y -= rise * rise * 1.5;
+    if (S) {
+      const want = this.hidden ? 0.85 : rise > 0 ? 0.85 * rise + 0.2 : 0;
+      S.puddle.material.opacity += (want - S.puddle.material.opacity) * Math.min(1, dt * 6);
+      S.puddle.visible = S.puddle.material.opacity > 0.01;
+      S.puddle.scale.setScalar(1 + Math.sin(this.time * 2.3) * 0.06);
+      // zwei Augen glimmen in der Pfütze und blinzeln ab und zu
+      const blink = Math.sin(this.time * 1.3 + this.home.x) > 0.96;
+      S.eyes.visible = this.hidden && !blink;
+      if (S.aura) {
+        S.aura.material.opacity = 0.16 + Math.sin(this.time * 3) * 0.06;
+        S.aura.rotation.z += dt * 0.4;
+        S.aura.visible = !this.hidden;
+      }
+    }
+    // Rudel-Stärkung: Augen leuchten heller
+    const k = this.packBuff ? 1.7 + Math.sin(this.time * 8) * 0.2 : 1;
+    for (const m of this.glowMats || []) m.emissiveIntensity = m.userData.glow0 * k;
+  }
+
+  /** Schattenpfütze, Augen darin, Aura (Graumähne) */
+  _buildShadow(g) {
+    const tex = glowTexture();
+    const puddle = new THREE.Mesh(new THREE.CircleGeometry(1.1, 24),
+      new THREE.MeshBasicMaterial({ color: 0x0c0912, map: tex, transparent: true, opacity: 0.85, depthWrite: false }));
+    puddle.rotation.x = -Math.PI / 2; puddle.position.y = 0.035; puddle.scale.z = 0.8;
+    puddle.renderOrder = 1;
+    const eyes = new THREE.Group();
+    const eyeMat = new THREE.MeshBasicMaterial({ color: this.tierId === 'elite' ? 0xff5a2a : 0xc9a8ff });
+    for (const sx of [-0.14, 0.14]) {
+      const e = new THREE.Mesh(GEO.pupil, eyeMat);
+      e.scale.set(1.3, 0.5, 0.7); e.position.set(sx, 0.07, 0.15); e.rotation.z = -sx * 2;
+      eyes.add(e);
+    }
+    g.add(puddle, eyes);
+    const S = { puddle, eyes, eyeMat };
+    if (this.tierId === 'elite' && this.def.pack) {
+      // Aura: dunkler, wabernder Ring – zeigt, wie weit Graumähne ihr Rudel stärkt
+      const r = this.def.pack.radius / this.scale;
+      S.aura = new THREE.Mesh(new THREE.RingGeometry(r * 0.94, r, 48),
+        new THREE.MeshBasicMaterial({ color: 0x6a4a9a, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
+      S.aura.rotation.x = -Math.PI / 2; S.aura.position.y = 0.04;
+      g.add(S.aura);
+    }
+    this.shadow = S;
+  }
+
+  // =====================================================================
+  //  Besiegt: Schattenwolf löst sich in Rauch auf, die Augen erlöschen zuletzt
+  // =====================================================================
+
+  startDissolve() {
+    this.dissolveT = 0;
+    this.hpBar.visible = false; this.stars.visible = false; this.warn.visible = false;
+    if (this.targetRing) this.targetRing.visible = this.targetFill.visible = false;
+    if (this.shadow) { this.shadow.eyes.visible = false; if (this.shadow.aura) this.shadow.aura.visible = false; }
+    this.bodyGroup.visible = true;
+    // Augen (Glühmaterial unter „head“ / „elite_eyes“) bekommen ein eigenes Material, alles andere wird durchsichtig
+    this.eyeMats = [];
+    this.fadeMats = [];
+    const root = this.custom?.object;
+    root?.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.material?.userData?.isOutline) { o.visible = false; return; }
+      let p = o, eye = false;
+      while (p && p !== root) { if (/^(head|elite_eyes)/i.test(p.name || '')) eye = true; p = p.parent; }
+      const glow = /^glow/i.test(o.material?.name || '');
+      if (eye && glow) {
+        o.material = o.material.clone();
+        o.material.transparent = true;
+        this.eyeMats.push(o.material);
+      } else {
+        o.material.transparent = true;
+        if (!this.fadeMats.includes(o.material)) this.fadeMats.push(o.material);
+      }
+    });
+  }
+
+  /** @returns {boolean} true, wenn fertig aufgelöst */
+  updateDissolve(dt, fx) {
+    const t = (this.dissolveT += dt);
+    const body = Math.max(0, 1 - t / 0.9);
+    for (const m of this.fadeMats) m.opacity = body;
+    const eye = t < 1.15 ? 1 : Math.max(0, 1 - (t - 1.15) / 0.35);
+    for (const m of this.eyeMats) { m.opacity = eye; m.emissiveIntensity = (m.userData.glow0 || 1) * (1 + (1 - eye) * 1.5); }
+    this.bodyGroup.position.y = -t * 0.12;
+    this.bodyGroup.scale.set(1 + t * 0.15, Math.max(0.3, 1 - t * 0.4), 1 + t * 0.15);
+    if (this.shadow) {
+      this.shadow.puddle.visible = true;
+      this.shadow.puddle.material.opacity = Math.min(0.8, t * 2) * (1 - Math.max(0, t - 1.1) / 0.4);
+    }
+    if (fx && t < 0.95) {
+      const s = this.scale;
+      fx.smoke({ x: this.position.x + (Math.random() - 0.5) * 0.8 * s, y: 0.3 + Math.random() * 0.8 * s, z: this.position.z + (Math.random() - 0.5) * 0.8 * s },
+        2, { size: 1.0 * s, up: 1.2, life: 1.1, alpha: 0.75, color: Math.random() < 0.3 ? 0x4a3f5e : 0x1e1924 });
+    }
+    return t > 1.5;
+  }
+
   /** Weit weg: unsichtbar & ohne Berechnung */
   setAsleep(v) {
     if (this.asleep === v) return;
     this.asleep = v;
     this.mesh.visible = !v;
     if (v && this.state !== 'idle') { this._setState('idle', 1); this.position.copy(this.home); }
+    if (v && this.isWolf) this.hidden = true;   // Schattenwolf lauert wieder in seiner Pfütze
   }
 
   dispose() {
@@ -716,5 +871,10 @@ export class Enemy {
     }
     this.stars.children[0].material.dispose();
     if (this.custom) this.custom.mats.forEach((m) => m.dispose());
+    this.eyeMats?.forEach((m) => m.dispose());
+    if (this.shadow) {
+      this.shadow.puddle.geometry.dispose(); this.shadow.puddle.material.dispose(); this.shadow.eyeMat.dispose();
+      if (this.shadow.aura) { this.shadow.aura.geometry.dispose(); this.shadow.aura.material.dispose(); }
+    }
   }
 }
