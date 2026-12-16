@@ -22,15 +22,24 @@ const GradeShader = {
     vignette: { value: 0.35 },
     saturation: { value: 0.8 },
     warmth: { value: 0.06 },
+    heat: { value: 0 },          // Hitzeflimmern (Wüste): 0 = aus
+    time: { value: 0 },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float vignette, saturation, warmth;
+    uniform sampler2D tDiffuse; uniform float vignette, saturation, warmth, heat, time;
     varying vec2 vUv;
     void main() {
-      vec4 c = texture2D(tDiffuse, vUv);
+      vec2 uv = vUv;
+      if (heat > 0.0) {
+        // Hitzeflimmern: feine, langsam wandernde Wellen, nur in der Ferne (obere Bildhälfte)
+        float far = smoothstep(0.45, 1.0, uv.y);
+        uv.x += sin(uv.y * 90.0 + time * 2.6) * sin(uv.y * 23.0 - time * 1.3) * 0.0016 * heat * far;
+        uv.y += sin(uv.x * 60.0 + time * 1.9) * 0.0008 * heat * far;
+      }
+      vec4 c = texture2D(tDiffuse, uv);
       float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
       c.rgb = mix(vec3(l), c.rgb, saturation);              // etwas gedämpftere, natürlichere Farben
       c.rgb += vec3(warmth, warmth * 0.4, -warmth);          // warmer Nachmittagsstich
@@ -107,6 +116,7 @@ export class PostFX {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     const grade = new ShaderPass(GradeShader);
     c.addPass(grade); this.passes.grade = grade;
+    grade.uniforms.heat.value = this.heat || 0;
     if (this.off.has('aa')) { /* Debug: ohne Kantenglättung */ }
     else if (G.aa === 'smaa') c.addPass(new SMAAPass(w * r.getPixelRatio(), h * r.getPixelRatio()));
     else if (G.aa === 'fxaa') {
@@ -117,8 +127,10 @@ export class PostFX {
   }
 
   /** Vignette/Bloom an die Umgebung anpassen (z. B. Innenräume etwas stärker) */
-  setMood({ vignette, bloom } = {}) {
+  setMood({ vignette, bloom, heat } = {}) {
     if (this.passes?.grade && vignette !== undefined) this.passes.grade.uniforms.vignette.value = vignette;
+    if (heat !== undefined) this.heat = heat;
+    if (this.passes?.grade) this.passes.grade.uniforms.heat.value = this.heat || 0;
     if (this.passes?.bloom && bloom !== undefined) this.passes.bloom.strength = bloom;
   }
 
@@ -133,6 +145,7 @@ export class PostFX {
   }
 
   render() {
+    if (this.passes?.grade) this.passes.grade.uniforms.time.value = performance.now() / 1000;
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
   }

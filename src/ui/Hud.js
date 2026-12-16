@@ -146,17 +146,19 @@ export class Hud {
    * Fortschrittsleiste im Funkelwald (0 = Start, 1 = Boss-Arena), null = ausblenden.
    * Zeigt die Zonen als Symbole und einen Punkt für die eigene Position.
    */
-  setProgress(t) {
+  setProgress(t, track = null) {
     const el = this.el.progress;
     el.classList.toggle('show', t !== null);
     if (t === null) return;
-    if (!this._prBuilt) {
-      this._prBuilt = true;
-      const total = 4 - FOREST.arena.z;
-      this.el.prTrack.innerHTML = FOREST.zones.map((z) => {
-        const a = (4 - Math.min(4, z.from)) / total, b = (4 - z.to) / total;
-        return `<div class="pr-zone" style="left:${a * 100}%;width:${(b - a) * 100}%"><span>${z.icon}</span></div>`;
-      }).join('') + '<div class="pr-boss">🕷️</div>';
+    // track: { key, zones, start, end, boss } – andere Gebiete bringen ihre eigenen Zonen mit (Standard: Funkelwald)
+    const T = track || { key: 'forest', zones: FOREST.zones, start: 4, end: FOREST.arena.z, boss: '🕷️' };
+    if (this._prKey !== T.key) {
+      this._prKey = T.key;
+      const total = T.start - T.end;
+      this.el.prTrack.innerHTML = T.zones.map((z) => {
+        const a = (T.start - Math.min(T.start, z.from)) / total, b = Math.min(1, (T.start - z.to) / total);
+        return `<div class="pr-zone" style="left:${a * 100}%;width:${(b - a) * 100}%;${z.bar ? `background:${z.bar}` : ''}"><span>${z.icon}</span></div>`;
+      }).join('') + `<div class="pr-boss">${T.boss}</div>`;
     }
     this.el.prDot.style.left = `${t * 100}%`;
   }

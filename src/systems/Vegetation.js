@@ -96,7 +96,8 @@ export class Vegetation {
     this._grass(Math.round(cfg.grass * factor));
     this._flowers(Math.round(cfg.flowers * factor));
     this._stones(Math.round((cfg.rocks || 0) * 3 * factor + 10));
-    this._mushrooms(Math.round(((cfg.rocks || 0) * 2 + 12) * factor));
+    // Pilze nur, wo es feucht genug ist (Gebiete können sie mit decorDensity.mushrooms: 0 abschalten)
+    if (cfg.mushrooms !== 0) this._mushrooms(Math.round(((cfg.rocks || 0) * 2 + 12) * factor));
     this._bushes(cfg.bushes || 0);
     if (world.areaId === 'village') this._crops();
   }
@@ -121,7 +122,8 @@ export class Vegetation {
 
   _grass(n) {
     const mesh = new THREE.InstancedMesh(tuftGeometry(), windMaterial({ vertexColors: true }, 0.14), n);
-    const tints = [P.grass, P.grassLight, 0x7a944a, P.grass, 0x8a9a56];
+    // Grasfarben: Gebiete können eigene mitbringen (area.grassTints, z. B. dürres Steppengras)
+    const tints = this.world.area.grassTints || [P.grass, P.grassLight, 0x7a944a, P.grass, 0x8a9a56];
     let k = 0;
     for (let i = 0; i < n * 2 && k < n; i++) {
       // Gras wächst gern am Wegrand und in Gruppen

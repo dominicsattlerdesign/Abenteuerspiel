@@ -64,6 +64,32 @@ export const PALETTE = {
   plantEye:    0xeaff6a, // Dornpuste: Augen
   snailEye:    0xd8f070, // Panzerschnecke: Augen
   crystal:     0x6ad8ff, // Panzerschnecke (Elite): Kristalle und Ader
+
+  // --- Glutsand-Weiten (blender/build_glutsand.py): warme, sonnengebleichte Wüstentöne ---
+  sand:        0xe2c594, // heller Sand
+  sandDark:    0xc59f6c, // Sand im Schatten, Dünenkämme
+  sandstone:   0xd2a06c, // Sandstein (Ruinen, Obelisken)
+  sandstoneLight: 0xe8c896,
+  sandstoneDark:  0xa8744c,
+  mesaRed:     0xb8664a, // Tafelberge: rote Schichten
+  mesaBand:    0xd88f5e, // Tafelberge: helle Bänder
+  mesaDark:    0x8a4e3c,
+  cactus:      0x6f8f4c,
+  cactusDark:  0x4f6c3e,
+  cactusLight: 0x93ac62,
+  cactusFlower: 0xe0708a,
+  palmTrunk:   0x8f6e4a,
+  palmLeaf:    0x6c9a4a,
+  dryGrass:    0xc8b072,
+  dryBush:     0x9a8456,
+  adobe:       0xd9b88c, // Lehmwände des Handelspostens
+  adobeDark:   0xb08c62,
+  clothRed:    0xc0563e,
+  clothTeal:   0x3f8a88,
+  clothSun:    0xe0b04a,
+  oasis:       0x4ea4ae, // Wasser der Oase
+  turquoise:   0x46b4a8, // Einlagen im Sonnentempel
+  sunDisc:     0xf0c060, // leuchtende Sonnenscheibe (Material glowSunDisc)
 };
 
 /** Kontur-Farbe und -Breite (Meter) für Figuren und wichtige Objekte */

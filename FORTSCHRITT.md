@@ -10,7 +10,7 @@ Die Schritte folgen dem Abschnitt „VORGEHEN“ im Auftrag. ⏸ = Halt, Bild ze
 | 3 | Fertigkeitsbaum ⏸ Aufbau als Bild zeigen | ✅ erledigt |
 | 4 | Gegner Gebiet 1 neu ⏸ Übersichtsbild | ✅ erledigt |
 | 5 | Level-Skalierung, Gegenstandslevel | ✅ erledigt |
-| 6 | Gebiet 2 ⏸ Übersichtskarte | offen |
+| 6 | Gebiet 2 ⏸ Übersichtskarte | ⏸ Karte gezeigt, wartet auf OK |
 | 7 | Gegner Gebiet 2 | offen |
 | 8 | Riesenskorpion | offen |
 | 9 | Handelsposten, NPCs, Quests Gebiet 2, Freischaltung | offen |
@@ -228,6 +228,56 @@ Durchlauf im echten Spiel mit der Debug-Statistik (neuer Ritter, alle Lager, Tru
   - Zonen 1–5 mit XP-Faktor 0,8: Der Abzug für schwache Gegner griff zu früh, weil die Figur schneller stieg als die Zonen. Ergebnis: Level 7.
   - Zonen 1–6 mit XP-Faktor 0,8: Ergebnis Level 8–9, das war zu hoch.
 - Skillpunkte: 1 pro Level, also 29 bis Level 30, plus Auftragspunkte (Funkelwald: 3). Sie verteilen sich damit von selbst über alle Gebiete.
+
+## 6. Gebiet 2: Glutsand-Weiten, Landschaft (⏸ wartet auf OK)
+
+Übersichtskarte: `docs/bilder/glutsand_uebersicht.png`. Daten: `src/data/glutsand.js`, Szene: `src/areas/glutsand/`, Modelle: `blender/build_glutsand.py` (glutsand.glb, obelisk.glb).
+
+- **Größe:** 100 × 312 m, viermal so breit wie der Funkelwald-Streifen. Der Hauptweg schwingt weit nach links und rechts.
+- **Zonen** (Gegnerlevel):
+
+  | Zone | Gegnerlevel |
+  |---|---|
+  | 🌵 Kaktussteppe | 8–9 |
+  | 🏜️ Dünenmeer | 10–11 |
+  | 🦅 Geierschlucht | 12–13 |
+  | ☀️ Sonnentempel | 13–14 |
+
+  Jede Zone hat eigenes Licht, ein eigenes Banner und eine eigene Farbe in der Fortschrittsleiste.
+- **Orte:**
+  - Handelsposten „Staubkrug“ mit Platz für 2 Händler (die Händler selbst kommen in Schritt 9)
+  - Oase mit bewegtem Wasser, Palmen und Wegstein
+  - Felsbogen über dem Weg
+  - drei Tempelruinen: Säulen, Mauer mit Steinkopf, Sonnenschrein
+  - 10 Tafelberge, die die Schlucht eng machen
+  - Sonnentempel als Boss-Arena (Radius 13, Eingang im Süden)
+- **Wegsteine:** 5 Sandstein-Obelisken (Glutsand-Tor, Oase, Dünenkamm, Geierschlucht, Tempelvorhof).
+- **Pflanzen:** Saguaro, Feigen- und Fasskaktus, Büsche, Grasbüschel, Steine und Palmen. Sie sind instanziert, die Dichte gilt je Zone, und große Kakteen sind Hindernisse.
+- **Atmosphäre:**
+  - hohe Dünen außerhalb des Spielfelds
+  - Sandwellen im Dünenmeer, roter Boden in der Schlucht
+  - Staubteufel und Steppenroller, Hitzeflimmern in der Ferne
+  - wolkenloser Himmel
+  - eigene Wüstenmusik mit Windböen und Falkenruf
+- **Lager und Truhen:**
+  - 16 Gegnerlager entlang des Wegs, je Zone mit einem Wächter-Lager mit Elite. Die Gegner sind bis Schritt 7 Platzhalter aus Gebiet 1.
+  - 8 Truhen (4 Holz, 3 Silber, 1 Gold) mit Level 8–14.
+- Das Gebiet bleibt „in Entwicklung“. Die Freischaltung kommt in Schritt 9.
+- **Allgemeine Erweiterungen**, an anderen Gebieten ändert sich nichts:
+  - Terrain: `outerHeight`, `groundTint`, `groundNoise`, `pathSoft`, `pathEnd`, Nebenwege `paths`
+  - Welt: `reserved`, `cloudShadows`
+  - Landmarks mit Größe `s` und beliebiger Datei
+  - Trees mit beliebiger Datei und Kachelgröße
+  - HUD-Fortschrittsleiste je Gebiet
+  - Hitzeflimmern in der Nachbearbeitung
+
+### Prüfung
+
+- Reisen ins Gebiet, alle 5 Wegsteine, 8 Truhen und 16 Lager werden erzeugt, keine Fehler in der Konsole. Funkelwald und Dorf sind unverändert, der Build läuft.
+- **Gefundener Fehler:** große, treppenartige Flecken auf dem Sand.
+  - **Ursache:** Wegrand und Lagerplätze wechselten auf weniger als einem Meter von hell nach dunkel, feiner als das Bodenraster (1,1 m). Im Wald verdeckt Gras das.
+  - **Lösung:** weicher Wegrand (`pathSoft`) und ein hellerer Weg.
+- Ein Lager hinter dem Tempel und der Weg durch die Arena wurden behoben: Lager stehen nur noch vor dem Tempel, und der Weg endet im Tempelhof.
 
 ## Entscheidungen
 

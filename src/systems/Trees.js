@@ -35,8 +35,11 @@ function fadeMaterial(src, tinted) {
 }
 
 export class Trees {
-  constructor(root) {
+  /** @param file  Sammeldatei mit den Varianten (props = Bäume; glutsand = Kakteen, Palmen …) */
+  constructor(root, file = 'props', tile = 48) {
     this.root = root;
+    this.file = file;
+    this.tile = tile;         // Kachelgröße (m): je Sorte und Kachel ein InstancedMesh
     this.items = [];          // { v, x, y, z, s, ry, color, fade, r }
     this.meshes = [];         // { mesh, fade: Float32Array, attr, ids }
   }
@@ -53,13 +56,13 @@ export class Trees {
     // Je Sorte und Kachel (48 m) ein InstancedMesh: was nicht im Bild/Schattenbereich liegt, fällt weg
     const tiles = new Map();
     for (const it of this.items) {
-      const k = `${it.v}|${Math.floor(it.x / 48)},${Math.floor(it.z / 48)}`;
+      const k = `${it.v}|${Math.floor(it.x / this.tile)},${Math.floor(it.z / this.tile)}`;
       if (!tiles.has(k)) tiles.set(k, []);
       tiles.get(k).push(it);
     }
     for (const [key, list] of tiles) {
       const v = key.split('|')[0];
-      const parts = Models.partGeometries('props', v);
+      const parts = Models.partGeometries(this.file, v);
       if (!parts) continue;
       for (const { material, geos } of parts) {
         const geo = mergeGeometries(geos.map((g) => g.index ? g.toNonIndexed() : g)) || geos[0];

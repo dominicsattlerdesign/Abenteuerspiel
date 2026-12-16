@@ -369,7 +369,8 @@ export class Game {
 
     if (this.enemies.landed) { this.enemies.landed = false; this.rig.shake(0.21); this.input.rumble(0.3, 120); }
     if (this.forest) this._updateForest();
-    this.music.setCombat(this.forest && this._enemiesNearby() ? 1 : 0);
+    else if (this.world.areaId !== 'village') loadedArea(this.world.areaId)?.update?.(this, dt);   // Gebiets-Modul (Zonen, Effekte)
+    this.music.setCombat(this.world.areaId !== 'village' && this._enemiesNearby() ? 1 : 0);
 
     // Beute: aufsammeln, Truhen, Hinweis „RT Aufheben“
     this.loot.update(dt, this.time, this.rig.camera);
@@ -799,6 +800,7 @@ export class Game {
     this.mapData.capture(areaId, this.world, this.renderer, this.scene);
     if (areaId === 'village') this.mapData.revealAll('village');
     this.hud.setArea(A.name);
+    this.postfx.setMood({ heat: A.heatHaze || 0 });   // Hitzeflimmern (nur Wüste)
     this._refreshLabels();
   }
 
@@ -1089,7 +1091,7 @@ export class Game {
     if (areaId === 'forest') {
       const a = FOREST.arena;
       out.push({ x: forestPathX(a.z), z: a.z, icon: '🕷️', label: 'Kribbelbeins Reich' });
-    }
+    } else if (areaId !== 'village') out.push(...(loadedArea(areaId)?.mapSymbols?.(mini) || []));
     out.push(...this._questSymbols(areaId, mini));
     // Minikarte: Gegner in der Nähe als rote Punkte
     if (mini && areaId === this.world.areaId) {

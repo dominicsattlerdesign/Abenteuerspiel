@@ -15,12 +15,12 @@ import { LANDMARKS } from '../data/forest.js';
  *   fx_splash   Wasser am Mühlrad: kühler Schimmer
  *   fx_chest    Truhe (Wachturm-Absatz)
  * Der Wachturm ist teilweise begehbar: Außentreppe und Absatz tragen die Figur (world.walkways).
- * @returns {{ chestSpots: { [landmarkId]: {x, y, z} } }}  (Truhen-Platz aus fx_chest; welche Truhe: src/data/chests.js)
+ * @returns {{ chestSpots: { [landmarkId]: {x, y, z} }, places: { [key]: { holder, marks, part } } }}  (Truhen-Platz aus fx_chest; welche Truhe: src/data/chests.js)
  */
-export function placeLandmarks(world, list = LANDMARKS) {
-  const chestSpots = {};
+export function placeLandmarks(world, list = LANDMARKS, file = 'landmarks') {
+  const chestSpots = {}, places = {};
   for (const L of list) {
-    const m = Models.create('landmarks');
+    const m = Models.create(file);
     if (!m) break;                                   // Datei fehlt: Wald ohne Stimmungsorte
     const part = m.object.getObjectByName(L.id);
     if (!part) continue;
@@ -33,10 +33,12 @@ export function placeLandmarks(world, list = LANDMARKS) {
     holder.add(m.object);
     holder.position.set(L.x, world.heightAt(L.x, L.z) - 0.03, L.z);
     holder.rotation.y = L.rot || 0;
+    if (L.s) holder.scale.setScalar(L.s);           // Größe (z. B. Tafelberge in der Schlucht)
     world.root.add(holder);
     mergeStatic(m.object, /^wheel/, m.mats);
     holder.updateMatrixWorld(true);
     const marks = scanMarks(world, m.object);
+    places[L.key || L.id] = { holder, marks, part };
     addOutline(m.object, { width: 0.04 });
     world.reserve(L.x, L.z, L.r);
 
@@ -51,7 +53,7 @@ export function placeLandmarks(world, list = LANDMARKS) {
       chestSpots[L.id] = { x: p.x, z: p.z, y: p.y };
     }
   }
-  return { chestSpots };
+  return { chestSpots, places };
 }
 
 /** Sanfte Lichtpunkte: Altar warm, Runen kühl-grün nacheinander, Wasser am Rad hellblau */
@@ -70,6 +72,7 @@ function addGlows(world, marks) {
     });
   };
   for (const n of marks.fx_glow || []) make(n, 0xffd9a0, 2.4, 0.18, 0.22, 1.1, 0);
+  for (const n of marks.fx_fire || []) make(n, 0xffa050, 2.2, 0.35, 0.3, 7.0, Math.random() * 6);
   (marks.fx_rune || []).forEach((n, i) => make(n, 0x9fe8c8, 0.9, 0.05, 0.55, 0.9, -i * 0.8));
   for (const n of marks.fx_splash || []) make(n, 0xcfeeff, 1.6, 0.12, 0.12, 3.0, 0);
 }

@@ -12,6 +12,7 @@ const SCALES = {
   major: [0, 2, 4, 5, 7, 9, 11],
   minor: [0, 2, 3, 5, 7, 8, 10],
   pentatonic: [0, 2, 4, 7, 9],
+  desert: [0, 1, 4, 5, 7, 8, 10],   // Wüste: kleine Sekunde + große Terz (orientalisch, aber hell)
 };
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -152,6 +153,16 @@ export class Music {
         const [a, b] = MUSIC.birds[this.birdArea];
         this.birdTimer = a + Math.random() * (b - a);
         this._bird(now + 0.05);
+      }
+    }
+    // Wüste: Windböen und ab und zu ein Falkenschrei (MUSIC.winds)
+    if (this.birdArea && MUSIC.winds?.[this.birdArea]) {
+      this.windTimer = (this.windTimer ?? 1) - dt;
+      if (this.windTimer <= 0) {
+        const [a, b] = MUSIC.winds[this.birdArea];
+        this.windTimer = a + Math.random() * (b - a);
+        this._wind(now + 0.05);
+        if (Math.random() < 0.35) this._hawk(now + 1 + Math.random() * 2);
       }
     }
   }
@@ -301,6 +312,49 @@ export class Music {
   }
 
   /** Ein Vogel zwitschert irgendwo links oder rechts */
+  /** Windböe: gefiltertes Rauschen, schwillt an und ab, wandert von einer Seite zur anderen */
+  _wind(t) {
+    const c = this.ctx, dur = 3 + Math.random() * 3;
+    if (!this._windBuf) {
+      const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < d.length; i++) { last = last * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = last * 6; }
+      this._windBuf = b;
+    }
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), pan = c.createStereoPanner();
+    s.buffer = this._windBuf; s.loop = true;
+    f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(300, t);
+    f.frequency.linearRampToValueAtTime(700 + Math.random() * 500, t + dur * 0.5);
+    f.frequency.linearRampToValueAtTime(260, t + dur);
+    const side = Math.random() < 0.5 ? -1 : 1;
+    pan.pan.setValueAtTime(-0.7 * side, t);
+    pan.pan.linearRampToValueAtTime(0.7 * side, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.11, t + dur * 0.45);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(pan); pan.connect(this.audio.sfxBus);
+    s.start(t); s.stop(t + dur + 0.05);
+  }
+
+  /** Falkenschrei in der Ferne: fallender Pfeifton, zweimal */
+  _hawk(t) {
+    const c = this.ctx, g = c.createGain(), pan = c.createStereoPanner();
+    pan.pan.value = Math.random() * 1.4 - 0.7;
+    g.connect(pan); pan.connect(this.audio.sfxBus);
+    for (let i = 0; i < 2; i++) {
+      const s = t + i * 0.55, o = c.createOscillator(), og = c.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(2300, s);
+      o.frequency.exponentialRampToValueAtTime(1300, s + 0.42);
+      og.gain.setValueAtTime(0.0001, s);
+      og.gain.exponentialRampToValueAtTime(0.025, s + 0.04);
+      og.gain.exponentialRampToValueAtTime(0.0001, s + 0.45);
+      o.connect(og); og.connect(g); o.start(s); o.stop(s + 0.5);
+    }
+    setTimeout(() => g.disconnect(), 2500);
+  }
+
   _bird(t) {
     const c = this.ctx, g = c.createGain(), pan = c.createStereoPanner();
     pan.pan.value = Math.random() * 1.6 - 0.8;

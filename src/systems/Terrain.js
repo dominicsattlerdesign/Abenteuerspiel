@@ -59,8 +59,12 @@ export class Terrain {
       for (const s of this.segments) d = Math.min(d, segDist(x, z, s.a, s.b) - s.w);
       return d;
     }
-    let d = Math.abs(x - (this.world.area.pathX || forestPathX)(z)) - 1.6;
+    const A = this.world.area;
+    let d = Math.abs(x - (A.pathX || forestPathX)(z)) - 1.6;
+    if (A.pathEnd !== undefined && z < A.pathEnd) d += (A.pathEnd - z) * 2;   // Weg endet (z. B. im Tempel)
     for (const c of this.world.clearings || []) d = Math.min(d, Math.hypot(x - c.x, z - c.z) - c.r);
+    // Nebenwege eines Gebiets (area.paths: [{ a: {x, z}, b: {x, z}, w }], z. B. zur Oase)
+    for (const s of this.world.area.paths || []) d = Math.min(d, segDist(x, z, s.a, s.b) - s.w);
     return d;
   }
 
@@ -84,8 +88,11 @@ export class Terrain {
   /** Bodenhöhe an (x, z). Im Spielfeld ≈ 0, außerhalb sanft ansteigende Hügel. */
   heightAt(x, z) {
     const out = -this.world._insideDist(x, z); // > 0 außerhalb
-    let h = (fbm(x * 0.08, z * 0.08) - 0.5) * 0.08;
-    if (out > -2) {
+    // feine Unebenheit (Gebiete können sie abschalten: area.groundNoise = 0, z. B. Wüste – auf einfarbigem
+    // Sand machen schon wenige Zentimeter mit dem Toon-Licht harte Hell-Dunkel-Stufen)
+    let h = (fbm(x * 0.08, z * 0.08) - 0.5) * (this.world.area.groundNoise ?? 0.08);
+    if (this.world.area.outerHeight) h += this.world.area.outerHeight(x, z, out, fbm, smooth);   // z. B. Dünen
+    else if (out > -2) {
       const k = smooth(-2, 16, out);
       h += k * k * (3.5 + fbm(x * 0.05 + 3, z * 0.05 - 2) * 5);
     }
@@ -127,7 +134,8 @@ export class Terrain {
       c.lerp(n2 > 0.5 ? gLight : gDark, Math.abs(n2 - 0.5) * 0.35);
       // Erdwege mit weichem, leicht ausgefranstem Rand
       const pd = this.pathDist(x, z) + (n2 - 0.5) * 0.7;
-      const p = 1 - smooth(-0.2, 0.6, pd);
+      const soft = w.area.pathSoft || 0;          // breiterer, weicher Wegrand (z. B. Wüste ohne Gras am Rand)
+      const p = 1 - smooth(-0.2 - soft, 0.6 + soft, pd);
       if (p > 0) {
         t.copy(dirt).lerp(dirtDark, smooth(0.3, 0.8, fbm(x * 0.5, z * 0.5)) * 0.45);
         c.lerp(t, p);
@@ -142,6 +150,8 @@ export class Terrain {
           c.copy(furrowA).lerp(furrowB, rows);
         }
       }
+      // Gebiete können den Boden zusätzlich einfärben (area.groundTint, z. B. Sandrippeln)
+      w.area.groundTint?.(x, z, c, fbm, smooth);
       // Rand des Spielfelds etwas dunkler/kühler (Hügel im Abendlicht)
       const out = -w._insideDist(x, z);
       c.lerp(gDark, smooth(0, 14, out) * 0.45);

@@ -13,7 +13,8 @@ const LIT = { color: 0xffc46a, emissive: 0xe8962a, intensity: 1.6 };
 export function buildWaypointStone(world, def) {
   const g = new THREE.Group();
   let runeMats = [], crystal = null;
-  const m = Models.create('waypoint');
+  // Wüste: Obelisken-Tor (obelisk.glb, gleicher Aufbau: Runen + Kristall), sonst Steinbogen
+  const m = Models.create(def.style === 'obelisk' ? ['obelisk', 'waypoint'] : 'waypoint');
   if (m) {
     m.outline?.(0x2b1d36, 0.035);
     g.add(m.object);

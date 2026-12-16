@@ -49,6 +49,7 @@ export class World {
     this._buildLights();
     this.reserve(this.area.portal.x, this.area.portal.z, 4);
     this.reserve(this.area.spawn.x, this.area.spawn.z, 4);
+    for (const q of this.area.reserved || []) this.reserve(q.x, q.z, q.r);   // Gebiets-Orte (z. B. Handelsposten)
     if (areaId === 'village') {
       // Dorf: Platz für Häuser, Bewohner, Brunnen und Lagertruhe freihalten
       const V = VILLAGE;
@@ -88,7 +89,7 @@ export class World {
     this.scene.background = new THREE.Color(L.fog);
     // Himmel mit Wolken und wandernden Wolkenschatten
     this.sky = new Sky(this.root, { horizon: L.fog, top: L.skyTop, area: this.area,
-      sunDir: SUN_OFFSET.clone().normalize(), shadows: this.areaId === 'village' ? 6 : 10 });
+      sunDir: SUN_OFFSET.clone().normalize(), shadows: this.area.cloudShadows ?? (this.areaId === 'village' ? 6 : 10) });
   }
 
   /** Wie weit innen (positiv) bzw. außerhalb (negativ) des Gebiets ein Punkt liegt */

@@ -44,6 +44,17 @@ export const MUSIC = {
         arp: '01210121',
       },
     },
+    // Glutsand-Weiten: gezupfte Laute über einer Wüsten-Tonleiter, leichte Handtrommeln
+    desert: {
+      bpm: 94, key: 52, scale: 'desert', chords: [0, 1, 0, 6],
+      melody: { inst: 'pluck', seed: 34, density: 0.55, octave: 2 },
+      bass: 'R..r..R.', arp: '0.1.2.1.', pad: true,
+      drums: { kick: 'x..x..x.', snare: '........', hat: '..x..x.x' },
+      combat: {
+        drums: { kick: 'x..x..x.', snare: '....x...', hat: 'x.x.x.x.' },
+        arp: '01210121',
+      },
+    },
     boss: {
       bpm: 136, key: 50, scale: 'minor', chords: [0, 5, 6, 0, 0, 3, 6, 4],
       melody: { inst: 'lead', seed: 8, density: 0.7, octave: 2 },
@@ -60,4 +71,6 @@ export const MUSIC = {
 
   /** Vogelgezwitscher im Hintergrund: Sekunden zwischen zwei Vögeln (zufällig in diesem Bereich) */
   birds: { village: [2.5, 6], forest: [4, 10] },
+  /** Windböen (und ab und zu ein Falke) in der Wüste: Sekunden zwischen zwei Böen */
+  winds: { desert: [5, 11] },
 };
