@@ -13,7 +13,7 @@ Die Schritte folgen dem Abschnitt „VORGEHEN“ im Auftrag. ⏸ = Halt, Bild ze
 | 6 | Gebiet 2 ⏸ Übersichtskarte | ✅ erledigt |
 | 7 | Gegner Gebiet 2 | ✅ erledigt |
 | 8 | Riesenskorpion | ✅ erledigt |
-| 9 | Handelsposten, NPCs, Quests Gebiet 2, Freischaltung | offen |
+| 9 | Handelsposten, NPCs, Quests Gebiet 2, Freischaltung | ✅ erledigt |
 | 10 | Teil E ⏸ Dorfplan, 5 NPCs mit Gebäuden | offen |
 | 11 | Abschluss-Test | offen |
 
@@ -387,6 +387,39 @@ Der Test-Bot weicht nur 65 % der Angriffe aus und hält als Waldläuferin zu wen
   - Beim Anlauf zum Stachelstoß lief der Boss rückwärts: die Länge wurde nach dem Normieren gelesen.
   - Die Bodenmarkierungen lagen unter den Steinplatten des Tempels.
 - Alle Angriffe einzeln mit Bildfolge geprüft (`docs/boss/`), keine Fehler in der Konsole. Glutsand, Funkelwald (mit Kribbelbein) und Dorf laufen unverändert, der Build läuft.
+
+## 9. Handelsposten, Leute und Aufträge in den Glutsand-Weiten (erledigt)
+
+- **Freischaltung:** Die Glutsand-Weiten sind jetzt `gesperrt` statt „in Entwicklung“ und öffnen sich nach dem Sieg über Königin Kribbelbein.
+  - Banner „Ein neuer Weg hat sich geöffnet!“ mit Klang.
+  - Beim nächsten Öffnen der Weltkarte zieht der Nebel über dem Gebiet ab, das Schloss springt mit Lichtring und Funken auf, Name und Symbol erscheinen (`WorldMapScreen`, `REVEAL`).
+  - Gesehene Gebiete stehen im Spielstand (`areas.seen`). Ältere Spielstände, in denen Kribbelbein schon besiegt ist, bekommen die Meldung kurz nach dem Laden.
+- **Zwei neue Figuren** aus dem gemeinsamen Grundkörper (`npcs.json`, `blender/build_villagers.py`), mit neuer Wüstenkleidung:
+  - `poncho`: weites Tuch über Schultern und Oberarmen, zwei Streifen.
+  - `hat_wide`: breiter Filzhut mit Delle und geschwungener Krempe.
+  - **Händlerin Samira** 🧺 (Kopftuch, Poncho, langes Kleid) steht vor ihrem Marktstand.
+  - **Kundschafter Ruben** 🤠 (Hut, Poncho, Schnurrbart) steht vor dem Haus.
+- **Leute in Gebieten:** `Game.spawnAreaNpc(id, icon, x, z, blick)`. Die Figuren atmen, winken, drehen sich zur Spielfigur, haben Porträts im Gespräch und 📜/✅ über dem Kopf.
+- **Laden am Handelsposten:** Samira verkauft Ware der Gebietsstufe Glutsand (`SHOP_LEVELS.tradingPost`: bis 2 Level über den Gegnern, 25 % selten, 5 % legendär). Neue Ware nach jedem Besuch im Dorf; die Ware steht im Spielstand.
+- **Neuer Wegstein** „Handelsposten Staubkrug“ (`gs_posten`) neben dem Lager.
+- **Hauptgeschichte (3 Schritte):**
+  1. *Ein Brief für den Staubkrug*: Oma Linde schickt einen Brief an Ruben (Botengang, auch der Pfeil am Boden führt im Dorf zur Reisestation).
+  2. *Spuren am Sonnentempel*: Ruben will Beweise. Drei riesige Panzerschuppen liegen vor dem Tempel (glühende Risse, Lichtstrahl).
+  3. *Sandtyrann Glutstachel*: Ruben erklärt Schwäche (Frost) und Widerstand (Feuer). Der Sieg zählt auch, wenn er schon vorher gelungen ist.
+- **Nebenaufträge am Handelsposten:**
+  - Samira: *Geierfedern* (6 von Geiern) und *Verlorene Wasserflaschen* (4 Flaschen im Dünenmeer abseits des Wegs).
+  - Ruben: *Der Wächter der Dünen*. Das Wächterlager am Ende des Dünenmeers hat jetzt immer einen Elite-Skorpion (`eliteType` in `glutsand.js`).
+- **Auftragssystem erweitert** (gilt für alle späteren Gebiete, siehe `NEUES_GEBIET.md`, Abschnitt 4b):
+  - Fundstücke in jedem Gebiet und an mehreren festen Orten (`target.spots`).
+  - Boss-Aufträge je Gebiet (`target.boss`).
+  - Auftraggeber außerhalb des Dorfs (`QUEST_GIVERS[id].area/at`).
+  - Richtungspfeil zeigt im Dorf zur Reisestation.
+- **Geprüft:**
+  - Freischaltung, Weltkarten-Animation (Bildfolge), Annahme bei Oma Linde, Reise, Botengang, Belohnung, alle Angebote von Ruben und Samira, Laden.
+  - Flaschen und Schuppen einsammeln, Boss-Auftrag.
+  - Elite-Skorpion im Wächterlager (Level 11).
+  - Kräuter und Holzschwert im Funkelwald wie bisher.
+  - Gebietstest Dorf/Funkelwald/Frostgipfel, Build. Keine Fehler in der Konsole.
 
 ## Entscheidungen
 

@@ -39,6 +39,7 @@ SPEC = json.load(open(os.path.join(B.ROOT, 'src', 'data', 'npcs.json'), encoding
 
 B.COLORS.update({
     'cloth2': 0x5a6e3a, 'linen': 0xf3ead6, 'straw': 0xd8b060, 'steel_dark': 0x6c7480, 'iron': 0x55595f,
+    'stripe_red': 0xa94e36, 'stripe_ochre': 0xd09a48, 'felt': 0x8a6a48, 'felt_band': 0x4a3324,
 })
 
 KEEP_ANIMS = ['Idle', 'Walk', 'Wave', 'Cheer']
@@ -630,6 +631,97 @@ def piece_belt(ctx, M, bm):
     H.belt(ctx, bm, h['waist'], M('leather_dark'), M('buckle'), offset=0.028)
 
 
+def piece_poncho(ctx, M, bm):
+    """Wüsten-Poncho: weites Tuch über Schultern und Oberarme bis zur Hüfte, vorne und hinten
+    eine flache Spitze, zwei Streifen. Gebaut wie das Schultertuch (Strahlen von außen)."""
+    h = heights(ctx)
+    bvh = H.part_bvh(ctx.body, [P + n for n in ('Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder',
+                                                'LeftArm', 'RightArm')], ctx.W)
+    top, base = h['neck'] - 0.01, h['waist'] + 0.02
+    segs, rings, n0 = 40, 9, len(bm.verts)
+    main, s1, s2 = M('cloth2'), M('stripe_ochre'), M('stripe_red')
+    grid = []
+    for k in range(rings + 1):
+        t = k / rings
+        row, last = [], 0.1
+        for j in range(segs):
+            th = 2 * math.pi * j / segs
+            d = Vector((math.sin(th), -math.cos(th), 0))
+            point = abs(math.cos(th)) ** 3                     # vorne (0) und hinten (π) etwas tiefer
+            z = top + (base - 0.1 * point - top) * t
+            o = Vector((0, ctx.cy, z))
+            hit = bvh.ray_cast(o + d * 0.7, -d, 0.7)
+            r = (hit[0] - o).length if hit[0] is not None else last
+            last = r
+            shoulder = math.sin(th) ** 2 * max(0.0, 1 - abs(t - 0.3) / 0.35)   # Schulterkugel wölbt sich im Stehen
+            row.append(bm.verts.new(o + d * (r + 0.045 + 0.05 * t * t + 0.065 * shoulder)))
+        grid.append(row)
+    for k in range(rings):
+        t = (k + 0.5) / rings
+        mi = s1 if 0.55 < t < 0.68 else s2 if 0.77 < t < 0.86 else main
+        for j in range(segs):
+            q = (grid[k][j], grid[k][(j + 1) % segs], grid[k + 1][(j + 1) % segs], grid[k + 1][j])
+            f = bm.faces.new(q)
+            f.material_index = mi
+            if f.normal.dot(f.calc_center_median() - Vector((0, ctx.cy, f.calc_center_median().z))) < 0:
+                f.normal_flip()
+    for _ in range(3):                                       # glätten (Schlüsselbein, Achseln)
+        for k in range(1, rings + 1):
+            row = grid[k]
+            cos = [v.co.copy() for v in row]
+            for j, v in enumerate(row):
+                v.co.xy = (cos[j - 1].xy + cos[j].xy * 2 + cos[(j + 1) % segs].xy) / 4
+    H.add_weights_near(ctx, bm, n0)
+
+
+def piece_hat_wide(ctx, M, bm):
+    """Breiter Filzhut (Kundschafter, Wüste): runder Kopf mit Delle, breite Krempe mit etwas Schwung."""
+    eye_z, eye_y, ctr, bvh, ext = A.head_info(ctx)
+    fe, band = M('felt'), M('felt_band')
+    z0 = eye_z + 0.05
+    c0 = Vector((0, ctr.y + 0.01, z0))
+    lons = 28
+    base = []
+    for j in range(lons):
+        a = 2 * math.pi * j / lons
+        d = Vector((math.sin(a), -math.cos(a), 0.15)).normalized()
+        hh = bvh.ray_cast(c0, d, 0.4)
+        r = (hh[0] - c0).length if hh[0] is not None else 0.11
+        base.append((Vector((math.sin(a), -math.cos(a), 0)), r * 0.99 + 0.02))
+    # Kopfteil: (Höhe, Zugabe, Material)
+    prof = [(-0.012, 0.0, band), (0.03, 0.0, band), (0.035, 0.0, fe), (0.1, -0.004, fe), (0.135, -0.025, fe)]
+    rings = []
+    for dz, extra, _ in prof:
+        rings.append([bm.verts.new(c0 + d * (r + extra) + Vector((0, 0, dz))) for d, r in base])
+    for (ra, rb, (_, _, mi)) in zip(rings, rings[1:], prof[1:]):
+        for j in range(lons):
+            k = (j + 1) % lons
+            bm.faces.new((ra[j], ra[k], rb[k], rb[j])).material_index = mi
+    dent = bm.verts.new(c0 + Vector((0, 0, prof[-1][0] - 0.02)))   # Delle oben
+    for j in range(lons):
+        bm.faces.new((rings[-1][j], rings[-1][(j + 1) % lons], dent)).material_index = fe
+    # Krempe: oben und unten, mit Rand; seitlich leicht hochgebogen, vorne/hinten etwas tiefer
+    W, TH = 0.15, 0.012
+    def brim(j, frac, up):
+        d, r = base[j]
+        side = abs(d.x)
+        droop = (-0.025 * (1 - side) + 0.03 * side) * frac * frac
+        return c0 + d * (r + W * frac) + Vector((0, 0, -0.012 + droop + (TH if up else 0)))
+    steps = 4
+    top_g = [[bm.verts.new(brim(j, i / steps, True)) for j in range(lons)] for i in range(steps + 1)]
+    bot_g = [[bm.verts.new(brim(j, i / steps, False)) for j in range(lons)] for i in range(steps + 1)]
+    for i in range(steps):
+        for j in range(lons):
+            k = (j + 1) % lons
+            bm.faces.new((top_g[i][j], top_g[i][k], top_g[i + 1][k], top_g[i + 1][j])).material_index = fe
+            bm.faces.new((bot_g[i][j], bot_g[i + 1][j], bot_g[i + 1][k], bot_g[i][k])).material_index = fe
+    for j in range(lons):
+        k = (j + 1) % lons
+        bm.faces.new((top_g[-1][j], top_g[-1][k], bot_g[-1][k], bot_g[-1][j])).material_index = fe
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    A.fill(bm, 'Head')
+
+
 PIECES = {k[6:]: v for k, v in globals().items() if k.startswith('piece_')}
 
 
@@ -729,7 +821,10 @@ def preview(rig, parts, npcs, folder):
             sol.thickness = -0.005; sol.use_flip_normals = True; sol.use_rim = False
             sol.material_offset = len(ob.data.materials) - 1
     names = {t.name for t in rig.animation_data.nla_tracks}
+    only = [x for x in os.environ.get('ONLY', '').split(',') if x]
     for nid, npc in npcs.items():
+        if only and nid not in only:
+            continue
         for k, v in npc['colors'].items():
             H.tint(k, int(v[1:], 16))
         H.show(parts, npc_parts(npc))

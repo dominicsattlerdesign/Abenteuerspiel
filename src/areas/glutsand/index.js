@@ -7,7 +7,7 @@ import { waterMaterial } from '../../systems/Terrain.js';
 import { PALETTE as P } from '../../data/palette.js';
 import {
   GLUTSAND, glutsandPathX as pathX, glutsandZoneAt, GLUTSAND_WAYPOINTS, GLUTSAND_LANDMARKS, GLUTSAND_PATHS,
-  GLUTSAND_CHESTS, GLUTSAND_LOOK, FLORA, OASIS, TRADING_POST,
+  GLUTSAND_CHESTS, GLUTSAND_LOOK, FLORA, OASIS, TRADING_POST, POST_NPCS,
 } from '../../data/glutsand.js';
 import { DesertFx } from './fx.js';
 import { SANDBOSS } from '../../data/sandboss.js';
@@ -62,7 +62,8 @@ function makeCamps() {
         const x = pathX(z) + side * (5 + r() * 9);
         if (!free(x, z)) { if (tries % 3 === 2) side *= -1; continue; }
         const size = guardian ? hi : lo + Math.floor(r() * (hi - lo + 1));
-        camps.push({ x, z, size, zone, zoneId: zn.id, elite: guardian, guardian, strong: guardian ? 0.3 : 0.12 });
+        camps.push({ x, z, size, zone, zoneId: zn.id, elite: guardian, guardian, strong: guardian ? 0.3 : 0.12,
+          eliteType: guardian ? zn.eliteType : undefined });
         side *= -1;
         break;
       }
@@ -166,6 +167,8 @@ export default function glutsand(gebiet) {
       world.camps = CAMPS;            // für Karte und Tests
       game._addPortal(scene.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
         () => game.travel('village', AREAS.village.arrive));
+      // Leute am Handelsposten „Staubkrug“: Händlerin Samira (Laden) und Kundschafter Ruben (Aufträge)
+      for (const n of POST_NPCS) game.spawnAreaNpc(n.id, n.icon, TRADING_POST.x + n.dx, TRADING_POST.z + n.dz, n.face);
       // 4. Wind: Staubteufel und Steppenroller
       fx = new DesertFx(world, { devils: 3, weeds: 5 });
       this.zone = null;

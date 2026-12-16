@@ -130,7 +130,7 @@ export const GEBIETE = [
   },
   {
     id: 'glutsand', name: 'Glutsand-Weiten', position: { x: 860, y: 420 },
-    status: 'in Entwicklung', freischaltBedingung: { boss: 'forest' },
+    status: 'gesperrt', freischaltBedingung: { boss: 'forest' },
     stufe: { gegner: [8, 14], boss: 16, ziel: [14, 15] },
     szene: () => import('../areas/glutsand/index.js'),
     vorschaubild: null, symbol: '🏜️', landschaft: 'wueste', umriss: 120,

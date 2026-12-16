@@ -13,6 +13,9 @@ import { GEBIETE, WORLD_HOME } from '../data/areas.js';
 const ZOOM = { min: 1, max: 2.4, step: 1.25 };
 const TOKEN_R = 24;
 
+/** Zeitplan der Freischalt-Animation (Sekunden): Nebel verweht, Schloss springt auf, Lichtring läuft aus */
+const REVEAL = { fogStart: 0.6, fogEnd: 2.6, pop: 1.9, end: 3.6 };
+
 export class WorldMapScreen {
   constructor(root, input, hud) {
     this.input = input; this.hud = hud;
@@ -45,11 +48,13 @@ export class WorldMapScreen {
   /**
    * @param o { travel: bool (an der Reisestation), current: Gebiet der Figur,
    *            areas: [{ ...gebiet, open }], info(id) → Infos fürs Seitenfeld,
+   *            reveal: [ids] neu freigeschaltet – dort zieht der Nebel mit Animation ab,
    *            onTravel(id), onClose(), sound(name) }
    */
   open(o) {
     this.opts = o;
     this.areas = o.areas;
+    this.reveal = o.reveal?.length ? { ids: new Set(o.reveal), t: 0, popped: false } : null;
     const key = this.areas.map((a) => `${a.id}:${a.open ? 1 : 0}`).join();
     if (key !== this.baseKey) {   // Grundbild nur neu zeichnen, wenn sich offene Gebiete ändern
       this.baseKey = key;
@@ -57,8 +62,9 @@ export class WorldMapScreen {
       this.previews = {};
     }
     const start = this.areas.find((a) => a.id === o.current) || this.areas.find((a) => a.open) || this.areas[0];
-    this.sel = start.id;
+    this.sel = this.reveal ? o.reveal[0] : start.id;
     this.zoom = 1; this.center = { x: MAP_W / 2, y: MAP_H / 2 };
+    if (this.reveal) this.zoom = 1.6;   // Ansicht gleitet zum neuen Gebiet
     this.el.style.display = '';
     this.el.classList.remove('show'); void this.el.offsetWidth; this.el.classList.add('show');
     this.isOpen = true;
@@ -182,11 +188,13 @@ export class WorldMapScreen {
   //  Seitenfeld
   // ---------------------------------------------------------------------------
   _renderSide() {
-    const a = this.areas.find((x) => x.id === this.sel);
+    const a0 = this.areas.find((x) => x.id === this.sel);
+    const a = this._shownOpen(a0) === a0.open ? a0 : { ...a0, open: false };
+    const fresh = this.reveal?.popped && this.reveal.ids.has(a.id);
     const inf = this.opts.info(a.id);
     this.q('.wm-symbol').textContent = a.open ? a.symbol : '🔒';
     this.q('.wm-name').textContent = a.open ? a.name : '???';
-    this.q('.wm-status').innerHTML = a.open ? (a.id === this.opts.current ? '📍 Hier bist du' : '✨ Offen') : '🌫️ Unerforscht';
+    this.q('.wm-status').innerHTML = a.open ? (a.id === this.opts.current ? '📍 Hier bist du' : fresh ? '✨ Neu entdeckt!' : '✨ Offen') : '🌫️ Unerforscht';
     const prev = this.q('.wm-preview');
     prev.innerHTML = '';
     const img = new Image();
@@ -269,6 +277,12 @@ export class WorldMapScreen {
     this.center.x += (tx - this.center.x) * k; this.center.y += (ty - this.center.y) * k;
     this._viewZoom = (this._viewZoom || 1) + (this.zoom - (this._viewZoom || 1)) * k;
     for (const c of this.clouds) { c.x += c.v * dt; if (c.x > MAP_W + 120) c.x = -120; }
+    if (this.reveal) {
+      const R = this.reveal;
+      R.t += dt;
+      if (!R.popped && R.t > REVEAL.pop) { R.popped = true; this.opts.sound?.('unlock'); this._renderSide(); }
+      if (R.t > REVEAL.end) this.reveal = null;
+    }
     this._draw();
   }
 
@@ -301,22 +315,43 @@ export class WorldMapScreen {
       ctx.restore();
     }
 
-    // Nebel über unerforschten Gebieten (zieht langsam)
+    // Nebel über unerforschten Gebieten (zieht langsam). Neu freigeschaltet: Nebel weht auseinander und verblasst
     for (const a of this.areas) {
-      if (a.open) continue;
-      const R = rng(a.id.length * 31 + a.position.x), r = a.umriss;
-      ctx.globalAlpha = 0.82;
+      const fade = this._fogLeft(a);
+      if (fade <= 0) continue;
+      const R = rng(a.id.length * 31 + a.position.x), r = a.umriss, spread = 1 + (1 - fade) * 0.9;
+      ctx.globalAlpha = 0.82 * fade;
       for (let i = 0; i < 9; i++) {
         const ph = R() * 6.28, sp = 0.15 + R() * 0.2;
-        const x = a.position.x + (R() - 0.5) * r * 1.3 + Math.cos(t * sp + ph) * r * 0.22;
-        const y = a.position.y + (R() - 0.5) * r * 0.9 + Math.sin(t * sp * 0.8 + ph) * r * 0.14;
-        const size = r * (1 + R() * 0.6);
+        const x = a.position.x + ((R() - 0.5) * r * 1.3 + Math.cos(t * sp + ph) * r * 0.22) * spread;
+        const y = a.position.y + ((R() - 0.5) * r * 0.9 + Math.sin(t * sp * 0.8 + ph) * r * 0.14) * spread;
+        const size = r * (1 + R() * 0.6) * (0.8 + 0.2 * spread);
         ctx.drawImage(this.fogSprite, x - size / 2, y - size / 2, size, size);
       }
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = fade;
       // grober Umriss bleibt erkennbar
       const reg = this.base.regions.find((q) => q.a.id === a.id);
       if (reg) { ctx.save(); ctx.setLineDash([5, 6]); smoothPath(ctx, reg.pts); ctx.lineWidth = 1.3; ctx.strokeStyle = 'rgba(74,56,38,.4)'; ctx.stroke(); ctx.restore(); }
+      ctx.globalAlpha = 1;
+    }
+    // Lichtring und Funken, wenn das Schloss aufspringt
+    if (this.reveal && this.reveal.t > REVEAL.pop) {
+      const k = (this.reveal.t - REVEAL.pop) / (REVEAL.end - REVEAL.pop);
+      for (const id of this.reveal.ids) {
+        const a = this.areas.find((q) => q.id === id);
+        const { x, y } = a.position;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - k);
+        ctx.beginPath(); ctx.arc(x, y, TOKEN_R + 10 + k * 120, 0, Math.PI * 2);
+        ctx.lineWidth = 5 * (1 - k) + 1; ctx.strokeStyle = 'rgba(255,214,110,1)'; ctx.stroke();
+        for (let i = 0; i < 14; i++) {
+          const an = i * 2.4 + 0.3, d = TOKEN_R + 8 + k * (60 + (i % 4) * 22);
+          const sx = x + Math.cos(an) * d, sy = y + Math.sin(an) * d * 0.8 - k * 20;
+          ctx.fillStyle = i % 2 ? '#ffe9a8' : '#ffc94a';
+          ctx.beginPath(); ctx.arc(sx, sy, 3.2 * (1 - k) + 0.8, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
     }
 
     // Wolken mit Schatten
@@ -338,7 +373,8 @@ export class WorldMapScreen {
 
     // Gebiets-Plaketten (die gewählte hebt sich an)
     const order = [...this.areas].sort((p, q) => (p.id === this.sel) - (q.id === this.sel));
-    for (const a of order) {
+    for (const a0 of order) {
+      const a = this._shownOpen(a0) === a0.open ? a0 : { ...a0, open: false };
       const sel = a.id === this.sel;
       const lift = sel ? 7 + Math.sin(t * 3) * 2 : 0, k = sel ? 1.14 : 1;
       const { x, y } = a.position, r = TOKEN_R * k;
@@ -365,6 +401,17 @@ export class WorldMapScreen {
       if (this.opts.current === a.id) this._pin(ctx, x + r * 0.9, ty - r * 0.9);
     }
   }
+
+  /** Wie viel Nebel liegt noch über dem Gebiet? 1 = ganz, 0 = keiner (Freischalt-Animation) */
+  _fogLeft(a) {
+    if (!a.open) return 1;
+    if (!this.reveal?.ids.has(a.id)) return 0;
+    const k = Math.min(1, Math.max(0, (this.reveal.t - REVEAL.fogStart) / (REVEAL.fogEnd - REVEAL.fogStart)));
+    return 1 - k * k * (3 - 2 * k);
+  }
+
+  /** Gilt das Gebiet in der Zeichnung schon als offen? (Schloss springt erst während der Animation auf) */
+  _shownOpen(a) { return a.open && !(this.reveal?.ids.has(a.id) && !this.reveal.popped); }
 
   /** Weg vom Dorf zum Gebiet (leicht geschwungen) */
   _road(a) {

@@ -96,14 +96,14 @@ export class EnemyManager {
 
   /**
    * Gegner-Lager eines beliebigen Gebiets erzeugen (z. B. aus einem Szenen-Modul unter src/areas/).
-   * @param camps [{ x, z, size, zone: { mix: { gegnerId: Gewicht }, level: [von, bis] }, strong?, elite?, guardian? }]
+   * @param camps [{ x, z, size, zone: { mix: { gegnerId: Gewicht }, level: [von, bis] }, strong?, elite?, eliteType?, guardian? }]
    */
   spawnCamps(world, camps) {
     this.clear();
     this.world = world;
     for (const c of camps) {
       this._spawnGroup({ zone: c.zone, cfg: { strong: c.strong ?? 0.1 }, x: c.x, z: c.z, count: c.size,
-        guardian: !!c.guardian, elite: !!c.elite });
+        guardian: !!c.guardian, elite: !!c.elite, eliteType: c.eliteType });
     }
   }
 
@@ -130,6 +130,7 @@ export class EnemyManager {
     const zone = g.zone;
     // Schattenwölfe jagen im Rudel: ist einer dabei, kommt ein zweiter mit
     const types = Array.from({ length: g.count }, () => pickWeighted(zone.mix));
+    if (g.elite && g.eliteType) types[0] = g.eliteType;   // z. B. Elite-Skorpion für einen Auftrag
     if (types.includes('schattenwolf') && types.length < SPAWNS.maxGroup) types.push('schattenwolf');
     types.forEach((type, i) => {
       const a = (i / types.length) * Math.PI * 2;

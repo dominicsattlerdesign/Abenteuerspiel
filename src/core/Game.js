@@ -66,6 +66,8 @@ import { loadArea, loadedArea } from '../systems/AreaLoader.js';
 import { BOSS } from '../data/boss.js';
 import { SANDBOSS } from '../data/sandboss.js';
 import { generateItem } from '../systems/Items.js';
+import { buildCharacter } from '../entities/PlayerModel.js';
+import { npcDef, npcColors } from '../data/npcs.js';
 import { FOREST, zoneAt, forestPathX } from '../data/forest.js';
 import { WAYPOINT_LIST, waypointById, arrivalAt, START_WAYPOINTS, firstWaypointOf } from '../data/waypoints.js';
 import { buildWaypointStone, setWaypointLit, updateWaypointStone } from '../systems/Waypoints.js';
@@ -189,10 +191,13 @@ export class Game {
     this.questDialog = new QuestDialog(hudRoot, this.input, this.hud);
     this._questLater = {};
     this.villageDefs = VILLAGE.buildings; this.doorOf = doorOf;
-    this.villageSpots = { paul: VILLAGE.paul, konrad: VILLAGE.konrad };
+    this.villageSpots = { paul: VILLAGE.paul, konrad: VILLAGE.konrad, travelStation: VILLAGE.travelStation };
+    this.areaNpcs = [];          // Leute in den Gebieten (z. B. am Handelsposten der Glutsand-Weiten)
+    this.postStock = [];         // Ware der Händlerin am Handelsposten
     this.townPortalPos = null;  // wo im Wald das Rückkehr-Portal steht
     this.waypoints = [...START_WAYPOINTS]; // aktivierte Wegsteine (Schnellreise)
     this.areasUnlocked = new Set();        // freigeschaltete Gebiete der Weltkarte (Status 'gesperrt' → offen)
+    this.areasSeen = new Set();            // auf der Weltkarte schon gesehen (sonst zieht dort beim Öffnen der Nebel ab)
     this.lastWaypoint = 'dorf';  // hier wacht man nach einer Ohnmacht auf
     this.waypointStones = [];
     this.portals = []; this.interactables = []; this.village = null;
@@ -234,11 +239,13 @@ export class Game {
         this.townPortalPos = null;
         this.waypoints = [...START_WAYPOINTS];
         this.areasUnlocked = new Set();
+        this.areasSeen = new Set();
         this.lastWaypoint = 'dorf';
         this.lootState = { sinceLegendary: 0 };
         this.mapData.reset();
         this.mapData.revealAll('village');
         this.shopStock = makeShopStock(1, c.classId, SHOP.stockSize);
+        this.postStock = [];
         this._placePlayer(AREAS.village.spawn);
         this._refreshLabels();
         this._startPlaying();
@@ -633,6 +640,15 @@ export class Game {
   /** Neue Ware beim Schmied (nach jeder Rückkehr ins Dorf) */
   _restockShop() {
     this.shopStock = makeShopStock(this.player.level, this.player.classId, SHOP.stockSize, this._shopArea());
+    this.postStock = [];   // die Händlerin am Handelsposten packt beim nächsten Besuch neu aus
+  }
+
+  /** Ware der Händlerin Samira (Handelsposten Glutsand): Gebietsstufe Glutsand, bessere Seltenheit */
+  _postWares() {
+    if (!this.postStock.length) {
+      this.postStock = makeShopStock(this.player.level, this.player.classId, SHOP.stockSize, AREA_LEVELS.glutsand, 'tradingPost');
+    }
+    return this.postStock;
   }
 
   /** Bereisbar? (status 'offen', oder 'gesperrt' mit erfüllter Bedingung) */
@@ -644,7 +660,11 @@ export class Game {
       if (g.status !== 'gesperrt' || this.areasUnlocked.has(g.id) || !this.areaOpen(g.id)) continue;
       this.areasUnlocked.add(g.id);
       loadArea(g.id).catch(() => {});
-      if (!quiet) this.hud.showBanner('🗺️ Neues Gebiet entdeckt!', `${g.symbol} ${g.name} – reise über die Weltkarte dorthin`, 4);
+      if (!quiet) {
+        this.hud.showBanner('🗺️ Ein neuer Weg hat sich geöffnet!', `${g.symbol} ${g.name} – reise über die Weltkarte am Dorfplatz dorthin`, 4.5);
+        this.audio.play('unlock');
+        this.input.rumble(0.4, 300);
+      }
     }
   }
 
@@ -747,6 +767,7 @@ export class Game {
     this.world = new World(this.scene, areaId);
     this.enemies.world = this.world;
     this.portals = []; this.interactables = []; this.village = null; this.forest = null;
+    this.areaNpcs = [];
     this.hud.setProgress(null);
     this.hud.setBoss(null);
     this.bossFight = null;
@@ -900,14 +921,34 @@ export class Game {
     this.hud.setQuest(html || '📜 Neue Aufträge gibt es im Dorf – achte auf 📜!');
   }
 
+  /**
+   * Eine Figur aus npcs.json in ein Gebiet stellen (z. B. Händlerin am Handelsposten).
+   * Sie atmet, winkt und dreht sich zur Figur wie die Dorfbewohner; mit A/F ansprechen → _talkTo(id).
+   */
+  spawnAreaNpc(id, icon, x, z, face = 0) {
+    const def = npcDef(id);
+    const parts = buildCharacter({ hat: null, weapon: null, shield: false, model: { npc: id } }, npcColors(id), {}, { npc: id });
+    parts.ring.visible = false;
+    const y = this.world.heightAt?.(x, z) || 0;
+    parts.group.position.set(x, y, z);
+    parts.group.rotation.y = face;
+    this.world.root.add(parts.group);
+    this.world.obstacles.push({ x, z, r: 0.6 });
+    const n = { id, name: def?.name || id, icon, position: new THREE.Vector3(x, y, z), parts, time: Math.random() * 5 };
+    this.areaNpcs.push(n);
+    this.interactables.push({ pos: n.position, range: 2.6, label: `Sprechen: ${n.name}`, action: () => this._talkTo(id), npc: n });
+    return n;
+  }
+
   /** Portale drehen sich, Bewohner atmen und schauen zur Figur */
   _updateAreaObjects(dt) {
     for (const p of this.portals) p.update(dt, this.time);
     for (const w of this.waypointStones) updateWaypointStone(w, dt, this.time);
     if (this.stashChest) this.stashChest.update?.(dt, this.time);
-    if (!this.village) return;
+    const people = this.interior ? this.interior.npcs : this.village ? this.village.npcs : this.areaNpcs;
+    if (!people.length) return;
     const pp = this.player.position;
-    for (const n of (this.interior ? this.interior.npcs : this.village.npcs)) {
+    for (const n of people) {
       n.time += dt;
       const g = n.parts.group, body = n.parts.body;
       body.position.y = Math.sin(n.time * 2) * 0.03;
@@ -940,6 +981,7 @@ export class Game {
         g.rotation.y += d * Math.min(1, dt * 5);
       }
     }
+    if (!this.village) return;
     const v = this.village;
     // Nach dem Sieg: Feuerwerk über dem Dorf
     if (this.quest.bossDefeated && this.state === 'play' && !this.interior) {
@@ -1007,6 +1049,13 @@ export class Game {
    * Weltkarte öffnen. travel = true an der Reisestation (A reist), sonst nur ansehen (Pausenmenü).
    * `back` läuft beim Schließen (z. B. zurück ins Pausenmenü).
    */
+  /** Neu freigeschaltete Gebiete, die man auf der Weltkarte noch nicht gesehen hat (Nebel zieht ab) */
+  _revealAreas() {
+    const out = GEBIETE.filter((g) => g.status === 'gesperrt' && this.areaOpen(g.id) && !this.areasSeen.has(g.id)).map((g) => g.id);
+    for (const id of out) this.areasSeen.add(id);
+    return out;
+  }
+
   _openWorldMap(travel = false, back = null) {
     this.state = 'worldmap';
     this.hud.root.classList.add('hidden-hud');
@@ -1014,6 +1063,7 @@ export class Game {
     this.worldMap.open({
       travel, current: this.world.areaId,
       areas: worldAreas((id) => this.areaOpen(id)),
+      reveal: this._revealAreas(),
       info: (id) => this._areaInfo(id),
       onTravel: (id) => this.travel(id, 'start', () => this.effects.sparkleUp(this.player.position, 0xffc46a)),
       onClose: () => { if (back) back(); else this._closeMenu(); },
@@ -1401,6 +1451,7 @@ export class Game {
     Stats.xp('boss', cfg.name, bossXp);
     if (p.gainXp(bossXp) > 0) this._levelUp();
     this.quest[bf.doneKey] = true;
+    this.quests.onBossDefeated(bf.area);
     if (first) { p.inventory.gold += cfg.reward.gold; this.effects.number(at.clone().setY(2), `+${cfg.reward.gold} 🪙`, 'gold'); }
     setTimeout(() => this._checkAreaUnlocks(), 6000);
     this._addPortal({ x: bf.center.x, z: bf.center.z - 5 }, 0xffd23a, '🏡 Heimreise', 'Reisen: Dorf Sonnental',
@@ -1445,7 +1496,7 @@ export class Game {
     if (deliveries.length) { this._questDialog(id, deliveries[0], 'deliver'); return true; }
     const f = Q.forGiver(id);
     if (f.ready) {
-      if (f.ready.type === 'boss') { this._elderReward(); return true; }
+      if (f.ready.id === 'kribbelbein') { this._elderReward(); return true; }
       this._questDialog(id, f.ready, 'done');
       return true;
     }
@@ -1456,7 +1507,7 @@ export class Game {
   }
 
   /** Hat der NPC sonst noch ein Menü (Laden, Tränke …)? Dann führt „Später“ dorthin */
-  _hasOwnMenu(id) { return ['smith', 'witch', 'host', 'elder'].includes(id); }
+  _hasOwnMenu(id) { return ['smith', 'witch', 'host', 'elder', 'samira', 'ruben'].includes(id); }
 
   _questDialog(npcId, q, mode) {
     const G = QUEST_GIVERS[npcId];
@@ -1554,7 +1605,7 @@ export class Game {
 
   /** Porträt eines Bewohners: kurz aus der 3D-Szene von vorn gerendert */
   _portrait(id) {
-    const list = [...(this.interior?.npcs || []), ...(this.village?.npcs || [])];
+    const list = [...(this.interior?.npcs || []), ...(this.village?.npcs || []), ...this.areaNpcs];
     const n = list.find((q) => q.talk === id || q.id === id);
     if (!n) return null;
     try {
@@ -1627,12 +1678,19 @@ export class Game {
     this.state = 'shop';
     this.hud.root.classList.add('hidden-hud');
     this.hud.setPrompt(null);
+    if (mode === 'trader') {
+      this.shopScreen.open('smith', this.player, this._postWares(),
+        { title: '🧺 Händlerin Samira', sub: 'Seltene Ware aus der Wüste – neue Kisten nach jedem Besuch im Dorf!' });
+      return;
+    }
     this.shopScreen.open(mode, this.player, mode === 'smith' ? this.shopStock : this.stash);
     if (mode === 'stash') if (this.stashChest) this.stashChest.opened = true;
   }
 
   _talkTo(id) {
     if (this._questTalk(id)) return;
+    if (id === 'samira') { this._talkSamira(); return; }
+    if (id === 'ruben') { this._talkRuben(); return; }
     if (id === 'paul') { this._say('🧒', 'Dorfkind Paul', '„Peng! Zack! Ich bin ein Ritter! … Na gut, ein kleiner Ritter. Aber bald ein großer!“'); return; }
     if (id === 'konrad') { this._say('🛡️', 'Wache Konrad', '„Ich passe auf, dass nichts aus dem Funkelwald ins Dorf krabbelt. Pass du im Wald gut auf dich auf!“'); return; }
     if (id === 'smith') this._openShop('smith');
@@ -1653,6 +1711,35 @@ export class Game {
       const n = this.interior?.npcs.find((q) => q.id === id);
       this._say(n?.icon || '🙂', n?.name || 'Gast', this._tip());
     }
+  }
+
+  /** Händlerin Samira am Handelsposten: Laden, Tipp */
+  _talkSamira() {
+    const tips = [
+      'Kakteen bleiben stehen, wo sie sind – aber ihre Stacheln fliegen weit! Bleib in Bewegung.',
+      'Geier stoßen von oben herab. Wenn ihr Schatten am Boden wächst: zur Seite!',
+      'Schlangen verstecken sich im Sand. Siehst du den Sand zucken, ist eine in der Nähe.',
+      'Bei Hitze hilft Frost – die Wüstentiere mögen Kälte gar nicht.',
+    ];
+    this._showMenu({
+      icon: '🧺', title: 'Händlerin Samira',
+      text: '„Willkommen im <b>Staubkrug</b>! Hier draußen gibt es Dinge, die du in Sonnental nicht findest. Schau dich ruhig um!“',
+      options: [
+        { label: '🛒 Waren ansehen', action: () => { this._leaveMenu(); this._openShop('trader'); } },
+        { label: '💡 Hast du einen Tipp?', action: () => { this._leaveMenu(); this._say('🧺', 'Händlerin Samira', `„${tips[Math.floor(Math.random() * tips.length)]}“`); } },
+        { label: '👋 Bis später!', action: () => this.menu.close() },
+      ] });
+  }
+
+  /** Kundschafter Ruben: erzählt, was in den Glutsand-Weiten los ist */
+  _talkRuben() {
+    const won = this.quest.sandBossDefeated;
+    const text = won
+      ? '„Seit Glutstachel zu Sand zerfallen ist, ziehen die Karawanen wieder. Und der Wind singt, statt zu heulen. Danke dir!“'
+      : this.quests.st('gs_brief') === 'done'
+        ? '„Der Weg nach Norden führt durchs Dünenmeer, dann durch die Geierschlucht bis zum Sonnentempel. Aktiviere unterwegs die Obelisken – dann kannst du zurückreisen, wenn es brenzlig wird.“'
+        : '„Na, ein neues Gesicht! Ich bin Ruben, Kundschafter hier im Staubkrug. Weiter nördlich wird es gefährlich – sei vorsichtig.“';
+    this._say('🤠', 'Kundschafter Ruben', text);
   }
 
   /** Ausweichen: Luftgeräusch, Staubwolke am Absprung (nach hinten weggeschleudert), Nachbilder */
@@ -1913,8 +2000,10 @@ export class Game {
     const respec = spent * TREE_RULES.resetGoldPerPoint;
     this._showMenu({
       icon: '👵', title: 'Oma Linde',
-      text: this.quest.bossDefeated
-        ? '„Du hast Königin Kribbelbein besiegt! Das ganze Dorf ist stolz auf dich!“'
+      text: this.quest.sandBossDefeated
+        ? '„Kribbelbein und jetzt auch noch der Sandtyrann! Ruben hat mir geschrieben – das ganze Dorf ist stolz auf dich!“'
+        : this.quest.bossDefeated
+        ? '„Du hast Königin Kribbelbein besiegt! Das ganze Dorf ist stolz auf dich! Jetzt brauchen sie dich in den Glutsand-Weiten – die Weltkarte am Dorfplatz bringt dich hin.“'
         : '„Schön, dich zu sehen! Königin Kribbelbein wartet am Ende des Funkelwalds. Werde stärker und sammle gute Ausrüstung!“',
       options: [
         { label: '📖 Erklär mir alles nochmal', action: () => this._tutorial(0) },
@@ -2137,8 +2226,11 @@ export class Game {
     this.waypoints = [...new Set([...START_WAYPOINTS, ...(d.waypoints || [])])];
     this.lastWaypoint = this.waypoints.includes(d.lastWaypoint) ? d.lastWaypoint : 'dorf';
     this.areasUnlocked = new Set(d.areas?.unlocked || []);
+    this.areasSeen = new Set(d.areas?.seen || d.areas?.unlocked || []);
+    this.postStock = d.postStock || [];
     this._preloadAreas();
-    this._checkAreaUnlocks(true);
+    // Bedingung inzwischen erfüllt (z. B. älterer Spielstand nach Kribbelbein)? Dann mit Meldung freischalten
+    setTimeout(() => this.state === 'play' && this._checkAreaUnlocks(), 2500);
     this.mapData.restore(d.mapReveal);
     this.lootState = { sinceLegendary: 0, ...(d.lootState || {}) };
     this.mapData.revealAll('village');

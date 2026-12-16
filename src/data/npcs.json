@@ -113,6 +113,12 @@
     },
     "belt": {
       "hides": []
+    },
+    "poncho": {
+      "hides": []
+    },
+    "hat_wide": {
+      "hides": []
     }
   },
   "npcs": {
@@ -393,6 +399,42 @@
         "hair": "#4a3020",
         "cloth": "#4a5a78",
         "cloth2": "#6b4a2e"
+      }
+    },
+    "samira": {
+      "name": "Händlerin Samira",
+      "body": "frau",
+      "hair": null,
+      "pieces": [
+        "dress_long",
+        "poncho",
+        "headscarf",
+        "belt"
+      ],
+      "colors": {
+        "skin": "#b97a52",
+        "hair": "#2b1d16",
+        "cloth": "#9a5a3c",
+        "cloth2": "#dcc79e",
+        "pants": "#6a5040"
+      }
+    },
+    "ruben": {
+      "name": "Kundschafter Ruben",
+      "body": "mann",
+      "hair": "kurz",
+      "beard": "schnurr",
+      "pieces": [
+        "poncho",
+        "hat_wide",
+        "belt"
+      ],
+      "colors": {
+        "skin": "#d49a6a",
+        "hair": "#4a3020",
+        "cloth": "#e0cfa8",
+        "cloth2": "#5f7a6a",
+        "pants": "#6b5a45"
       }
     }
   }

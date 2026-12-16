@@ -2,15 +2,16 @@
  * Aufträge (Quests) im Funkelwald-Abenteuer.
  *
  * Felder:
- *   id, giver      Auftraggeber (NPC-id: elder, smith, witch, host, paul, konrad)
+ *   id, giver      Auftraggeber (NPC-id: elder, smith, witch, host, paul, konrad · Glutsand: samira, ruben)
+ *   area           Gebiet, zu dem der Auftrag gehört (für Questlog und Weltkarte; fehlt = forest)
  *   main           Hauptgeschichte (steht im Tracker oben, goldener Rahmen)
  *   requires       erst verfügbar, wenn diese Aufträge erledigt sind
  *   type           'reach'   Ort/Wegstein erreichen        (target.waypoint)
  *                  'kill'    Gegner besiegen               (target.enemy, target.minLevel, target.tier)
  *                  'collect' Dinge sammeln                 (target.from: Gegner mit Beute | 'herb' im Wald)
- *                  'find'    einen Gegenstand finden       (target.spot im Wald)
+ *                  'find'    Gegenstände finden            (target.spot oder target.spots: [{x, z}] im Gebiet where.area)
  *                  'deliver' etwas zu jemandem bringen     (target.npc)
- *                  'boss'    Königin Kribbelbein besiegen
+ *                  'boss'    Gebietsboss besiegen          (target.boss: Gebiet-id, fehlt = forest/Kribbelbein)
  *   count          wie viele
  *   thing          Name + Symbol des Sammelguts (für Fortschritt und Meldungen)
  *   where          Hinweis + Markierung auf der Karte: { area, zone } oder { area, x, z } oder { npc }
@@ -18,6 +19,8 @@
  *   reward         gold, xp, potions: { health, mana }, item: { slot | slots, rarity }, luck (Glücksstein)
  */
 import { FOREST, forestPathX } from './forest.js';
+import { GLUTSAND, glutsandPathX as gpx, TRADING_POST, POST_NPCS, GLUTSAND_SPOTS } from './glutsand.js';
+import { npcDef } from './npcs.js';
 
 const zoneMid = (id) => { const z = FOREST.zones.find((q) => q.id === id); return (z.from + z.to) / 2; };
 const toyZ = -27;
@@ -135,6 +138,93 @@ export const QUESTS = [
     },
     reward: { gold: 50, xp: 190, skillPoint: 1, item: { slots: ['shield', 'helm'], rarity: 'rare' } },
   },
+
+  // ---------- Glutsand-Weiten: Hauptgeschichte (Oma Linde → Kundschafter Ruben) ----------
+  {
+    id: 'gs_brief', giver: 'elder', area: 'glutsand', main: true, requires: ['kribbelbein'], type: 'deliver', count: 1,
+    title: 'Ein Brief für den Staubkrug', icon: '✉️',
+    thing: { name: 'Brief von Oma Linde', icon: '✉️' },
+    target: { npc: 'ruben' },
+    where: { area: 'glutsand', npc: 'ruben', hint: 'Handelsposten „Staubkrug“ in den Glutsand-Weiten (Weltkarte am Dorfplatz)' },
+    goal: 'Bring Kundschafter Ruben am Handelsposten Oma Lindes Brief',
+    text: {
+      offer: 'Seit Kribbelbein weg ist, kommen wieder Reisende aus dem Südosten. Sie erzählen von einem riesigen Skorpion, der in den Glutsand-Weiten die Karawanen erschreckt. Mein alter Freund Ruben ist dort Kundschafter. Bringst du ihm diesen Brief? Reise über die Weltkarte am Dorfplatz.',
+      active: 'Ruben wartet am Handelsposten „Staubkrug“, ein Stück hinter dem Glutsand-Tor. Die Weltkarte am Dorfplatz bringt dich hin.',
+      done: 'Ein Brief von Linde? Lass sehen … Hm, sie schreibt, du hättest Königin Kribbelbein besiegt! Dann bist du genau die Hilfe, die wir hier brauchen. Willkommen im Staubkrug!',
+    },
+    reward: { gold: 60, xp: 400 },
+  },
+  {
+    id: 'gs_spur', giver: 'ruben', area: 'glutsand', main: true, requires: ['gs_brief'], type: 'find', count: 3,
+    title: 'Spuren am Sonnentempel', icon: '🔍',
+    thing: { name: 'Riesenschuppe', icon: '🟠' },
+    target: { spots: GLUTSAND_SPOTS.spuren },
+    where: { area: 'glutsand', x: gpx(-244), z: -244, hint: 'vor dem Sonnentempel, ganz am Ende der Glutsand-Weiten' },
+    goal: 'Finde Spuren des Riesenskorpions vor dem Sonnentempel',
+    text: {
+      offer: 'Die Händler sagen, das Ungeheuer haust im alten Sonnentempel im Norden. Bevor wir etwas unternehmen, muss ich sicher sein. Geh bis vor den Tempel und such nach Spuren – wenn es wirklich so groß ist, verliert es Panzerschuppen so groß wie Wagenräder. Bring mir drei!',
+      active: 'Die Schuppen liegen vor dem Sonnentempel, ganz im Norden. Folge dem Weg durch das Dünenmeer und die Geierschlucht. Sie glimmen orange.',
+      done: 'Bei allen Kakteen … die sind ja riesig und noch warm! Es ist also wahr: Der Sandtyrann Glutstachel ist erwacht. Gut gemacht – das hier hilft dir für das, was kommt.',
+    },
+    reward: { gold: 80, xp: 900, skillPoint: 1 },
+  },
+  {
+    id: 'gs_sandtyrann', giver: 'ruben', area: 'glutsand', main: true, requires: ['gs_spur'], type: 'boss', count: 1,
+    title: 'Sandtyrann Glutstachel', icon: '🦂',
+    target: { boss: 'glutsand' },
+    where: { area: 'glutsand', x: gpx(GLUTSAND.arena.z), z: GLUTSAND.arena.z, hint: 'im Hof des Sonnentempels' },
+    goal: 'Besiege den Sandtyrannen Glutstachel im Sonnentempel',
+    text: {
+      offer: 'Glutstachel gräbt sich unter dem Tempelhof ein und bricht heraus, sobald jemand den Hof betritt. Seine Scheren und der Stachel sind gefährlich, aber Kälte macht ihn langsam – Frost trifft ihn hart, Feuer kitzelt ihn nur. Werde stark genug (Level 14 ist gut), nimm Tränke mit und befreie die Glutsand-Weiten!',
+      active: 'Der Sandtyrann wartet im Hof des Sonnentempels. Achte auf die Markierungen am Boden – und auf Sandhügel, die dich verfolgen!',
+      done: 'Du hast es wirklich geschafft! Die Karawanen können wieder ziehen, und alle im Staubkrug erzählen von dir. Nimm das – und grüß Oma Linde von mir!',
+    },
+    reward: { xp: 1500, skillPoint: 1, item: { slot: 'weapon', rarity: 'rare' } },
+  },
+
+  // ---------- Glutsand-Weiten: Nebenaufträge am Handelsposten ----------
+  {
+    id: 'gs_federn', giver: 'samira', area: 'glutsand', requires: ['gs_brief'], type: 'collect', count: 6,
+    title: 'Geierfedern', icon: '🪶',
+    thing: { name: 'Geierfeder', icon: '🪶' },
+    target: { from: 'geier', chance: 0.55 },
+    where: { area: 'glutsand', x: gpx(-180), z: -180, hint: 'Geier kreisen über dem Dünenmeer und der Geierschlucht' },
+    goal: 'Sammle Geierfedern von Aasgeiern',
+    text: {
+      offer: 'Psst, Federn von Geiern sind in der Stadt sehr begehrt – als Schreibfedern und für schicke Hüte! Die Geier über der Schlucht verlieren gern welche, wenn man sie verscheucht. Bringst du mir sechs Stück?',
+      active: 'Geier gibt es im Dünenmeer und vor allem in der Geierschlucht. Ungefähr jeder zweite lässt eine Feder fallen.',
+      done: 'Wunderschön, sogar mit glänzenden Spitzen! Hier, dein Anteil – und zwei Tränke, die kann man hier draußen immer brauchen.',
+    },
+    reward: { gold: 90, xp: 500, potions: { health: 2 } },
+  },
+  {
+    id: 'gs_flaschen', giver: 'samira', area: 'glutsand', requires: ['gs_brief'], type: 'find', count: 4,
+    title: 'Verlorene Wasserflaschen', icon: '🫗',
+    thing: { name: 'Wasserflasche', icon: '🫗' },
+    target: { spots: GLUTSAND_SPOTS.flaschen },
+    where: { area: 'glutsand', x: gpx(-112), z: -112, hint: 'im Dünenmeer, abseits des Wegs' },
+    goal: 'Finde die verlorenen Wasserflaschen im Dünenmeer',
+    text: {
+      offer: 'Ach herrje! Bei der letzten Sandböe ist mein Kamel durchgegangen, und dabei sind vier Wasserflaschen vom Sattel gefallen. Sie liegen irgendwo im Dünenmeer. Ohne Wasser kann ich keine Karawane ausrüsten. Findest du sie?',
+      active: 'Die Flaschen liegen im Dünenmeer verstreut, links und rechts vom Weg. Halt nach etwas Glitzerndem im Sand Ausschau!',
+      done: 'Alle vier! Und kein Tropfen verschüttet. Du bist ein Schatz. Hier, das hat ein Reisender bei mir gelassen – dir passt es bestimmt.',
+    },
+    reward: { gold: 70, xp: 450, item: { slots: ['helm', 'body', 'gloves', 'boots'], rarity: 'magic' } },
+  },
+  {
+    id: 'gs_elite', giver: 'ruben', area: 'glutsand', requires: ['gs_brief'], type: 'kill', count: 1,
+    title: 'Der Wächter der Dünen', icon: '👑',
+    thing: { name: 'Elite-Skorpion', icon: '🦂' },
+    target: { enemy: 'skorpion', tier: 'elite' },
+    where: { area: 'glutsand', x: gpx(-142), z: -142, hint: 'Wächterlager am Ende des Dünenmeers' },
+    goal: 'Besiege den Elite-Skorpion am Ende des Dünenmeers',
+    text: {
+      offer: 'Am Ende des Dünenmeers bewacht ein großer Skorpion mit goldenem Schimmer den Weg zur Geierschlucht. Die Karawanen trauen sich nicht vorbei. Besiegst du ihn? Tipp: Wenn er den Stachel hebt, weich zur Seite aus!',
+      active: 'Der Elite-Skorpion lauert im Wächterlager am Ende des Dünenmeers, kurz vor der Geierschlucht.',
+      done: 'Der Weg ist frei! Die Karawanenführer werden sich freuen. Hier, aus meiner Truhe – das ist etwas Besonderes.',
+    },
+    reward: { gold: 120, xp: 700, skillPoint: 1, item: { slots: ['shield', 'helm', 'body'], rarity: 'rare' } },
+  },
 ];
 
 export const questById = (id) => QUESTS.find((q) => q.id === id);
@@ -153,4 +243,7 @@ export const QUEST_GIVERS = {
   host: { name: 'Wirtin Greta', icon: '🍄', house: 'tavern' },
   paul: { name: 'Dorfkind Paul', icon: '🧒' },
   konrad: { name: 'Wache Konrad', icon: '🛡️' },
+  // Glutsand-Weiten: stehen am Handelsposten (area + at = Ort im Gebiet)
+  ...Object.fromEntries(POST_NPCS.map((n) => [n.id, { name: npcDef(n.id).name, icon: n.icon, area: 'glutsand',
+    at: { x: TRADING_POST.x + n.dx, z: TRADING_POST.z + n.dz } }])),
 };

@@ -56,7 +56,7 @@ export class Quests {
     this.log[id] = { state: 'active', n: 0 };
     // schon erledigt? (z. B. Wegstein vorher schon aktiviert)
     if (q.type === 'reach' && this.game.waypoints.includes(q.target.waypoint)) this._advance(q, 1);
-    if (q.type === 'boss' && this.game.quest.bossDefeated) this._advance(q, 1);
+    if (q.type === 'boss' && this.game._areaCtx().bossDefeated(q.target?.boss || 'forest')) this._advance(q, 1);
     if (q.type === 'collect' && q.target.from === 'herb' || q.type === 'find') this.spawnPickups();
   }
 
@@ -95,8 +95,9 @@ export class Quests {
     for (const q of this._active()) if (q.type === 'reach' && q.target.waypoint === id) this._advance(q);
   }
 
-  onBossDefeated() {
-    for (const q of this._active()) if (q.type === 'boss') this._advance(q);
+  /** Boss eines Gebiets besiegt (forest = Königin Kribbelbein, glutsand = Sandtyrann …) */
+  onBossDefeated(areaId = 'forest') {
+    for (const q of this._active()) if (q.type === 'boss' && (q.target?.boss || 'forest') === areaId) this._advance(q);
   }
 
   _active() { return QUESTS.filter((q) => this.st(q.id) === 'active'); }
@@ -116,13 +117,14 @@ export class Quests {
   }
 
   // ---------- Sammelsachen im Wald ----------
-  /** Kräuter/Spielzeug für laufende Aufträge in den Wald legen (beim Aufbau und beim Annehmen) */
+  /** Sammelsachen für laufende Aufträge ins aktuelle Gebiet legen (beim Aufbau und beim Annehmen) */
   spawnPickups() {
-    const g = this.game;
-    if (!g.forest) return;
+    const g = this.game, here = g.world?.areaId;
     for (const q of this._active()) {
+      if ((q.where?.area || 'forest') !== here) continue;
       if (this.pickups.some((pk) => pk.quest === q && !pk.taken)) continue;
       if (q.type === 'collect' && q.target.from === 'herb') {
+        if (!g.forest) continue;
         const zone = FOREST.zones.find((z) => z.id === q.target.zone);
         const need = q.count - this.n(q.id);
         const want = Math.max(need + 2, Math.min(q.target.spawn, need + 3));
@@ -133,8 +135,10 @@ export class Quests {
           this._addPickup(q, makeHerb(), x, z);
         }
       } else if (q.type === 'find') {
-        const s = q.target.spot;
-        this._addPickup(q, makeToySword(), s.x, s.z);
+        // Mehrere Fundorte (spots): nur die noch nicht gefundenen (Fortschritt zählt von vorn)
+        const spots = q.target.spots || [q.target.spot];
+        const make = { Holzschwert: makeToySword, Wasserflasche: makeFlask, Riesenschuppe: makeScale }[q.thing.name] || makeToySword;
+        for (const s of spots.slice(this.n(q.id))) this._addPickup(q, make(), s.x, s.z);
       }
     }
   }
@@ -183,7 +187,8 @@ export class Quests {
       const pp = this.game.player.position;
       const left = this.pickups.filter((pk) => pk.quest === q && !pk.taken)
         .sort((a, b) => a.pos.distanceTo(pp) - b.pos.distanceTo(pp));
-      if (left.length && this.game.world.areaId === 'forest') return { area: 'forest', x: left[0].pos.x, z: left[0].pos.z };
+      const here = this.game.world.areaId;
+      if (left.length && here === (w.area || 'forest')) return { area: here, x: left[0].pos.x, z: left[0].pos.z };
     }
     if (w.zone) return { area: 'forest', ...zoneCenter(w.zone) };
     if (w.x !== undefined) return { area: w.area, x: w.x, z: w.z };
@@ -193,6 +198,7 @@ export class Quests {
   /** Wo steht ein Auftraggeber draußen? (Hausbewohner: vor ihrer Tür) */
   giverPos(id) {
     const g = this.game, G = QUEST_GIVERS[id];
+    if (G?.area) return { area: G.area, x: G.at.x, z: G.at.z };     // steht in einem Gebiet (z. B. Handelsposten)
     if (G?.house) {
       const b = g.villageDefs.find((x) => x.id === G.house);
       const d = g.doorOf(b, 1.2);
@@ -240,9 +246,10 @@ export class Quests {
     const q = this.tracked(1)[0];
     let t = q ? this.targetOf(q) : null;
     if (t && t.area !== g.world.areaId) {
-      // anderes Gebiet: zum Ausgang
+      // anderes Gebiet: im Dorf zur Reisestation (Funkelwald: zum Portal), sonst zum Ausgang ins Dorf
+      const ts = g.world.areaId === 'village' && t.area !== 'forest' ? g.villageSpots?.travelStation : null;
       const portal = g.portals[0];
-      t = portal ? { x: portal.position.x, z: portal.position.z } : null;
+      t = ts ? { x: ts.x - 0.9, z: ts.z + 1.1 } : portal ? { x: portal.position.x, z: portal.position.z } : null;
     }
     const show = t && !g.interior && g.state === 'play' && !p.fainted && Math.hypot(t.x - p.position.x, t.z - p.position.z) > 5;
     this.arrow.visible = !!show;
@@ -294,6 +301,73 @@ function makeToySword() {
   addOutline(spin, { color: 0x2b1d36, width: 0.02 });
   g.userData.spin = spin;
   return g;
+}
+
+/** Verlorene Wasserflasche (Kürbisflasche mit Lederriemen), liegt schräg im Sand */
+function makeFlask() {
+  const g = new THREE.Group(), spin = new THREE.Group();
+  const gourd = new ToonMaterial({ color: 0xc89a5a }), strap = new ToonMaterial({ color: 0x6b4a2e });
+  const cork = new ToonMaterial({ color: 0x8a6a48 });
+  const glint = new ToonMaterial({ color: 0x9fe0ff, emissive: 0x58b8ff, emissiveIntensity: 1.2 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), gourd); body.scale.set(1, 1.1, 0.8); body.position.y = 0.2;
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), gourd); top.position.y = 0.42;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 6), gourd); neck.position.y = 0.55;
+  const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.07, 6), cork); plug.position.y = 0.64;
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 4, 14), strap); band.position.y = 0.2; band.rotation.x = Math.PI / 2;
+  const drop = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 0), glint); drop.position.set(0.1, 0.33, 0.12);
+  spin.add(body, top, neck, plug, band, drop);
+  spin.rotation.z = 0.5;
+  g.add(spin);
+  g.add(questRing(0x9fe0ff), questBeam(0x9fe0ff));
+  addOutline(spin, { color: 0x2b1d36, width: 0.02 });
+  g.scale.setScalar(1.5);
+  g.userData.glow = drop;
+  return g;
+}
+
+/** Riesige Panzerschuppe des Sandtyrannen: dunkle, gerippte Platte mit glühenden Rissen, halb im Sand */
+function makeScale() {
+  const g = new THREE.Group(), spin = new THREE.Group();
+  const shell = new ToonMaterial({ color: 0x6e3a22 }), ridge = new ToonMaterial({ color: 0xb8743a });
+  const ember = new ToonMaterial({ color: 0xffc070, emissive: 0xff7a20, emissiveIntensity: 1.6 });
+  const plate = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 6, 0, Math.PI * 2, 0, 1.0), shell);
+  plate.scale.set(1, 0.42, 0.8);
+  spin.add(plate);
+  // drei Rippen quer über die Wölbung (wie Panzersegmente)
+  for (const [z, w] of [[-0.32, 1.0], [0, 1.25], [0.32, 1.0]]) {
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.62 * w * 0.62, 0.045, 4, 12, Math.PI), ridge);
+    r.rotation.y = Math.PI / 2; r.position.set(0, 0.02, z); r.scale.set(1, 0.62, 1);
+    spin.add(r);
+  }
+  // glühende Risse oben auf der Platte
+  for (const [x, z, a, l] of [[0, 0.05, 0.5, 0.75], [0.2, -0.15, -0.8, 0.4], [-0.22, 0.2, -0.3, 0.35]]) {
+    const c = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, l), ember);
+    c.position.set(x, 0.33 - Math.hypot(x, z) * 0.12, z); c.rotation.y = a;
+    spin.add(c);
+  }
+  spin.rotation.set(0.22, 0.6, 0.12);
+  spin.position.y = -0.04;
+  g.add(spin);
+  g.add(questRing(0xffb060, 0.95), questBeam(0xffb060));
+  addOutline(spin, { color: 0x2b1d36, width: 0.02 });
+  g.userData.glow = spin.children[spin.children.length - 1];   // alle Risse teilen das Material und pulsieren zusammen
+  return g;
+}
+
+/** Schwacher Lichtstrahl über einem Fundstück (in der hellen Wüste sonst schwer zu sehen) */
+function questBeam(color) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.35, 3, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  m.position.y = 1.5;
+  return m;
+}
+
+/** Leuchtender Ring am Boden um ein Fundstück */
+function questRing(color, r = 0.6) {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.75, r, 24),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04;
+  return ring;
 }
 
 function makeArrow(scene) {

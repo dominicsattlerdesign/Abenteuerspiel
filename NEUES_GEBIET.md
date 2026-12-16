@@ -121,6 +121,23 @@ game._addPortal(scene.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
 - Gegner-Lager: `{ x, z, size, zone: { mix: { grummelpilz: 3, … }, level: [von, bis] }, elite?, strong? }`. Gegnerarten stehen in `src/data/enemies.js`.
 - Truhen: `{ type: 'wood' | 'silver' | 'gold', x, z, level }`.
 - Bossarena: die Vorlage baut einen Steinkreis als Platzhalter (`buildArena`). Ein echter Boss kann wie Königin Kribbelbein über `game.enemies.spawnBoss(...)` kommen (siehe Funkelwald in `src/core/Game.js`, Abschnitt „Boss“).
+  Für einen Gebietsboss mit eigener Arena reicht `game.bossFight = { state: 'open', area, cfg, center, radius, faintWp, introKey, doneKey }`
+  (Vorbild: Sandtyrann in `src/areas/glutsand/index.js`); der Sieg setzt `game.quest[doneKey]` und meldet `quests.onBossDefeated(area)`.
+- Gegner-Lager mit `eliteType: 'skorpion'` haben einen festen Elite-Gegner (z. B. für einen Auftrag).
+
+### 4b. Leute und Aufträge im Gebiet
+
+- **Figur anlegen**: in `src/data/npcs.json` unter `npcs` (Körper, Frisur, Kleidung, Farben) und mit
+  `blender/build_villagers.py <körper>` neu bauen. Wüstenkleidung: `poncho`, `hat_wide`, `headscarf`.
+- **Aufstellen** in `build(game, world)`: `game.spawnAreaNpc('samira', '🧺', x, z, blickrichtung)`.
+  Die Figur atmet, winkt, dreht sich zur Spielfigur und lässt sich ansprechen (`Game._talkTo(id)`).
+- **Als Auftraggeber**: in `QUEST_GIVERS` (`src/data/quests.js`) mit `area` und `at: { x, z }` eintragen.
+  Dann erscheinen 📜/✅ über dem Kopf und auf der Karte, und der Pfeil am Boden führt aus dem Dorf
+  über die Reisestation dorthin.
+- **Aufträge** in `QUESTS` mit `area: '<gebiet>'` und `where: { area: '<gebiet>', … }`. Fundstücke an festen Orten:
+  `type: 'find'` mit `target.spots: [{ x, z }, …]`. Boss: `type: 'boss'` mit `target.boss: '<gebiet>'`.
+- Eigenes Gespräch oder Laden: in `Game._talkTo` einen Fall ergänzen (Vorbild `_talkSamira`, Laden mit
+  `shopScreen.open('smith', player, ware, { title, sub })`).
 
 ### 5. Vorschaubild
 
@@ -130,7 +147,7 @@ Ein Bild `assets/areas/frostgipfel.jpg` (16:9, etwa 480 × 270) ablegen und in `
 
 Wenn das Gebiet fertig ist, in `areas.js` umstellen:
 
-- `status: 'gesperrt'` mit einer `freischaltBedingung`: das Gebiet erscheint unter Nebel und wird automatisch frei, wenn die Bedingung erfüllt ist. Es kommt ein Banner „Neues Gebiet entdeckt!“, und die Freischaltung wird im Spielstand gespeichert.
+- `status: 'gesperrt'` mit einer `freischaltBedingung`: das Gebiet erscheint unter Nebel und wird automatisch frei, wenn die Bedingung erfüllt ist. Es kommt ein Banner „Ein neuer Weg hat sich geöffnet!“, beim nächsten Öffnen der Weltkarte zieht der Nebel über dem Gebiet mit einer kleinen Animation ab, und die Freischaltung wird im Spielstand gespeichert.
 - oder `status: 'offen'`: sofort für alle bereisbar.
 
 ### 7. Prüfen

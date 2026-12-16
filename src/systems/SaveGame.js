@@ -24,10 +24,11 @@ export const SaveGame = {
       player: game.player.serialize(),
       stash: game.stash,
       shopStock: game.shopStock,
+      postStock: game.postStock,           // Ware der Händlerin am Handelsposten (Glutsand)
       quest: game.quest,
       waypoints: game.waypoints,
       lastWaypoint: game.lastWaypoint,
-      areas: { unlocked: [...(game.areasUnlocked || [])] },   // freigeschaltete Gebiete der Weltkarte
+      areas: { unlocked: [...(game.areasUnlocked || [])], seen: [...(game.areasSeen || [])] },   // freigeschaltet / auf der Karte gesehen
       mapReveal: game.mapData?.serialize(),
       lootState: game.lootState,          // Glücksbonus-Zähler (Gegenstände seit dem letzten Legendären)
       defeated: game.enemies.defeated,
@@ -47,7 +48,7 @@ export const SaveGame = {
       if (!raw) return null;
       const d = JSON.parse(raw);
       const inv = d.player.inventory;
-      ensureNextId([...inv.bag, ...Object.values(inv.equipment), ...(d.stash || []), ...(d.shopStock || [])]);
+      ensureNextId([...inv.bag, ...Object.values(inv.equipment), ...(d.stash || []), ...(d.shopStock || []), ...(d.postStock || [])]);
       return d;
     } catch (e) {
       console.warn('Spielstand beschädigt', e);

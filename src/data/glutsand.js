@@ -12,6 +12,7 @@ import { PALETTE as P } from './palette.js';
  *   flora   Pflanzen pro 1000 m² (Kakteen, Büsche, Steine …, siehe FLORA unten)
  *   light   Nebelfarbe/Licht, weich überblendet
  *   bar     Farbe der Zone in der Fortschrittsleiste oben
+ *   eliteType  Art des Elite-Gegners im Wächterlager am Zonenende (sonst zufällig aus mix)
  */
 export const GLUTSAND = {
   width: 100,
@@ -22,6 +23,7 @@ export const GLUTSAND = {
       flora: { saguaro: 6.6, feige: 4.8, fass: 4.2, busch: 7.2, gras: 18, stein: 3.6 },
       light: { fog: 0xd9c49e, hemi: 1.25, sun: 2.9 } },
     { id: 'duenen', bar: '#e8c07899', name: 'Dünenmeer', icon: '🏜️', from: -75, to: -150, level: [10, 11], cap: 14,
+      eliteType: 'skorpion',   // der Wächter am Ende des Dünenmeers ist ein Elite-Skorpion (Auftrag von Ruben)
       mix: { schlange: 3, skorpion: 3, kaktus: 1, geier: 1 },
       flora: { saguaro: 1.2, feige: 1.5, fass: 1.8, busch: 2.7, gras: 6, stein: 4.8 },
       light: { fog: 0xe3c79a, hemi: 1.3, sun: 3.0 } },
@@ -53,6 +55,7 @@ const px = glutsandPathX;
 /** Wegsteine (Sandstein-Obelisken). Der erste ist der Ankunftsort beim Reisen über die Weltkarte. */
 export const GLUTSAND_WAYPOINTS = [
   { id: 'gs_tor', name: 'Glutsand-Tor', icon: '🌵', x: px(-4) + 4.5, z: -4, style: 'obelisk' },
+  { id: 'gs_posten', name: 'Handelsposten Staubkrug', icon: '🏪', x: px(-46) + 6.5, z: -40.5, style: 'obelisk' },
   { id: 'gs_oase', name: 'Oase Palmenquell', icon: '🌴', x: -27, z: -101, style: 'obelisk' },
   { id: 'gs_duenen', name: 'Dünenkamm', icon: '🏜️', x: px(-136) + 4.5, z: -136, style: 'obelisk' },
   { id: 'gs_schlucht', name: 'Geierschlucht', icon: '🦅', x: px(-188) - 4.5, z: -188, style: 'obelisk' },
@@ -62,6 +65,29 @@ export const GLUTSAND_WAYPOINTS = [
 /** Oase und Handelsposten (feste Orte; der Handelsposten ist eine Schutzzone ohne Gegner) */
 export const OASIS = { x: -36, z: -94, r: 8 };
 export const TRADING_POST = { x: px(-46) + 15, z: -46, r: 11, name: 'Handelsposten „Staubkrug“' };
+
+/**
+ * Leute am Handelsposten (Figuren aus npcs.json). x/z relativ zur Mitte des Handelspostens,
+ * Blickrichtung face (Bogenmaß, 0 = nach Süden zur Kamera).
+ *   samira  Händlerin vor ihrem Marktstand (Laden mit Ware aus SHOP_LEVELS.tradingPost)
+ *   ruben   Kundschafter vor dem Haus (Hauptgeschichte, Elite-Skorpion)
+ */
+export const POST_NPCS = [
+  { id: 'samira', icon: '🧺', dx: -2.1, dz: 3.5, face: 0.3 },
+  { id: 'ruben', icon: '🤠', dx: 1.6, dz: 3.6, face: -0.5 },
+];
+
+/** Fundorte für Aufträge in den Glutsand-Weiten (quests.js) */
+export const GLUTSAND_SPOTS = {
+  // verlorene Wasserflaschen der Händlerin im Dünenmeer (abseits des Wegs)
+  flaschen: [
+    { x: px(-84) + 11, z: -84 }, { x: px(-104) - 12, z: -104 }, { x: px(-126) + 12, z: -126 }, { x: px(-143) - 10, z: -143 },
+  ],
+  // Spuren des Sandtyrannen vor dem Tempel: riesige Häutungsschuppen
+  spuren: [
+    { x: px(-232) + 8, z: -232 }, { x: px(-246) - 7, z: -246 }, { x: px(-252) + 5, z: -253 },
+  ],
+};
 
 /**
  * Stimmungsorte aus glutsand.glb. x/z Mitte, rot Drehung (Bogenmaß), r Freiraum (keine Deko, keine Lager).

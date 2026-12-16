@@ -36,11 +36,12 @@ export class ShopScreen {
   }
 
   /**
-   * @param mode   'smith' | 'stash'
+   * @param mode   'smith' (Laden: kaufen/verkaufen) | 'stash'
    * @param list   Array mit dem Angebot (smith) bzw. Truhenfeldern (stash) – wird direkt verändert
+   * @param look   eigener Titel/Untertitel eines Ladens, z. B. { title: '🧺 Händlerin Samira', sub: '…' }
    */
-  open(mode, player, list) {
-    this.mode = mode; this.player = player; this.list = list;
+  open(mode, player, list, look = null) {
+    this.mode = mode; this.player = player; this.list = list; this.look = look;
     this.isOpen = true; this.menuOpen = false;
     this.el.style.display = '';
     this._render();
@@ -80,8 +81,8 @@ export class ShopScreen {
     this.el.innerHTML = `
       <div class="inv-main">
         <div class="inv-left shop-left">
-          <h2>${smith ? '⚒️ Schmied Bruno' : '📦 Lagertruhe'}</h2>
-          <div class="shop-sub">${smith ? 'Neue Ware nach jedem Ausflug in den Wald!' : 'Hier ist alles sicher aufbewahrt.'}</div>
+          <h2>${this.look?.title || (smith ? '⚒️ Schmied Bruno' : '📦 Lagertruhe')}</h2>
+          <div class="shop-sub">${this.look?.sub || (smith ? 'Neue Ware nach jedem Ausflug in den Wald!' : 'Hier ist alles sicher aufbewahrt.')}</div>
           <div class="bag-grid" style="grid-template-columns: repeat(${leftCols}, 1fr)">
             ${this.list.map((it, i) => this._slot(it, 'left', i)).join('')}</div>
         </div>
