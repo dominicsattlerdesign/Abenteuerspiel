@@ -47,6 +47,17 @@ export class AttackFx {
       case 'bash':
         G.audio.play('bash');
         break;
+      case 'teleport':
+        G.classFx.teleport(ev.at);
+        G.audio.play(ev.arrive ? 'cast' : 'dodge');
+        break;
+      case 'chargeShot':
+        G.rig.shake(0.15 + ev.k * 0.3); G.input.rumble(0.4 + ev.k * 0.5, 120 + ev.k * 100);
+        break;
+      case 'leapShot':
+        fx.dustRing(p.position, 0.9, 10);
+        G.audio.play('jump');
+        break;
       case 'attackStep':
         fx.dustStep(p.position, ev.dir);
         break;
@@ -127,25 +138,36 @@ export class AttackFx {
     this.glow.setGlow(glow * (0.75 + Math.sin(G.time * 30) * 0.15));
 
     // Bogen: Sehne knarzt beim Spannen (die schnelle Variante ist zu kurz dafür)
-    if (d?.clip === 'Attack_Bow' && !a.drew) { a.drew = true; G.audio.play('bowDraw'); }
+    if (/^(Attack_Bow$|Combo_Bow_[13]|Bow_)/.test(d?.clip || '') && !a.drew) { a.drew = true; G.audio.play('bowDraw'); }
 
     // Zauberstab: Licht sammelt sich an der Spitze, beim Abfeuern kurz hell
     let tip = 0;
-    if (d?.clip === 'Attack_Staff' && a.def.tm) {
+    const staffGlow = /^(Attack_Staff|Combo_Staff_[13]|Cast_Fireball)$/.test(d?.clip || '');
+    if (staffGlow && a.def.tm) {
       const tm = a.def.tm, t = a.timer * tm.total / a.duration;
       tip = t < tm.antic ? (t / tm.antic) ** 1.5 : Math.max(0, 1 - (t - tm.antic) * 6);
       this.tipGlow.material.color.setHex(d.color ?? 0xd8c4ff);
       if (t < tm.antic && Math.random() < 0.6 && this.trailR.tip && this._weapon) {
         const at = this._v.copy(this.trailR.tip).applyMatrix4(this._weapon.matrixWorld);
-        const ang = Math.random() * Math.PI * 2, r = 0.6;
+        const ang = Math.random() * Math.PI * 2, r = d.clip === 'Cast_Fireball' ? 1.0 : 0.6;
         G.effects._emit(at.x + Math.cos(ang) * r, at.y + (Math.random() - 0.5) * 0.4, at.z + Math.sin(ang) * r,
           { life: 0.22, vx: -Math.cos(ang) * r / 0.22, vy: 0, vz: -Math.sin(ang) * r / 0.22, size: 0.18, color: d.color ?? 0xd8c4ff, drag: 0 });
       }
       if (!a.charged) { a.charged = true; G.audio.play('staffCharge'); }
     }
+    // Aufgeladener Schuss: Pfeilspitze leuchtet immer heller, solange gespannt wird
+    if (d?.type === 'charge' && a.def.charge) {
+      tip = a.charging ? 0.3 + 0.9 * (a.charge / a.def.charge.max) : Math.max(0, tip);
+      this.tipGlow.material.color.setHex(0xffe08a);
+      if (a.charging && Math.random() < 0.5 && this._weapon && this.trailR.tip) {
+        const at = this._v.copy(this.trailR.tip).applyMatrix4(this._weapon.matrixWorld);
+        G.effects._emit(at.x, at.y, at.z, { life: 0.3, vx: (Math.random() - 0.5) * 2, vy: 1, vz: (Math.random() - 0.5) * 2, size: 0.12, color: 0xffe08a, drag: 2 });
+      }
+      if (a.charging && !a.creak) { a.creak = true; G.audio.play('bowDraw'); }
+    }
     this.tipGlow.setGlow(tip);
     // Naturstab: Stab in den Boden – Blätter und Licht steigen auf
-    if (d?.clip === 'Attack_Nature' && a.def.tm) {
+    if (/^(Attack_Nature|Combo_Nature_3|Cast_Slam|Cast_Raise)$/.test(d?.clip || '') && a.def.tm) {
       const tm = a.def.tm, t = a.timer * tm.total / a.duration;
       if (t >= tm.antic && !a.rose) {
         a.rose = true;

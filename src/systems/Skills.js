@@ -8,6 +8,7 @@ export function executeSkill(game, def) {
   const p = game.player;
   const dir = p.aimDir();
   const fx = game.effects;
+  game.classFx?.onCast(def, p, dir);
   switch (def.type) {
     case 'melee': {
       game.enemies.hitArea(p.position, dir, def.range, def.arc, def, p);
@@ -27,7 +28,9 @@ export function executeSkill(game, def) {
 
     case 'projectile': {
       const count = def.count ?? 1;
-      const origin = p.parts.tip.getWorldPosition(new THREE.Vector3());
+      // Zauber aus der freien Hand (2. Schlag der Stab-Combo, Kettenblitz), sonst aus der Waffenspitze
+      const hand = def.from === 'handL' && p.parts.custom?.find('mixamorigLeftHand');
+      const origin = (hand || p.parts.tip).getWorldPosition(new THREE.Vector3());
       origin.y = Math.max(0.7, Math.min(1.2, origin.y));
       for (let i = 0; i < count; i++) {
         const a = (i - (count - 1) / 2) * (def.spread ?? 0);
@@ -76,7 +79,8 @@ export function executeSkill(game, def) {
 
     case 'chain': {
       // Blitz springt vom ersten Ziel zu weiteren Gegnern in der Nähe
-      let from = p.parts.tip.getWorldPosition(new THREE.Vector3());
+      const lh = def.from === 'handL' && p.parts.custom?.find('mixamorigLeftHand');
+      let from = (lh || p.parts.tip).getWorldPosition(new THREE.Vector3());
       let cur = p.target && p.target.position.distanceTo(p.position) < def.range ? p.target
         : game.enemies.nearest(p.position, def.range);
       const hit = new Set();

@@ -45,6 +45,13 @@ export const PALETTE = {
   pink:        0xc4868e, // Blüten, Stoffe
   cream:       0xf0e8d6, // „Weiß“ (nie reines Weiß)
   ink:         0x2b1d36, // „Schwarz“: Konturen, Augen (dunkles Lila)
+
+  // --- Tierfreund Waldwolf (Druidin): hell, edel, klar als Verbündeter erkennbar ---
+  wolfFur:     0xddd5c4, // helles Fell
+  wolfShade:   0xb3a894, // Rücken, Ohren, Schweifspitze
+  wolfMuzzle:  0xf0ead8, // Schnauze, Brust
+  wolfNose:    0x3a302a,
+  leafAlly:    0xa8d870, // leuchtende Blätter-Markierung (Material glowLeafAlly)
 };
 
 /** Kontur-Farbe und -Breite (Meter) für Figuren und wichtige Objekte */

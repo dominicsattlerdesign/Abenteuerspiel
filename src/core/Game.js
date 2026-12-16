@@ -8,6 +8,7 @@ import { Effects } from '../systems/Effects.js';
 import { Projectiles } from '../systems/Projectiles.js';
 import { Companions } from '../entities/Companion.js';
 import { executeSkill } from '../systems/Skills.js';
+import { ClassFx } from '../systems/ClassFx.js';
 import { Hud } from '../ui/Hud.js';
 import { CharacterCreation } from '../ui/CharacterCreation.js';
 import { InventoryScreen } from '../ui/InventoryScreen.js';
@@ -143,6 +144,7 @@ export class Game {
     this.projectiles = new Projectiles(this.scene, this);
     this.companions = new Companions(this.scene, this);
     this.skillObjects = new SkillObjects(this.scene, this);
+    this.classFx = new ClassFx(this);   // Effekte der Klassen-Angriffe
     this.audio = new Audio();
     this.music = new Music(this.audio);
     FocusNav.onMove = () => this.audio.play('nav'); // leises Ticken beim Menü-Navigieren
@@ -341,12 +343,19 @@ export class Game {
     p.pendingCasts.length = 0;
     this._handlePlayerEvents();
     this.attackFx.update(dt);
+    this.classFx.update(dt);
 
     this.projectiles.update(wdt);
     this.companions.update(wdt);
     this.skillObjects.update(wdt, this.time);
     this.enemies.update(wdt, p, this.rig.camera, (dmg, info = {}) => {
       const taken = p.takeDamage(dmg * Settings.difficulty.enemyDamage, info); // Schwierigkeit (Optionen)
+      // Dornenhaut (Druidin): wer trifft, bekommt Dornen ab
+      if (p.buffs.thorns && info.from && !info.from.dead && taken >= 0) {
+        const v = p.buffs.thorns.value;
+        this.enemies.damage(info.from, { damage: [v, v], element: 'nature', effectChance: 0, feel: 'light' }, p, p.position, true);
+        this.classFx.leaves(info.from.position, 4);
+      }
       if (taken > 0) {
         this.audio.play('hurt');
         this.effects.number(p.position, `-${taken}`, 'hurt');
@@ -709,7 +718,7 @@ export class Game {
 
   /** Gebiet neu aufbauen (altes komplett entfernen) */
   _buildArea(areaId, arrive) {
-    this.companions.clear(); this.skillObjects.clear(); this.projectiles.clear();
+    this.companions.clear(); this.skillObjects.clear(); this.projectiles.clear(); this.classFx.clear();
     this.loot.clear(); this.enemies.clear(); this.quests.clearPickups();
     if (this.interior) this._closeInterior();
     this.villageLife?.dispose(); this.villageLife = null;
@@ -1990,7 +1999,9 @@ export class Game {
   _skillSound(def) {
     // Nahkampf-Combos, Wirbel und Stampfen: Wusch kommt schon zum Schlagbeginn (src/systems/AttackFx.js)
     if (def.anim === 'whirlHit' || def.anim === 'stompHit' || def.anim === 'bash' || (def.combo && def.type === 'melee')) return;
-    if (def.clip === 'Attack_Bow' || def.clip === 'Attack_Bow_Fast') { this.audio.play('bowRelease'); return; }
+    if (/^(Attack_Bow|Combo_Bow|Bow_)/.test(def.clip || '') || def.type === 'leapShot') { this.audio.play('bowRelease'); return; }
+    if (def.fx === 'whipR' || def.fx === 'whipL') { this.audio.play('whoosh'); return; }
+    if (def.fx === 'thorns' || def.fx === 'frostNova') { this.audio.play('natureRise'); this.audio.play('wumms'); return; }
     const byAnim = { swing: 'swing', spin: 'spin', cast: 'cast', shoot: 'shoot', dash: 'dodge' };
     const name = def.type === 'buff' || def.type === 'summon' ? 'buff' : byAnim[def.anim] || 'cast';
     this.audio.play(name);

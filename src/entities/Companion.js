@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import { ToonMaterial } from '../systems/Materials.js';
 import { lerpAngle } from './Player.js';
+import { Models } from '../systems/Models.js';
 
 /** Eigenschaften der Tierfreunde */
 const ANIMALS = {
   fox:    { speed: 7, biteEvery: 0.8, reach: 0.7, fly: 0, scale: 1 },
   falcon: { speed: 11, biteEvery: 0.6, reach: 0.8, fly: 1.6, scale: 0.9 },
   bear:   { speed: 5.5, biteEvery: 1.1, reach: 1.0, fly: 0, scale: 1.7 },
+  wolf:   { speed: 8.5, biteEvery: 0.7, reach: 0.9, fly: 0, scale: 1, lunge: 2.2 },
 };
 
 /**
- * Tierfreund (Fuchs, Falke, Bär), der für eine Weile mitkämpft.
+ * Tierfreund (Waldwolf, Fuchs, Falke, Bär), der für eine Weile mitkämpft.
  * Er folgt der Figur und greift Gegner in der Nähe an. Gegner greifen ihn nicht an.
  */
 export class Companion {
@@ -32,6 +34,7 @@ export class Companion {
     const mat = (c) => new ToonMaterial({ color: c, flatShading: true });
     const dark = new THREE.MeshBasicMaterial({ color: 0x1d1d2b });
     if (this.kind === 'falcon') return this._buildFalcon(g, mat, dark);
+    if (this.kind === 'wolf') { const w = this._buildWolf(g); if (w) return w; }
     // Fuchs (orange) oder Bär (braun, größer, runde Ohren)
     const bear = this.kind === 'bear';
     const orange = mat(bear ? 0x9a6a42 : 0xff8a3a), white = mat(bear ? 0xd9b48a : 0xfff4e6);
@@ -65,6 +68,49 @@ export class Companion {
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
     g.add(ring);
     return g;
+  }
+
+  /** Waldwolf aus Blender: Teile body/head/tail/leg_* werden hier bewegt (Laufen, Schweifwedeln, Zuschnappen) */
+  _buildWolf(g) {
+    const m = Models.create('waldwolf');
+    if (!m) return null;
+    this.model = m;
+    this.body = new THREE.Group();
+    this.body.add(m.object);
+    m.outline(0x2b1d36, 0.035);
+    const part = (n) => m.find(n);
+    this.parts = { head: part('head'), tail: part('tail'), legs: ['leg_fl', 'leg_fr', 'leg_bl', 'leg_br'].map(part) };
+    for (const mt of m.mats) if ((mt.name || '').toLowerCase().startsWith('glow') && mt.emissive) {
+      mt.emissive.setHex(0xa8d870); mt.emissiveIntensity = 1.4;
+    }
+    this.body.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    g.add(this.body);
+    // Kein Ring am Boden: der Wolf trägt seine leuchtenden Blätter als Erkennungszeichen; dazu ein sanfter Schein
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(0.75, 20),
+      new THREE.MeshBasicMaterial({ color: 0xa8d870, transparent: true, opacity: 0.22, depthWrite: false }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.04; glow.scale.z = 1.5;
+    g.add(glow);
+    return g;
+  }
+
+  /** Wolf: Beine im Kreuzgang, Kopf nickt, Schweif wedelt; beim Biss Kopf vor und Sprung */
+  _animWolf(dt, moving) {
+    const P = this.parts;
+    const s = moving ? Math.sin(this.anim * 0.8) : 0;
+    const k = Math.min(1, dt * 12);
+    P.legs.forEach((l, i) => {
+      if (!l) return;
+      const ph = (i === 0 || i === 3) ? 1 : -1;
+      l.rotation.x += (s * 0.7 * ph - l.rotation.x) * k;
+    });
+    const bite = Math.max(0, this.biteTimer - (this.stats.biteEvery - 0.22)) / 0.22;
+    if (P.head) P.head.rotation.x += ((bite > 0 ? 0.45 * Math.sin(bite * Math.PI) : (moving ? 0.06 * Math.cos(this.anim * 1.6) : Math.sin(this.anim * 0.3) * 0.05)) - P.head.rotation.x) * k;
+    if (P.tail) {
+      P.tail.rotation.y = Math.sin(this.anim * (moving ? 1.2 : 2.2)) * 0.45;
+      P.tail.rotation.x = moving ? -0.35 : -0.1;
+    }
+    this.body.position.y = moving ? Math.abs(Math.sin(this.anim * 0.8)) * 0.07 : 0;
+    this.body.rotation.x = bite > 0 ? -0.15 * Math.sin(bite * Math.PI) : 0;
   }
 
   /** Falke: Körper, Flügel, Schnabel – fliegt über dem Boden */
@@ -114,7 +160,8 @@ export class Companion {
         if (this.biteTimer <= 0) {
           this.biteTimer = A.biteEvery;
           game.enemies.damage(target, this.def, this.owner, target.position, true);
-          this.body.position.z = 0.3; // Schnapp!
+          this.body.position.z = this.kind === 'wolf' ? 0.5 : 0.3; // Schnapp!
+          if (this.kind === 'wolf') game.classFx?.leaves?.(target.position, 5);
         }
       }
     } else {
@@ -138,6 +185,8 @@ export class Companion {
       this.wings[1].rotation.z = -Math.sin(this.anim) * 0.6;
       const dive = this.biteTimer > A.biteEvery - 0.25 ? 1.1 : 0;
       this.body.position.y += ((A.fly - dive + Math.sin(this.anim * 0.3) * 0.15) - this.body.position.y) * Math.min(1, dt * 8);
+    } else if (this.parts) {
+      this._animWolf(dt, speed > 0);
     } else {
       this.body.position.y = speed > 0 ? Math.abs(Math.sin(this.anim)) * 0.12 : 0;
       this.tail.rotation.z = Math.sin(this.anim * 0.7) * 0.5;
@@ -152,7 +201,10 @@ export class Companion {
 
   dispose() {
     this.scene.remove(this.mesh);
-    this.mesh.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    this.mesh.traverse((o) => {
+      if (o.geometry && !o.userData.sharedGeometry) o.geometry.dispose();
+      if (o.material) [].concat(o.material).forEach((m) => m.dispose());
+    });
   }
 }
 
@@ -166,7 +218,11 @@ export class Companions {
     });
     const c = new Companion(this.scene, def, owner);
     this.list.push(c);
-    this.game.effects.puff(c.position, [0xffb04a, 0x7dff8a, 0xffffff]);
+    if (c.kind === 'wolf') {
+      // Der Wolf tritt aus einem Blätterwirbel
+      this.game.classFx?.leaves?.(c.position, 18);
+      this.game.effects.puff(c.position, [0xa8d870, 0x7dff8a, 0xf0ead8]);
+    } else this.game.effects.puff(c.position, [0xffb04a, 0x7dff8a, 0xffffff]);
   }
   update(dt) {
     for (let i = this.list.length - 1; i >= 0; i--) {

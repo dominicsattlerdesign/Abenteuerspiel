@@ -58,6 +58,9 @@ export const MODELS = {
   stachelchen:   { file: 'stachelchen.glb',   height: 0.9, anims: ENEMY_ANIMS },
   spinnchen:     { file: 'spinnchen.glb',     height: 0.9, anims: ENEMY_ANIMS },
 
+  // --- Tierfreund der Druidin (blender/build_companions.py, Teile body/head/tail/leg_*, prozedural bewegt) ---
+  waldwolf: { file: 'waldwolf.glb', height: 1.15 },
+
   // --- Endboss ---
   // blender/build_boss.py – 1 Einheit = 1 m; Beine laufen prozedural (src/entities/BossRig.js), keine Clips
   kribbelbein: { file: 'koenigin_kribbelbein.glb', scale: 1 },

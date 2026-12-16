@@ -4,7 +4,8 @@ import { ToonMaterial } from './Materials.js';
 /**
  * Fähigkeiten, die eine Weile "im Spiel bleiben":
  *   orbit  – Kugeln/Blätter kreisen um die Figur (Zauberkugeln, Blätterwirbel)
- *   totem  – banner (heilt in der Nähe), turret (schießt), trap (explodiert bei Berührung)
+ *   totem  – banner (heilt in der Nähe), turret (schießt), trap (explodiert bei Berührung),
+ *            healCircle (Heilender Kreis der Druidin: heilt, solange man darin steht)
  *   cloud  – Niespulver-Wolke: Schaden über Zeit + verlangsamen
  */
 export class SkillObjects {
@@ -37,7 +38,8 @@ export class SkillObjects {
       group.position.set(at.x, 0, at.z);
       o = { kind: 'cloud', group, tick: 0 };
     } else {
-      const at = owner.position.clone().addScaledVector(dir, def.totem === 'trap' ? 2.2 : 1.5);
+      const at = def.totem === 'healCircle' ? owner.position.clone()
+        : owner.position.clone().addScaledVector(dir, def.totem === 'trap' ? 2.2 : 1.5);
       this.game.world.resolveCollision(at, 0.4);
       const group = this._buildTotem(def);
       group.position.set(at.x, 0, at.z);
@@ -65,6 +67,30 @@ export class SkillObjects {
         new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.35, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
       g.add(ring);
+    } else if (def.totem === 'healCircle') {
+      // Heilender Kreis: grün-goldener Lichtkreis mit kreisenden Blättern
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(def.radius, 40),
+        new THREE.MeshBasicMaterial({ color: 0xc8d870, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
+      disc.rotation.x = -Math.PI / 2; disc.position.y = 0.04;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(def.radius - 0.18, def.radius, 48),
+        new THREE.MeshBasicMaterial({ color: 0xf0e090, transparent: true, opacity: 0.7, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
+      const inner = new THREE.Mesh(new THREE.RingGeometry(def.radius * 0.55 - 0.08, def.radius * 0.55, 40),
+        new THREE.MeshBasicMaterial({ color: 0x9fd86a, transparent: true, opacity: 0.5, depthWrite: false }));
+      inner.rotation.x = -Math.PI / 2; inner.position.y = 0.05;
+      const leaves = new THREE.Group();
+      const lg = new THREE.ConeGeometry(0.12, 0.34, 3); lg.rotateX(Math.PI / 2);
+      for (let i = 0; i < 10; i++) {
+        const l = new THREE.Mesh(lg, lam(i % 2 ? 0x8fbf5a : 0xd8c860, { emissive: 0x405a20, emissiveIntensity: 0.4 }));
+        const a = i / 10 * Math.PI * 2;
+        l.position.set(Math.cos(a) * def.radius * 0.8, 0.4 + (i % 3) * 0.25, Math.sin(a) * def.radius * 0.8);
+        l.rotation.y = -a;
+        leaves.add(l);
+      }
+      g.add(disc, ring, inner, leaves);
+      g.userData.leaves = leaves; g.userData.disc = disc;
+      g.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+      return g;
     } else if (def.totem === 'turret') {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.4, 8), lam(0x8a8fb0));
       base.position.y = 0.2;
@@ -133,6 +159,24 @@ export class SkillObjects {
             p.health = Math.min(p.maxHealth, p.health + h);
             effects.number(p.position, `+${h}`, 'heal');
             effects.sparkleUp(p.position, 0x7dff8a);
+          }
+        }
+      } else if (o.kind === 'healCircle') {
+        o.group.userData.leaves.rotation.y += dt * 0.8;
+        o.group.userData.disc.material.opacity = 0.18 + Math.sin(t * 3) * 0.06;
+        o.tick -= dt;
+        if (Math.random() < dt * 10) {   // Lichtfunken steigen auf
+          const a = Math.random() * Math.PI * 2, r = Math.random() * def.radius;
+          effects._emit(o.group.position.x + Math.cos(a) * r, 0.1, o.group.position.z + Math.sin(a) * r,
+            { life: 1, vx: 0, vy: 1.2, vz: 0, size: 0.14, color: Math.random() < 0.5 ? 0xf0e090 : 0x9fd86a, drag: 0.5 });
+        }
+        if (o.tick <= 0) {
+          o.tick = 0.5;
+          const p = o.owner;
+          if (p.position.distanceTo(o.group.position) < def.radius && p.health < p.maxHealth) {
+            const h = Math.max(1, Math.round(def.heal / 2));
+            p.health = Math.min(p.maxHealth, p.health + h);
+            effects.number(p.position, `+${h}`, 'heal');
           }
         }
       } else if (o.kind === 'turret') {

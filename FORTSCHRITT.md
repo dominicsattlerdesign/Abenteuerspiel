@@ -6,8 +6,8 @@ Die Schritte folgen dem Abschnitt „VORGEHEN“ im Auftrag. ⏸ = Halt, Bild ze
 | # | Schritt | Stand |
 |---|---|---|
 | 1 | Elemente-System mit Schwächen und Widerständen | ✅ erledigt |
-| 2 | Zauberin, Waldläufer, Druidin: Combos und Fähigkeiten | in Arbeit |
-| 3 | Fertigkeitsbaum ⏸ Aufbau als Bild zeigen | offen |
+| 2 | Zauberin, Waldläufer, Druidin: Combos und Fähigkeiten | ✅ erledigt |
+| 3 | Fertigkeitsbaum ⏸ Aufbau als Bild zeigen | ⏸ Entwurf gezeigt, warte auf OK |
 | 4 | Gegner Gebiet 1 neu ⏸ Übersichtsbild | offen |
 | 5 | Level-Skalierung, Gegenstandslevel | offen |
 | 6 | Gebiet 2 ⏸ Übersichtskarte | offen |
@@ -37,9 +37,77 @@ Die Schritte folgen dem Abschnitt „VORGEHEN“ im Auftrag. ⏸ = Halt, Bild ze
 - Keine Wirkung stapelt endlos: Brand und Gift erneuern nur, mit Höchstschaden pro Sekunde; Einfrieren und Festhalten haben Pausen.
 - Testbild: `docs/kampf/elemente_test.png`
 
+## 2. Klassen-Angriffe (erledigt)
+
+Alle Zeiten (Ausholen, Schlag, Nachschwung) stehen in `src/data/attacks.js` → `ANIM_TIMING`. Die Blender-Posen werden daraus gebaut (`blender/build_human.py` → `animate_combat`).
+Jede Klasse hat eine eigene Kampf-Bereitschaft (`Ready_<Klasse>_<Waffe>`), solange gekämpft wird.
+
+**Zauberin** (Stab)
+- Combo:
+  1. Blitz aus der Stabspitze
+  2. Blitz aus der freien Hand
+  3. Stab über den Kopf: Kugel, die im Ring explodiert
+- Feuerball: Licht sammeln, Rückstoß, Flammenspur, Funken, glühender Boden
+- Frostnova: Stab in den Boden, Eisring, Reif
+- Kettenblitz: aus der vorgestreckten Hand
+- Ausweichen ist ein Teleport-Schritt: in Funken verschwinden und wieder erscheinen
+
+**Waldläufer** (Bogen)
+- Combo: 2 schnelle Schüsse, dann voll ausgezogen mit Rücklehne (durchschlagend, wuchtig)
+- Aufgeladener Schuss: Taste halten; ab 60 % Ladung durchschlagend
+- Salve: 3 Pfeile im Fächer (Ausbau 5)
+- Pfeilregen: Pfeil steil nach oben, dann Regen auf eine markierte Fläche
+- Rückwärtssprung-Schuss: kurz unverwundbar
+- Pfeile haben die Farbe des Köcher-Elements und bleiben kurz im Boden stecken
+
+**Druidin** (Naturstab)
+- Combo:
+  1. Rankenpeitsche
+  2. Gegenpeitsche
+  3. Dornen-Halbkreis aus dem Boden
+- Wurzelfalle
+- Heilender Kreis: heilt alle 0,5 s innerhalb des Kreises
+- Dornenhaut: weniger Schaden, Angreifer bekommen Dornen-Schaden zurück
+- Tierfreund Waldwolf:
+  - Modell aus Blender (`blender/build_companions.py` → `waldwolf.glb`): helles Fell, leuchtende Blätter-Markierung, klar als Freund erkennbar
+  - Beine, Kopf und Schweif bewegt das Spiel
+  - Erscheint aus einem Blätterwirbel
+- Bei Druiden-Zaubern wirbeln Blätter und sprießen Blumen
+
+**Selbstkritik „so wuchtig wie der Ritter?“**
+- Fernkampf wirkt jetzt deutlich wuchtiger:
+  - Ausholen
+  - Rückstoß bei der Figur
+  - Hit Stop, Blitz und Kamerawackeln beim Einschlag
+  - Finisher mit Bodenglühen bzw. Explosionsring
+- Die Druiden-Combo trifft im Nahbereich und fühlt sich am ehesten wie der Ritter an.
+- Noch schwächer als beim Ritter:
+  - Die ersten beiden Zauberblitze, weil sie bewusst schnell und klein sind. Wucht kommt erst mit dem dritten Schlag.
+
+Bildfolgen und Videos: `docs/kampf/klassen/`
+
+## 3. Fertigkeitsbaum (Entwurf, wartet auf OK)
+
+- Entwurf: `docs/baum/baum_entwurf.png`, 197 Knoten
+- Aufbau:
+  - Elementar-Herz in der Mitte
+  - Ring 1
+  - Speichen
+  - Startring mit den 4 Klassen und 4 Element-Toren
+  - Klassen-Fächer (3 Äste)
+  - Element-Keile
+  - 2 äußere Ringe, die alles verweben
+- Wege:
+  - Nachbarklasse 6 Punkte
+  - Gegenüber 12 Punkte
+  - Element-Herz 8 Punkte
+  - Elementar-Herz 6 Punkte
+
 ## Entscheidungen
 
 - Gegner, die in Schritt 4 ersetzt werden, haben ihre Schwäche schon jetzt:
   - Krabbelkäfer → Schnecke (Blitz / normal)
   - Stachelchen → Wolf (Feuer / Frost)
+- Tierfreund: Statt Fuchs ruft die Druidin jetzt den Waldwolf (Falke und Bär bleiben eigene Fähigkeiten).
+- Aufgeladener Schuss und Rückwärtssprung-Schuss sind fertig, werden aber erst mit dem neuen Baum (Schritt 3) erlernbar.
 - Der Kettenblitz löst die Blitz-Wirkung nur zu 30 % aus, weil er selbst schon springt.

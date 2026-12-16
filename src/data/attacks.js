@@ -72,7 +72,25 @@ export const ANIM_TIMING = {
   "Attack_Bow":     { "antic": 0.30, "strike": 0.06, "follow": 0.10, "recover": 0.14 },
   "Attack_Bow_Fast":{ "antic": 0.14, "strike": 0.05, "follow": 0.07, "recover": 0.10 },
   "Attack_Staff":   { "antic": 0.20, "strike": 0.07, "follow": 0.11, "recover": 0.16 },
-  "Attack_Nature":  { "antic": 0.20, "strike": 0.07, "follow": 0.13, "recover": 0.16 }
+  "Attack_Nature":  { "antic": 0.20, "strike": 0.07, "follow": 0.13, "recover": 0.16 },
+  "Combo_Staff_1":  { "antic": 0.13, "strike": 0.06, "follow": 0.10, "recover": 0.14 },
+  "Combo_Staff_2":  { "antic": 0.12, "strike": 0.06, "follow": 0.10, "recover": 0.14 },
+  "Combo_Staff_3":  { "antic": 0.30, "strike": 0.08, "follow": 0.18, "recover": 0.26 },
+  "Combo_Nature_1": { "antic": 0.14, "strike": 0.07, "follow": 0.11, "recover": 0.14 },
+  "Combo_Nature_2": { "antic": 0.12, "strike": 0.07, "follow": 0.11, "recover": 0.14 },
+  "Combo_Nature_3": { "antic": 0.26, "strike": 0.08, "follow": 0.18, "recover": 0.26 },
+  "Combo_Bow_1":    { "antic": 0.20, "strike": 0.05, "follow": 0.08, "recover": 0.10 },
+  "Combo_Bow_2":    { "antic": 0.14, "strike": 0.05, "follow": 0.08, "recover": 0.10 },
+  "Combo_Bow_3":    { "antic": 0.36, "strike": 0.06, "follow": 0.16, "recover": 0.22 },
+  "Cast_Fireball":  { "antic": 0.40, "strike": 0.07, "follow": 0.16, "recover": 0.20 },
+  "Cast_Slam":      { "antic": 0.24, "strike": 0.08, "follow": 0.18, "recover": 0.22 },
+  "Cast_Hand":      { "antic": 0.18, "strike": 0.06, "follow": 0.22, "recover": 0.16 },
+  "Cast_Raise":     { "antic": 0.22, "strike": 0.08, "follow": 0.20, "recover": 0.20 },
+  "Cast_Bark":      { "antic": 0.22, "strike": 0.08, "follow": 0.16, "recover": 0.20 },
+  "Bow_Charge":     { "antic": 0.30, "strike": 0.06, "follow": 0.16, "recover": 0.20 },
+  "Bow_Sky":        { "antic": 0.26, "strike": 0.06, "follow": 0.16, "recover": 0.20 },
+  "Bow_Volley":     { "antic": 0.24, "strike": 0.06, "follow": 0.18, "recover": 0.18 },
+  "Bow_Leap":       { "antic": 0.12, "strike": 0.30, "follow": 0.10, "recover": 0.16 }
 };
 /* ANIM_TIMING-END */
 
@@ -95,6 +113,8 @@ export function timingOf(clip) {
  *   step     Ausfallschritt nach vorn (Meter, während des Schlags)
  *   feel     Schlagstärke (FEEL oben) · hand R/L/X (beidhändig: X = beide)
  *   ring     Staubring am Boden · bash = zusätzlicher Schildstoß
+ *   Fernkampf/Zauber: from (tip = Stabspitze, handL = freie Hand), type/range/arc/explode/pierce/speed/size
+ *            überschreiben den Standardangriff; element/effectChance siehe elements.js; fx = eigener Effekt (ClassFx.js)
  */
 export const COMBOS = {
   sword: {
@@ -124,16 +144,35 @@ export const COMBOS = {
       { clip: 4, dmg: 1.7, range: 2.5, arc: 1.7, step: 0.45, feel: 'finisher', hand: 'X', ring: true },
     ],
   },
-  // Bogen: erster Schuss mit Pfeil aus dem Köcher, weitere Schüsse (gedrückt halten) in der kurzen Fassung
+  // Bogen: 1 und 2 schnelle Schüsse (Pfeil aus dem Köcher, spannen, loslassen),
+  // 3 voll gespannt und zurückgelehnt: starker Durchschuss durch mehrere Gegner
   bow: {
-    window: 0.5, tempo: 1, loopFrom: 1,
+    window: 0.55, tempo: 1,
     steps: [
-      { clip: 'Attack_Bow', dmg: 1.15, feel: 'ranged' },
-      { clip: 'Attack_Bow_Fast', dmg: 1.0, feel: 'ranged' },
+      { clip: 'Combo_Bow_1', dmg: 1.0, feel: 'ranged' },
+      { clip: 'Combo_Bow_2', dmg: 1.0, feel: 'ranged' },
+      { clip: 'Combo_Bow_3', dmg: 2.0, feel: 'heavy', pierce: true, speed: 34, size: 0.24, fx: 'powerShot' },
     ],
   },
-  staff:  { window: 0, tempo: 1, steps: [{ clip: 'Attack_Staff', dmg: 1.0, feel: 'ranged' }] },
-  nature: { window: 0, tempo: 1, steps: [{ clip: 'Attack_Nature', dmg: 1.0, feel: 'ranged' }] },
+  // Zauberstab: Bolzen aus der Stabspitze, zweiter Bolzen aus der freien Hand,
+  // Abschluss: große Magiekugel, die beim Aufprall im Ring explodiert
+  staff: {
+    window: 0.6, tempo: 1,
+    steps: [
+      { clip: 'Combo_Staff_1', dmg: 1.0, feel: 'light', from: 'tip' },
+      { clip: 'Combo_Staff_2', dmg: 1.0, feel: 'light', from: 'handL' },
+      { clip: 'Combo_Staff_3', dmg: 2.0, feel: 'finisher', from: 'tip', size: 0.55, speed: 11, explode: 2.4, fx: 'orb' },
+    ],
+  },
+  // Naturstab: Rankenpeitsche rechts, Rankenhieb links, Abschluss: Dornen brechen im Halbkreis aus dem Boden
+  nature: {
+    window: 0.6, tempo: 1,
+    steps: [
+      { clip: 'Combo_Nature_1', dmg: 1.1, feel: 'medium', type: 'melee', range: 4.3, arc: 0.85, fx: 'whipR', element: 'nature', effectChance: 15 },
+      { clip: 'Combo_Nature_2', dmg: 1.1, feel: 'medium', type: 'melee', range: 4.3, arc: 0.85, fx: 'whipL', element: 'nature', effectChance: 15 },
+      { clip: 'Combo_Nature_3', dmg: 2.0, feel: 'finisher', type: 'melee', range: 4.2, arc: 1.65, fx: 'thorns', element: 'nature', effectChance: 60 },
+    ],
+  },
 };
 
 // ---------------------------------------------------------------------------

@@ -110,6 +110,12 @@ export class Projectiles {
         pr.trail = pr.def.glowArrow ? 0.015 : 0.03;
         effects.trail(pr.mesh.position, pr.def.color);
         if (pr.def.quiverArrow?.kind === 'fire' && Math.random() < 0.4) effects.trail(pr.mesh.position, 0x5a5550);   // Rauch
+        if (pr.def.fx === 'fireball') {   // Flammenschweif
+          const q = pr.mesh.position;
+          effects._emit(q.x, q.y, q.z, { life: 0.35, vx: (Math.random() - 0.5), vy: 0.8, vz: (Math.random() - 0.5), size: 0.45, color: Math.random() < 0.5 ? 0xffa040 : 0xe8783a, drag: 1 });
+          if (Math.random() < 0.5) effects.trail(q, 0x5a5550);
+        }
+        if (pr.def.fx === 'orb') effects.trail(pr.mesh.position, 0xffffff);
       }
 
       let hit = null;
@@ -135,7 +141,10 @@ export class Projectiles {
           if (pr.def.root) effects.ring(pr.mesh.position, pr.def.explode, 0xffffff);
         } else if (hit) {
           enemies.damage(hit, pr.def, pr.owner, pr.mesh.position);
+        } else if (pr.def.arrow && !blocked && this.game.classFx) {
+          this.game.classFx.stickArrow(pr.mesh.position.clone().setY(0), pr.dir, pr.def.glowArrow ? pr.def.color : null);   // bleibt im Boden stecken
         } else effects.hitSpark(pr.mesh.position);
+        if (pr.def.fx) this.game.classFx?.onImpact(pr.def, pr.mesh.position.clone());
         this.scene.remove(pr.mesh);
         pr.mesh.material.dispose();
         this.list.splice(i, 1);
@@ -150,6 +159,8 @@ export class Projectiles {
       z.mesh.material.opacity = 0.5 + Math.sin(z.timer * 20) * 0.3;
       if (k >= 1) {
         enemies.hitArea(z.pos, null, z.def.radius, Math.PI, z.def, z.owner);
+        if (z.def.arrows) this.game.classFx?.arrowRain(z.pos, z.def.radius);   // Pfeilregen: echte Pfeile
+        else if (z.def.fx === 'roots') this.game.classFx?.roots(z.pos, z.def.radius);
         effects.rain(z.pos, z.def.radius, z.def.color);
         if (z.def.heal) { // Sonnenstrahl heilt die Figur
           const o = z.owner;

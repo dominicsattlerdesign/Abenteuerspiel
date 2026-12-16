@@ -215,7 +215,13 @@ export class Player {
       dur = S.antic + S.rise + S.apex + S.fall + S.impactHold + S.recover;
       def = { ...def, castAt: 2 };
     }
-    this.action = { def, timer: 0, duration: dur, cast: false, basic: slot < 0, id: ++this._actionId || (this._actionId = 1) };
+    // Fähigkeit mit eigener Blender-Animation: Dauer und Wirkungszeitpunkt aus dem Clip
+    if (def.clip && !def.tm && slot >= 0 && def.anim !== 'whirl' && def.anim !== 'stomp') {
+      const t = timingOf(def.clip);
+      dur = t.total;
+      def = { ...def, tm: t, castAt: def.type === 'charge' || def.type === 'leapShot' ? 2 : t.hitAt };
+    }
+    this.action = { def, timer: 0, duration: dur, cast: false, basic: slot < 0, slot, charge: 0, id: ++this._actionId || (this._actionId = 1) };
     this.combatT = 5;
   }
 
@@ -253,6 +259,8 @@ export class Player {
       combo: { i, of: c.steps.length, step: st.step || 0, ring: !!st.ring, bash: !!st.bash && set === 'Shield', window: c.window } };
     if (st.range) def.range = st.range;
     if (st.arc) def.arc = st.arc;
+    // Fernkampf- und Zauber-Combos: eigene Werte je Schlag (src/data/attacks.js → COMBOS)
+    for (const k of ['type', 'explode', 'pierce', 'speed', 'size', 'element', 'effectChance', 'fx', 'from']) if (st[k] !== undefined) def[k] = st[k];
     if (L.dual) {
       def.hand = st.hand || 'R';
       if (def.hand === 'L') def.handMult = this.stats.offMult;
@@ -453,6 +461,7 @@ export class Player {
   update(dt, input, target, world) {
     if (this.fainted) { this.parts.anim?.play('faint', true); this.parts.anim?.update(dt); return; }
     this.target = target;
+    this._input = input;
     this._updateBuffs(dt);
     this.slowTimer = Math.max(0, (this.slowTimer || 0) - dt);
     const st = this.stats;
@@ -530,6 +539,10 @@ export class Player {
       const t1 = 1 - Math.max(0, this.dodgeTimer) / D.time, ease = (t) => 1 - (1 - t) ** 2;
       this.position.addScaledVector(this.dodgeDir, d * (ease(t1) - ease(t0)));
       if (this.dodgeTimer <= 0 && this.specials.sparkStep) this.addBuff({ speed: 1.6, time: 2 }, 0xfff27a);
+      if (this.dodgeTimer <= 0 && this.teleporting) {
+        this.teleporting = false; this.mesh.visible = true;
+        this.events.push({ type: 'teleport', at: this.position.clone(), arrive: true });
+      }
       if (!P.anim) P.body.position.y = Math.sin(t1 * Math.PI) * 0.25; // einfache Figur: kleiner Hüpfer
       if (targetAngle !== null && target) this.facing = lerpAngle(this.facing, targetAngle, Math.min(1, PLAYER.turnSpeed * dt));
     } else {
@@ -570,7 +583,7 @@ export class Player {
       const state = this.dash ? 'attack' : (this.dodgeTimer > 0 || (this.dodgeRecover > 0 && !act)) ? this.dodgeAnim
         : a === 'shoot' ? 'shoot' : a === 'cast' ? (basic ? 'attack' : 'cast') : a === 'cheer' ? 'cheer'
         : a === 'spin' ? 'spin' : a ? swing
-        : this.blockT > 0 ? 'block' : moving ? 'walk' : 'idle';
+        : this.blockT > 0 ? 'block' : moving ? 'walk' : this.combatT > 0 && P.anim.has(this._readyClip()) ? this._readyClip() : 'idle';
       const dodging = state === this.dodgeAnim;
       // Neue Angriffe (Combo-Schläge, Wirbel, Stampfen): Blender-Aktion direkt, Bild für Bild am Angriffs-Zeitgeber
       // ausgerichtet – so passen Treffer, Hit Stop und Zeitlupe genau zur Pose.
@@ -592,6 +605,13 @@ export class Player {
       else P.anim.setSpeed(1);
       P.anim.update(dt);
     }
+  }
+
+  /** Kampfhaltung der Klasse mit der aktuellen Waffenhaltung (Blender: Ready_<Klasse>_<Haltung>) */
+  _readyClip() {
+    const cls = { knight: 'Knight', sorceress: 'Sorceress', ranger: 'Ranger', druid: 'Druid' }[this.classId] || 'Knight';
+    const hold = this.loadout?.dual ? 'Dual' : { bow: 'Bow', staff: 'Staff', nature: 'Staff' }[this.loadout?.family] || 'Sword';
+    return `Ready_${cls}_${hold}`;
   }
 
   /** Blender-Aktion zum laufenden Angriff (null = alte Zuordnung über den Spielzustand) */
@@ -669,6 +689,8 @@ export class Player {
         P.body.position.y += wave * 0.25;
         break;
     }
+    if (a.def.type === 'charge') this._updateCharge(a, t0);
+    if (a.def.type === 'leapShot') this._updateLeapShot(a, t0);
     if (!a.cast && k >= (a.def.castAt ?? 0.5)) {
       a.cast = true;
       this.pendingCasts.push({ def: a.def });
@@ -677,6 +699,47 @@ export class Player {
       this.action = null;
       if (a.basic && a.def.combo) this.comboT = a.def.combo.window;
     }
+  }
+
+  /**
+   * Aufgeladener Schuss: nach dem Spannen hält die Figur die Pose, solange die Taste gedrückt ist
+   * (höchstens charge.max Sekunden). Loslassen schießt; Schaden wächst mit der Ladung.
+   */
+  _updateCharge(a, t0) {
+    const tm = a.def.tm, C = a.def.charge, sc = a.duration / tm.total;
+    const drawnAt = tm.antic * sc;
+    if (!a.fired && a.timer >= drawnAt) {
+      const held = a.slot >= 0 && this._input?.held(SKILL_ACTIONS[a.slot]);
+      if (held && a.charge < C.max) {
+        a.charge = Math.min(C.max, a.charge + (a.timer - Math.max(t0, drawnAt)));
+        a.timer = drawnAt;                    // Pose halten
+        a.charging = true;
+        return;
+      }
+      a.fired = true; a.charging = false;
+      const k = a.charge / C.max, m = 1 + (C.mult - 1) * k;
+      const d = a.def;
+      this.pendingCasts.push({ def: { ...d, type: 'projectile', damage: [d.damage[0] * m, d.damage[1] * m], pierce: k >= C.pierceAt,
+        size: d.size * (1 + k * 0.6), speed: d.speed * (1 + k * 0.4), feel: k > 0.6 ? 'finisher' : 'heavy', chargeK: k, fx: 'chargeShot' } });
+      this.events.push({ type: 'chargeShot', k });
+    }
+  }
+
+  /** Rückwärtssprung-Schuss: Figur springt nach hinten (Blick bleibt beim Ziel) und schießt in der Luft */
+  _updateLeapShot(a, t0) {
+    const tm = a.def.tm, sc = a.duration / tm.total;
+    const s0 = tm.antic * sc, s1 = (tm.antic + tm.strike) * sc;
+    if (a.timer > s0 && t0 < s1) {
+      const f = (x) => Math.min(1, Math.max(0, (x - s0) / (s1 - s0)));
+      const ease = (x) => 1 - (1 - x) ** 2;
+      const back = new THREE.Vector3(-Math.sin(this.facing), 0, -Math.cos(this.facing));
+      this.position.addScaledVector(back, a.def.distance * (ease(f(a.timer)) - ease(f(t0))));
+      this.parts.body.position.y = Math.sin(f(a.timer) * Math.PI) * 0.7;
+      this.invulnerable = Math.max(this.invulnerable, 0.1);
+      if (!a.jumped) { a.jumped = true; this.events.push({ type: 'leapShot' }); }
+    } else if (a.timer >= s1) this.parts.body.position.y = 0;
+    const shotAt = (tm.antic + tm.strike * 0.55) * sc;
+    if (!a.fired && a.timer >= shotAt) { a.fired = true; this.pendingCasts.push({ def: { ...a.def, type: 'projectile' } }); }
   }
 
   /** Wirbelschlag: ausholen, mehrere schnelle Drehungen mit je einem Treffer, abfangen */
@@ -761,7 +824,7 @@ export class Player {
   }
 
   addBuff(buff, color) {
-    for (const key of ['armor', 'speed', 'regen', 'shield']) {
+    for (const key of ['armor', 'speed', 'regen', 'shield', 'thorns']) {
       if (buff[key] !== undefined) this.buffs[key] = { value: buff[key], time: buff.time, color };
     }
   }
@@ -812,6 +875,9 @@ export class Player {
     const fx = Math.cos(rel), sx = Math.sin(rel); // vorne/hinten, links/rechts (aus Sicht der Figur)
     this.dodgeAnim = Math.abs(fx) >= Math.abs(sx) ? (fx > 0 ? 'dodgeF' : 'dodgeB') : (sx > 0 ? 'dodgeL' : 'dodgeR');
     this.dodgeTimer = D.time; this.dodgeRecover = D.recover; this.dodgeSafe = D.safe;
+    // Zauberin: Teleport-Schritt – verschwindet kurz in Funken (classes.js → dodge: 'teleport')
+    this.teleporting = this.def?.dodge === 'teleport';
+    if (this.teleporting) { this.events.push({ type: 'teleport', at: this.position.clone() }); this.mesh.visible = false; }
     if (this.dodgeCharges === D.charges) this.dodgeCharge = 0;
     this.dodgeCharges--;
     this.action = null; this.queued = null;
