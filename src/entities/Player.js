@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PLAYER, POTIONS } from '../data/config.js';
 import { CLASSES, CLASS_ORDER } from '../data/classes.js';
-import { buildTree, canRemove } from '../data/skilltree.js';
+import { buildTree, canRemove, TREE_VERSION } from '../data/skilltree.js';
 import { Settings } from '../systems/Settings.js';
 import { buildCharacter, disposeObject } from './PlayerModel.js';
 import { GearManager } from '../systems/GearManager.js';
@@ -21,7 +21,7 @@ export const skillDef = (id) => SKILL_INDEX.get(id)?.def;
 
 const SKILL_ACTIONS = ['skill1', 'skill2', 'skill3'];
 /** Version des Fertigkeitsbaums im Spielstand (2 = großer gemeinsamer Baum) */
-export const TREE_VERSION = 2;
+export { TREE_VERSION };
 
 /**
  * Die Spielfigur.
@@ -162,6 +162,13 @@ export class Player {
       block: L.shield ? Math.min(BLOCK.max, shieldBlock(L.shield) + (sum.block || 0)) : 0,
       dual: L.dual, offMult, arrows, dodgeRecharge: sum.dodgeRecharge,
       familiarMain: isFamiliar(w, this.familiar),
+      // Elementarwerte aus dem Fertigkeitsbaum (src/systems/EnemyManager.js → damage, applyElement)
+      elem: {
+        fire: { add: sum.fireAdd || 0, chance: sum.fireChance || 0, more: sum.fireMore || 0, burnMore: sum.fireBurn || 0 },
+        frost: { add: sum.frostAdd || 0, chance: sum.frostChance || 0, more: sum.frostMore || 0, freezeLess: sum.frostFreeze || 0 },
+        lightning: { add: sum.lightningAdd || 0, chance: sum.lightningChance || 0, more: sum.lightningMore || 0, jumps: sum.lightningJumps || 0 },
+        nature: { add: sum.natureAdd || 0, chance: sum.natureChance || 0, more: sum.natureMore || 0, rootMore: sum.natureRoot || 0 },
+      },
     };
     this.specials = specials;
     // Leben/Mana nicht über das neue Maximum, bei mehr Maximum anteilig auffüllen

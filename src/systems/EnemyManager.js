@@ -237,7 +237,8 @@ export class EnemyManager {
     if (e.resist === el) power *= ELEMENT_RULES.effectResist;
     const now = performance.now() / 1000;
     if (el === 'fire') {
-      const dps = Math.min(A.maxDps, Math.max(1, dmg * A.dps * power));
+      const more = 1 + (owner?.stats?.elem?.fire?.burnMore || 0) / 100;
+      const dps = Math.min(A.maxDps * more, Math.max(1, dmg * A.dps * power * more));
       const had = !!e.burn;
       e.burn = { time: A.time, dps: Math.max(dps, e.burn?.dps || 0), acc: e.burn?.acc || 0, owner, smoke: 0 };
       if (!had) this.effects.number(e.position, '🔥', 'info');
@@ -247,7 +248,7 @@ export class EnemyManager {
       if (now < (e.freezeImmune || 0)) return;
       e.frostHits = now - (e.frostAt || 0) < A.time + 0.5 ? (e.frostHits || 0) + 1 : 1;
       e.frostAt = now;
-      if (e.frostHits >= A.freezeHits && !e.isBoss) {
+      if (e.frostHits >= Math.max(1, A.freezeHits - (owner?.stats?.elem?.frost?.freezeLess || 0)) && !e.isBoss) {
         e.frostHits = 0;
         const t = A.freeze * Math.min(1.5, 0.6 + power * 0.4);
         e.freezeImmune = now + t + A.immune;

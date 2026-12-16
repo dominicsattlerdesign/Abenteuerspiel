@@ -283,8 +283,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .tree-world line.on { stroke: #c9902e; stroke-width: 8; opacity: 1; filter: drop-shadow(0 0 4px #ffd27a); }
 .tree-zone { position: absolute; width: 640px; height: 640px; margin: -320px 0 0 -320px; border-radius: 50%;
   background: radial-gradient(circle, color-mix(in srgb, var(--zc) 30%, transparent), transparent 70%); pointer-events: none; }
-.tree-zone-name { position: absolute; transform: translate(-50%, -50%); font-size: 46px; font-weight: 800; opacity: .55;
-  pointer-events: none; white-space: nowrap; letter-spacing: 1px; }
+.tree-zone-name { position: absolute; transform: translate(-50%, -50%); font-size: 46px; font-weight: 800; opacity: .75;
+  pointer-events: none; white-space: nowrap; letter-spacing: 1px; text-shadow: 0 2px 0 #fff6, 0 0 6px #f1e4c2; }
+.tree-zone-name.el { font-size: 34px; }
+.tree-wedge { opacity: .17; pointer-events: none; }
+.tree-core { fill: #d6c08a; opacity: .22; pointer-events: none; }
+.tnode.dim { opacity: .28; filter: grayscale(.7); }
+.tnode.dim.taken { opacity: .55; }
+.tree-filters { position: absolute; left: 12px; top: 10px; right: 12px; display: flex; gap: 6px; flex-wrap: wrap; z-index: 4; align-items: center; }
+.tree-filters .tf { font-size: 14px; padding: 4px 10px; border-radius: 12px; border: 2px solid #a07a4a; background: #f1e4c2dd;
+  color: #3b2a1e; font-weight: 700; cursor: pointer; }
+.tree-filters .tf.on { background: #c9902e; color: #fff8e0; border-color: #7a5424; box-shadow: 0 0 8px #ffd27a; }
+.tree-filters .tf-key { display: flex; align-items: center; gap: 4px; font-size: 13px; color: #3b2a1e; background: #f1e4c2cc;
+  padding: 3px 8px; border-radius: 10px; }
 .tnode { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; padding: 0; display: flex;
   align-items: center; justify-content: center; border: 3px solid var(--nc); background: #efe4c8; color: #3b2a1e;
   box-shadow: 0 2px 4px #0005; transition: transform .12s; }

@@ -2081,7 +2081,7 @@ export class Game {
     if (p.treeRefunded !== undefined) {   // alter Spielstand: neuer großer Baum, alle Punkte zurück
       const n = p.treeRefunded + 0;
       delete p.treeRefunded;
-      setTimeout(() => this.hud.showBanner('🌳 Neuer großer Fertigkeitsbaum!',
+      setTimeout(() => this.hud.showBanner('🌳 Neuer verwobener Fertigkeitsbaum – mit Elementen!',
         `Alle Skillpunkte sind zurück (${p.skillPoints} frei) – verteile sie neu mit ${this.hud.btn('inventory')}`, 6), 2200);
       if (n >= 0) SaveGame.save(this);
     }

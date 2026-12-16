@@ -7,7 +7,7 @@ Die Schritte folgen dem Abschnitt „VORGEHEN“ im Auftrag. ⏸ = Halt, Bild ze
 |---|---|---|
 | 1 | Elemente-System mit Schwächen und Widerständen | ✅ erledigt |
 | 2 | Zauberin, Waldläufer, Druidin: Combos und Fähigkeiten | ✅ erledigt |
-| 3 | Fertigkeitsbaum ⏸ Aufbau als Bild zeigen | OK erhalten, in Arbeit |
+| 3 | Fertigkeitsbaum ⏸ Aufbau als Bild zeigen | ✅ erledigt |
 | 4 | Gegner Gebiet 1 neu ⏸ Übersichtsbild | offen |
 | 5 | Level-Skalierung, Gegenstandslevel | offen |
 | 6 | Gebiet 2 ⏸ Übersichtskarte | offen |
@@ -106,7 +106,7 @@ Bildfolgen und Videos: `docs/kampf/klassen/`
   - Graumähne: Aura, die nahe Wölfe stärkt
 - Der Tierfreund der Druidin bleibt hell, mit Blättern.
 
-## 3. Fertigkeitsbaum (OK erhalten)
+## 3. Fertigkeitsbaum (erledigt)
 
 - Entwurf: `docs/baum/baum_entwurf.png`, 197 Knoten
 - Aufbau:
@@ -122,6 +122,21 @@ Bildfolgen und Videos: `docs/kampf/klassen/`
   - Gegenüber 12 Punkte
   - Element-Herz 8 Punkte
   - Elementar-Herz 6 Punkte
+- Umgesetzt in `src/data/skilltree.js` (Baum-Version 3):
+  - Element-Werte `<el>Add/Chance/More` und je Element-Herz eine Sonderwirkung:
+    - Brand stärker
+    - früher Einfrieren
+    - Blitz springt öfter
+    - Ranken halten länger
+  - Player rechnet sie in `stats.elem` um; `EnemyManager` wendet sie an.
+- Ansicht (`SkillTreeScreen`):
+  - Tortenstücke je Bereich
+  - Filter-Knöpfe (Alle, Fähigkeiten, Leben & Schutz, Angriff, Mana & Tempo, Feuer, Frost, Blitz, Natur), Controller: RT / Taste F
+  - Wegvorschau: Knoten wählen → ganzer Weg leuchtet, A lernt ihn auf einmal
+  - Steuerkreuz und Stick springen zum nächsten Knoten in Richtung
+- Alte Spielstände (Baum-Version 2): alle Punkte zurück, Hinweis „Neuer verwobener Fertigkeitsbaum – mit Elementen!“
+- Neue Fähigkeiten (Aufgeladener Schuss, Rückwärtssprung-Schuss, Dornenhaut) sind jetzt erlernbar.
+- Bilder: `docs/baum/baum_spiel_nah.png`, `docs/baum/baum_spiel_filter_blitz.png`
 
 ## Entscheidungen
 

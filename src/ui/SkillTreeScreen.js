@@ -1,12 +1,33 @@
 import { FocusNav } from './FocusNav.js';
-import { AREAS, NODE_STAT_TEXT, TREE_RULES, pathTo, recommendedPath } from '../data/skilltree.js';
+import { AREAS, NODE_STAT_TEXT, TREE_RULES, TREE_RADIUS, INNER_RADIUS, pathTo, recommendedPath } from '../data/skilltree.js';
+
+/**
+ * Filter-Knöpfe: heben passende Knoten hervor, der Rest wird blass.
+ * keys = Werte-Schlüssel (Anfang genügt), skills = Fähigkeiten/Verbesserungen/Startknoten
+ */
+export const TREE_FILTERS = [
+  { id: 'all', name: 'Alle', icon: '🌳' },
+  { id: 'skills', name: 'Fähigkeiten', icon: '✨', skills: true },
+  { id: 'life', name: 'Leben & Schutz', icon: '❤️', keys: ['health', 'armor', 'block', 'healthRegen'] },
+  { id: 'attack', name: 'Angriff', icon: '💥', keys: ['damage', 'crit', 'attackSpeed', 'dualSpeed', 'arrowChance'] },
+  { id: 'mana', name: 'Mana & Tempo', icon: '💧', keys: ['mana', 'manaRegen', 'moveSpeed', 'dodgeRecharge'] },
+  { id: 'fire', name: 'Feuer', icon: '🔥', keys: ['fire'] },
+  { id: 'frost', name: 'Frost', icon: '❄️', keys: ['frost'] },
+  { id: 'lightning', name: 'Blitz', icon: '⚡', keys: ['lightning'] },
+  { id: 'nature', name: 'Natur', icon: '🌿', keys: ['nature'] },
+];
+const matchesFilter = (n, f) => {
+  if (!f || f.id === 'all') return true;
+  if (f.skills) return !!(n.unlock || n.upgrade);
+  return Object.keys(n.stats || {}).some((k) => f.keys.some((p) => k.startsWith(p)));
+};
 import { FAMILIARITY, WEAPON_FAMILIES } from '../data/combat.js';
 import { meetsNeeds, needsText } from '../systems/Loadout.js';
 import { skillDef } from '../entities/Player.js';
 import { CLASSES } from '../data/classes.js';
 
 const SLOT_NAMES = ['skill1', 'skill2', 'skill3'];
-const UNIT = 46;                         // Pixel pro Baum-Einheit bei Zoom 1
+const UNIT = 52;                         // Pixel pro Baum-Einheit bei Zoom 1
 const SIZE = { small: 30, medium: 46, large: 58, master: 62 };
 const ZOOM = { min: 0.3, max: 1.6, step: 1.18 };
 
@@ -28,9 +49,10 @@ export function tabsHtml(hud, active) {
  *   LB / RB                     herauszoomen / hineinzoomen
  *   A                           lernen (auch einen ganzen Weg, wenn genug Punkte da sind) · gelernte Fähigkeit auf Taste legen
  *   X                           empfohlenen Weg zeigen/ausblenden
+ *   RT                          Filter weiterschalten (Alle, Fähigkeiten, Leben, Angriff, Mana, Feuer, Frost, Blitz, Natur)
  *   Y                           zurück zum Startknoten
  *   Select                      zum Inventar · B: schließen
- * Maus/Tastatur: ziehen = verschieben, Mausrad = Zoom, Pfeile/WASD = Knoten, 1 = Empfehlung, 2 = Start, Q/E = Zoom.
+ * Maus/Tastatur: ziehen = verschieben, Mausrad = Zoom, Pfeile/WASD = Knoten, 1 = Empfehlung, 2 = Start, Q/E = Zoom, F = Filter.
  */
 export class SkillTreeScreen {
   constructor(root, input, hud, { onChange, onClose, onTab, sound, gold }) {
@@ -46,12 +68,14 @@ export class SkillTreeScreen {
     this.zoom = 0.85; this.pan = { x: 0, y: 0 };
     this.showRec = true;
     this.stickT = 0;
+    this.filter = 0;
 
     this.el.addEventListener('click', (ev) => {
       const b = ev.target.closest('button');
       if (!b || this.dragged) return;
       if (b.dataset.assign !== undefined) { this._assign(+b.dataset.assign); return; }
       if (b.dataset.menu) { this._menuAction(b.dataset.menu); return; }
+      if (b.dataset.filter !== undefined) { this._setFilter(+b.dataset.filter); return; }
       if (b.dataset.node) { this._select(b.dataset.node); this._nodeAction(b.dataset.node); }
       else if (b.dataset.skill) this._openMenu(b.dataset.skill, b);
     });
@@ -112,11 +136,17 @@ export class SkillTreeScreen {
     const W = (maxX - minX + pad * 2) * UNIT, H = (maxY - minY + pad * 2) * UNIT;
     this.worldSize = { W, H };
     const P = (n) => [this.off.x + n.x * UNIT, this.off.y + n.y * UNIT];
-    // Bereiche: große, weiche Farbflächen + Namen
-    const areas = Object.entries(AREAS).filter(([, a]) => a.sx).map(([id, a]) => {
-      const cx = this.off.x + a.sx * 10.6 * UNIT / Math.SQRT2, cy = this.off.y + a.sy * 10.6 * UNIT / Math.SQRT2;
-      return `<div class="tree-zone" style="left:${cx}px;top:${cy}px;--zc:${a.color}"></div>
-        <div class="tree-zone-name" style="left:${cx + a.sx * 6.2 * UNIT}px;top:${cy + a.sy * 6.6 * UNIT}px;color:${a.dark}">${a.name}</div>`;
+    // Bereiche: Tortenstücke (Klassen breit, Elemente schmal) + Namen außen, Mitte als Scheibe
+    const cx0 = this.off.x, cy0 = this.off.y, R0 = INNER_RADIUS * UNIT, R1 = TREE_RADIUS * UNIT;
+    const pt = (deg, r) => `${(cx0 + Math.cos(deg * Math.PI / 180) * r).toFixed(1)} ${(cy0 + Math.sin(deg * Math.PI / 180) * r).toFixed(1)}`;
+    const wedges = Object.values(AREAS).filter((a) => a.angle !== undefined).map((a) => {
+      const h = a.element ? 13 : 31;
+      return `<path class="tree-wedge" style="fill:${a.color}" d="M ${pt(a.angle - h, R0)} L ${pt(a.angle - h, R1)}
+        A ${R1} ${R1} 0 0 1 ${pt(a.angle + h, R1)} L ${pt(a.angle + h, R0)} A ${R0} ${R0} 0 0 0 ${pt(a.angle - h, R0)} Z"/>`;
+    }).join('') + `<circle class="tree-core" cx="${cx0}" cy="${cy0}" r="${R0 - 6}"/>`;
+    const areas = Object.values(AREAS).filter((a) => a.angle !== undefined).map((a) => {
+      const r = (TREE_RADIUS + (a.element ? 0.4 : 1.4)) * UNIT, d = a.angle * Math.PI / 180;
+      return `<div class="tree-zone-name${a.element ? ' el' : ''}" style="left:${cx0 + Math.cos(d) * r}px;top:${cy0 + Math.sin(d) * r}px;color:${a.color}">${a.name}</div>`;
     }).join('');
     const lines = t.links.map(([a, b]) => {
       const [x1, y1] = P(t.byId.get(a)), [x2, y2] = P(t.byId.get(b));
@@ -136,8 +166,10 @@ export class SkillTreeScreen {
         <div class="tree-area">
           <div class="tree-world" style="width:${W}px;height:${H}px">
             ${areas}
-            <svg width="${W}" height="${H}">${lines}</svg>${nodes}
+            <svg width="${W}" height="${H}">${wedges}${lines}</svg>${nodes}
           </div>
+          <div class="tree-filters">${TREE_FILTERS.map((f, i) => `<button class="tf${i === this.filter ? ' on' : ''}" data-filter="${i}">${f.icon} ${f.name}</button>`).join('')}
+            <span class="tf-key">${this.hud.btn('interact')} Filter</span></div>
           <div class="tree-legend">
             <span>${this.hud.btn('nav')} Knoten</span><span>🕹️ rechts: verschieben</span>
             <span>${this.hud.btn('tabL')}${this.hud.btn('tabR')} Zoom</span>
@@ -173,6 +205,7 @@ export class SkillTreeScreen {
       b.classList.toggle('path', this.preview.has(id));
       b.classList.toggle('rec', this.showRec && this.rec.has(id) && !taken);
       b.classList.toggle('focused', id === this.sel);
+      b.classList.toggle('dim', !matchesFilter(this.player.tree.byId.get(id), TREE_FILTERS[this.filter]));
     }
     for (const { el, ab: [a, b] } of this.lineEls) {
       const ta = p.allocated.has(a), tb = p.allocated.has(b);
@@ -191,6 +224,14 @@ export class SkillTreeScreen {
       return `<button class="skill-btn" data-skill="${id}">${s.icon} ${s.name}</button>`;
     }).join('');
     this._info();
+  }
+
+  /** Filter wählen (Knöpfe oben im Baum, Controller: RT) */
+  _setFilter(i) {
+    this.filter = (i + TREE_FILTERS.length) % TREE_FILTERS.length;
+    this.sound('click');
+    this.el.querySelectorAll('.tf').forEach((b, k) => b.classList.toggle('on', k === this.filter));
+    this._refresh();
   }
 
   // ------------------------------------------------------------------ Ansicht
@@ -413,6 +454,7 @@ export class SkillTreeScreen {
     if (I.pressed('tabR')) this._zoomBy(ZOOM.step);
     if (I.pressed('skill1')) { this.showRec = !this.showRec; this.sound('click'); this._refresh(); }
     if (I.pressed('skill2')) { this.follow = true; this._select(this.player.startNode); this._centerOn(this.player.startNode); }
+    if (I.pressed('interact')) this._setFilter(this.filter + 1);
     if (I.pressed('confirm') && this.sel) this._nodeAction(this.sel);
     else if (I.pressed('back')) this.close();
     else if (I.pressed('inventory')) this.onTab('inventory');
