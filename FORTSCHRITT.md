@@ -7,7 +7,7 @@ Die Schritte folgen dem Abschnitt „VORGEHEN“ im Auftrag. ⏸ = Halt, Bild ze
 |---|---|---|
 | 1 | Elemente-System mit Schwächen und Widerständen | ✅ erledigt |
 | 2 | Zauberin, Waldläufer, Druidin: Combos und Fähigkeiten | ✅ erledigt |
-| 3 | Fertigkeitsbaum ⏸ Aufbau als Bild zeigen | ⏸ Entwurf gezeigt, warte auf OK |
+| 3 | Fertigkeitsbaum ⏸ Aufbau als Bild zeigen | OK erhalten, in Arbeit |
 | 4 | Gegner Gebiet 1 neu ⏸ Übersichtsbild | offen |
 | 5 | Level-Skalierung, Gegenstandslevel | offen |
 | 6 | Gebiet 2 ⏸ Übersichtskarte | offen |
@@ -86,7 +86,27 @@ Jede Klasse hat eine eigene Kampf-Bereitschaft (`Ready_<Klasse>_<Waffe>`), solan
 
 Bildfolgen und Videos: `docs/kampf/klassen/`
 
-## 3. Fertigkeitsbaum (Entwurf, wartet auf OK)
+## Zwischenschritt: Schattenwölfe (Wunsch nach dem Baum-OK)
+
+- Modell: `blender/build_shadowwolf.py` → `assets/models/schattenwolf.glb`, Bild `docs/gegner/schattenwoelfe.png`
+- Aussehen:
+  - fast schwarzes Fell mit violett-grauem Schimmer, Schattenschwaden an Rücken, Schwanz und Beinen
+  - ausgemergelt: lange dünne Beine, Rippen-Andeutung, Stachelkamm
+  - spitze Schnauze, gefletschte Zähne, angelegte Ohren
+  - Augen ohne Pupillen
+- Stufen-Teile, je nach Stufe eingeblendet:
+  - `tier2_smoke`: dichterer Rauch
+  - Graumähne: `elite_mane`, `elite_cracks`, `elite_eyes` (glutrot)
+- Verhalten, kommt mit Schritt 4 ins Spiel:
+  - tauchen aus Schattenpfützen auf
+  - Rauchspur beim Laufen
+  - lauern geduckt, umkreisen den Spieler, springen abwechselnd an
+  - verzerrtes Heulen mit Hall
+  - zerfallen beim Besiegen in Rauch, die Augen erlöschen zuletzt
+  - Graumähne: Aura, die nahe Wölfe stärkt
+- Der Tierfreund der Druidin bleibt hell, mit Blättern.
+
+## 3. Fertigkeitsbaum (OK erhalten)
 
 - Entwurf: `docs/baum/baum_entwurf.png`, 197 Knoten
 - Aufbau:
@@ -107,7 +127,7 @@ Bildfolgen und Videos: `docs/kampf/klassen/`
 
 - Gegner, die in Schritt 4 ersetzt werden, haben ihre Schwäche schon jetzt:
   - Krabbelkäfer → Schnecke (Blitz / normal)
-  - Stachelchen → Wolf (Feuer / Frost)
+  - Stachelchen → Schattenwolf (Feuer / Frost)
 - Tierfreund: Statt Fuchs ruft die Druidin jetzt den Waldwolf (Falke und Bär bleiben eigene Fähigkeiten).
 - Aufgeladener Schuss und Rückwärtssprung-Schuss sind fertig, werden aber erst mit dem neuen Baum (Schritt 3) erlernbar.
 - Der Kettenblitz löst die Blitz-Wirkung nur zu 30 % aus, weil er selbst schon springt.
