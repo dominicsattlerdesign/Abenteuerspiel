@@ -35,7 +35,7 @@ export const QUESTS = [
       active: 'Der erste Wegstein steht gleich hinter dem Portal, auf der Sonnenlichtung. Lauf einfach daran vorbei!',
       done: 'Du hast ihn gefunden! Siehst du – jetzt kannst du mit der Karte reisen. Wenn dir mal die Puste ausgeht, wachst du am letzten Wegstein wieder auf.',
     },
-    reward: { gold: 25, xp: 40, potions: { health: 2 } },
+    reward: { gold: 25, xp: 20, potions: { health: 2 } },
   },
   {
     id: 'kribbelbein', giver: 'elder', main: true, requires: ['wegstein'], type: 'boss', count: 1,
@@ -63,7 +63,7 @@ export const QUESTS = [
       active: 'Krabbelkäfer krabbeln auf der Sonnenlichtung und im Pilzhain herum. Jeder zweite hat einen Eisenbrocken dabei!',
       done: 'Prachtvolles Eisen! Warte kurz … *klong klong klong* … Bitte sehr, frisch aus der Esse!',
     },
-    reward: { gold: 40, xp: 120, skillPoint: 1, item: { slot: 'weapon', rarity: 'magic' } },
+    reward: { gold: 40, xp: 60, skillPoint: 1, item: { slot: 'weapon', rarity: 'magic' } },
   },
   {
     id: 'kraeuter', giver: 'witch', type: 'collect', count: 6,
@@ -77,7 +77,7 @@ export const QUESTS = [
       active: 'Leuchtkräuter glimmen bläulich zwischen den Pilzen im Pilzhain. Lauf einfach drüber, dann pflückst du sie!',
       done: 'Oh, wie die funkeln! Hier, drei Lebenstränke und drei Manatränke – frisch aus dem Kessel!',
     },
-    reward: { xp: 60, potions: { health: 3, mana: 3 } },
+    reward: { xp: 30, potions: { health: 3, mana: 3 } },
   },
   {
     id: 'paeckchen', giver: 'witch', requires: ['kraeuter'], type: 'deliver', count: 1,
@@ -91,7 +91,7 @@ export const QUESTS = [
       active: 'Konrad steht am großen Portal zum Funkelwald. Gib ihm das Päckchen!',
       done: 'Ein Päckchen von Mathilda? Hrm-hrm … ahh, schon viel besser! Danke dir, hier ist ein kleines Dankeschön.',
     },
-    reward: { gold: 30, xp: 40 },
+    reward: { gold: 30, xp: 20 },
   },
   {
     id: 'pilze', giver: 'host', type: 'kill', count: 10,
@@ -105,7 +105,7 @@ export const QUESTS = [
       active: 'Grummelpilze gibt es auf der Sonnenlichtung und im Pilzhain. Viel Glück!',
       done: 'Endlich wieder Ruhe auf dem Waldweg! Hier, dein Lohn – und ein Stück Ausrüstung, das ein Gast liegen ließ.',
     },
-    reward: { gold: 60, xp: 80, skillPoint: 1, item: { slots: ['helm', 'body', 'gloves', 'boots'], rarity: 'magic' } },
+    reward: { gold: 60, xp: 40, skillPoint: 1, item: { slots: ['helm', 'body', 'gloves', 'boots'], rarity: 'magic' } },
   },
   {
     id: 'spielzeug', giver: 'paul', type: 'find', count: 1,
@@ -119,7 +119,7 @@ export const QUESTS = [
       active: 'Es liegt auf der Sonnenlichtung, ein Stück rechts vom Weg. Es glitzert ein bisschen!',
       done: 'MEIN SCHWERT! Danke, danke, danke! Hier, das ist mein Glücksstein. Wer den hat, findet mehr Schätze!',
     },
-    reward: { xp: 50, luck: true },
+    reward: { xp: 25, luck: true },
   },
   {
     id: 'elite', giver: 'konrad', type: 'kill', count: 1,
@@ -133,7 +133,7 @@ export const QUESTS = [
       active: 'Elite-Monster erkennst du am goldenen Rand. Ab dem Pilzhain sind sie stark genug.',
       done: 'Ein Elite-Monster! Alle Achtung. Hier, aus der Waffenkammer – das schützt dich gut.',
     },
-    reward: { gold: 50, xp: 150, skillPoint: 1, item: { slots: ['shield', 'helm'], rarity: 'rare' } },
+    reward: { gold: 50, xp: 75, skillPoint: 1, item: { slots: ['shield', 'helm'], rarity: 'rare' } },
   },
 ];
 

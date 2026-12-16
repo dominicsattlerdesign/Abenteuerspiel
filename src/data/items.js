@@ -190,7 +190,7 @@ export const RARE_PREFIXES = ['Sonnen', 'Mond', 'Sturm', 'Honig', 'Wolken', 'Fee
 /** Verkaufswert: (base + Stufe * perLevel) * Seltenheits-Preisfaktor */
 export const PRICES = { base: 5, perLevel: 4 };
 
-/** Truhen: Aussehen (wie viele pro Zone: src/data/forest.js → zones[].chests; Inhalt: src/data/loot.js) */
+/** Truhen: Aussehen (wie viele und wo: src/data/chests.js; Inhalt: src/data/loot.js) */
 export const CHEST_TYPES = {
   wood:   { name: 'Holztruhe',   color: 0x8a6240, trim: 0x5e4230 },
   silver: { name: 'Silbertruhe', color: 0xa8b0b8, trim: 0x6e767e },

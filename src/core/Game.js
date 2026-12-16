@@ -29,7 +29,7 @@ import { DIFFICULTY, DIFFICULTY_ORDER } from '../data/settings.js';
 import { FocusNav } from '../ui/FocusNav.js';
 import { PostFX } from '../systems/PostFX.js';
 import { GRAPHICS, GRAPHICS_ORDER, AUTO_GRAPHICS } from '../data/settings.js';
-import { LEVELS, enemyXp } from '../data/progression.js';
+import { LEVELS, ENEMY_XP, enemyXp } from '../data/progression.js';
 import { Afterimages } from '../systems/Afterimages.js';
 import { Loot } from '../systems/Loot.js';
 import { RARITIES, SHOP, INVENTORY } from '../data/items.js';
@@ -77,6 +77,7 @@ import { Minimap } from '../ui/Minimap.js';
 import { MenuScreen } from '../ui/MenuScreen.js';
 import { ShopScreen } from '../ui/ShopScreen.js';
 import { needsText } from '../systems/Loadout.js';
+import { Stats } from '../systems/Stats.js';
 import { AttackFx } from '../systems/AttackFx.js';
 import { FEEL, HIT_STOP_MAX, DEBUG_SLOWMO, SHAKE_LEVELS } from '../data/attacks.js';
 
@@ -116,6 +117,7 @@ export class Game {
       // F8 im Debug-Modus: Render-Debug (Effekte einzeln abschalten, src/debug/RenderDebug.js)
       if (e.code === 'F8' && this.debug) this.loadRenderDebug().then((d) => d.toggle());
       // F7 im Debug-Modus: Zeitlupe 25 % an/aus (Angriffe genau ansehen)
+      if (e.code === 'F9' && this.debug) Stats.toggle();
       if (e.code === 'F7' && this.debug) { this.debugSlow = !this.debugSlow; this.hud.toast(this.debugSlow ? 'Zeitlupe 25 %' : 'Zeitlupe aus'); }
     });
     this.input = new Input(this.renderer.domElement);
@@ -127,6 +129,7 @@ export class Game {
     // Treffergefühl: Hit Stop (Spiel friert kurz ein), Zeitlupe (Debug: 25 %, Sprung-Stampfer: am höchsten Punkt)
     this.hitStop = 0;
     this._camT = new THREE.Vector3();
+    this.stats = Stats; Stats.load();
     this.debugSlow = /[?&]zeitlupe/.test(location.search);
     this._slow = null;
     // Staubwölkchen beim Laufen/Ausweichen (weiche Cartoon-Puffs, nicht leuchtend)
@@ -142,6 +145,7 @@ export class Game {
     FocusNav.onMove = () => this.audio.play('nav'); // leises Ticken beim Menü-Navigieren
     this.loot = new Loot(this.scene, this, hudRoot);
     this.enemies.onDefeat = (e) => this._enemyDefeated(e);
+    this.enemies.onCampCleared = (id) => { (this.quest.clearedCamps ||= {})[id] = Date.now(); };
     this.enemies.onBossEvent = (ev) => this._bossEvent(ev);
     const closeMenu = () => { this.state = 'play'; this.hud.root.classList.remove('hidden-hud'); };
     this.inventoryScreen = new InventoryScreen(hudRoot, this.input, this.hud, {
@@ -404,21 +408,24 @@ export class Game {
     this.audio.play('poof');
     if (e.isBoss) { this._bossDefeated(e); return; }
     this.quests.onKill(e);
-    this.loot.enemyDrop(e.position, e.level, e.tierId);
+    // Helfer des Bosses: nur Gold/Tränke, ein Viertel der Erfahrung (sonst lohnt es sich, den Kampf zu strecken)
+    this.loot.enemyDrop(e.position, e.level, e.tierId, { noItems: !!e.minion });
     const p = this.player;
-    const xp = enemyXp(e.tierId, e.level, p.level);
+    const xp = Math.round(enemyXp(e.tierId, e.level, p.level) * (e.minion ? ENEMY_XP.minionFactor : 1));
     if (e.tierId === 'elite') {
       this.hud.toast(`👑 ${e.name} besiegt!`);
       this.input.rumble(0.7, 300);
       this.rig.shake(0.28);
     }
     this.effects.number(e.position, `+${xp} XP`, 'xp');
+    Stats.kill(e.tierId, e.level); Stats.xp(e.minion ? 'boss-helfer' : 'gegner', `${e.tierId} L${e.level}`, xp);
     const ups = p.gainXp(xp);
     if (ups > 0) this._levelUp();
   }
 
   _levelUp() {
     const p = this.player;
+    Stats.levelUp(p.level);
     this.effects.levelUp(p.position);
     this.audio.play('levelUp');
     this.input.rumble(0.6, 400);
@@ -1172,6 +1179,7 @@ export class Game {
     this.loot.bossDrop(at, boss.level);
     const bossXp = enemyXp('boss', BOSS.level, p.level);
     this.effects.number(at, `+${bossXp} XP`, 'xp');
+    Stats.xp('boss', 'Königin Kribbelbein', bossXp);
     if (p.gainXp(bossXp) > 0) this._levelUp();
     // Aufgabe erfüllt, Tor auf, Heimweg-Portal in der Mitte
     this.quest.bossDefeated = true;
@@ -1305,7 +1313,8 @@ export class Game {
     if (r.potions) for (const k of ['health', 'mana']) p.potions[k] = Math.min(INVENTORY.maxPotions, p.potions[k] + (r.potions[k] || 0));
     if (r.luck) this.quest.luck = true;
     if (r.skillPoint) p.skillPoints += r.skillPoint;   // manche Aufträge schenken einen Punkt für den Fertigkeitsbaum
-    for (const it of r.items) if (!p.inventory.add(it)) this.loot.dropItem(it, p.position);
+    for (const it of r.items) { Stats.item('quest', it.rarity); if (!p.inventory.add(it)) this.loot.dropItem(it, p.position); }
+    if (r.xp) Stats.xp('quest', q.id, r.xp);
     const ups = r.xp ? p.gainXp(r.xp) : 0;
     this.audio.play('questDone');
     this.effects.levelUp(p.position);

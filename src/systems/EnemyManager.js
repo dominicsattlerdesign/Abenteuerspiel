@@ -39,14 +39,18 @@ export class EnemyManager {
   }
 
   /** Alle Gegnergruppen des Funkelwalds erzeugen (beim Betreten) – Lager & Mengen aus spawns.js */
-  spawnForest(world) {
+  spawnForest(world, cleared = {}) {
     this.clear();
     this.world = world;
-    for (const c of forestCamps()) {
+    const now = Date.now(), keep = SPAWNS.respawnMinutes * 60000;
+    forestCamps().forEach((c, campId) => {
+      // Besiegte Lager bleiben eine Weile leer (Spielstand: quest.clearedCamps) – sonst ist der Wald
+      // nach jedem Besuch im Dorf wieder voll, und Erfahrung/Beute verdoppeln sich
+      if (cleared[campId] && now - cleared[campId] < keep) return;
       const cfg = SPAWNS.zones[c.zone.id];
       this._spawnGroup({ zone: c.zone, cfg, x: c.x, z: c.z, count: c.size, guardian: c.guardian,
-        elite: c.guardian || Math.random() < cfg.elite });
-    }
+        elite: c.guardian || Math.random() < cfg.elite, campId });
+    });
   }
 
   /**
@@ -326,7 +330,10 @@ export class EnemyManager {
       e.dispose();
       this.enemies.splice(i, 1);
       const g = e.group;
-      if (g) g.alive.splice(g.alive.indexOf(e), 1);
+      if (g) {
+        g.alive.splice(g.alive.indexOf(e), 1);
+        if (!g.alive.length && g.campId !== undefined) this.onCampCleared?.(g.campId);
+      }
       this.defeated++;
     }
     // Hinweis: Besiegte Gegner kommen erst beim nächsten Betreten des Walds wieder.
@@ -361,6 +368,7 @@ export class EnemyManager {
         this.effects.puff(at, [0xd8c8ff, 0xffffff, 0x8a6bd8]);
         const e = new Enemy(this.scene, ENEMIES.spinnchen, at.x, at.z, { level: ev.level, tier: 'normal' });
         e.group = boss ? boss.minions : null;
+        e.minion = true;   // Helfer des Bosses: wenig XP, keine Gegenstände (siehe Game._enemyDefeated)
         e.group?.alive.push(e);
         e.alert();
         this.enemies.push(e);

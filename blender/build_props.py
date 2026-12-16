@@ -134,12 +134,14 @@ def laundry_post():
 
 def crates():
     b = Builder('crate_stack')
+    # Absichtlich gestapelt: zwei gleich hohe Kisten mit Abstand, die dritte liegt mittig auf beiden
+    # (Unterkante = Oberkante der unteren, kein Schweben, kein Ineinanderstecken)
     crate(b, 0, 0, s=0.6, rz=0.1)
-    crate(b, 0.65, 0.05, s=0.55, rz=-0.2)
-    crate(b, 0.3, 0.02, z=0.6, s=0.5, rz=0.4)
-    b.ico('roofRed', 0.09, 0.3, 0.0, 1.18)
-    b.ico('roofRed', 0.09, 0.42, 0.08, 1.16)
-    collider(b, 'col_main', 0.3, 0, 1.3, 0.8)
+    crate(b, 0.68, 0.04, s=0.6, rz=-0.08)
+    crate(b, 0.34, 0.02, z=0.6, s=0.5, rz=0.3)
+    b.ico('roofRed', 0.09, 0.34, 0.0, 1.18)
+    b.ico('roofRed', 0.09, 0.46, 0.08, 1.16)
+    collider(b, 'col_main', 0.34, 0, 1.4, 0.8)
     return b
 
 

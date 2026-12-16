@@ -3,7 +3,7 @@ import { Models, mergeStatic } from './Models.js';
 import { scanMarks } from './VillageBuilder.js';
 import { addOutline } from './Materials.js';
 import { glowTexture } from './World.js';
-import { LANDMARKS, zoneAt } from '../data/forest.js';
+import { LANDMARKS } from '../data/forest.js';
 
 /**
  * Stimmungsorte im Funkelwald aus landmarks.glb (blender/build_landmarks.py) aufstellen.
@@ -15,10 +15,10 @@ import { LANDMARKS, zoneAt } from '../data/forest.js';
  *   fx_splash   Wasser am Mühlrad: kühler Schimmer
  *   fx_chest    Truhe (Wachturm-Absatz)
  * Der Wachturm ist teilweise begehbar: Außentreppe und Absatz tragen die Figur (world.walkways).
- * @returns {{ chests: Array<{type, x, z, y, level}> }}
+ * @returns {{ chestSpots: { [landmarkId]: {x, y, z} } }}  (Truhen-Platz aus fx_chest; welche Truhe: src/data/chests.js)
  */
 export function placeLandmarks(world, list = LANDMARKS) {
-  const chests = [];
+  const chestSpots = {};
   for (const L of list) {
     const m = Models.create('landmarks');
     if (!m) break;                                   // Datei fehlt: Wald ohne Stimmungsorte
@@ -46,12 +46,12 @@ export function placeLandmarks(world, list = LANDMARKS) {
 
     if (L.id === 'lm_turm') world.walkways.push(towerWalk(holder));
     const spot = marks.fx_chest?.[0];
-    if (spot && L.chest) {
+    if (spot) {
       const p = spot.getWorldPosition(new THREE.Vector3());
-      chests.push({ type: L.chest, x: p.x, z: p.z, y: p.y - holder.position.y, level: zoneAt(L.z).level[1] + 1 });
+      chestSpots[L.id] = { x: p.x, z: p.z, y: p.y };
     }
   }
-  return { chests };
+  return { chestSpots };
 }
 
 /** Sanfte Lichtpunkte: Altar warm, Runen kühl-grün nacheinander, Wasser am Rad hellblau */

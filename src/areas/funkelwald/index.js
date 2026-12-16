@@ -1,5 +1,6 @@
 import { AREAS } from '../../data/areas.js';
-import { buildForest, forestChestSpots } from '../../systems/ForestBuilder.js';
+import { buildForest } from '../../systems/ForestBuilder.js';
+import { FOREST_CHESTS } from '../../data/chests.js';
 import { Models } from '../../systems/Models.js';
 import { placeLandmarks } from '../../systems/Landmarks.js';
 
@@ -17,8 +18,14 @@ export default function funkelwald() {
     build(game, world) {
       const landmarks = placeLandmarks(world);   // zuerst: hält ihren Platz von Deko und Truhen frei
       game.forest = buildForest(world);
-      game.enemies.spawnForest(world);
-      game.loot.placeForestChests(world, [...forestChestSpots(world), ...landmarks.chests]);
+      game.enemies.spawnForest(world, game.quest.clearedCamps || {});
+      // Truhen an festen Orten (src/data/chests.js); Turm-Truhe sitzt auf der Markierung im Modell
+      const spots = FOREST_CHESTS.map((c) => {
+        const lm = c.at?.startsWith('landmark:') && landmarks.chestSpots[c.at.slice(9)];
+        return lm ? { ...c, ...lm } : c;
+      });
+      game.loot.placeForestChests(world, spots);
+      game.loot.checkChestCount('forest');
       game._addPortal(AREAS.forest.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
         () => game.travel('village', AREAS.village.arrive));
       if (game.townPortalPos) game._addTownPortalInForest();

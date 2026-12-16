@@ -30,6 +30,11 @@ export const SPAWNS = {
   leash: 1.6,
   /** Nur Gruppenmitglieder so nah am Kampf kommen zu Hilfe (Meter) */
   helpRange: 9,
+  /**
+   * Ein ganz besiegtes Lager bleibt so viele Minuten leer – auch wenn man zwischendurch ins Dorf
+   * geht (gespeichert im Spielstand). Vorher kam beim Betreten des Walds jedes Mal alles neu.
+   */
+  respawnMinutes: 30,
   /** Wächter-Gruppe kurz vor dem Ende einer Zone (immer mit Elite-Gegner) */
   guardian: { count: 3, before: 12 },
   /**

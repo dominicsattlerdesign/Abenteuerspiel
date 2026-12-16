@@ -4,6 +4,7 @@ Stimmungsorte für den Funkelwald (eine Datei „landmarks.glb“, jedes Teil ei
   lm_huette      verlassene Holzfällerhütte: eingefallenes Dach, Axt im Hackklotz, Holzstapel
   lm_muehle      alte Wassermühle am Bach, Mühlrad als eigenes Teil „wheel“ (dreht sich im Spiel)
   lm_turm        verfallener Wachturm mit Außentreppe, Truhe auf dem Absatz (Empty „fx_chest“)
+  lm_ruine       Kapellenruine, Truhe vor dem Altar (Empty „fx_chest“)
   lm_ruine       Kapellenruine: Mauerreste, Torbogen, Säulen mit Moos und Efeu
   lm_steinkreis  zugewucherter alter Steinkreis mit Altarstein
 
@@ -310,6 +311,7 @@ def ruine():
     flowers(b, 0, 3.0, 6, rnd); flowers(b, -2.2, -1.0, 5, rnd)
     fern(b, 2.4, -0.8, rnd); fern(b, -2.5, 3.3, rnd, 0.9)
     b.empty('fx_glow', 0, 3.6, 1.4, (0.3, 0.3, 0.3))
+    b.empty('fx_chest', 0, 1.5, 0.1, (0.4, 0.4, 0.4))   # Silbertruhe vor dem Altar (src/data/chests.js)
     collider(b, 'col_l', -3.3, 1.5, 0.6, 6.6)
     collider(b, 'col_r', 3.3, 1.5, 0.6, 6.6)
     collider(b, 'col_back', 0, 4.6, 6.6, 0.6)

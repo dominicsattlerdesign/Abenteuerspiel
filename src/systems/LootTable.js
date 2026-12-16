@@ -60,12 +60,12 @@ export class LootRoller {
   chest(type) {
     const C = CHEST_LOOT[type], rnd = this.rnd;
     const out = { gold: between(C.gold, rnd), potions: pct(C.potion, rnd) ? 1 : 0, items: [] };
-    const n = between(C.items, rnd);
+    const n = pct(C.itemChance ?? 100, rnd) ? between(C.items, rnd) : 0;
     for (let i = 0; i < n; i++) out.items.push(this.rarity(type));
     return out;
   }
 
-  /** Beute des Endbosses: 2–3 Gegenstände, mindestens einer selten oder besser */
+  /** Beute des Endbosses: BOSS_DROP.items Gegenstände, mindestens einer selten oder besser */
   boss() {
     const rnd = this.rnd;
     const out = { gold: between(BOSS_DROP.gold, rnd), potions: BOSS_DROP.potions, items: [] };

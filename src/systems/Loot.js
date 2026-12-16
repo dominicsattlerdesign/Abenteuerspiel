@@ -7,6 +7,8 @@ import { randomLoot } from './Items.js';
 import { LootRoller } from './LootTable.js';
 import { Chest } from '../entities/Chest.js';
 import { Settings } from './Settings.js';
+import { Stats } from './Stats.js';
+import { CHEST_RULES, CHEST_COUNT } from '../data/chests.js';
 
 const COIN_GEO = new THREE.CylinderGeometry(0.16, 0.16, 0.05, 10);
 const COIN_MAT = new ToonMaterial({ color: 0xffd23a, emissive: 0x7a5200, emissiveIntensity: 0.4 });
@@ -32,16 +34,67 @@ export class Loot {
     this.focus = null; // was gerade per Taste aufgehoben/geöffnet werden kann
   }
 
-  /** Truhen des Funkelwalds aufstellen (sie hängen an der Welt und verschwinden mit ihr) */
+  /**
+   * Truhen eines Gebiets aufstellen – mit Platzierungsprüfung (Regeln: src/data/chests.js):
+   *  - mindestens CHEST_RULES.minSpacing Meter zwischen zwei Truhen, nie zwei an derselben Stelle
+   *  - steht auf dem Boden: Raycast nach unten (Boden oder begehbarer Stimmungsort) –
+   *    kleine Abweichungen werden angeglichen, schwebend/versunken = Fehler
+   *  - keine Überschneidung mit Hindernissen (Felsen, Büsche, Wände, Kisten)
+   * Verstöße werden in der Konsole gemeldet; die Truhe wird dann NICHT erzeugt.
+   * Bereits geöffnete Truhen (Spielstand: quest.openedChests) stehen offen da.
+   * @param spots [{ id, type, x, z, y?, level }]
+   * @returns {{ placed: Chest[], rejected: [{ id, reason }] }}
+   */
   placeForestChests(world, spots) {
-    this.chests = spots.map((c) => {
+    const R = CHEST_RULES, placed = [], rejected = [];
+    const opened = new Set(this.game.quest?.openedChests || []);
+    const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+    const grounds = [];
+    world.root.traverse((o) => { if (o.name === 'ground' || /^lm_/.test(o.name)) grounds.push(o); });
+    world.root.updateMatrixWorld(true);
+    const obstacles = [...world.obstacles];
+    for (const c of spots) {
+      const fail = (reason) => { rejected.push({ id: c.id, reason }); console.warn(`[Truhe] ${c.id || c.type} bei (${c.x?.toFixed(1)}, ${c.z?.toFixed(1)}) nicht erzeugt: ${reason}`); };
+      if (!Number.isFinite(c.x) || !Number.isFinite(c.z)) { fail('keine Position'); continue; }
+      const near = placed.find((p) => Math.hypot(p.position.x - c.x, p.position.z - c.z) < R.minSpacing);
+      if (near) { fail(`nur ${Math.hypot(near.position.x - c.x, near.position.z - c.z).toFixed(1)} m neben ${near.id || near.type} (mind. ${R.minSpacing} m)`); continue; }
+      // Boden suchen: von etwas über der Soll-Höhe nach unten
+      const wantY = c.y ?? world.heightAt(c.x, c.z);
+      ray.set(new THREE.Vector3(c.x, wantY + 1.2, c.z), down);
+      ray.far = 4;
+      const hit = ray.intersectObjects(grounds, true)[0];
+      if (!hit) { fail('kein Boden darunter (schwebend)'); continue; }
+      if (Math.abs(hit.point.y - wantY) > R.maxGroundGap) {
+        fail(hit.point.y < wantY ? `schwebt ${(wantY - hit.point.y).toFixed(2)} m über dem Boden` : `steckt ${(hit.point.y - wantY).toFixed(2)} m im Boden`);
+        continue;
+      }
+      // Überschneidung mit Hindernissen (nur am Boden; oben auf dem Turm trägt der Absatz)
+      if (hit.point.y < 0.5) {
+        const o = obstacles.find((o) => Math.hypot(o.x - c.x, o.z - c.z) < o.r + R.clearance);
+        if (o) { fail(`überschneidet ein Hindernis bei (${o.x.toFixed(1)}, ${o.z.toFixed(1)}, r ${o.r.toFixed(2)})`); continue; }
+      }
       const chest = new Chest(world.root, c.type, c.x, c.z);
-      chest.level = c.level;
-      if (c.y) { chest.position.y = c.y; chest.mesh.position.y = c.y; }   // z. B. oben auf dem Wachturm
-      return chest;
-    });
+      chest.id = c.id; chest.level = c.level; chest.where = c.where;
+      chest.position.y = hit.point.y; chest.mesh.position.y = hit.point.y;
+      if (c.id && opened.has(c.id)) { chest.opened = true; chest.openTime = 0.999; }
+      placed.push(chest);
+    }
+    this.chests = placed;
     // Truhen oben (Turm-Absatz): kleiner Kreis, sonst schiebt er die Figur vom schmalen Absatz
-    for (const c of this.chests) world.obstacles.push({ x: c.position.x, z: c.position.z, r: c.position.y > 0.5 ? 0.3 : 0.6 });
+    for (const c of placed) world.obstacles.push({ x: c.position.x, z: c.position.z, r: c.position.y > 0.5 ? 0.3 : 0.6 });
+    return { placed, rejected };
+  }
+
+  /** Anzahl je Truhenart mit der Soll-Anzahl vergleichen (Meldung in der Konsole) */
+  checkChestCount(areaId) {
+    const want = CHEST_COUNT[areaId];
+    if (!want) return true;
+    let ok = true;
+    for (const [type, [lo, hi]] of Object.entries(want)) {
+      const n = this.chests.filter((c) => c.type === type).length;
+      if (n < lo || n > hi) { ok = false; console.warn(`[Truhe] ${areaId}: ${n}× ${type}, erlaubt ${lo}–${hi}`); }
+    }
+    return ok;
   }
 
   /** Alles vom Boden entfernen (Gebietswechsel) */
@@ -126,27 +179,28 @@ export class Loot {
   }
 
   /** Gegenstände einer Seltenheit erzeugen (passend zur Klasse bevorzugt, siehe loot.js) */
-  _items(at, rarities, level) {
+  _items(at, rarities, level, source = 'sonstiges') {
     const cls = this.game.player.classId;
-    for (const r of rarities) this._spawn('item', at, { item: randomLoot(level, r, cls) });
+    for (const r of rarities) { Stats.item(source, r); this._spawn('item', at, { item: randomLoot(level, r, cls) }); }
   }
 
   /** Beute eines besiegten Gegners würfeln (Chancen: src/data/loot.js) */
-  enemyDrop(at, level, tierId = 'normal') {
+  enemyDrop(at, level, tierId = 'normal', { noItems = false } = {}) {
     const p = this.game.player;
     // Schwierigkeit „Mutig“: mehr Beute; Pauls Glücksstein: noch etwas mehr
     const more = Settings.difficulty.loot * (this.game.quest?.luck ? 1.3 : 1);
     const d = this.roller.enemy(tierId, level, { more, goldMore: p.specials.goldMagnet ? 1.5 : 1 });
-    if (d.gold) this._spawn('gold', at, { amount: d.gold });
+    if (d.gold) { Stats.gold('gegner', d.gold); this._spawn('gold', at, { amount: d.gold }); }
     if (d.potions) this._spawn('potion', at, { potion: Math.random() < 0.6 ? 'health' : 'mana' });
-    this._items(at, d.items, level);
+    if (!noItems) this._items(at, d.items, level, `gegner ${tierId}`);
   }
 
   /** Beute des Endbosses: 2–3 Gegenstände (mind. 1× selten), viel Gold, Tränke */
   bossDrop(at, level) {
     const d = this.roller.boss();
     for (let i = 0; i < 5; i++) this._spawn('gold', at, { amount: Math.round(d.gold / 5) });
-    this._items(at, d.items, level + 1);
+    Stats.gold('boss', d.gold);
+    this._items(at, d.items, level + 1, 'boss');
     for (let i = 0; i < d.potions; i++) this._spawn('potion', at, { potion: i % 2 ? 'mana' : 'health' });
   }
 
@@ -155,14 +209,17 @@ export class Loot {
 
   openChest(chest) {
     chest.opened = true;
+    // im Spielstand merken: bleibt offen, auch nach dem Neuladen des Gebiets
+    if (chest.id) { const q = this.game.quest; (q.openedChests ||= []).includes(chest.id) || q.openedChests.push(chest.id); }
     const d = chest.def, p = this.game.player, fx = this.game.effects;
     const level = chest.level ?? 1;
     const colors = { wood: [0xffd84a, 0xffffff], silver: [0xdfe8ff, 0x9fd0ff, 0xffffff], gold: [0xffd84a, 0xff9a2a, 0xfff6b0] }[chest.type];
     fx.puff(chest.position, colors);
     fx.sparkleUp(chest.position, colors[0]);
     const loot = this.roller.chest(chest.type);
+    Stats.chest(chest.type); Stats.gold(`truhe ${chest.type}`, loot.gold);
     this._spawn('gold', chest.position, { amount: loot.gold });
-    this._items(chest.position, loot.items, level + (chest.type === 'gold' ? 1 : 0));
+    this._items(chest.position, loot.items, level + (chest.type === 'gold' ? 1 : 0), `truhe ${chest.type}`);
     if (loot.potions) this._spawn('potion', chest.position, { potion: 'health' });
     this.game.input.rumble(0.5, 200);
     return CHEST_TYPES[chest.type].name;

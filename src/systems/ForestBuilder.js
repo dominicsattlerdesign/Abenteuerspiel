@@ -159,27 +159,6 @@ export function buildForest(world) {
   return { gate, arenaCenter };
 }
 
-/** Beute-Truhen im Funkelwald: je Zone laut FOREST.zones[].chests, abseits des Wegs */
-export function forestChestSpots(world) {
-  const spots = [];
-  for (const zone of FOREST.zones) {
-    for (const [type, n] of Object.entries(zone.chests)) {
-      for (let i = 0; i < n; i++) {
-        for (let tries = 0; tries < 30; tries++) {
-          const z = zone.to + 6 + Math.random() * (zone.from - zone.to - 12);
-          const off = (type === 'gold' ? 9 : 5) + Math.random() * 5; // Goldtruhen etwas versteckter
-          const x = forestPathX(z) + (Math.random() < 0.5 ? -off : off);
-          if (world._insideDist(x, z) < 3 || world._nearReserved(x, z)) continue;
-          if (world.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 1.2)) continue;
-          spots.push({ type, x, z, level: zone.level[1] + (type === 'gold' ? 1 : 0) });
-          break;
-        }
-      }
-    }
-  }
-  return spots;
-}
-
 /** Spinnennetz-Tor öffnen oder schließen (Hindernisse und Netz ein/aus) */
 export function setGate(world, gate, open) {
   if (gate.open === open) return;

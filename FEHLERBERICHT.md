@@ -246,3 +246,104 @@ Fünf Orte aus Blender (`blender/build_landmarks.py` → `assets/models/landmark
 ## Nachtrag: Waffentest Zauberin und Druidin
 
 Beide Läufe (18 Zustandswechsel wie oben) ohne Fehler: Die Waffe war in **18 / 18** Schritten sichtbar, in der Hand (`socket_hand_r`), und die Konsole meldete keine Fehler.
+
+---
+
+## 7. Zu schnelles Leveln und zu viel Beute
+
+### Messung
+
+Neue **Debug-Statistik** (`src/systems/Stats.js`): mit `?debug` in der Adresse blendet **F9** sie ein.
+Sie zählt beim Spielen mit:
+
+- XP je Quelle: Gegner (nach Stufe und Level), Aufträge, Boss, Helfer des Bosses
+- Gegenstände je Quelle (Gegner je Stufe, jede Truhenart, Aufträge, Boss) und nach Seltenheit
+- geöffnete Truhen und Level-Ups mit Zeit
+
+Aus der Konsole liefert `__game.stats.summary()` dieselben Zahlen.
+
+**Durchlauf Dorf → Boss**, vorher. Das Skript läuft im echten Spiel: neuer Ritter, alle Aufträge
+annehmen, jedes Lager von Süd nach Nord besiegen, jede Truhe öffnen, alle Aufträge abgeben.
+
+| | vorher (1 Durchgang) |
+|---|---|
+| Gegner besiegt | 49 |
+| Truhen | **16** (15 zufällig verteilt + Wachturm) |
+| XP aus Gegnern | 4.946 (Ø 101 pro Gegner) |
+| XP aus Aufträgen | 540 |
+| Level vor dem Boss | **7** |
+| Gegenstände | **35** (davon 21 aus Truhen, 11 von Gegnern, 3 aus Aufträgen) |
+
+### Gefundene Ursachen
+
+1. **Der Wald füllt sich bei jedem Betreten wieder komplett.**
+   - Beim Betreten des Funkelwalds wurden alle Lager neu erzeugt (`spawnForest`).
+   - Wer zum Abgeben eines Auftrags ins Dorf ging und zurückkam, fand wieder alle 49 Gegner vor.
+   - Nachgewiesen: erster Besuch 48 Gegner, die Hälfte besiegt; nach einem Dorfbesuch wieder 49.
+   - Bei 6 Auftraggebern im Dorf passiert das oft. Das ist die Hauptursache.
+2. **Truhen werden bei jedem Betreten neu gefüllt.**
+   - Ob eine Truhe offen ist, stand nirgends im Spielstand.
+   - Alle 16 Truhen waren nach jedem Dorfbesuch wieder zu, an neuen Zufallsorten (stapelbar).
+   - Nachgewiesen: 16 geöffnet, nach dem Dorfbesuch wieder 16 geschlossen.
+3. **Zu viele Truhen.** 16 Truhen mit 1–3 Gegenständen bringen allein ~21 Gegenstände pro Durchgang.
+   Die Zufallsverteilung prüfte nur Abstand zum Weg und zu Hindernissen, nicht zu anderen Truhen.
+4. **Gegner-XP wachsen versteckt mit dem Level.**
+   - `ENEMY_XP.perLevel = 0.8`: ein „Stufe 1“-Gegner auf Level 8 gibt nicht 10, sondern 66 XP.
+   - Die Tabelle 10 / 25 / 70 stimmte also nur für Level-1-Gegner.
+   - Der Wert bleibt (er macht tiefere Gebiete lohnender), steht jetzt aber gut sichtbar mit Beispiel in `progression.js`.
+5. **Abzug für zu schwache Gegner griff kaum.** Erst ab mehr als 5 Level Unterschied, dann nur halbe XP.
+6. **Helfer des Bosses gaben volle Beute.**
+   - Die Spinnchen aus den Eiern (mindestens Level 7) gaben volle XP und konnten Gegenstände fallen lassen.
+   - Ein langer Bosskampf war so eine XP- und Beutequelle.
+7. **Geprüft, ohne Fehler:**
+   - XP und Beute werden pro Sieg genau einmal vergeben (der Gegner wird im selben Durchlauf entfernt), nicht pro Treffer.
+   - `loot.js` und `progression.js` werden vollständig verwendet (über `LootTable.js` – dasselbe Würfeln wie das Simulationsskript).
+   - Es gab keine fest im Code stehenden Werte, die die Daten überschreiben.
+
+### Änderungen
+
+| Was | Datei |
+|---|---|
+| Besiegte Lager bleiben 30 Minuten leer (Spielstand `quest.clearedCamps`) | `spawns.js` → `respawnMinutes`, `EnemyManager.spawnForest` |
+| Geöffnete Truhen bleiben offen (Spielstand `quest.openedChests`) | `Loot.openChest` / `placeForestChests` |
+| 9 Truhen an festen Orten, Platzierungsprüfung beim Laden | `src/data/chests.js`, `Loot.placeForestChests` |
+| XP-Kurve 150 × Level^1,8, höchstes Level 30 | `progression.js` |
+| ≥ 3 Level unter der Figur: nur 25 % XP | `progression.js` |
+| Boss-Helfer: 25 % XP, keine Gegenstände | `progression.js` (`minionFactor`), `Game._enemyDefeated` |
+| Auftrags-XP halbiert | `quests.js` |
+| Neue Drop-Chancen und Seltenheiten, Glücksbonus erst nach 300 | `loot.js` |
+
+### Durchlauf nachher (10 Durchgänge, neuer Ritter, Dorf → Boss)
+
+| | Ergebnis | Ziel |
+|---|---|---|
+| Level vor dem Boss | **5** in allen 10 Durchgängen (Ø 4.595 XP; Level 6 bräuchte 6.290) | 5–6 |
+| Gefundene Gegenstände (Gegner + Truhen) | **Ø 9,0** (5 bis 13) | 8–12 |
+| davon selten oder besser | **Ø 1,4** | höchstens 1–2 |
+| dazu Auftragsbelohnungen | 3 feste Gegenstände (2 magisch, 1 selten) | – |
+| Truhen | 9 (6 Holz, 2 Silber, 1 Gold) | 5–6 / 2 / 1 |
+
+Simulation: `node tools/sim_loot.mjs` (Prozentwerte) und `node tools/sim_xp.mjs` (Level nach einem
+Durchgang: 5).
+
+Die Formel 150 × L^1,8 ergibt leicht andere Zahlen als die Tabelle im Auftrag
+(Level 3: 1.084 statt 1.081, Level 5: 2.718 statt 2.709). Verwendet wird die Formel.
+
+### Truhen-Platzierung
+
+Prüfung beim Laden (`Loot.placeForestChests`). Ein Verstoß wird in der Konsole gemeldet, die Truhe
+wird dann nicht erzeugt:
+
+- mindestens 15 m Abstand zur nächsten Truhe (es gibt keine doppelten Stellen)
+- Raycast nach unten auf Boden oder Stimmungsort:
+  - kleine Höhenunterschiede werden angeglichen
+  - mehr als 0,3 m bedeutet „schwebt“ oder „steckt im Boden“
+- keine Überschneidung mit Hindernissen (Felsen, Büsche, Wände, Kisten)
+
+Beim ersten Test wurde die Truhe in der Kapellenruine abgelehnt: „steckt 1,02 m im Boden“, sie stand
+im Mauerwerk. Sie hat jetzt eine eigene Markierung vor dem Altar im Modell (`fx_chest`).
+
+Die Deko-Kisten im Dorf (`crate_stack`) lagen schief: die obere Kiste lag halb auf einer niedrigeren
+Kiste und hing über. Jetzt sind beide unteren Kisten gleich hoch, und die obere liegt mittig darauf.
+
+Übersichtskarte: `docs/truhen_funkelwald.png`.
