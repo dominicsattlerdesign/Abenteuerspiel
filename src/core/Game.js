@@ -1228,7 +1228,7 @@ export class Game {
       const cam = this.rig.camera;
       const dir = p.position.clone().sub(boss.position).setY(0).normalize();
       const low = boss.position.clone().addScaledVector(dir, 15).setY(3.2);
-      const look = new THREE.Vector3(boss.position.x, boss.jumpY + 1.6, boss.position.z);
+      const look = new THREE.Vector3(boss.position.x, Math.max(0, boss.jumpY) + 1.6, boss.position.z);
       const normalLook = new THREE.Vector3(this.rig.focus.x, this.rig.focus.y + 0.8, this.rig.focus.z);
       cam.position.lerp(low, bf.camK);
       cam.lookAt(normalLook.lerp(look, bf.camK));

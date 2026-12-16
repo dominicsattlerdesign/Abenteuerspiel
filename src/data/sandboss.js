@@ -19,7 +19,7 @@
  *
  * Boss-Level 16 (AREA_LEVELS.glutsand.boss in areas.js), Figuren erreichen ihn mit etwa Level 14–15.
  * Leben und Schaden sind aus Königin Kribbelbein (Level 8) über die Gegner-Skalierung (scaling.js) hochgerechnet:
- * Leben × 2,6 · Schaden × 2,05 (≈ L16 / L8).
+ * Leben × 2,6 · Schaden × 2,05 (≈ L16 / L8); nach dem Bot-Test Leben auf 22000 erhöht, Stachelstoß etwas schwächer.
  */
 export const SANDBOSS = {
   id: 'sandtyrann',
@@ -31,20 +31,20 @@ export const SANDBOSS = {
   icon: '🦂',
   level: 16,
   recommended: 14,
-  health: 19800,
+  health: 22000,             // Bot-Test (FORTSCHRITT.md Schritt 8): Ritter L15 ≈ 2 min, Waldläuferin L15 knapp
   healthPerLevel: 0.15,
   damagePerLevel: 0.08,
   radius: 2.8,
   camZoom: 1.55, camLook: 0.4,   // Kamera weiter weg und mehr zum Boss (er ist riesig)
   floorY: 0.13,             // Steinplatten im Tempelhof: Bodenmarkierungen darüber legen
-  damage: { sweep: [30, 39], lunge: [32, 43], sting: [38, 50], spit: [14, 19], puddle: [6, 8], spines: [14, 19],
-    burrow: [34, 46], rain: [23, 31], shockwave: [14, 19] },
+  damage: { sweep: [30, 39], lunge: [32, 43], sting: [34, 45], spit: [14, 19], puddle: [6, 8], spines: [12, 16],
+    burrow: [28, 38], rain: [23, 31], shockwave: [14, 19] },
   windup: { sweep: 0.8, lunge: 0.7, sting: 0.95, spit: 0.85, spines: 0.75, burrow: 0.6, summon: 0.9, rain: 1.25 },
   sweep: { range: 6.2, arc: 2.1, strike: 0.24 },
   lunge: { dist: 7, time: 0.32, width: 2.8 },
   sting: { radius: 1.9, strike: 0.2, min: 4, max: 8.5 },      // Zielkreis, Stoßdauer, Abstand zum Ziel
   spines: { speed: 13, range: 16, radius: 0.45 },
-  burrow: { radius: 3.4, chase: 2.2, lock: 0.8, speed: 7.5, rise: 0.45 }, // Hügel jagt chase s, Kreis steht lock s
+  burrow: { radius: 3.4, chase: 2.2, lock: 1.0, speed: 7.5, rise: 0.45 }, // Hügel jagt chase s, Kreis steht lock s
   spit: { radius: 1.5, flight: 0.8, puddleTime: 4, tick: 0.5 },
   rain: { radius: 2.3 },
   leap: { radius: 3.4, time: 0.7, height: 5 },                // (nicht benutzt, Rahmen erwartet die Werte)

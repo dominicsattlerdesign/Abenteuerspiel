@@ -302,8 +302,8 @@ export class SandBoss extends Boss {
       // ranpirschen, bis das Ziel zwischen den Scheren liegt; Schwanz holt aus und zittert
       const to = this.stingAt.clone().sub(this.position).setY(0);
       this.facing = lerpAngle(this.facing, Math.atan2(to.x, to.z), Math.min(1, dt * 5));
-      const want = 3.4;
-      if (to.length() > want) this.position.addScaledVector(to.normalize(), Math.min(to.length() - want, 7 * dt));
+      const want = 2.8, len = to.length();
+      if (len > want) this.position.addScaledVector(to.normalize(), Math.min(len - want, 7 * dt));
       W.crouch = 0.15; C.tailA = -0.35 * ease(k); C.tailB = 0.08 * k; C.rattle = k; C.open = 0.7; C.swingL = 0.3; C.swingR = -0.3;
     } else if (a === 'spit') { W.head = 0.2 * k; C.tailA = -0.15 * k; C.tailB = -0.1 * k; C.rattle = 0.5 * k; }
     else if (a === 'spines') { W.crouch = 0.2; C.tailA = -0.2 * k; C.tailB = -0.15 * k; C.rattle = k; }
@@ -340,8 +340,10 @@ export class SandBoss extends Boss {
     this._clearTele();
     if (a === 'sting') {
       this.state = 'action'; this.actT = 0; this.hitDone = false;
+      this.start.copy(this.position);
+      this.lockDir.set(Math.sin(this.facing), 0, Math.cos(this.facing));
       const L = this.mesh.worldToLocal(this.stingAt.clone().setY(0.25));
-      this.strikeAng = this._solveTail(L.z, 0.25);
+      this.strikeAng = this._solveTail(L.z - 0.7, -0.5 + this.pose.crouch * 0.55);   // etwas in den Boden zielen: sticht sichtbar ein
       this.stingRing.material.opacity = 0.85; this.stingFill.material.opacity = 0.35;
       this.events.push({ type: 'lunge' });
       return 0;
@@ -420,6 +422,8 @@ export class SandBoss extends Boss {
     this.actT += dt;
     if (a === 'sting') {
       const S = this.C.sting, k = clamp01(this.actT / S.strike);
+      // Körper ruckt ein Stück nach vorn, Schwanz schnellt über den Rücken
+      if (!this.hitDone) this.position.copy(this.start).addScaledVector(this.lockDir, 0.7 * ease(k));
       C.tailA = -0.35 + (this.strikeAng[0] + 0.35) * ease(k);
       C.tailB = 0.08 + (this.strikeAng[1] - 0.08) * ease(k);
       W.crouch = 0.25; W.eye = 1; C.open = 0.7;

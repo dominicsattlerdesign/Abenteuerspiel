@@ -12,7 +12,7 @@ Die Schritte folgen dem Abschnitt „VORGEHEN“ im Auftrag. ⏸ = Halt, Bild ze
 | 5 | Level-Skalierung, Gegenstandslevel | ✅ erledigt |
 | 6 | Gebiet 2 ⏸ Übersichtskarte | ✅ erledigt |
 | 7 | Gegner Gebiet 2 | ✅ erledigt |
-| 8 | Riesenskorpion | offen |
+| 8 | Riesenskorpion | ✅ erledigt |
 | 9 | Handelsposten, NPCs, Quests Gebiet 2, Freischaltung | offen |
 | 10 | Teil E ⏸ Dorfplan, 5 NPCs mit Gebäuden | offen |
 | 11 | Abschluss-Test | offen |
@@ -318,6 +318,75 @@ Verhalten: `src/entities/desertAI.js`, Bewegung der Teile: `src/entities/EnemyRi
 - **Anpassungen nach dem Test:**
   - Kaktus bemerkt die Figur etwas früher (8 statt 7,5)
   - Giftpfütze macht weniger Schaden (0,25 statt 0,35 × Grundschaden), weil man sonst zu schnell viel verliert
+
+## 8. Boss Gebiet 2: Sandtyrann Glutstachel (erledigt)
+
+Bilder: `docs/boss/sandtyrann_drehteller.png` (Modell), `docs/boss/sandtyrann_intro.png`, `docs/boss/sandtyrann_angriffe.png`,
+`docs/boss/sandtyrann_phasen.png`, `docs/boss/sandtyrann_tod.png`, Galerie `screenshots/gegner/sandtyrann_*.png`, Tabelle in `GEGNER.md`.
+
+- **Modell** (`blender/build_scorpion_boss.py` → `assets/models/sandtyrann.glb`): ein Skelett-Modell, jedes Teil hängt starr an einem Knochen.
+  - Größe: etwa 11 m lang, der Stachel ragt 5,5 m hoch. Das ist rund fünfmal so groß wie die Figur.
+  - Beine: genau 8, je 4 Knochen. Die Füße setzt das Spiel per IK auf den Boden (`BossRig.js`, wie bei Kribbelbein).
+  - Scheren: 2, mit beweglichem Finger.
+  - Schwanz: 5 Glieder und ein Stachel.
+  - Augen: 8, sie erlöschen beim Sieg nacheinander.
+  - Glühende Nähte auf dem Rücken.
+  - Das Skript prüft beim Bauen, dass es 8 Beine, 2 Scheren und 8 Augen sind.
+- **Verhalten** (`src/entities/SandBoss.js`, Zahlen in `src/data/sandboss.js`): Der Boss nutzt den Kampf-Rahmen von Königin Kribbelbein. `Boss.js` liest seine Zahlen jetzt aus `cfg` statt fest aus `boss.js`, Kribbelbein bleibt unverändert.
+  - **Schwach gegen Frost, widersteht Feuer.**
+  - **Intro:**
+    - Der Tempelhof bebt, ein Sandhügel wölbt sich.
+    - Er bricht aus dem Sand, reckt Scheren und Stachel, dann erscheint der Name.
+    - A überspringt das Intro. Beim zweiten Versuch ist es kurz.
+  - **Angriffe** (alle mit Ankündigung):
+    - Scherenhieb: roter Fächer.
+    - Zangengriff: roter Streifen.
+    - Stachelstoß: roter Zielkreis. Er pirscht heran, der Schwanz zittert und schnellt über den Kopf (kleine Vorwärtsrechnung, damit der Stachel im Kreis landet). Danach steckt der Stachel kurz fest – Zeit zum Zurückschlagen. Es bleibt eine Giftpfütze.
+    - Giftstrahl: orange Kreise.
+    - Stachelsalve: Warnstreifen.
+    - Abtauchen: Er gräbt sich ein und ist unter der Erde unangreifbar. Ein Sandhügel jagt die Figur 2,2 s lang, dann erscheint ein Zielkreis für 1 s und er bricht heraus.
+  - **Phase 2:** Er ist schneller, gräbt sich öfter ein und ruft kleine Skorpione aus dem Sand (Gegner `skorpion`, Boss-Level − 3).
+  - **Phase 3:**
+    - Sandsturm: Die Arena wird dunkler, der Sandwall zieht sie in 25 s von 12,5 auf 8,5 m zusammen.
+    - Neuer Angriff Stachelregen.
+    - Stachelstoß und Ausbruch schleudern zusätzlich einen Dornenkranz.
+  - **Arena:** Ein Sandwall am Rand hält die Figur schon ab Phase 1 im Tempelhof. Die Bodenmarkierungen liegen über den Steinplatten (`floorY`).
+  - **Besiegt:**
+    - Er bricht zusammen und der Schwanz sackt herab.
+    - Die Augen erlöschen nacheinander.
+    - Er zerfällt zu Sand, übrig bleibt ein Sandhaufen.
+    - Danach: Beute, XP, beim ersten Sieg 600 Gold, Heimreise-Portal.
+- **Im Spiel:**
+  - Kurz vor dem Tempel erscheint eine Warnung mit „Empfohlen ab Level 14“.
+  - Betritt man den Hof, beginnt der Kampf.
+  - Die Kamera geht weiter weg (Zoom 1,55), weil der Boss so groß ist.
+  - Wird die Figur ohnmächtig, wacht sie am Wegstein „Tempelvorhof“ auf.
+  - Der Sieg wird gespeichert (`quest.sandBossDefeated`). Damit gilt die Freischalt-Bedingung „Boss Glutsand“ für das nächste Gebiet.
+  - Bosskämpfe funktionieren jetzt in jedem Gebiets-Modul (`game.bossFight` mit `cfg`, `center`, `radius`).
+- **Werte (Level 16):** 22000 Leben, Treffer 14–45. XP-Grundwert wie Kribbelbein, auf Level 16 sind das 6803 XP.
+
+### Prüfung und Abstimmung
+
+Kampf-Bot wie bei Kribbelbein (weicht mit 65 % richtig aus, Tränke unter 45 % Leben), magische Ausrüstung, Figur Level 15 (Ende Gebiet 2):
+
+| Boss-Leben | Klasse | Level | Dauer | erlittener Schaden | Tränke | Ergebnis |
+|---|---|---|---|---|---|---|
+| 19800 | Ritter | 16 | 89 s | 101 | 3 | gewonnen |
+| 19800 | Ritter | 15 | 112 s | 141 | 0 | gewonnen |
+| 19800 | Waldläuferin | 15 | 120 s | 478 | 2 | ohnmächtig in Phase 3 |
+| 22000 | Waldläuferin | 15 | 69 s | 421 | 3 | ohnmächtig in Phase 2 |
+| 22000 (neue Werte) | Ritter | 15 | 103 s | 140 | 0 | gewonnen |
+| 22000 (neue Werte) | Waldläuferin | 15 | 100 s | 448 | 3 | ohnmächtig in Phase 3 |
+
+Der Test-Bot weicht nur 65 % der Angriffe aus und hält als Waldläuferin zu wenig Abstand (Prankenhieb und Vorstoß trafen 165 Schaden). Wer gezielt Abstand hält und Frost nutzt, schafft den Kampf; ein erster Fehlversuch ist bei einem Gebietsboss gewollt.
+
+- **Danach angepasst:**
+  - Leben von 19800 auf 22000, Stachelstoß 34–45 statt 38–50.
+  - Nach dem zweiten Test: Ausbruch 28–38 statt 34–46, Stachelsalve 12–16 statt 14–19, Zielkreis beim Abtauchen 1 s statt 0,8 s.
+- **Fehler, die die Tests gefunden haben:**
+  - Beim Anlauf zum Stachelstoß lief der Boss rückwärts: die Länge wurde nach dem Normieren gelesen.
+  - Die Bodenmarkierungen lagen unter den Steinplatten des Tempels.
+- Alle Angriffe einzeln mit Bildfolge geprüft (`docs/boss/`), keine Fehler in der Konsole. Glutsand, Funkelwald (mit Kribbelbein) und Dorf laufen unverändert, der Build läuft.
 
 ## Entscheidungen
 
