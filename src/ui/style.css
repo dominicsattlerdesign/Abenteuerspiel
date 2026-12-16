@@ -83,6 +83,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
   /* Kontur aus Schatten statt -webkit-text-stroke (Strich frisst die Buchstaben an und wirkt unscharf) */
   text-shadow: 0 0 2px #2a1a14, 1px 1px 0 #2a1a14, -1px 1px 0 #2a1a14, 1px -1px 0 #2a1a14, -1px -1px 0 #2a1a14, 0 3px 0 #0006; }
 .num-dmg { color: #fff6b0; }
+.num-el-fire { color: #f0965a; }
+.num-el-frost { color: #9fd8ec; }
+.num-el-lightning { color: #f2dc6a; }
+.num-el-nature { color: #94cc6a; }
+.num-weak { color: #ffe6a0; font-size: 20px; background: rgba(120,40,20,.75); padding: 1px 8px; border-radius: 8px; }
+.num-resist { color: #c8c4bc; font-size: 18px; background: rgba(40,40,48,.7); padding: 1px 8px; border-radius: 8px; }
 .num-crit { color: #ffb02e; font-size: 42px; }
 .num-hurt { color: #ff6b81; font-size: 34px; }
 .num-heal { color: #7dff8a; }

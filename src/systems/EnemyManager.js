@@ -7,7 +7,7 @@ const BOSS_EVENTS = new Set(['phase', 'roar', 'telegraph', 'sweep', 'rain', 'sum
   'lunge', 'leap', 'spit', 'splat', 'steam', 'skitter', 'introName', 'introEnd', 'dying', 'eyeOut', 'dissolve', 'motes']);
 import { ENEMIES, ACTIVE_RANGE } from '../data/enemies.js';
 import { SPAWNS, forestCamps } from '../data/spawns.js';
-import { ARROWS } from '../data/combat.js';
+import { ELEMENTS, ELEMENT_ORDER, ELEMENT_RULES, elementOf } from '../data/elements.js';
 import { FEEL } from '../data/attacks.js';
 
 const FEEL_ORDER = ['ranged', 'light', 'skill', 'medium', 'heavy', 'finisher', 'slam'];
@@ -19,6 +19,27 @@ const WEB_MAT = new THREE.MeshBasicMaterial({ color: 0xe8dcff });
 const ICE_GEO = new THREE.IcosahedronGeometry(1, 0);
 const ICE_MAT = new THREE.MeshStandardMaterial({ color: 0xbfe6f2, emissive: 0x3a6a80, roughness: 0.15,
   transparent: true, opacity: 0.55, depthWrite: false, flatShading: true });
+
+/** Ranken um die Füße festgehaltener Gegner (Natur): gebogene Dornenranken, Höhe 1 = Gegnergröße */
+const VINE_MAT = new THREE.MeshStandardMaterial({ color: 0x4f7a3a, emissive: 0x1c3a14, roughness: 0.8, flatShading: true });
+function makeVines() {
+  const g = new THREE.Group();
+  const geo = new THREE.ConeGeometry(0.09, 1, 5);
+  geo.translate(0, 0.5, 0);
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2;
+    const m = new THREE.Mesh(geo, VINE_MAT);
+    m.position.set(Math.sin(a) * 0.75, 0, Math.cos(a) * 0.75);
+    m.rotation.set(Math.cos(a) * -0.5, 0, Math.sin(a) * 0.5);   // zur Mitte geneigt
+    m.scale.setScalar(0.7 + (i % 3) * 0.2);
+    g.add(m);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 4, 14), VINE_MAT);
+  ring.rotation.x = Math.PI / 2; ring.position.y = 0.15;
+  g.add(ring);
+  g.visible = false;
+  return g;
+}
 
 /** Gewichtete Zufallsauswahl aus { name: gewicht } */
 function pickWeighted(mix) {
@@ -135,10 +156,14 @@ export class EnemyManager {
     }
     const st = owner.stats;
     const crit = Math.random() < st.critChance;
+    const el = elementOf(def);
     // handMult: Hieb der zweiten Waffe (beidhändig) mit deren eigenem Schaden
     let dmg = (def.damage[0] + Math.random() * (def.damage[1] - def.damage[0])) * st.damageMult * (def.handMult || 1);
     if (crit) dmg *= st.critMultiplier;
-    dmg = Math.max(1, Math.round(dmg));
+    // Elementarschaden aus dem Fertigkeitsbaum (+ % für Treffer dieses Elements)
+    if (el !== 'physical' && !def.isElemFx) dmg *= 1 + (st.elem?.[el]?.more || 0) / 100;
+    const base = dmg;
+    dmg = Math.max(1, Math.round(dmg * this._elemFactor(e, el, !def.isElemFx)));
     // Schlagstärke (src/data/attacks.js → FEEL): bestimmt Rückstoß, Taumeln, Funken, Hit Stop
     const feelId = def.feel || (def.type === 'projectile' || def.arrow ? 'ranged' : 'skill');
     const feel = FEEL[feelId] || FEEL.skill;
@@ -146,46 +171,93 @@ export class EnemyManager {
     if (def.slow) e.applySlow(def.slow.amount, def.slow.time);
     if (def.root) e.applyRoot(def.root.time);
     if (def.stun) e.applyStun(def.stun);
-    this.effects.hitSpark(e.position, feel, fromPos, e.radius, def.isArrowFx ? null : def.sparkColor);
-    this.effects.number(e.position, crit ? `${dmg}!` : `${dmg}`, crit ? 'crit' : 'dmg');
+    this.effects.hitSpark(e.position, feel, fromPos, e.radius, def.isArrowFx ? null : (def.sparkColor ?? (el !== 'physical' ? ELEMENTS[el].color : null)));
+    this.effects.number(e.position, crit ? `${dmg}!` : `${dmg}`, crit ? 'crit' : (el === 'physical' ? 'dmg' : `el-${el}`));
     if (!quiet) {
       this.hits++;
       if (!this.hitFeel || FEEL_ORDER.indexOf(feelId) > FEEL_ORDER.indexOf(this.hitFeel)) this.hitFeel = feelId;
       if (crit) this.hitCrit = true;
+    }
+    // Wirkung des Elements (Fähigkeiten mit Element wirken immer, effectChance kann das senken)
+    if (el !== 'physical' && !def.isElemFx && Math.random() * 100 < (def.effectChance ?? 100)) {
+      this.applyElement(e, el, base, owner, def.effectPower || 1);
+    }
+    // Elementarschaden aus dem Baum, der auf ALLE Angriffe wirkt (add = % Zusatzschaden, chance = % Wirkung)
+    if (!def.isElemFx && !def.isRainbow && st.elem) {
+      for (const k of ELEMENT_ORDER) {
+        const x = st.elem[k];
+        if (!x || (!x.add && !x.chance) || k === el) continue;
+        if (x.add) {
+          const extra = Math.max(1, Math.round(base * x.add / 100 * this._elemFactor(e, k, false)));
+          e.takeDamage(extra, fromPos, null);
+          this.effects.number(e.position, `${extra}`, `el-${k}`);
+        }
+        if (x.chance && Math.random() * 100 < x.chance) this.applyElement(e, k, base, owner, 1);
+      }
     }
     // Legendäre Effekte
     if (owner.specials.heartLeech && !def.isRainbow) owner.health = Math.min(owner.maxHealth, owner.health + 2);
     if (owner.specials.rainbow && !def.isRainbow && Math.random() < 0.35) this._rainbow(e.position, dmg, owner);
     // Köcher: Brand-, Frost- oder Blitzpfeile (Chance pro Treffer)
     const q = def.quiverArrow;
-    if (q?.kind && !def.isArrowFx && Math.random() * 100 < q.chance) this._arrowEffect(e, q, dmg, owner);
+    if (q?.kind && !def.isArrowFx && Math.random() * 100 < q.chance) {
+      this.applyElement(e, ELEMENT_RULES.arrowKinds[q.kind], dmg, owner, q.power, q.kind === 'spark' ? q.jumps : null);
+    }
   }
 
   /**
-   * Pfeil-Effekt auslösen (Werte: src/data/combat.js → ARROWS, Stärke je Köcher-Stufe).
-   *  Brand: brennt nach (Gegner glüht orange und raucht)
-   *  Frost: verlangsamt; mehrere Frost-Treffer hintereinander frieren im Eisblock ein
-   *  Blitz: springt auf weitere Gegner über
+   * Schadensfaktor für Schwäche/Widerstand und kleiner Hinweis am Gegner
+   * („Schwachstelle!“ bzw. „Widersteht“, höchstens alle ELEMENT_RULES.hintGap Sekunden).
    */
-  _arrowEffect(e, q, dmg, owner) {
-    const A = ARROWS[q.kind];
-    if (q.kind === 'fire') {
-      e.burn = { time: A.time, dps: Math.max(1, dmg * A.dps * q.power), acc: 0, owner, smoke: 0 };
-      this.effects.number(e.position, '🔥', 'info');
-    } else if (q.kind === 'frost') {
-      e.applySlow(A.slow, A.time * Math.min(1.5, q.power));
+  _elemFactor(e, el, hint) {
+    const weak = e.weak === el, resist = e.resist === el;
+    if (!weak && !resist) return 1;
+    if (hint) {
       const now = performance.now() / 1000;
+      if (now - (e.hintAt || -9) > ELEMENT_RULES.hintGap) {
+        e.hintAt = now;
+        this.effects.number(e.position, weak ? `${ELEMENTS[el].icon} Schwachstelle!` : `${ELEMENTS[el].icon} Widersteht`, weak ? 'weak' : 'resist');
+      }
+    }
+    return weak ? ELEMENT_RULES.weak : ELEMENT_RULES.resist;
+  }
+
+  /**
+   * Element-Wirkung auslösen (Werte: src/data/elements.js). Wirkungen stapeln nicht:
+   * ein neuer Brand erneuert nur die Dauer (höchstens maxDps), Einfrieren und Festhalten haben eine Pause.
+   *  fire       brennt nach (Gegner glüht orange und raucht)
+   *  frost      verlangsamt (Reif); mehrere Frost-Treffer hintereinander frieren im Eisblock ein
+   *  lightning  springt auf weitere Gegner über
+   *  nature     Ranken halten kurz fest, Gift macht Schaden über Zeit
+   */
+  applyElement(e, el, dmg, owner, power = 1, jumps = null) {
+    if (e.dead) return;
+    const A = ELEMENTS[el]?.effect;
+    if (!A) return;
+    if (e.resist === el) power *= ELEMENT_RULES.effectResist;
+    const now = performance.now() / 1000;
+    if (el === 'fire') {
+      const dps = Math.min(A.maxDps, Math.max(1, dmg * A.dps * power));
+      const had = !!e.burn;
+      e.burn = { time: A.time, dps: Math.max(dps, e.burn?.dps || 0), acc: e.burn?.acc || 0, owner, smoke: 0 };
+      if (!had) this.effects.number(e.position, '🔥', 'info');
+    } else if (el === 'frost') {
+      e.applySlow(A.slow, A.time * Math.min(1.5, power));
+      e.frostT = A.time * Math.min(1.5, power);   // Reif-Anzeige
+      if (now < (e.freezeImmune || 0)) return;
       e.frostHits = now - (e.frostAt || 0) < A.time + 0.5 ? (e.frostHits || 0) + 1 : 1;
       e.frostAt = now;
       if (e.frostHits >= A.freezeHits && !e.isBoss) {
         e.frostHits = 0;
-        this._freeze(e, A.freeze * Math.min(1.5, 0.6 + q.power * 0.4));
+        const t = A.freeze * Math.min(1.5, 0.6 + power * 0.4);
+        e.freezeImmune = now + t + A.immune;
+        this._freeze(e, t);
       }
-    } else if (q.kind === 'spark') {
-      const hitDef = { damage: [dmg * A.damage * q.power, dmg * A.damage * q.power], isArrowFx: true, isRainbow: true };
+    } else if (el === 'lightning') {
+      const hitDef = { damage: [dmg * A.damage * power, dmg * A.damage * power], element: 'lightning', isArrowFx: true, isElemFx: true, isRainbow: true };
       const done = new Set([e]);
       let cur = e;
-      for (let j = 0; j < q.jumps; j++) {
+      for (let j = 0; j < (jumps ?? A.jumps + (owner?.stats?.elem?.lightning?.jumps || 0)); j++) {
         let best = null, bd = A.range;
         for (const o of this.enemies) {
           if (done.has(o) || o.dead) continue;
@@ -194,12 +266,21 @@ export class EnemyManager {
         }
         if (!best) break;
         const from = cur.position.clone().setY(1), to = best.position.clone().setY(1);
-        this.effects.lightning(from, to, A.color);
+        this.effects.lightning(from, to, ELEMENTS.lightning.color);
         done.add(best);
         this.damage(best, hitDef, owner, cur.position, true);
         cur = best;
       }
-      if (done.size === 1) this.effects.hitSpark(e.position);
+      e.sparkT = 0.5;   // knisternde Funken am Gegner
+    } else if (el === 'nature') {
+      if (now >= (e.rootImmune || 0)) {
+        const t = A.root * Math.min(1.6, power) * (1 + (owner?.stats?.elem?.nature?.rootMore || 0) / 100);
+        e.applyRoot(t);
+        e.rootImmune = now + t + A.rootImmune;
+        e.vineT = t;
+      }
+      const dps = Math.min(A.maxDps, Math.max(1, dmg * A.dps * power));
+      e.poison = { time: A.time, dps: Math.max(dps, e.poison?.dps || 0), acc: e.poison?.acc || 0, owner, bub: 0 };
     }
   }
 
@@ -235,6 +316,39 @@ export class EnemyManager {
       e.burnT = b.time;
       if (b.time <= 0) { e.burn = null; e.burnT = 0; }
     }
+    if (e.poison) {   // Natur-Gift: grüne Bläschen
+      const p = e.poison;
+      p.time -= dt; p.acc += p.dps * dt; p.bub -= dt;
+      if (p.acc >= 1 && !e.dead) {
+        const n = Math.floor(p.acc); p.acc -= n;
+        if (Math.random() < 0.35) this.effects.number(e.position, `${n}`, 'el-nature');
+        e.takeDamage(n, e.position.clone().add(new THREE.Vector3(0, 0, 0.01)));
+      }
+      if (p.bub <= 0) { p.bub = 0.22; this.effects.trail(e.position.clone().setY(0.8 + Math.random() * 0.8), Math.random() < 0.5 ? 0x7fb85a : 0xb8d870); }
+      e.poisonT = p.time;
+      if (p.time <= 0) { e.poison = null; e.poisonT = 0; }
+    }
+    if (e.sparkT > 0) {   // Blitz: kurze Funken springen am Gegner
+      e.sparkT -= dt;
+      if (Math.random() < dt * 14) {
+        const a = e.position.clone().setY(0.5 + Math.random() * e.radius * 2);
+        const b = a.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, Math.random() * 0.8, (Math.random() - 0.5) * 1.2));
+        this.effects.lightning(a, b, ELEMENTS.lightning.color);
+      }
+    }
+    if (e.frostT > 0) {   // Frost: Reif-Flocken
+      e.frostT -= dt;
+      if (Math.random() < dt * 8) this.effects.trail(e.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * e.radius * 2, 0.4 + Math.random() * e.radius * 1.6, (Math.random() - 0.5) * e.radius * 2)), 0xd8f0f8);
+    }
+    if (e.vineT > 0) {   // Ranken um die Füße
+      e.vineT -= dt;
+      if (!e.vines) { e.vines = makeVines(); this.scene.add(e.vines); }
+      e.vines.visible = true;
+      const k = Math.min(1, (e.vineT) * 4) * Math.min(1, e.radius * 1.6);
+      e.vines.position.copy(e.position).setY(0.02);
+      e.vines.scale.set(e.radius * 1.4, Math.max(0.05, k) * e.radius * 1.6, e.radius * 1.4);
+      if (e.vineT <= 0) e.vines.visible = false;
+    }
     if (e.frozenT > 0) {
       e.frozenT -= dt;
       if (e.ice) { e.ice.position.copy(e.position).setY(e.radius * 0.9); e.ice.rotation.y += dt * 0.2; }
@@ -248,6 +362,7 @@ export class EnemyManager {
   /** Eisblock entfernen, wenn der Gegner verschwindet */
   _dropStatus(e) {
     if (e.ice) { this.scene.remove(e.ice); e.ice = null; }
+    if (e.vines) { this.scene.remove(e.vines); e.vines = null; }
   }
 
   /** Regenbogen-Funken: kleiner bunter Zusatzschaden rund um den Treffer */
@@ -292,7 +407,7 @@ export class EnemyManager {
     for (const e of active) {
       const dmg = e.update(dt, player, this.world, camera);
       for (const ev of e.events) if (ev.type === 'shot') ev.tier = e.blockTier || e.tierId;
-      if (e.burn || e.frozenT > 0) this._updateStatus(e, dt);
+      if (e.burn || e.frozenT > 0 || e.poison || e.sparkT > 0 || e.frostT > 0 || e.vineT > 0) this._updateStatus(e, dt);
       if (dmg > 0) onPlayerHit(dmg, { tier: e.blockTier || e.tierId, unblockable: !!e.hitUnblockable, from: e });
       // Wer kämpft, ruft nahe Gruppenmitglieder zu Hilfe
       if (e.state !== 'idle' && e.group) {

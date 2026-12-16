@@ -71,13 +71,11 @@ export const QUIVER = {
   legendary: { chance: 50, power: 1.9, jumps: 4, bonus: 12 },
 };
 /**
- * Pfeiltypen. Werte bei Stärke 1 (power skaliert sie):
- *   fire   brennt `time` s lang mit `dps` × Pfeilschaden pro Sekunde, Gegner glüht orange und raucht
- *   frost  verlangsamt um `slow` für `time` s; `freezeHits` Treffer hintereinander frieren `freeze` s ein
- *   spark  Blitz springt auf `jumps` Gegner in `range` m, macht `damage` × Pfeilschaden
+ * Pfeiltypen (Name, Symbol, Farbe). Die Wirkung kommt vom passenden Element in src/data/elements.js
+ * (fire → Feuer, frost → Frost, spark → Blitz); power aus QUIVER skaliert sie.
  */
 export const ARROWS = {
-  fire:  { name: 'Brandpfeile', short: 'Brand', icon: '🔥', color: 0xe8783a, time: 3, dps: 0.25 },
-  frost: { name: 'Frostpfeile', short: 'Frost', icon: '❄️', color: 0x9fd4e8, time: 2.5, slow: 0.45, freezeHits: 3, freeze: 1.4 },
-  spark: { name: 'Blitzpfeile', short: 'Blitz', icon: '⚡', color: 0xf0d860, range: 5, damage: 0.5 },
+  fire:  { name: 'Brandpfeile', short: 'Brand', icon: '🔥', color: 0xe8783a },
+  frost: { name: 'Frostpfeile', short: 'Frost', icon: '❄️', color: 0x9fd4e8 },
+  spark: { name: 'Blitzpfeile', short: 'Blitz', icon: '⚡', color: 0xf0d860 },
 };

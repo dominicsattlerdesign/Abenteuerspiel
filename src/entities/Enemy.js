@@ -58,6 +58,7 @@ export class Enemy {
    */
   constructor(scene, def, x, z, opts = {}) {
     this.def = def;
+    this.weak = def.weak; this.resist = def.resist;   // Element-Schwäche/-Widerstand (elements.js)
     this.scene = scene;
     this.level = opts.level || 1;
     this.tierId = opts.tier || 'normal';
@@ -685,6 +686,7 @@ export class Enemy {
     else if (this.burnT > 0) tint.setRGB(0.5 + Math.sin(this.time * 18) * 0.12, 0.17, 0.02);   // brennt: orange Glut
     else if (this.stunTimer > 0) tint.setRGB(0.35, 0.3, 0.05);
     else if (this.rootTimer > 0) tint.setRGB(0.05, 0.35, 0.05);
+    else if (this.poisonT > 0) tint.setRGB(0.12 + Math.sin(this.time * 6) * 0.05, 0.3, 0.04);   // Gift: grünlich
     else if (this.slowTimer > 0) tint.setRGB(0.1, 0.25, 0.5);
     else tint.setRGB(0, 0, 0);
     for (const m of this.mats) {

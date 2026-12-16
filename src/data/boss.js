@@ -19,6 +19,7 @@
  * Abstimmung (Abschluss-Test, siehe FEHLERBERICHT.md): Level 5–6 mit ordentlicher Ausrüstung ≈ 2–3 Minuten Kampf.
  */
 export const BOSS = {
+  weak: 'fire', resist: 'nature',   // Schwäche / Widerstand (src/data/elements.js)
   name: 'Königin Kribbelbein',
   level: 6,                  // Mindestlevel; ist die Figur höher, wächst der Boss mit
   health: 7600,              // Leben auf Level 6

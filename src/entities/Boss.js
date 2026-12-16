@@ -41,6 +41,7 @@ function pick(weights) {
 export class Boss {
   constructor(scene, center, level, opts = {}) {
     this.isBoss = true;
+    this.weak = BOSS.weak; this.resist = BOSS.resist;   // Element-Schwäche/-Widerstand
     this.heavy = true;          // wird nicht von kleinen Gegnern geschoben
     this.scene = scene;
     this.center = center.clone();

@@ -4,6 +4,7 @@ import { FocusNav } from './FocusNav.js';
 import { tabsHtml } from './SkillTreeScreen.js';
 import { RARITIES, INVENTORY, EQUIP_SLOTS, EQUIP_ORDER } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
+import { ELEMENTS } from '../data/elements.js';
 import { ARROWS, BLOCK, FAMILIARITY, WEAPON_FAMILIES } from '../data/combat.js';
 import { affixText, specialText, itemStats, itemScore, STAT_LABELS } from '../systems/Items.js';
 import { handsOf, offhandHint, quiverArrows, shieldBlock, isFamiliar, isFreeItem } from '../systems/Loadout.js';
@@ -274,7 +275,7 @@ function combatLines(item, p) {
     out.push(`<div class="tt-main">Bogenschaden: <b>+${q.bonus} %</b></div>`);
     if (q.kind) {
       const A = ARROWS[q.kind];
-      const what = { fire: 'Gegner brennen und rauchen', frost: `verlangsamt; ${A.freezeHits} Treffer frieren ein`,
+      const what = { fire: 'Gegner brennen und rauchen', frost: `verlangsamt; ${ELEMENTS.frost.effect.freezeHits} Treffer frieren ein`,
         spark: `Blitz springt auf ${q.jumps} Gegner` }[q.kind];
       out.push(`<div class="tt-arrow tt-arrow-${q.kind}">${A.icon} ${A.name}: <b>${q.chance} %</b> – ${what}</div>`);
     } else out.push('<div class="tt-small">Normale Pfeile (kein Pfeiltyp)</div>');

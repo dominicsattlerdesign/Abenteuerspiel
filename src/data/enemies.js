@@ -2,6 +2,8 @@
  * Gegner-Werte. Alle Zahlen gelten für Gegnerstufe 1 und die Stufe „normal“.
  * Höhere Gegnerlevel und die Stufen „stark“/„Elite“ werden unten (LEVEL_SCALING, TIERS) draufgerechnet.
  *
+ * weak / resist = Element-Schwäche und -Widerstand (fire, frost, lightning, nature, physical)
+ *
  * ai = Verhalten:
  *   'melee'   hinlaufen, Warnring vorne, schubsen
  *   'ranged'  Abstand halten, aufpusten, Pusteball schießen (ausweichbar)
@@ -11,6 +13,7 @@
 export const ENEMIES = {
   grummelpilz: {
     name: 'Grummelpilz', model: 'mushroom', ai: 'melee',
+    weak: 'fire', resist: 'nature',   // Schwäche / Widerstand (src/data/elements.js)
     health: 34, speed: 2.6, radius: 0.55, damage: [6, 9],
     aggroRange: 9,       // ab hier läuft er auf die Figur zu
     attackRange: 1.3,
@@ -21,6 +24,7 @@ export const ENEMIES = {
   },
   krabbelkaefer: {
     name: 'Krabbelkäfer', model: 'beetle', ai: 'melee',
+    weak: 'lightning', resist: 'physical',   // Schwäche / Widerstand (src/data/elements.js)
     health: 18, speed: 4.3, radius: 0.42, damage: [3, 5],
     aggroRange: 10, attackRange: 1.0, windup: 0.45, recover: 0.6,
     colors: { shell: 0x4f8a64, dots: 0xbcd8c0, body: 0x2e3444 },
@@ -28,6 +32,7 @@ export const ENEMIES = {
   },
   pusteblume: {
     name: 'Pusteblume', model: 'dandelion', ai: 'ranged',
+    weak: 'fire', resist: 'frost',   // Schwäche / Widerstand (src/data/elements.js)
     health: 26, speed: 1.6, radius: 0.5, damage: [7, 10],
     aggroRange: 11, attackRange: 9, keepDistance: 6.5, windup: 0.9, recover: 1.3,
     shot: { speed: 7, range: 12, radius: 0.35 },
@@ -36,6 +41,7 @@ export const ENEMIES = {
   },
   stachelchen: {
     name: 'Stachelchen', model: 'hedgehog', ai: 'charge',
+    weak: 'fire', resist: 'frost',   // Schwäche / Widerstand (src/data/elements.js)
     health: 50, speed: 2.2, radius: 0.6, damage: [10, 14],
     aggroRange: 10, attackRange: 7, windup: 0.85, recover: 1.4,
     charge: { speed: 13, time: 0.55 },
@@ -44,6 +50,7 @@ export const ENEMIES = {
   },
   spinnchen: {
     name: 'Spinnchen', model: 'spider', ai: 'leap',
+    weak: 'fire', resist: 'nature',   // Schwäche / Widerstand (src/data/elements.js)
     health: 40, speed: 3.4, radius: 0.55, damage: [9, 13],
     aggroRange: 11, attackRange: 6, windup: 0.75, recover: 1.0,
     leap: { time: 0.55, radius: 1.5, height: 2.2 },
