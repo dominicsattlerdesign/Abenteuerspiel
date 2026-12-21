@@ -97,7 +97,7 @@ export class InventoryScreen {
       <div class="inv-main">
         <div class="inv-left">
           <h2>${p.def.icon} ${p.name}</h2>
-          <div class="eq-grid">${eq}<div class="eq-preview"><span class="prev-hint">↻ ${this.input.device === 'keyboard' ? 'Maus ziehen' : 'rechter Stick'}</span></div></div>
+          <div class="eq-grid">${eq}<div class="eq-preview"><span class="prev-hint">↻ ${{ keyboard: 'Maus ziehen', touch: 'Finger ziehen' }[this.input.device] || 'rechter Stick'}</span></div></div>
           <div class="inv-stats">
             <div>❤️ Leben <b>${st.maxHealth}</b></div>
             <div>💧 Mana <b>${st.maxMana}</b></div>

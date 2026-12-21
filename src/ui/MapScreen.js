@@ -133,7 +133,7 @@ export class MapScreen {
 
   _renderSide() {
     const t = this.opts.travel, btn = (a) => this.hud.btn(a);
-    const kb = this.hud.device === 'keyboard';
+    const kb = this.hud.device === 'keyboard' || this.hud.device === 'touch';
     if (t) {
       this.travelEl.style.display = '';
       this.travelEl.innerHTML = `<div class="bm-h">🌀 Wohin reisen?</div>` + t.dests.map((d, i) =>

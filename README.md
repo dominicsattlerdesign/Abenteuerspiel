@@ -212,6 +212,9 @@ Spiel zu einem Mesh zusammengefasst (wenige Draw-Calls), Innenräume werden erst
 | Inventar & Skilltree | Select (⧉) | Share | I / Tab, K = Skilltree |
 | Menü-Reiter wechseln | LB / RB | L1 / R1 | Q / E            |
 | Menü: wählen / bestätigen / zurück | Steuerkreuz, A, B | Steuerkreuz, ✕, ○ | Pfeile, Enter, Esc |
+| Auftragsbuch  | (Pausenmenü) | (Pausenmenü) | J              |
+
+**Eingabeart:** Beim ersten Start fragt das Spiel, ob du mit Controller, Maus & Tastatur oder Touch spielen willst (Vorschlag passend zum Gerät). Ändern kannst du das im Titelmenü und unter Pause → Optionen → „Steuerung mit“. Das Spiel merkt von selbst, welches Gerät du gerade benutzt, und zeigt die passenden Tastenhinweise. Belegungen: `src/data/input.js`, Code: `src/core/input/`.
 
 **Beute:** Gold und Tränke werden beim Darüberlaufen eingesammelt, Gegenstände mit RT/F.
 Im Inventar zeigt ▲ (grün) an, dass ein Teil besser ist als das angelegte, ▼ (rot) schlechter.

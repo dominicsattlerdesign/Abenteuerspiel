@@ -17,7 +17,7 @@
  * Phase 3: Muster auf dem Hinterleib pulsiert rot, die Arena wird dunkler, Netze am Rand ziehen die Fläche zusammen.
  *
  * Abstimmung (Abschluss-Test, siehe FEHLERBERICHT.md): Level 7–8 mit ordentlicher Ausrüstung ≈ 2–3 Minuten Kampf.
- * Boss-Level 8 (Gebietsstufe in areas.js), Figuren erreichen ihn mit etwa Level 7 (scaling.js, FORTSCHRITT.md Schritt 5).
+ * Boss-Level 8 (Gebietsstufe in areas.js), Figuren erreichen ihn mit etwa Level 7 (scaling.js, docs/fortschritt/MEGA_UPDATE.md Schritt 5).
  */
 export const BOSS = {
   weak: 'fire', resist: 'nature',   // Schwäche / Widerstand (src/data/elements.js)

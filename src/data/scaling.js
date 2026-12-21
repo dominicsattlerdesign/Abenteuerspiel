@@ -10,7 +10,7 @@
  * Ausrüstung wächst ebenfalls, aber langsamer – so sind Gegner in Gebiet 2 deutlich stärker,
  * und man braucht die bessere Beute und die Fertigkeiten von dort.
  *
- * Geprüft mit `node tools/sim_xp.mjs` und dem Durchlauf im echten Spiel (FORTSCHRITT.md, Schritt 5).
+ * Geprüft mit `node tools/sim_xp.mjs` und dem Durchlauf im echten Spiel (docs/fortschritt/MEGA_UPDATE.md, Schritt 5).
  */
 
 /** Gegnerwerte: Faktor = (1 + linear × (L−1)) × curve^(L−1) */
@@ -82,7 +82,7 @@ export function requiredLevel(item) {
 export const canWear = (item, playerLevel) => playerLevel >= requiredLevel(item);
 
 /**
- * Bosse passen sich an starke Figuren an (Abschluss-Test, FORTSCHRITT.md Schritt 11):
+ * Bosse passen sich an starke Figuren an (Abschluss-Test, docs/fortschritt/MEGA_UPDATE.md Schritt 11):
  * Wer ein Gebiet ganz durchspielt, hat oft seltene Ausrüstung und fast doppelte Angriffskraft – der Boss fiel dann
  * in einer Minute. Ist die Angriffskraft der Figur höher als geplant (BOSS.planPower), bekommt der Boss mehr Leben
  * (und etwas mehr Schaden). Schwächer als geplant → keine Änderung (nie leichter als die Grundwerte).

@@ -36,9 +36,7 @@ export const CAMERA = {
   followLerp: 6,         // Weichheit der Kamera-Verfolgung
 };
 
-export const INPUT = {
-  stickDeadzone: 0.2,
-};
+export { INPUT } from './input.js'; // Eingabe-Werte: src/data/input.js
 
 /** Was passiert, wenn die Figur ohnmächtig wird */
 export const FAINT = {

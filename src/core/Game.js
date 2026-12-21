@@ -27,6 +27,7 @@ function equipSound(it) {
 import { Music } from '../systems/Music.js';
 import { MUSIC } from '../data/music.js';
 import { DIFFICULTY, DIFFICULTY_ORDER } from '../data/settings.js';
+import { INPUT_MODES, INPUT_MODE_ORDER } from '../data/input.js';
 import { attackPower } from '../data/scaling.js';
 import { FocusNav } from '../ui/FocusNav.js';
 import { PostFX } from '../systems/PostFX.js';
@@ -227,8 +228,14 @@ export class Game {
       // Gegner-Galerie (src/debug/Gallery.js) – wird nur hier geladen
       this.state = 'gallery';
       import('../debug/Gallery.js').then((m) => { this.gallery = new m.Gallery(this); });
-    } else if (SaveGame.has()) this._showTitle();
-    else this._startCreation(hudRoot);
+    } else {
+      const go = () => (SaveGame.has() ? this._showTitle() : this._startCreation(hudRoot));
+      // Erster Start: Eingabeart wählen (Vorschlag passend zum Gerät). Automatisierte Tests überspringen das,
+      // außer mit ?eingabe=frage
+      const ask = !Settings.get('inputMode') && (!navigator.webdriver || /[?&]eingabe=frage/.test(location.search));
+      if (ask) this._chooseInput(go);
+      else go();
+    }
 
     addEventListener('resize', () => {
       this.rig.resize();
@@ -354,6 +361,7 @@ export class Game {
     if (!p.fainted && this.input.pressed('pause')) { this._openPause(); return; }
     if (!p.fainted && this.input.pressed('townPortal')) this._openTownPortal();
     if (!p.fainted && this.input.pressed('map') && !this.interior) { this._openMap(); return; }
+    if (!p.fainted && this.input.pressed('questlog')) { this._showQuestLog(false); return; }
 
     if (this._bossIntro(dt)) { this._updateBossFight(); return; }
 
@@ -1697,7 +1705,7 @@ export class Game {
   }
 
   /** Pausenmenü → Aufträge */
-  _showQuestLog() {
+  _showQuestLog(fromPause = true) {
     const Q = this.quests, row = (q) => `<div class="ql-row ${q.main ? 'main' : ''}">${q.icon} <b>${q.title}</b>${q.main ? ' <small>⭐ Hauptgeschichte</small>' : ''}${
       q.typ === 'auftragstafel' ? ' <small>📋 Tafel</small>' : q.typ === 'kopfgeld' ? ' <small>🎯 Kopfgeld</small>' : ''}<br><small>${Q.progressText(q)}${
       Q.st(q.id) === 'active' && q.where?.hint ? ` · 📍 ${q.where.hint}` : ''}</small></div>`;
@@ -1726,8 +1734,9 @@ export class Game {
     if (done.length) html += `<div class="ql-sub">✔️ Erledigt: ${done.map((q) => q.title).join(' · ')}</div>`;
     this._showMenu({
       icon: '📜', title: 'Aufträge', text: `<div class="ql">${html}</div>`,
-      onBack: () => this._openPause(1),
-      options: [{ label: '↩️ Zurück', action: () => this._openPause(1) }],
+      onBack: () => (fromPause ? this._openPause(1) : this.menu.close()),
+      closeOn: fromPause ? [] : ['questlog'],
+      options: [{ label: '↩️ Zurück', action: () => (fromPause ? this._openPause(1) : this.menu.close()) }],
     });
   }
 
@@ -2168,7 +2177,9 @@ export class Game {
           const i = DIFFICULTY_ORDER.indexOf(S.get('difficulty'));
           S.set('difficulty', DIFFICULTY_ORDER[(i + 1) % DIFFICULTY_ORDER.length]);
           this._showOptions(5); } },
-        { label: '↩️ Zurück', action: () => this._openPause(6) },
+        { label: '🕹️ Steuerung mit', note: this._inputModeName(), action: () => {
+          this._cycleInputMode(); this._showOptions(6); } },
+        { label: '↩️ Zurück', action: () => this._openPause(7) },
       ],
     });
   }
@@ -2274,7 +2285,42 @@ export class Game {
       options: [
         { label: '▶️ Weiterspielen', note: info ? `${info.name} · ${cls} · Lv ${info.level}` : '', action: () => this._continueGame() },
         { label: '🌟 Neues Spiel', action: () => this._newGameFromTitle() },
+        { label: '🕹️ Steuerung mit', note: this._inputModeName(), action: () => { this._cycleInputMode(); this._showTitle(); this.menu.nav.focus(this.menu.el.querySelectorAll('button[data-opt]')[2]); } },
       ],
+    });
+  }
+
+  /** Name der bevorzugten Eingabeart (Optionen, Titel) */
+  _inputModeName() {
+    const m = INPUT_MODES[Settings.get('inputMode') || this.input.mode];
+    return `${m.icon} ${m.name}`;
+  }
+
+  _cycleInputMode() {
+    const cur = Settings.get('inputMode') || this.input.mode;
+    this.input.setPreferred(INPUT_MODE_ORDER[(INPUT_MODE_ORDER.indexOf(cur) + 1) % INPUT_MODE_ORDER.length]);
+  }
+
+  /**
+   * Erster Start: „Wie möchtest du spielen?“ – Controller, Maus & Tastatur oder Touch.
+   * Vorschlag nach Gerät (Touch-Bildschirm → Touch, Controller angeschlossen → Controller). Später in den Optionen änderbar.
+   */
+  _chooseInput(then) {
+    this.state = 'title';
+    this.music.setTrack('title');
+    this.hud.root.classList.add('hidden-hud');
+    this.player.mesh.visible = false;
+    const suggest = this.input.suggest();
+    this.menu.onClose = null;
+    this.menu.show({
+      variant: 'title', icon: '🕹️', title: 'Wie möchtest du spielen?',
+      text: '<small>Das kannst du später jederzeit in den Optionen ändern.</small>',
+      focus: INPUT_MODE_ORDER.indexOf(suggest), onBack: () => {},
+      options: INPUT_MODE_ORDER.map((m) => ({
+        label: `${INPUT_MODES[m].icon} ${INPUT_MODES[m].name}`,
+        note: m === suggest ? '⭐ empfohlen' : INPUT_MODES[m].note,
+        action: () => { this.input.setPreferred(m); this.audio.unlock?.(); this.menu.close(); this.player.mesh.visible = true; then(); },
+      })),
     });
   }
 

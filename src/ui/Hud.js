@@ -35,10 +35,20 @@ export const BUTTON_LABELS = {
   },
 };
 BUTTON_LABELS.generic = BUTTON_LABELS.xbox;
+// Touch: Symbole wie auf den Bildschirm-Tasten (src/ui/TouchControls.js)
+BUTTON_LABELS.touch = Object.fromEntries(Object.entries({
+  attack: '⚔', skill1: '1', skill2: '2', skill3: '3', dodge: '💨', potionHealth: '❤', potionMana: '💧',
+  move: '🕹', pause: '⏸', tabL: '◀', tabR: '▶', confirm: '👆', interact: '✋', inventory: '🎒', y: '…',
+  back: '✕', nav: '👆', townPortal: '🌀', map: '🗺', legend: 'ℹ', zoom: '🤏', skilltree: '🌟', questlog: '📜',
+}).map(([k, v]) => [k, [v, '#4a4a5a']]));
+for (const set of Object.values(BUTTON_LABELS)) {
+  set.skilltree ??= ['K', '#4a4a5a']; set.questlog ??= ['J', '#4a4a5a'];
+  set.legend ??= set.skill1; set.zoom ??= [`${set.tabL[0]}/${set.tabR[0]}`, '#4a4a5a'];
+}
 
 const DEVICE_NAMES = {
   keyboard: '⌨️ Maus & Tastatur', xbox: '🎮 Xbox-Controller',
-  playstation: '🎮 PlayStation-Controller', generic: '🎮 Controller',
+  playstation: '🎮 PlayStation-Controller', generic: '🎮 Controller', touch: '👆 Touch',
 };
 
 export class Hud {
@@ -101,12 +111,18 @@ export class Hud {
   }
 
   btn(action) {
-    const [label, color] = (BUTTON_LABELS[this.device] || BUTTON_LABELS.keyboard)[action];
-    return `<span class="btn" style="background:${color}">${label}</span>`;
+    const [label, color] = (BUTTON_LABELS[this.device] || BUTTON_LABELS.keyboard)[action] || ['?', '#4a4a5a'];
+    return `<span class="btn" data-a="${action}" style="background:${color}">${label}</span>`;
   }
 
   setDevice(device) {
     this.device = device;
+    // Alle Tastenhinweise, die schon auf dem Bildschirm stehen (offene Menüs, Hinweise), sofort umschreiben
+    const set = BUTTON_LABELS[device] || BUTTON_LABELS.keyboard;
+    for (const el of document.querySelectorAll('.btn[data-a]')) {
+      const l = set[el.dataset.a];
+      if (l) { el.textContent = l[0]; el.style.background = l[1]; }
+    }
     this.el.device.textContent = DEVICE_NAMES[device] || DEVICE_NAMES.generic;
     this.el.bagBtn.innerHTML = `${this.btn('inventory')} 🎒 Rucksack`;
     if (!this.player) return;

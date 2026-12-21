@@ -47,7 +47,8 @@ export const AUTO_GRAPHICS = { target: 60, fps: 42, seconds: 5 };
 export const DEFAULT_SETTINGS = {
   music: 0.6,          // Musiklautstärke 0…1
   sfx: 0.8,            // Geräusche 0…1
-  rumble: true,        // Controller-Vibration
+  rumble: true,        // Vibration (Controller, bei Touch das Gerät)
+  inputMode: null,     // bevorzugte Eingabe: 'controller' | 'keyboard' | 'touch' (null = beim ersten Start fragen)
   shake: 2,            // Kamerawackeln: 0 aus, 1 wenig, 2 normal (src/data/attacks.js → SHAKE_LEVELS)
   difficulty: 'adventure',
   graphics: 'high',
