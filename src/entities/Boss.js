@@ -5,6 +5,7 @@ import { lerpAngle } from './Player.js';
 import { Models } from '../systems/Models.js';
 import { addOutline, FACE_PUSH } from '../systems/Materials.js';
 import { Settings } from '../systems/Settings.js';
+import { BOSS_POWER, bossPowerFactor } from '../data/scaling.js';
 import { webTexture } from '../systems/ForestBuilder.js';
 import { glowTexture } from '../systems/World.js';
 import { BossRig } from './BossRig.js';
@@ -49,9 +50,11 @@ export class Boss {
     this.center = center.clone();
     this.level = level;
     const extra = Math.max(0, level - this.C.level);
-    this.maxHealth = Math.round(this.C.health * (1 + this.C.healthPerLevel * extra) * Settings.difficulty.enemyHealth);
+    // stärkere Figur als geplant → mehr Leben und etwas mehr Schaden (src/data/scaling.js → BOSS_POWER)
+    this.powerFactor = bossPowerFactor(opts.power, this.C.planPower);
+    this.maxHealth = Math.round(this.C.health * (1 + this.C.healthPerLevel * extra) * this.powerFactor * Settings.difficulty.enemyHealth);
     this.health = this.maxHealth;
-    this.damageMult = 1 + this.C.damagePerLevel * extra;
+    this.damageMult = (1 + this.C.damagePerLevel * extra) * (1 + BOSS_POWER.damageShare * (this.powerFactor - 1));
     this.def = { name: this.C.name, radius: this.C.radius, puff: [0x3a2131, 0x9a4320, 0xc27a2e, 0x221418] };
     this.name = this.C.name;
     this.tierId = 'elite';

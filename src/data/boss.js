@@ -24,7 +24,8 @@ export const BOSS = {
   name: 'Königin Kribbelbein',
   level: 8,                  // Boss-Level (= AREA_LEVELS.forest.boss); ist die Figur höher, wächst der Boss mit
   recommended: 7,            // „Empfohlen ab Level …“ vor dem Kampf
-  health: 7600,              // Leben auf Level 8
+  health: 9000,              // Leben auf Level 8 (Abschluss-Test Schritt 11: 7600 → 9000, Kampf ≈ 2 min)
+  planPower: 4.6,            // geplante Angriffskraft (Level 7–8, magische Ausrüstung); stärker → mehr Leben (scaling.js → BOSS_POWER)
   healthPerLevel: 0.15,      // +15 % Leben pro Level über 8
   damagePerLevel: 0.08,      // +8 % Schaden pro Level über 8
   radius: 2.4,

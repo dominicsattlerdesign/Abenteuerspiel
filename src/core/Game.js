@@ -27,6 +27,7 @@ function equipSound(it) {
 import { Music } from '../systems/Music.js';
 import { MUSIC } from '../data/music.js';
 import { DIFFICULTY, DIFFICULTY_ORDER } from '../data/settings.js';
+import { attackPower } from '../data/scaling.js';
 import { FocusNav } from '../ui/FocusNav.js';
 import { PostFX } from '../systems/PostFX.js';
 import { GRAPHICS, GRAPHICS_ORDER, AUTO_GRAPHICS } from '../data/settings.js';
@@ -1273,7 +1274,7 @@ export class Game {
       }
       const level = Math.max(cfg.level, p.level);
       // Intro: beim ersten Mal mit Kamerafahrt, bei späteren Versuchen kurz (A überspringt)
-      bf.boss = this.enemies.spawnBoss(center, level, { shortIntro: !!this.quest[introKey], cfg: bf.cfg });
+      bf.boss = this.enemies.spawnBoss(center, level, { shortIntro: !!this.quest[introKey], cfg: bf.cfg, power: attackPower(p.stats) });
       this.quest[introKey] = true;
       bf.showBar = false;
       bf.camK = 0;

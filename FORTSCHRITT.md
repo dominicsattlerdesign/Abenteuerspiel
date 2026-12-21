@@ -513,7 +513,7 @@ Werte aus der Debug-Statistik (F9).
   - Kribbelbein ist für 2–3 Minuten ausgelegt.
   - Beim Sandtyrann waren es in Schritt 8 103 s (Ritter, magische Ausrüstung).
   - Mit seltener Level-14-Ausrüstung schafft ihn die Waldläuferin jetzt in unter 1 Minute.
-  - Das ist eine **offene Abstimmungsfrage** (siehe unten). Werte wurden noch nicht geändert.
+  - Danach angepasst: siehe „Bosse passen sich an starke Figuren an“.
 
 ### Bewohner, Auftragstafel, Kopfgeld
 
@@ -586,12 +586,35 @@ Das Dorf wurde mit allen 5 fertigen Häusern gemessen.
 - **Gebietswechsel:** Ein neues Gebiet wird während der Reisekarte aufgebaut (ein einzelnes langes Bild). Danach laufen die Bilder ohne Ruckler.
 - **Prüfen auf dem eigenen Gerät:** Spiel mit `?debug` öffnen. Unten rechts stehen FPS und Draw-Calls.
 
+### Bosse passen sich an starke Figuren an (danach umgesetzt)
+
+Der erste Durchlauf zeigte: Wer ein Gebiet ganz durchspielt, hat seltene Ausrüstung. Damit fast doppelte Angriffskraft als geplant, und die Bosse fielen schnell (Sandtyrann in 57 s).
+
+- **Angriffskraft:** Waffenschaden × Angriffstempo × Krit (`attackPower` in `src/data/scaling.js`).
+- **Geplante Werte** (gemessen mit magischer Ausrüstung und empfohlenem Baum, alle 4 Klassen):
+  - Kribbelbein `planPower` 4,6. Seltene Ausrüstung bringt etwa 8,2.
+  - Sandtyrann 11,5. Seltene Ausrüstung bringt etwa 17.
+- **Ist die Figur stärker:**
+  - Der Boss bekommt im selben Verhältnis mehr Leben, höchstens ×2,2.
+  - Dazu ein Viertel davon als Zusatzschaden (`BOSS_POWER`).
+  - Schwächere Figuren bekommen den Boss nie leichter als bisher.
+- **Kribbelbein:** Grundleben 7600 → 9000, weil auch Figuren nahe am Plan nur rund 1:40 brauchten.
+
+Nachtest mit Durchlauf wie oben:
+
+| Boss | Klasse | Faktor | Boss-Leben | Dauer vorher → nachher | erlittener Schaden | Tränke |
+|---|---|---|---|---|---|---|
+| Kribbelbein | Ritter | 1,29 | 11572 | 78 s → 106 s | 148 | 6 |
+| Kribbelbein | Waldläuferin | 1,07 | 9608 | 102 s → 115 s | 450 | 6 |
+| Sandtyrann | Ritter | 1,42 | 31315 | 130 s → 105 s* | 132 | 0 |
+| Sandtyrann | Waldläuferin | 1,04 | 22864 | 57 s → 104 s* | 454 | 6 |
+
+\* Mit anderer Zufallsbeute als im ersten Durchlauf. Der Faktor gleicht genau diese Unterschiede aus: Alle Kämpfe liegen jetzt bei 1:45–2:00 statt zwischen 0:57 und 2:10. Keine Ohnmacht.
+
+Der Bot greift ohne Pause an. Ein Kind, das sich mehr bewegt, braucht länger.
+
 ### Offene Punkte
 
-- **Boss-Schwierigkeit:**
-  - Wer ein Gebiet ganz durchspielt, hat Ausrüstung über dem Plan, und beide Bosse fallen schnell.
-  - Mögliche Stellschrauben: mehr Boss-Leben, oder Boss-Leben passt sich der Ausrüstung bzw. dem Level an.
-  - Entscheidung steht aus.
 - **XP von alten Tafel-Aufträgen:** Funkelwald-Aufträge geben bei Level 9 wegen des XP-Abzugs nur noch etwa 14 XP. Das Gold bleibt voll. So gewollt (kein Farmen), aber spürbar wenig.
 
 ## Entscheidungen

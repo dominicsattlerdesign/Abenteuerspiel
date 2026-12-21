@@ -80,3 +80,29 @@ export function requiredLevel(item) {
 }
 
 export const canWear = (item, playerLevel) => playerLevel >= requiredLevel(item);
+
+/**
+ * Bosse passen sich an starke Figuren an (Abschluss-Test, FORTSCHRITT.md Schritt 11):
+ * Wer ein Gebiet ganz durchspielt, hat oft seltene Ausrüstung und fast doppelte Angriffskraft – der Boss fiel dann
+ * in einer Minute. Ist die Angriffskraft der Figur höher als geplant (BOSS.planPower), bekommt der Boss mehr Leben
+ * (und etwas mehr Schaden). Schwächer als geplant → keine Änderung (nie leichter als die Grundwerte).
+ *   Lebensfaktor  = (Angriffskraft / planPower) ^ exponent, zwischen 1 und max
+ *   Schadensfaktor = 1 + damageShare × (Lebensfaktor − 1)
+ */
+export const BOSS_POWER = {
+  exponent: 1,
+  max: 2.2,
+  damageShare: 0.25,
+};
+
+/** Angriffskraft einer Figur: Waffenschaden-Faktor × Angriffstempo × Krit (Player.stats) */
+export function attackPower(st) {
+  if (!st) return 0;
+  return st.damageMult * st.attackSpeed * (1 + (st.critChance || 0) * ((st.critMultiplier || 1) - 1));
+}
+
+/** Lebensfaktor eines Bosses für diese Angriffskraft */
+export function bossPowerFactor(power, planPower) {
+  if (!power || !planPower) return 1;
+  return Math.min(BOSS_POWER.max, Math.max(1, (power / planPower) ** BOSS_POWER.exponent));
+}

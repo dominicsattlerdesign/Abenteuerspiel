@@ -32,6 +32,7 @@ export const SANDBOSS = {
   level: 16,
   recommended: 14,
   health: 22000,             // Bot-Test (FORTSCHRITT.md Schritt 8): Ritter L15 ≈ 2 min, Waldläuferin L15 knapp
+  planPower: 11.5,           // geplante Angriffskraft (Level 14–15, magische Ausrüstung); stärker → mehr Leben (scaling.js → BOSS_POWER)
   healthPerLevel: 0.15,
   damagePerLevel: 0.08,
   radius: 2.8,
