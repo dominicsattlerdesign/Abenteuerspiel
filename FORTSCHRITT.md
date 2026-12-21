@@ -484,6 +484,116 @@ Der Test-Bot weicht nur 65 % der Angriffe aus und hält als Waldläuferin zu wen
 - Händlerwagen gerettet, Belohnung erhalten.
 - `vite build` ohne Fehler, keine Fehler in der Konsole.
 
+## 11. Abschluss-Test (erledigt)
+
+Automatischer Durchlauf mit neuem Charakter, ohne Abkürzungen beim Spielinhalt:
+- alle Gegner und Truhen, alle Gefangenen befreien, alle Aufträge abgeben
+- je 1 Tafel-Auftrag und 1 Kopfgeld pro Gebiet
+- Beute aufheben und das Beste anlegen, Skillpunkte auf dem empfohlenen Weg
+- Bosskampf mit dem Kampf-Bot (weicht 65 % der Angriffe aus, Tränke unter 45 % Leben)
+- Reihenfolge: Dorf → Funkelwald → Dorf → Glutsand-Weiten → Dorf → Ausflug → Dorf
+
+Werte aus der Debug-Statistik (F9).
+
+### Level, Beute, Bosse
+
+| | Ritter | Waldläuferin |
+|---|---|---|
+| Level vor Kribbelbein / Ende Funkelwald | 8 / 9 | 8 / 9 |
+| Gegenstände Funkelwald (gewöhnlich · magisch · selten · legendär) | 9 · 8 · 1 · 1 | 7 · 6 · 5 · 1 |
+| Kribbelbein: Kampfdauer, erlittener Schaden, Tränke | 78 s, 70, 0 | 102 s, 265, 3 |
+| Level vor Sandtyrann / Ende Glutsand-Weiten | 14 / 15 | 14 / 15 |
+| Gegenstände insgesamt | 16 · 12 · 5 · 1 (34) | 12 · 12 · 7 · 2 (33) |
+| Sandtyrann: Kampfdauer, erlittener Schaden, Tränke | 130 s, 172, 0 | 57 s, 174, 0 |
+| Ohnmacht | keine | keine |
+| Truhen (Holz · Silber · Gold) | 10 · 5 · 2 | 10 · 5 · 2 |
+
+- **Level** passen zu den Zielen der Gebiete: Funkelwald 7–8 vor dem Boss, Glutsand 14–15.
+- **Bosse** sind bei vollständig gespieltem Gebiet eher leicht.
+  - Kribbelbein ist für 2–3 Minuten ausgelegt.
+  - Beim Sandtyrann waren es in Schritt 8 103 s (Ritter, magische Ausrüstung).
+  - Mit seltener Level-14-Ausrüstung schafft ihn die Waldläuferin jetzt in unter 1 Minute.
+  - Das ist eine **offene Abstimmungsfrage** (siehe unten). Werte wurden noch nicht geändert.
+
+### Bewohner, Auftragstafel, Kopfgeld
+
+- **Alle 5 befreit:**
+  - Wilma und Jorin im Funkelwald, Tarek, Selma und Ayla in den Glutsand-Weiten.
+  - Jeweils: Wachen besiegen → Halten → Dank → Lichtstrahl.
+- **Baustufen:**
+  - 1. Rückkehr: Jorin und Wilma Gerüst.
+  - 2. Rückkehr: Jorin und Wilma fertig, Tarek, Selma und Ayla Gerüst.
+  - Nach einem weiteren Ausflug: alle 5 fertig, 5 Häuser auf den Bauplätzen.
+- **Tafel und Kopfgelder, beide Durchläufe:**
+  - Funkelwald: je 1 Tafel-Auftrag, Kopfgeld Graumähne.
+  - Glutsand-Weiten: Auftrag „Ärger von oben“ bzw. Geier, Kopfgeld Stachelmutter.
+  - Alles angenommen, erledigt und an der Tafel abgegeben.
+- **Begegnungen:** Händlerwagen in Not 3× aufgetaucht und gerettet. Wanderer Emil, Schatzsucherin Ida und Späher Kian waren da.
+- **Danach angepasst:**
+  - **Tafel-Aufträge:** Gezählt, wie viele Gegner es pro Ausflug gibt: Wald 9–16 Schattenwölfe, 10–12 Spinnchen, 11–15 Grummelpilze; Glutsand 19–26 Skorpione, 12–13 Geier, 14–23 Kakteen. „15 Wölfe“ und „12 Spinnchen“ waren oft nicht in einem Ausflug zu schaffen. Jetzt gelten 7 Wölfe, 7 Spinnchen, 8 Pilze und 7 Kaktusblüten (Chance 60 %).
+  - **Einweihung:** Werden mehrere Häuser auf einmal fertig, heißt das Banner „Einweihung: 3 neue Häuser!“ statt nur nach dem ersten Haus.
+  - **Statistik:** Beute von Kopfgeld-Gegnern und vom Händlerwagen zählt jetzt mit.
+
+### Fertigkeitsbaum: 15 Punkte zu einer anderen Klasse
+
+Kürzester Weg vom eigenen Startknoten zum nächsten großen Knoten der anderen Klasse:
+
+| von → nach | Ritter | Zauberin | Druidin | Waldläufer |
+|---|---|---|---|---|
+| Ritter | – | Sternenregen 9 | Pilzring 14 | Funkenfalle 7 |
+| Zauberin | Heldenschild 8 | – | Pilzring 8 | Funkenfalle 13 |
+| Druidin | Heldenschild 14 | Zauberkugeln 7 | – | Falkenfreund 8 |
+| Waldläufer | Donnerhieb 9 | Zauberkugeln 13 | Pilzring 8 | – |
+
+Jede Klasse erreicht mit 15 Punkten in jeder anderen Klasse einen großen Knoten. Bei Nachbarklassen bleiben 6–8 Punkte übrig, bei der gegenüberliegenden Klasse 1–2.
+
+### Element-Wirkungen im Kampf
+
+Bilder: `docs/abschluss/element_schwachstelle.png`, `element_widerstand.png`, `kopfgeld_galerie.png`, `dorf_alle_haeuser.png`
+
+- Treffer mit dem passenden Element zeigen „🔥 Schwachstelle!“ und ×1,5 Schaden (orange Zahl). Widerstand zeigt „❄️ Widersteht“ und ×0,5 Schaden (blaugraue Zahl). Die Gegner leuchten in der Element-Farbe auf.
+- **Danach angepasst:** Die Schadenszahl lag genau auf dem Hinweis und machte ihn unlesbar. Hinweise stehen jetzt höher und gerade über der Zahl.
+
+### Gegner-Galerie und GEGNER.md
+
+- Die Galerie zeigt jetzt auch die Kopfgeld-Gegner Graumähne und Stachelmutter, je 3 Ansichten in `screenshots/gegner/kg_*`.
+- `GEGNER.md` hat einen neuen Abschnitt „Kopfgeld-Gegner“ mit Leben, Schaden, XP und Belohnung. Der Elite-Wolf heißt dort jetzt „Rudelführer Silberzahn“.
+- **Fehler, den der Test gefunden hat:**
+  - Beim Einfärben verloren Kopfgeld-Gegner ihre gelbe Elite-Kontur: Die geklonte Kontur-Farbe verlor ihren Shader.
+  - Die Kontur wird jetzt nicht mehr eingefärbt.
+  - Graumähne ist dunkler getönt und sieht wieder wie ein Schattenwolf aus.
+
+### Leistung (60 FPS)
+
+Gemessen in einem Browser ohne Grafikkarte (Software-Grafik). Echte FPS lassen sich hier nicht messen. Gemessen wurden darum:
+- die Spiel-Logik pro Bild (ohne Zeichnen)
+- Draw-Calls und Dreiecke
+
+Das Dorf wurde mit allen 5 fertigen Häusern gemessen.
+
+| Ort | Niedrig: Draw-Calls / Dreiecke | Hoch: Draw-Calls / Dreiecke | Spiel-Logik pro Bild |
+|---|---|---|---|
+| Dorfplatz | 588 / 888k | 656 / 1028k | 0,9–1,2 ms |
+| Dorf an den neuen Häusern | 215–284 / 550–600k | 262–333 / 614–706k | 0,7–1,3 ms |
+| Funkelwald (4 Stellen) | 176–1014 / 266–350k | 295–1162 / 272–369k | 0,4–2,5 ms |
+| Glutsand-Weiten (4 Stellen) | 435–985 / 275–367k | 335–1009 / 288–366k | 0,8–2,0 ms |
+
+- **Spiel-Logik:** Sie braucht höchstens 2,5 ms von den 16,7 ms, die ein Bild bei 60 FPS hat.
+- **Draw-Calls:**
+  - Die vollsten Stellen sind das Dornendickicht im Wald und das Dünenmeer: bis rund 1000 Draw-Calls bei 270–370k Dreiecken.
+  - Das schafft ein normaler Laptop oder PC mit Grafikkarte bei 60 FPS.
+  - Auf schwachen Geräten schaltet die automatische Grafikstufe herunter.
+- **Gebietswechsel:** Ein neues Gebiet wird während der Reisekarte aufgebaut (ein einzelnes langes Bild). Danach laufen die Bilder ohne Ruckler.
+- **Prüfen auf dem eigenen Gerät:** Spiel mit `?debug` öffnen. Unten rechts stehen FPS und Draw-Calls.
+
+### Offene Punkte
+
+- **Boss-Schwierigkeit:**
+  - Wer ein Gebiet ganz durchspielt, hat Ausrüstung über dem Plan, und beide Bosse fallen schnell.
+  - Mögliche Stellschrauben: mehr Boss-Leben, oder Boss-Leben passt sich der Ausrüstung bzw. dem Level an.
+  - Entscheidung steht aus.
+- **XP von alten Tafel-Aufträgen:** Funkelwald-Aufträge geben bei Level 9 wegen des XP-Abzugs nur noch etwa 14 XP. Das Gold bleibt voll. So gewollt (kein Farmen), aber spürbar wenig.
+
 ## Entscheidungen
 
 - Gegner, die in Schritt 4 ersetzt werden, haben ihre Schwäche schon jetzt:
