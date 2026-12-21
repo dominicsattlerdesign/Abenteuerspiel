@@ -25,6 +25,7 @@ export const SaveGame = {
       stash: game.stash,
       shopStock: game.shopStock,
       postStock: game.postStock,           // Ware der Händlerin am Handelsposten (Glutsand)
+      settlement: game.settlement?.toSave(),   // gerettete Bewohner + Baustufen
       quest: game.quest,
       waypoints: game.waypoints,
       lastWaypoint: game.lastWaypoint,

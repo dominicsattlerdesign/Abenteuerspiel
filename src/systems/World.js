@@ -121,6 +121,7 @@ export class World {
       if (ring && d > 2) continue;
       // Im Dorf bleibt die Mitte frei (Deko nur am Rand)
       if (this.cfg.edgeOnly && !ring && d > 6) continue;
+      if (!ring && this.area.decorAllowed && !this.area.decorAllowed(x, z)) continue;   // z. B. Dorf: Bauplätze frei
       const sp = this.area.spawn;
       if (!this._isOnPath(x, z) && Math.hypot(x - sp.x, z - sp.z) > 6 && !this._nearReserved(x, z)) return { x, z };
     }

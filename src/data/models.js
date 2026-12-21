@@ -81,6 +81,13 @@ export const MODELS = {
   house_barn:   { file: 'house_barn.glb',   scale: 1 },
   house_home_a: { file: 'house_home_a.glb', scale: 1 },
   house_home_b: { file: 'house_home_b.glb', scale: 1 },
+  // Neue Bewohner (blender/build_settlement.py): Häuser, dazu Gerüste/Käfige/Tafel in settlement.glb
+  house_forester:    { file: 'house_forester.glb', scale: 1 },
+  house_herbal:      { file: 'house_herbal.glb', scale: 1 },
+  house_bazaar:      { file: 'house_bazaar.glb', scale: 1 },
+  house_observatory: { file: 'house_observatory.glb', scale: 1 },
+  house_desertforge: { file: 'house_desertforge.glb', scale: 1 },
+  settlement:        { file: 'settlement.glb', scale: 1 },
   fountain:     { file: 'fountain.glb',     scale: 1 },
   // Requisiten + Bäume in einer Datei (blender/build_props.py); einzelne Teile per Models.part('props', name)
   props:        { file: 'props.glb',        scale: 1 },
@@ -93,6 +100,11 @@ export const MODELS = {
   interior_barn:   { file: 'interior_barn.glb',   scale: 1, lazy: true },
   interior_home_a: { file: 'interior_home_a.glb', scale: 1, lazy: true },
   interior_home_b: { file: 'interior_home_b.glb', scale: 1, lazy: true },
+  interior_forester:    { file: 'interior_forester.glb', scale: 1, lazy: true },
+  interior_herbal:      { file: 'interior_herbal.glb', scale: 1, lazy: true },
+  interior_bazaar:      { file: 'interior_bazaar.glb', scale: 1, lazy: true },
+  interior_observatory: { file: 'interior_observatory.glb', scale: 1, lazy: true },
+  interior_desertforge: { file: 'interior_desertforge.glb', scale: 1, lazy: true },
 
   // Stimmungsorte im Funkelwald (blender/build_landmarks.py): Hütte, Mühle, Turm, Ruine, Steinkreis
   landmarks:    { file: 'landmarks.glb', scale: 1, lazy: true },

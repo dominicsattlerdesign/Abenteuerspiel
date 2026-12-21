@@ -1,20 +1,32 @@
 import { FOREST, forestPathX } from './forest.js';
 import { PALETTE as P } from './palette.js';
+import { VILLAGE_BOUNDS, villageDecorAllowed, inPlot, desertAmount } from './village.js';
 
 /**
  * Gebiete des Spiels: das sichere Dorf und der Funkelwald.
  * Licht, Größe, Deko-Mengen und wichtige Orte lassen sich hier anpassen.
  */
+let SAND = null;   // wiederverwendete Farbe fürs Einfärben
 export const AREAS = {
   village: {
     name: 'Dorf Sonnental',
-    bounds: { minX: -28, maxX: 28, minZ: -26, maxZ: 27 },
+    bounds: VILLAGE_BOUNDS,         // mit Waldviertel, Wüstenviertel und freien Bauplätzen (src/data/village.js)
     spawn: { x: 0, z: 6 },          // Startpunkt bei neuem Spiel / nach Ohnmacht
     arrive: { x: 0, z: -15 },       // Ankunft durch das Portal
     portal: { x: 0, z: -20 },       // Portal in den Funkelwald
     // Späte Nachmittagssonne + bläuliches Himmelslicht (ART_STYLE.md)
     light: { sky: P.skyFill, ground: P.grassDark, hemi: 0.95, sun: P.sunlight, sunPower: 2.4, fog: P.skyHorizon, skyTop: P.skyTop, fogNear: 40, fogFar: 95 },
-    decor: { trees: 40, pines: 12, bushes: 30, flowers: 420, grass: 3200, rocks: 10, fireflies: 0, edgeOnly: true },
+    decor: { trees: 115, pines: 40, bushes: 80, flowers: 1100, grass: 8000, rocks: 26, fireflies: 0 },
+    // Bäume/Büsche: im alten Dorf nur am Rand, nie auf Bauplätzen; Kleinzeug nicht auf Bauplätzen, im Wüstenviertel karg
+    decorAllowed: villageDecorAllowed,
+    smallDecorAllowed: (x, z, kind) => !inPlot(x, z, kind === 'bush' ? 1.8 : 0.4) && (kind === 'stone' || desertAmount(x, z) < (kind === 'grass' ? 0.75 : 0.35)),
+    // Wüstenviertel: sandiger Boden mit weichem Übergang
+    groundTint: (x, z, c, fbm, smooth) => {
+      const k = desertAmount(x, z);
+      if (k <= 0) return;
+      const n = fbm(x * 0.3, z * 0.3);
+      c.lerp((SAND ||= c.clone()).setHex(n > 0.5 ? 0xe0bf86 : 0xd2a970), k * (0.75 + n * 0.25));
+    },
   },
   forest: {
     name: 'Funkelwald',

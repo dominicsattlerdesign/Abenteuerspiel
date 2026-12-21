@@ -49,3 +49,119 @@ export function npcAnims(id, base) {
 
 /** Körperformen (für models.js) */
 export const NPC_BODIES = Object.keys(SPEC.bodies);
+
+// ===========================================================================
+//  Gefangene Bewohner, die man in den Gebieten rettet (Teil E3)
+// ===========================================================================
+/**
+ * Jeder Eintrag beschreibt eine Person, die gerettet werden kann und dann nach Sonnental zieht.
+ *
+ *   id, name, icon    Name (Aussehen der Blender-Figur: gleicher Eintrag in npcs.json)
+ *   herkunft          Gebiet, in dem sie gefangen ist (areas.js → GEBIETE)
+ *   aussehen          Kurzbeschreibung (für Doku und Questlog)
+ *   ort               { x, z, art } – wo und wie gefangen:
+ *                     art 'kokon' (Spinnenkokon) · 'baum' (hohler Baum, Felsbrocken davor) · 'wagen' (umgestürzter Wagen, gefesselt)
+ *                         'tuer' (verschüttete Tempeltür) · 'felsnadel' (Felsnadel, Seil hinunterlassen)
+ *                     ort.x/z dürfen Funktionen der Weg-Mitte sein (siehe unten)
+ *   wachen            Gegner, die zuerst besiegt werden müssen: { mix: { gegnerId: Gewicht }, anzahl, level: [von, bis] }
+ *   befreien          { text: Hinweis beim Halten von A, dauer: Sekunden }
+ *   gebaeude          Bauplatz in Sonnental (src/data/village.js → PLOTS)
+ *   dienste           was die Person im fertigen Haus anbietet (Game._settlementService)
+ *   dialoge           gefunden (Wachen noch da), dank (nach dem Befreien), geruest, fertig, tipps (zufällig)
+ */
+export const RESCUE_NPCS = [
+  {
+    id: 'jorin', name: 'Förster Jorin', icon: '🏹', herkunft: 'forest',
+    aussehen: 'grünes Hemd, brauner Wollumhang mit Kapuze, Ledergürtel, Vollbart – Waldkleidung aus Leder und Wolle',
+    ort: { art: 'kokon', path: -165, dx: -8 },
+    wachen: { mix: { spinnchen: 1 }, anzahl: 4, level: [5, 6] },
+    befreien: { text: 'Netz durchschneiden', dauer: 2.2 },
+    gebaeude: 'bp_jorin', dienste: ['bogenhandel', 'kopfgeld_wolf'],
+    dialoge: {
+      gefunden: 'Mmmpf! Hilfe! Die Spinnchen haben mich eingesponnen! Vorsicht – sie lauern noch hier herum!',
+      dank: 'Frei! Danke, tausend Dank! Ich bin Jorin, der Förster. Nach Kribbelbeins Netzen ist mir der Wald zu unheimlich geworden … Darf ich nach Sonnental ziehen? Dort baue ich mir ein Försterhaus!',
+      geruest: 'Siehst du? Das Gerüst steht schon! Ein bisschen Moos noch aufs Dach, dann ist mein Försterhaus fertig. Komm nach deinem nächsten Ausflug wieder!',
+      fertig: 'Willkommen in meinem Försterhaus! Ich habe Bögen und Köcher – und ich weiß, wo sich besonders gefährliche Wölfe herumtreiben.',
+      tipps: ['Schattenwölfe greifen abwechselnd an. Halte Abstand und zähl mit!', 'Ein guter Köcher macht deine Pfeile stärker – schau mal in meine Auslage.'],
+    },
+  },
+  {
+    id: 'wilma', name: 'Pilzkundlerin Wilma', icon: '🍄', herkunft: 'forest',
+    aussehen: 'langes Kleid, roter Wollumhang, Haube – Waldkleidung aus Wolle',
+    ort: { art: 'baum', path: -72, dx: 9 },
+    wachen: { mix: { grummelpilz: 1 }, anzahl: 4, level: [3, 4] },
+    befreien: { text: 'Felsbrocken wegschieben', dauer: 2.6 },
+    gebaeude: 'bp_wilma', dienste: ['elementtraenke'],
+    dialoge: {
+      gefunden: 'Hallo? Ist da jemand? Die Grummelpilze haben mich in diesen hohlen Baum gedrängt und einen Felsbrocken davorgerollt!',
+      dank: 'Ach, wie schön, wieder Sonne! Ich bin Wilma und kenne jeden Pilz im Wald. Aber hier draußen ist es mir zu wild geworden. Ich ziehe nach Sonnental und lege dort einen Kräutergarten an!',
+      geruest: 'Die Pilzbeete sind schon angelegt, und das Glasdach kommt bald. Besuch mich nach deinem nächsten Ausflug!',
+      fertig: 'Mein Kräutergarten ist fertig! Ich braue Elementtränke: Ein Schluck, und eine Weile lang trifft dein Element viel stärker.',
+      tipps: ['Grummelpilze sind langsam, aber zäh. Feuer mögen sie gar nicht!', 'Rote Kappen mit Punkten nie essen – nur anschauen!'],
+    },
+  },
+  {
+    id: 'tarek', name: 'Karawanenhändler Tarek', icon: '🐪', herkunft: 'glutsand',
+    aussehen: 'heller Leinenumhang, blaues Kopftuch, Vollbart – Wüstenkleidung',
+    ort: { art: 'wagen', path: -122, dx: 11 },
+    wachen: { mix: { skorpion: 1 }, anzahl: 4, level: [10, 11] },
+    befreien: { text: 'Seile losbinden', dauer: 2.2 },
+    gebaeude: 'bp_tarek', dienste: ['wuestenwaren'],
+    dialoge: {
+      gefunden: 'He, du da! Mein Wagen ist umgekippt, und die Skorpione haben mich hier festgehalten! Erledige sie, dann binde mich los!',
+      dank: 'Bei allen Dünen, danke! Ich bin Tarek, Karawanenhändler. Meine Kamele sind weg, aber meine Waren hab ich noch. In Sonnental gibt es bestimmt Kunden – ich baue mir dort einen Basarstand!',
+      geruest: 'Die Stangen für mein Sonnensegel stehen schon! Bald kann ich dir meine Schätze zeigen. Schau nach deinem nächsten Ausflug wieder vorbei!',
+      fertig: 'Willkommen an meinem Basar! Seltene Wüstenware – und jeden Tag etwas anderes. Schau dich um!',
+      tipps: ['Skorpione heben den Stachel, bevor sie zustechen. Dann: zur Seite!', 'Meine Waren wechseln oft. Schau öfter mal vorbei!'],
+    },
+  },
+  {
+    id: 'selma', name: 'Sternkundlerin Selma', icon: '🔭', herkunft: 'glutsand',
+    aussehen: 'dunkelblaues Kleid, goldener Leinenumhang, breiter Hut – Wüstenkleidung',
+    ort: { art: 'tuer', path: -244, dx: -12 },
+    wachen: { mix: { schlange: 2, skorpion: 1 }, anzahl: 4, level: [13, 14] },
+    befreien: { text: 'Verschüttete Tür freiräumen', dauer: 3.0 },
+    gebaeude: 'bp_selma', dienste: ['skill_reset', 'truhen_karte'],
+    dialoge: {
+      gefunden: 'Hörst du mich? Ich stecke hinter dieser Tempeltür fest – der Sand hat sie verschüttet! Draußen schleichen Schlangen herum, sei vorsichtig!',
+      dank: 'Licht! Und Sterne bald auch wieder! Ich bin Selma, ich lese in den Sternen. Im Tempel wollte ich alte Sternkarten finden … In Sonnental ist der Himmel klar. Dort baue ich eine kleine Sternwarte!',
+      geruest: 'Die Kuppel fehlt noch, aber die Mauern stehen! Komm nach deinem nächsten Ausflug wieder.',
+      fertig: 'Meine Sternwarte ist fertig! Die Sterne verraten mir, wo noch Truhen versteckt sind – und ich kann deine Fertigkeiten günstiger neu ordnen als Oma Linde.',
+      tipps: ['Die Sterne sagen: Wer ausweicht, gewinnt.', 'In jedem Gebiet sind noch Truhen versteckt. Frag mich, ich zeige sie dir auf der Karte!'],
+    },
+  },
+  {
+    id: 'ayla', name: 'Schmiedin Ayla', icon: '⚒️', herkunft: 'glutsand',
+    aussehen: 'Lederschürze, Kopftuch, Gürtel, Hammer – Wüstenkleidung',
+    ort: { art: 'felsnadel', path: -186, dx: 12 },
+    wachen: { mix: { geier: 1 }, anzahl: 4, level: [12, 13] },
+    befreien: { text: 'Seil hinunterlassen', dauer: 2.4 },
+    gebaeude: 'bp_ayla', dienste: ['verbessern'],
+    dialoge: {
+      gefunden: 'Hier oben! Ich bin auf die Felsnadel geklettert, um Erz zu suchen, und jetzt kreisen diese Geier um mich herum! Verscheuch sie, dann lass mir ein Seil runter!',
+      dank: 'Puh, wieder festen Boden unter den Füßen! Ich bin Ayla, Schmiedin. Bruno in Sonnental ist ein alter Freund – ich baue mir neben dem Dorf eine Wüstenschmiede!',
+      geruest: 'Die Lehmwände trocknen noch in der Sonne. Nach deinem nächsten Ausflug brennt meine Esse!',
+      fertig: 'Meine Wüstenschmiede ist fertig! Gib mir einen Gegenstand und etwas Gold, dann mache ich ihn ein bisschen stärker.',
+      tipps: ['Geier stoßen von oben herab. Wenn ihr Schatten wächst – ausweichen!', 'Gute Ausrüstung wird mit jedem Hammerschlag besser.'],
+    },
+  },
+];
+
+export const rescueById = (id) => RESCUE_NPCS.find((r) => r.id === id) || null;
+
+/**
+ * Begegnungen: Wanderer, Schatzsucher und Späher an festen Orten in den Gebieten.
+ * Sie geben Tipps, kleine Aufträge (quests.js, typ 'begegnung') oder tauschen etwas.
+ *   look = Eintrag in npcs.json (gleicher Grundkörper wie die Dorfbewohner)
+ */
+export const ENCOUNTERS = [
+  { id: 'wanderer_wald', look: 'jakob', name: 'Wanderer Emil', icon: '🥾', area: 'forest', path: -118, dx: 6.5, face: -0.6,
+    tipps: ['Hinter der Kapellenruine wachsen Dornen. Pass auf deine Füße auf!', 'Ich wandere seit Tagen. Die Wegsteine sind Gold wert!'],
+    tausch: { gibt: { potions: { health: 1 } }, nimmt: { gold: 15 }, text: 'Ein Heiltrank gegen 15 Gold?' } },
+  { id: 'schatzsucherin', look: 'guest2', name: 'Schatzsucherin Ida', icon: '🗺️', area: 'glutsand', path: -98, dx: -8, face: 0.7,
+    tipps: ['Im Osten hinter den Dünen soll eine Goldtruhe liegen …', 'Ich suche den Schatz des Sandtyrannen. Bisher nur Sand gefunden.'],
+    tausch: null },
+  { id: 'spaeher', look: 'guest1', name: 'Späher Kian', icon: '🔭', area: 'glutsand', path: -208, dx: 7, face: -0.4,
+    tipps: ['Vom Tempel her schleichen Schlangen. Ihr Gift brennt – trink rechtzeitig!', 'Auf der Felsnadel in der Schlucht hab ich jemanden winken sehen!'],
+    tausch: null },
+];

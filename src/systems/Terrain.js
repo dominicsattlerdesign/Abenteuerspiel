@@ -3,6 +3,7 @@ import { ToonMaterial, toon } from './Materials.js';
 import { PALETTE as P } from '../data/palette.js';
 import { VILLAGE, doorOf, streamZ } from '../data/areas.js';
 import { forestPathX } from '../data/forest.js';
+import { VILLAGE_PATHS } from '../data/village.js';
 
 /**
  * Boden eines Gebiets:
@@ -50,6 +51,13 @@ export class Terrain {
     seg({ x: V.stream.bridgeX, z: south }, { x: 0, z: 26 }, 1.4);
     seg({ x: 0, z: fz - V.fields.d / 2 - 1 }, { x: V.fields.x + V.fields.w / 2, z: fz - V.fields.d / 2 - 1 }, 1.1);
     seg({ x: 0, z: 22 }, { x: 14, z: 23 }, 1.1);
+    // Wege in die neuen Viertel (src/data/village.js)
+    for (const p of VILLAGE_PATHS) {
+      for (let i = 1; i < p.pts.length; i++) {
+        const [ax, az] = p.pts[i - 1], [bx, bz] = p.pts[i];
+        seg({ x: ax, z: az }, { x: bx, z: bz }, p.w);
+      }
+    }
   }
 
   /** Abstand zum nächsten Weg (Dorf: Wege + Platz; Wald: gewundener Hauptweg + Lichtungen) */

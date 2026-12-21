@@ -103,11 +103,13 @@ export class Vegetation {
   }
 
   /** Freie Stelle für Kleinzeug (nicht auf Wegen, im Wasser, auf dem Feld, vor Häusern) */
-  _spot(pad = 3, pathPad = 0.4, avoidReserved = true) {
-    const T = this.terrain;
+  _spot(pad = 3, pathPad = 0.4, avoidReserved = true, kind = null) {
+    const T = this.terrain, A = this.world.area;
     for (let i = 0; i < 30; i++) {
       const [x, z] = this.world._randXZ(pad);
       if (T.pathDist(x, z) < pathPad || T.isWet(x, z) || T.inField(x, z, 0.4)) continue;
+      // Gebiete können Stellen sperren (Dorf: Bauplätze, Wüstenviertel ohne Blumen)
+      if (kind && A.smallDecorAllowed && !A.smallDecorAllowed(x, z, kind)) continue;
       if (avoidReserved && this.world._nearReserved(x, z)) continue;
       return { x, z, y: T.heightAt(x, z) };
     }
@@ -127,7 +129,7 @@ export class Vegetation {
     let k = 0;
     for (let i = 0; i < n * 2 && k < n; i++) {
       // Gras wächst gern am Wegrand und in Gruppen
-      const s = this._spot(6, 0.1, false);
+      const s = this._spot(6, 0.1, false, 'grass');
       if (!s) continue;
       const sc = 0.8 + Math.random() * 0.9;
       this._place(mesh, k, s.x, s.y - 0.02, s.z, sc, (Math.random() - 0.5) * 0.2, Math.random() * 6, (Math.random() - 0.5) * 0.2);
@@ -148,7 +150,7 @@ export class Vegetation {
     let k = 0;
     for (let i = 0; i < n * 2 && k < n; i++) {
       // Blumen in kleinen Gruppen gleicher Farbe
-      const s = this._spot(3, 0.5);
+      const s = this._spot(3, 0.5, true, 'flower');
       if (!s) continue;
       const col = cols[Math.floor(Math.random() * cols.length)];
       const group = 2 + Math.floor(Math.random() * 4);
@@ -168,7 +170,7 @@ export class Vegetation {
     const mesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.5, 0), toon(0xffffff), n);
     let k = 0;
     for (let i = 0; i < n * 2 && k < n; i++) {
-      const s = this._spot(8, 0.2);
+      const s = this._spot(8, 0.2, true, 'stone');
       if (!s) continue;
       const sc = 0.25 + Math.random() ** 2 * 0.9;
       this._place(mesh, k, s.x, s.y + sc * 0.12, s.z, sc, Math.random(), Math.random() * 6, 0, sc * 0.6);
@@ -200,7 +202,7 @@ export class Vegetation {
     const capCols = [P.roofRed, P.roofOrange, 0xa86a40, P.roofRed];
     let k = 0;
     for (let i = 0; i < n * 2 && k < n; i++) {
-      const s = this._spot(4, 0.6);
+      const s = this._spot(4, 0.6, true, 'mushroom');
       if (!s) continue;
       for (let j = 0; j < 1 + (i % 3) && k < n; j++) {
         const x = s.x + (Math.random() - 0.5) * 0.6, z = s.z + (Math.random() - 0.5) * 0.6;
@@ -224,7 +226,7 @@ export class Vegetation {
     const cols = [P.leaf, P.grassDark, P.grass, 0x63804a];
     let k = 0, kb = 0;
     for (let i = 0; i < n * 3 && k < n; i++) {
-      const s = this._spot(5, 0.8);
+      const s = this._spot(5, 0.8, true, 'bush');
       if (!s) continue;
       // Büsche gern am Rand und an Häusern, nicht mitten auf freier Wiese
       if (this.world._insideDist(s.x, s.z) > 7 && Math.random() < 0.6) continue;

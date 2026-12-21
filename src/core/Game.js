@@ -43,6 +43,7 @@ import { iconHtml } from '../ui/Icons.js';
 import { Settings } from '../systems/Settings.js';
 import { TREE_RULES } from '../data/skilltree.js';
 import { buildVillage } from '../systems/VillageBuilder.js';
+import { Settlement } from '../systems/Settlement.js';
 import { VillageLife, PuffSystem } from '../systems/VillageLife.js';
 import { Interior } from '../systems/Interior.js';
 import { TAVERN_TIPS } from '../data/interiors.js';
@@ -56,6 +57,7 @@ const NO_INPUT = { move: { x: 0, y: 0 }, pressed: () => false, held: () => false
 const DOOR_SIGNS = {
   smithy: '⚒️ Schmiede', witch: '🧪 Hexenhütte', tavern: '🍄 Taverne',
   elder: '👵 Oma Linde', barn: '📦 Lagerhaus',
+  forester: '🏹 Försterhaus', herbal: '🍄 Kräuterhütte', bazaar: '🐪 Basar', observatory: '🔭 Sternwarte', desertforge: '⚒️ Wüstenschmiede',
 };
 import { Portal } from '../entities/Portal.js';
 import { Chest } from '../entities/Chest.js';
@@ -188,6 +190,7 @@ export class Game {
     this.shopStock = [];                                 // Angebot des Schmieds
     this.quest = { talkedToElder: false, bossDefeated: false, log: {} };
     this.quests = new Quests(this);
+    this.settlement = new Settlement(this);   // gerettete Bewohner, Bauplätze, Baustufen (Teil E)
     this.questDialog = new QuestDialog(hudRoot, this.input, this.hud);
     this._questLater = {};
     this.villageDefs = VILLAGE.buildings; this.doorOf = doorOf;
@@ -246,6 +249,9 @@ export class Game {
         this.mapData.revealAll('village');
         this.shopStock = makeShopStock(1, c.classId, SHOP.stockSize);
         this.postStock = [];
+        const hadSettlers = this.settlement.rescuedCount();
+        this.settlement.reset();
+        if (hadSettlers) this._buildArea('village', AREAS.village.spawn);
         this._placePlayer(AREAS.village.spawn);
         this._refreshLabels();
         this._startPlaying();
@@ -712,6 +718,8 @@ export class Game {
         // 'start' = erster Wegstein des Gebiets (Reisen über die Weltkarte)
         const first = tr.arrive === 'start' && firstWaypointOf(tr.areaId);
         if (first) this.lastWaypoint = first.id;
+        // Zurück im Dorf: jede gerettete Person kommt eine Baustufe weiter (vor dem Aufbau!)
+        if (tr.areaId === 'village' && from !== 'village') this.settlement.advanceOnReturn();
         this._buildArea(tr.areaId, first ? arrivalAt(first) : tr.arrive === 'start' ? AREAS[tr.areaId].arrive : tr.arrive);
         this._arrived(from, tr.areaId);
         this.hud.hideTravelCard();
@@ -753,6 +761,7 @@ export class Game {
       to === 'village' ? 'Hier bist du sicher.' : 'Pass gut auf dich auf!', 2.2);
     if (to === 'village') {
       if (from !== 'village') this._restockShop();
+      this.settlement.celebrate();
       this._save(true);
     }
   }
@@ -779,6 +788,7 @@ export class Game {
 
     if (areaId === 'village') {
       this.village = buildVillage(this.world);
+      this.settlement.build(this.world, this.village);
       this.villageLife = new VillageLife(this, this.world, this.village);
       // Bewohner: mit RT/F ansprechen
       for (const n of this.village.npcs) {
@@ -955,6 +965,7 @@ export class Game {
       body.scale.y = 1 + Math.sin(n.time * 2) * 0.015;
       const dx = pp.x - n.position.x, dz = pp.z - n.position.z;
       const anim = n.parts.anim;
+      if (n.walking) continue;   // läuft gerade seinen Tagesablauf (Settlement.update)
       if (anim && n.id !== 'apprentice') {
         // Kommt die Figur näher, winkt der Bewohner einmal zur Begrüßung
         const dd = Math.hypot(dx, dz);
@@ -995,7 +1006,7 @@ export class Game {
     }
     if (v.brew) v.brew.material.emissiveIntensity = 0.6 + Math.sin(this.time * 4) * 0.3;
     if (v.water) v.water.position.y = 0.65 + Math.sin(this.time * 2) * 0.02;
-    if (!this.interior) this.villageLife?.update(dt, this.time, this.player);
+    if (!this.interior) { this.villageLife?.update(dt, this.time, this.player); this.settlement.update(dt, this.player); }
     else this._updateInterior(dt);
   }
 
@@ -1138,6 +1149,7 @@ export class Game {
     if (areaId === 'village') {
       const ts = VILLAGE.travelStation;
       out.push({ x: ts.x, z: ts.z, icon: '🗺️', label: 'Reisestation (Weltkarte)' });
+      out.push(...this.settlement.mapSymbols(mini));
     }
     if (areaId === 'village' && !mini) {
       for (const b of VILLAGE.buildings) {
@@ -2228,6 +2240,8 @@ export class Game {
     this.areasUnlocked = new Set(d.areas?.unlocked || []);
     this.areasSeen = new Set(d.areas?.seen || d.areas?.unlocked || []);
     this.postStock = d.postStock || [];
+    this.settlement.fromSave(d.settlement);
+    if (this.settlement.rescuedCount()) this._buildArea('village', AREAS.village.spawn);   // Bauplätze/Häuser aus dem Spielstand
     this._preloadAreas();
     // Bedingung inzwischen erfüllt (z. B. älterer Spielstand nach Kribbelbein)? Dann mit Meldung freischalten
     setTimeout(() => this.state === 'play' && this._checkAreaUnlocks(), 2500);

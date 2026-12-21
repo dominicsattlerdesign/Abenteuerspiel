@@ -436,6 +436,94 @@
         "cloth2": "#5f7a6a",
         "pants": "#6b5a45"
       }
+    },
+    "jorin": {
+      "name": "Förster Jorin",
+      "body": "mann",
+      "hair": "kurz",
+      "beard": "voll",
+      "pieces": [
+        "hood",
+        "cloak",
+        "belt"
+      ],
+      "colors": {
+        "skin": "#d9a273",
+        "hair": "#6e4126",
+        "cloth": "#5f7444",
+        "cloth2": "#7a5634",
+        "pants": "#4f4030"
+      }
+    },
+    "wilma": {
+      "name": "Pilzkundlerin Wilma",
+      "body": "frau_rund",
+      "hair": "zopf",
+      "pieces": [
+        "dress_long",
+        "cloak",
+        "bonnet"
+      ],
+      "colors": {
+        "skin": "#f2c29b",
+        "hair": "#b0b0b8",
+        "cloth": "#7a6a9a",
+        "cloth2": "#c8553f",
+        "pants": "#5a4a3a"
+      }
+    },
+    "tarek": {
+      "name": "Karawanenhändler Tarek",
+      "body": "mann_stark",
+      "hair": null,
+      "beard": "voll",
+      "pieces": [
+        "cloak",
+        "headscarf",
+        "belt"
+      ],
+      "colors": {
+        "skin": "#a8704a",
+        "hair": "#1e1410",
+        "cloth": "#e6d6b0",
+        "cloth2": "#3f6f8a",
+        "pants": "#7a5a3a"
+      }
+    },
+    "selma": {
+      "name": "Sternkundlerin Selma",
+      "body": "frau",
+      "hair": "lang",
+      "pieces": [
+        "dress_long",
+        "cloak",
+        "hat_wide"
+      ],
+      "colors": {
+        "skin": "#c98d62",
+        "hair": "#2b1d36",
+        "cloth": "#3f4f8a",
+        "cloth2": "#e0c070",
+        "pants": "#4a3a5a"
+      }
+    },
+    "ayla": {
+      "name": "Schmiedin Ayla",
+      "body": "frau",
+      "hair": null,
+      "tool": "hammer",
+      "pieces": [
+        "apron_leather",
+        "headscarf",
+        "belt"
+      ],
+      "colors": {
+        "skin": "#b97a52",
+        "hair": "#3b2516",
+        "cloth": "#c8643c",
+        "cloth2": "#e8d8b0",
+        "pants": "#5a4030"
+      }
     }
   }
 }
