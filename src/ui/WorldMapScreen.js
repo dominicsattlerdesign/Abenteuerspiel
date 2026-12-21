@@ -212,6 +212,8 @@ export class WorldMapScreen {
         row('🗿', 'Wegsteine entdeckt', `${inf.waypoints[0]} / ${inf.waypoints[1]}`) +
         row('📜', 'Offene Aufträge', qs.length || '–') +
         (qs.length ? `<ul class="wm-quests">${qs.map((t) => `<li>${t}</li>`).join('')}</ul>` : '') +
+        (inf.rescue ? row('🏡', 'Bewohner zu retten', inf.rescue.length ? inf.rescue.length : 'alle gerettet ✅')
+          + (inf.rescue.length ? `<ul class="wm-quests">${inf.rescue.map((t) => `<li>${t}</li>`).join('')}</ul>` : '') : '') +
         row('👑', 'Boss', inf.boss === null ? '–' : inf.boss ? `${inf.bossName || ''} besiegt ✅` : `${inf.bossName || ''} wartet`);
     }
     const act = this.q('.wm-action');

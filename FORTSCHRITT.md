@@ -421,6 +421,69 @@ Der Test-Bot weicht nur 65 % der Angriffe aus und hält als Waldläuferin zu wen
   - Kräuter und Holzschwert im Funkelwald wie bisher.
   - Gebietstest Dorf/Funkelwald/Frostgipfel, Build. Keine Fehler in der Konsole.
 
+## 10. Sonnental wächst: Bewohner retten, Auftragstafel, Kopfgelder (erledigt)
+
+- **Dorf erweitert** (`src/data/village.js`):
+  - Grenzen −64…66 × −48…46.
+  - Waldviertel im Westen und Wüstenviertel im Osten (Sandboden, Lehmmauer, Kakteen, keine Laubbäume).
+  - Freie Bauplätze im Norden, Süden und Westen, alle mit Zaun und Schild „Bauplatz“.
+  - Neue Wege und die Auftragstafel am Dorfplatz.
+  - Plan: `docs/bilder/dorfplan_erweiterung.png`.
+- **5 neue Gebäude aus Blender** (`blender/build_settlement.py`), je als Gerüst, fertiges Haus und eingerichteter Innenraum:
+  - Försterhaus mit Moosdach und Geweih
+  - Kräuterhütte mit Glasdach und Pilzbeeten
+  - Basarstand
+  - Sternwarte mit Kuppel
+  - Wüstenschmiede
+  - Dazu Käfige (Kokon, hohler Baum, Wagen, verschüttete Tür, Felsnadel), Händlerwagen, Tafel und Schild.
+- **5 Bewohner** (gleicher Grundkörper wie die Dorfleute):
+  - Jorin, Wilma (Funkelwald)
+  - Tarek, Selma, Ayla (Glutsand)
+- **Rettungsablauf** (`src/systems/Rescue.js`):
+  1. Finden (Banner, ❗, Symbol auf Karte und Minikarte; unentdeckt „❔“ auf der großen Karte).
+  2. Wachen besiegen, dann A/F gedrückt halten (Fortschrittskreis).
+  3. Dank mit +25 Gold und etwas XP.
+  4. Die Person läuft zum Wegstein und verschwindet im Lichtstrahl: „X zieht nach Sonnental!“
+  5. Nächste Rückkehr: Gerüst, die Person davor.
+  6. Übernächste Rückkehr: fertiges Haus, Einweihung mit Fanfare und Funken, Dienste frei.
+  - Fertige Bewohner haben einen Tagesablauf (vor dem Haus arbeiten ↔ Dorfplatz).
+- **Dienste** (`src/systems/Services.js`, Zahlen in `src/data/services.js`):
+  - Jorin: Bögen und Köcher, Kopfgeld Graumähne.
+  - Wilma: Elementtränke (+35 % Schaden eines Elements für 90 s).
+  - Tarek: seltene Wüstenware, neu nach jedem Ausflug.
+  - Selma: Fertigkeitsbaum zum halben Preis zurücksetzen, Truhenkarte (💰 auf der Karte).
+  - Ayla: Ausrüstung verbessern (+8 %, bis zu 3×).
+  - Häuser haben Türschilder und Kartensymbole.
+- **Auftragstafel** (`src/systems/Board.js`, `src/data/board.js`):
+  - Drei Aufträge, nach jeder Rückkehr neu, passend zu den offenen Gebieten (Gegner besiegen, Kaktusblüten sammeln, Truhen öffnen).
+  - Belohnung: Gold, XP mit XP-Abzug, manchmal ein Gegenstand.
+- **Kopfgelder:**
+  - Graumähne (Wolf, Funkelwald) und Stachelmutter (Skorpion, Glutsand).
+  - Größer, eingefärbt, mehr Leben, Begleiter, eigener Namensbalken und sichere Beute.
+  - Der normale Elite-Wolf heißt jetzt „Rudelführer Silberzahn“.
+- **Begegnungen** (`src/systems/Encounters.js`):
+  - Wanderer Emil (Tausch: Heiltrank gegen Gold), Schatzsucherin Ida (Tipps), Späher Kian (Auftrag „Freie Sicht für Kian“).
+  - Zufallsereignis „Händlerwagen in Not“ (50 % pro Besuch) mit Belohnung.
+- **Questlog:**
+  - Nach Gebiet gruppiert, mit der Zeile „Bewohner von Sonnental: x / 5 gerettet“ und den gefangenen Leuten.
+  - Die Weltkarte zeigt je Gebiet, wer noch zu retten ist (unentdeckt „❔“).
+- **Datenfelder:** `quests.js` hat jetzt zusätzlich `gebiet`, `typ`, `questgeber`, `voraussetzungen`, `ziele`, `belohnung` und `folgequest`.
+- **Spielstand:** gerettete Leute und Baustufen (`settlement`), Ware der Bewohner (`services`), Auftragstafel und Kopfgelder (`quest.board`, Questlog), Truhenkarte.
+- `NEUES_GEBIET.md`, Abschnitt 4c: wie neue Gebiete Bewohner, Begegnungen, Tafel-Aufträge und Kopfgelder bekommen.
+
+### Prüfung
+
+- Draufsicht und Ansicht im Spiel: Viertel, Zäune, Gerüst, fertige Häuser, Bewohner laufen ihren Weg.
+- Wilma gerettet (Wachen, Halten, Dank, Lichtstrahl), Jorins Kokon.
+- Durchlauf mit allen 5:
+  - Rückkehr → 5 Gerüste.
+  - Ausflug + Rückkehr → 5 fertige Häuser mit Einweihung.
+  - Alle Dienste öffnen; Laden, Verbessern, Innenraum Försterhaus.
+  - Speichern + Laden: Stufen, Häuser, Tafel und Verbesserung bleiben erhalten.
+- Tafel mit 3 Aufträgen + 2 Kopfgeldern. Stachelmutter mit Namensbalken besiegt → Auftrag „abgeben“.
+- Händlerwagen gerettet, Belohnung erhalten.
+- `vite build` ohne Fehler, keine Fehler in der Konsole.
+
 ## Entscheidungen
 
 - Gegner, die in Schritt 4 ersetzt werden, haben ihre Schwäche schon jetzt:

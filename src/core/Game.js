@@ -74,7 +74,7 @@ import { BOSS } from '../data/boss.js';
 import { SANDBOSS } from '../data/sandboss.js';
 import { generateItem } from '../systems/Items.js';
 import { buildCharacter } from '../entities/PlayerModel.js';
-import { npcDef, npcColors } from '../data/npcs.js';
+import { npcDef, npcColors, RESCUE_NPCS } from '../data/npcs.js';
 import { FOREST, zoneAt, forestPathX } from '../data/forest.js';
 import { WAYPOINT_LIST, waypointById, arrivalAt, START_WAYPOINTS, firstWaypointOf } from '../data/waypoints.js';
 import { buildWaypointStone, setWaypointLit, updateWaypointStone } from '../systems/Waypoints.js';
@@ -1122,7 +1122,8 @@ export class Game {
   _areaInfo(id) {
     const g = gebietById(id);
     const wps = WAYPOINT_LIST.filter((w) => w.area === id);
-    const quests = QUESTS.filter((q) => ['active', 'ready'].includes(this.quests.st(q.id)) && this.quests.targetOf(q)?.area === id)
+    const quests = QUESTS.filter((q) => ['active', 'ready'].includes(this.quests.st(q.id))
+      && (this.quests.st(q.id) === 'ready' ? this.quests.targetOf(q)?.area : q.area || q.where?.area || this.quests.targetOf(q)?.area) === id)
       .map((q) => `${q.icon} ${q.title}`);
     return {
       preview: g?.vorschaubild ? AREA_PREVIEWS[g.vorschaubild] : null,
@@ -1131,6 +1132,9 @@ export class Game {
       boss: id === 'forest' ? !!this.quest.bossDefeated : id === 'glutsand' ? !!this.quest.sandBossDefeated : null,
       bossName: id === 'forest' ? 'Königin Kribbelbein' : id === 'glutsand' ? SANDBOSS.name : '',
       unlock: g?.status === 'gesperrt' ? bedingungText(g.freischaltBedingung) : null,
+      // noch nicht gerettete Leute: gefundene mit Namen, unentdeckte als „?“
+      rescue: RESCUE_NPCS.some((r) => r.herkunft === id) ? RESCUE_NPCS.filter((r) => r.herkunft === id && !this.settlement.rescued(r.id))
+        .map((r) => (this.settlement.npc[r.id].found ? `${r.icon} ${r.name}` : '❔')) : null,
     };
   }
 
@@ -1693,12 +1697,30 @@ export class Game {
 
   /** Pausenmenü → Aufträge */
   _showQuestLog() {
-    const Q = this.quests, row = (q) => `<div class="ql-row ${q.main ? 'main' : ''}">${q.icon} <b>${q.title}</b>${q.main ? ' <small>⭐ Hauptgeschichte</small>' : ''}<br><small>${Q.progressText(q)}${
+    const Q = this.quests, row = (q) => `<div class="ql-row ${q.main ? 'main' : ''}">${q.icon} <b>${q.title}</b>${q.main ? ' <small>⭐ Hauptgeschichte</small>' : ''}${
+      q.typ === 'auftragstafel' ? ' <small>📋 Tafel</small>' : q.typ === 'kopfgeld' ? ' <small>🎯 Kopfgeld</small>' : ''}<br><small>${Q.progressText(q)}${
       Q.st(q.id) === 'active' && q.where?.hint ? ` · 📍 ${q.where.hint}` : ''}</small></div>`;
+    const areaOf = (q) => q.area || q.where?.area || 'forest';
     const open = QUESTS.filter((q) => ['active', 'ready'].includes(Q.st(q.id)));
-    const done = QUESTS.filter((q) => Q.st(q.id) === 'done');
-    const givers = [...new Set(QUESTS.filter((q) => Q.available(q) && (q.giver !== 'elder' || this.quest.talkedToElder)).map((q) => q.giver))];
-    let html = open.length ? open.map(row).join('') : '<div class="ql-row">Gerade keine Aufträge. Schau nach 📜 im Dorf!</div>';
+    const done = QUESTS.filter((q) => Q.st(q.id) === 'done' && !q.board);
+    const givers = [...new Set(QUESTS.filter((q) => !q.board && Q.available(q) && (q.giver !== 'elder' || this.quest.talkedToElder)).map((q) => q.giver))];
+    const S = this.settlement;
+    let html = `<div class="ql-sub">🏡 <b>Bewohner von Sonnental: ${S.rescuedCount()} / ${S.total} gerettet</b></div>`;
+    // nach Gebiet gruppiert (Funkelwald, Glutsand-Weiten …)
+    const ids = ['forest', ...GEBIETE.map((g) => g.id).filter((id) => id !== 'forest')];
+    let any = false;
+    for (const id of ids) {
+      const list = open.filter((q) => areaOf(q) === id);
+      const res = S.openIn(id);
+      const caught = RESCUE_NPCS.filter((r) => r.herkunft === id && S.npc[r.id].found && !S.rescued(r.id));
+      if (!list.length && !caught.length) continue;
+      any = true;
+      const g = gebietById(id);
+      html += `<div class="ql-area">${g?.symbol || '🗺️'} ${AREAS[id]?.name || g?.name || id}</div>` + list.map(row).join('');
+      for (const r of caught) html += `<div class="ql-row">❗ <b>${r.icon} ${r.name}</b> <small>ist gefangen – befreie sie/ihn!</small></div>`;
+      if (res.unknown) html += `<div class="ql-row"><small>❔ Hier ruft noch jemand um Hilfe …</small></div>`;
+    }
+    if (!any) html += '<div class="ql-row">Gerade keine Aufträge. Schau nach 📜 im Dorf und an der 📋 Auftragstafel!</div>';
     if (givers.length) html += `<div class="ql-sub">📜 Neue Aufträge bei: ${givers.map((g) => QUEST_GIVERS[g].name).join(', ')}</div>`;
     if (done.length) html += `<div class="ql-sub">✔️ Erledigt: ${done.map((q) => q.title).join(' · ')}</div>`;
     this._showMenu({
@@ -1707,6 +1729,7 @@ export class Game {
       options: [{ label: '↩️ Zurück', action: () => this._openPause(1) }],
     });
   }
+
 
   // =====================================================================
   //  Menüs im Dorf, Pause, Titel

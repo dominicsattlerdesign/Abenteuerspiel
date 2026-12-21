@@ -139,6 +139,27 @@ game._addPortal(scene.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
 - Eigenes Gespräch oder Laden: in `Game._talkTo` einen Fall ergänzen (Vorbild `_talkSamira`, Laden mit
   `shopScreen.open('smith', player, ware, { title, sub })`).
 
+### 4c. Bewohner zum Retten, Begegnungen, Auftragstafel, Kopfgelder
+
+- **Gefangene Person** (zieht danach nach Sonnental): in `src/data/npcs.js` → `RESCUE_NPCS` eintragen
+  (`herkunft: '<gebiet>'`, `ort: { art, path, dx }`, `wachen`, `befreien: { text, dauer }`, `gebaeude`, `dienste`, `dialoge`).
+  - `art` = Käfig-Modell aus `settlement.glb`: `kokon`, `baum`, `wagen`, `tuer`, `felsnadel` (neue in `blender/build_settlement.py`).
+  - Das Gebiet braucht eine Wegfunktion in `PATH_X` (`src/systems/Rescue.js`, `Encounters.js`, `Board.js`).
+  - Bauplatz in `src/data/village.js` → `PLOTS` (`npc`, `house`, `stand`, `route` für den Tagesablauf), Haus, Gerüst
+    (`scaffold_<haus>`) und Innenraum in `blender/build_settlement.py` bauen, Modelle in `src/data/models.js` eintragen.
+  - Dienst: in `src/systems/Services.js` → `options(id)` ergänzen, Zahlen in `src/data/services.js`.
+  - Ablauf: finden → Wachen besiegen → A/F gedrückt halten → Dank → Lichtstrahl am Wegstein →
+    nächste Rückkehr: Gerüst → übernächste: fertiges Haus mit Einweihung und Dienst.
+- **Begegnungen** (Tipps, Tausch, kleine Aufträge): `ENCOUNTERS` in `src/data/npcs.js` mit `area`, `path`, `dx`;
+  ein Auftrag dazu in `QUESTS` mit `giver: '<id>'`, `typ: 'begegnung'` (Auftraggeber werden automatisch angelegt).
+- **Händlerwagen in Not**: `MERCHANT_EVENT.spots['<gebiet>']` in `src/data/npcs.js` (Chance pro Besuch: `chance`).
+- **Auftragstafel**: Vorlagen in `src/data/board.js` → `JOB_TEMPLATES` mit `gebiet: '<gebiet>'`
+  (`kill`, `collect`, `chests`). Sie erscheinen, sobald das Gebiet offen ist.
+- **Kopfgeld**: `BOUNTIES` in `src/data/board.js` (Gegnerart, Ort, Level, Lebens-Faktor, Farbton, Begleiter, Beute).
+- **Felder der Aufträge**: neben den englischen Feldern gibt es `gebiet`, `typ` (`haupt`, `neben`, `auftragstafel`,
+  `kopfgeld`, `rettung`, `begegnung`), `questgeber`, `voraussetzungen`, `ziele`, `belohnung`, `folgequest`
+  (werden automatisch ergänzt, siehe Kopf von `src/data/quests.js`).
+
 ### 5. Vorschaubild
 
 Ein Bild `assets/areas/frostgipfel.jpg` (16:9, etwa 480 × 270) ablegen und in `areas.js` `vorschaubild: 'frostgipfel'` eintragen. Gut geht ein Bildschirmfoto aus dem Spiel, ohne HUD.

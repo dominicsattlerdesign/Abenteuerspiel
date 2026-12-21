@@ -17,6 +17,16 @@
  *   where          Hinweis + Markierung auf der Karte: { area, zone } oder { area, x, z } oder { npc }
  *   text           offer (Angebot), active (wenn man nochmal fragt), done (Abgabe)
  *   reward         gold, xp, potions: { health, mana }, item: { slot | slots, rarity }, luck (Glücksstein)
+ *
+ * Deutsche Felder (Teil E4) – werden für jeden Auftrag automatisch ergänzt (deutscheFelder):
+ *   gebiet           = area (fehlt = 'forest')
+ *   typ              'haupt' | 'neben' | 'auftragstafel' | 'kopfgeld' | 'rettung' | 'begegnung'
+ *   questgeber       = giver
+ *   voraussetzungen  = requires
+ *   ziele            [{ art: type, ziel: target, anzahl: count, text: goal }]
+ *   belohnung        = reward
+ *   folgequest       Aufträge, die erst nach diesem kommen
+ * Dynamische Aufträge (Auftragstafel, Kopfgelder) erzeugt src/systems/Board.js zur Laufzeit.
  */
 import { FOREST, forestPathX } from './forest.js';
 import { GLUTSAND, glutsandPathX as gpx, TRADING_POST, POST_NPCS, GLUTSAND_SPOTS } from './glutsand.js';
@@ -265,3 +275,16 @@ export const QUEST_GIVERS = {
   ...Object.fromEntries(POST_NPCS.map((n) => [n.id, { name: npcDef(n.id).name, icon: n.icon, area: 'glutsand',
     at: { x: TRADING_POST.x + n.dx, z: TRADING_POST.z + n.dz } }])),
 };
+
+/** Deutsche Felder ergänzen (siehe Kopf der Datei); auch für Aufträge der Auftragstafel */
+export function deutscheFelder(q) {
+  q.gebiet ||= q.area || q.where?.area || 'forest';
+  q.typ ||= q.main ? 'haupt' : 'neben';
+  q.questgeber = q.giver;
+  q.voraussetzungen = q.requires || [];
+  q.ziele = [{ art: q.type, ziel: q.target || null, anzahl: q.count, text: q.goal }];
+  q.belohnung = q.reward;
+  q.folgequest = QUESTS.filter((x) => (x.requires || []).includes(q.id)).map((x) => x.id);
+  return q;
+}
+for (const q of QUESTS) deutscheFelder(q);

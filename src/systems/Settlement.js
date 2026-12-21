@@ -262,7 +262,10 @@ export class Settlement {
     if (!ev.length) return;
     const built = ev.filter((e) => e.stage === 'geruest'), done = ev.filter((e) => e.stage === 'fertig');
     let delay = 2.6;
-    for (const e of built) {
+    if (built.length > 2) {   // viele Baustellen auf einmal: ein gemeinsames Banner
+      setTimeout(() => g.hud.showBanner(`🏗️ ${built.length} Baustellen in Sonnental!`, built.map((e) => rescueById(e.id).name).join(', '), 3.4), delay * 1000);
+      delay += 3.6;
+    } else for (const e of built) {
       const r = rescueById(e.id), plot = plotOfNpc(e.id);
       setTimeout(() => g.hud.showBanner(`🏗️ ${r.name} baut!`, `${plot.house.name} im ${QUARTERS.find((q) => q.id === plot.quarter).name}`, 3), delay * 1000);
       delay += 3.2;

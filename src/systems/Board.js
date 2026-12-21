@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { QUESTS } from '../data/quests.js';
+import { QUESTS, deutscheFelder } from '../data/quests.js';
 import { BOARD, JOB_TEMPLATES, BOUNTIES, bountyById, jobTemplate } from '../data/board.js';
 import { AREA_LEVELS } from '../data/areas.js';
 import { xpPenalty } from '../data/scaling.js';
@@ -56,7 +56,7 @@ export class Board {
     };
   }
 
-  _add(q) { if (!QUESTS.some((x) => x.id === q.id)) QUESTS.push(q); return q; }
+  _add(q) { if (!QUESTS.some((x) => x.id === q.id)) QUESTS.push(deutscheFelder(q)); return q; }
   _remove(id) {
     const i = QUESTS.findIndex((x) => x.id === id);
     if (i >= 0) QUESTS.splice(i, 1);

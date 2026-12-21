@@ -595,6 +595,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .ql-row { margin: 8px 0; padding: 6px 10px; border-left: 4px solid #b39350; background: #00000022; border-radius: 4px; }
 .ql-row.main { border-left-color: #ffd36a; }
 .ql-sub { margin-top: 10px; font-size: 16px; opacity: .9; }
+.ql-area { margin: 14px 0 4px; font-size: 18px; font-weight: 700; color: #ffd36a; border-bottom: 1px solid #ffd36a44; padding-bottom: 2px; }
 /* Tracker */
 .hud-quest .qt { margin: 3px 0; }
 .hud-quest .qt + .qt { border-top: 1px solid #b3935055; padding-top: 4px; }
