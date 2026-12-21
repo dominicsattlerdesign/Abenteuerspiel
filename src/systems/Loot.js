@@ -211,6 +211,7 @@ export class Loot {
     chest.opened = true;
     // im Spielstand merken: bleibt offen, auch nach dem Neuladen des Gebiets
     if (chest.id) { const q = this.game.quest; (q.openedChests ||= []).includes(chest.id) || q.openedChests.push(chest.id); }
+    this.game.quests?.onChest(this.game.world?.areaId);
     const d = chest.def, p = this.game.player, fx = this.game.effects;
     const level = chest.level ?? 1;
     const colors = { wood: [0xffd84a, 0xffffff], silver: [0xdfe8ff, 0x9fd0ff, 0xffffff], gold: [0xffd84a, 0xff9a2a, 0xfff6b0] }[chest.type];

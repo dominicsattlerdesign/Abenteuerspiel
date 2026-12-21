@@ -165,3 +165,21 @@ export const ENCOUNTERS = [
     tipps: ['Vom Tempel her schleichen Schlangen. Ihr Gift brennt – trink rechtzeitig!', 'Auf der Felsnadel in der Schlucht hab ich jemanden winken sehen!'],
     tausch: null },
 ];
+
+/**
+ * Zufallsereignis: ein Händlerwagen, umringt von Gegnern. Wer hilft, bekommt eine Belohnung.
+ * Erscheint mit `chance` beim Betreten eines Gebiets an einer der Stellen (path = z auf dem Hauptweg).
+ */
+export const MERCHANT_EVENT = {
+  chance: 0.5,
+  look: 'jakob', name: 'Händler Bertram', icon: '🛒',
+  spots: { forest: [{ path: -60, dx: -7 }, { path: -110, dx: 8 }, { path: -150, dx: -8 }],
+           glutsand: [{ path: -40, dx: 9 }, { path: -100, dx: -9 }, { path: -180, dx: 8 }] },
+  guards: 4,
+  reward: { goldBase: 30, goldPerLevel: 4, potions: 1, itemChance: 0.6 },
+  text: {
+    help: 'Hilfe! Die Biester haben meinen Wagen umzingelt! Bitte vertreib sie!',
+    thanks: 'Puh, gerettet! Hier – nimm das als Dankeschön. Und wenn du mal in Sonnental bist: Ich erzähle allen von dir!',
+    after: 'Ich packe nur noch schnell meine Kisten zusammen. Gute Reise!',
+  },
+};

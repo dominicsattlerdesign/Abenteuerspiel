@@ -20,7 +20,7 @@
  */
 import { FOREST, forestPathX } from './forest.js';
 import { GLUTSAND, glutsandPathX as gpx, TRADING_POST, POST_NPCS, GLUTSAND_SPOTS } from './glutsand.js';
-import { npcDef } from './npcs.js';
+import { npcDef, ENCOUNTERS } from './npcs.js';
 
 const zoneMid = (id) => { const z = FOREST.zones.find((q) => q.id === id); return (z.from + z.to) / 2; };
 const toyZ = -27;
@@ -225,6 +225,20 @@ export const QUESTS = [
     },
     reward: { gold: 120, xp: 700, skillPoint: 1, item: { slots: ['shield', 'helm', 'body'], rarity: 'rare' } },
   },
+  // ---------- Begegnungen unterwegs (typ 'begegnung') ----------
+  {
+    id: 'kian_geier', giver: 'spaeher', area: 'glutsand', typ: 'begegnung', type: 'kill', count: 6,
+    title: 'Freie Sicht für Kian', icon: '🦅',
+    target: { enemy: 'geier' },
+    where: { area: 'glutsand', hint: 'Geierschlucht' },
+    goal: 'Besiege Geier in der Geierschlucht',
+    text: {
+      offer: 'Psst! Ich beobachte die Schlucht, aber die Geier kreisen dauernd über mir und kreischen. Verscheuchst du sechs von ihnen? Dann kann ich endlich in Ruhe spähen.',
+      active: 'Noch ein paar Geier – sie kreisen über der Schlucht. Pass auf ihre Sturzflüge auf!',
+      done: 'Herrlich still! Jetzt sehe ich alles. Hier, nimm das – und halt die Augen offen nach der Felsnadel!',
+    },
+    reward: { gold: 70, xp: 420, potions: { health: 2 } },
+  },
 ];
 
 export const questById = (id) => QUESTS.find((q) => q.id === id);
@@ -242,6 +256,10 @@ export const QUEST_GIVERS = {
   witch: { name: 'Kräuterhexe Mathilda', icon: '🧪', house: 'witch' },
   host: { name: 'Wirtin Greta', icon: '🍄', house: 'tavern' },
   paul: { name: 'Dorfkind Paul', icon: '🧒' },
+  board: { name: 'Auftragstafel', icon: '📋' },   // Zettel am Dorfplatz (src/systems/Board.js)
+  // Begegnungen unterwegs (src/data/npcs.js → ENCOUNTERS)
+  ...Object.fromEntries(ENCOUNTERS.map((e) => [e.id, { name: e.name, icon: e.icon, area: e.area,
+    at: { x: (e.area === 'forest' ? forestPathX : gpx)(e.path) + e.dx, z: e.path } }])),
   konrad: { name: 'Wache Konrad', icon: '🛡️' },
   // Glutsand-Weiten: stehen am Handelsposten (area + at = Ort im Gebiet)
   ...Object.fromEntries(POST_NPCS.map((n) => [n.id, { name: npcDef(n.id).name, icon: n.icon, area: 'glutsand',

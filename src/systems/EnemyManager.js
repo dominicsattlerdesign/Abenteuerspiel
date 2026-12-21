@@ -435,7 +435,7 @@ export class EnemyManager {
       if (!far) active.push(e);
     }
     this.player = player;
-    // Rudelführer Graumähne stärkt Schattenwölfe in seiner Nähe
+    // Rudelführer Silberzahn stärkt Schattenwölfe in seiner Nähe
     const leaders = active.filter((e) => e.def.pack && e.tierId === 'elite' && !e.hidden);
     for (const e of active) {
       if (!e.def.pack) continue;

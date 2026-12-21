@@ -49,7 +49,7 @@ export class Services {
     switch (id) {
       case 'jorin': {
         const o = [{ label: '🏹 Bögen und Köcher ansehen', action: () => { g._leaveMenu(); this._shop('jorin'); } }];
-        if (g.board?.bountyFor) o.push(...g.board.bountyOptions('jorin', back));
+        if (g.board) o.push(...g.board.bountyOptions('jorin'));
         return o;
       }
       case 'wilma': return [{ label: '🧪 Elementtrank kaufen', action: () => { g._leaveMenu(); this._potions(); } }];

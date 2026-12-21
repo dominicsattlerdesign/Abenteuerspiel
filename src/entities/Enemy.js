@@ -81,7 +81,7 @@ export class Enemy {
     // Schattenwolf: liegt zuerst als Schattenpfütze am Boden und taucht erst auf, wenn er die Figur bemerkt
     this.hidden = this.isWolf;
     this.emergeT = 0;
-    this.packBuff = 0;          // > 0: Rudelführer Graumähne ist in der Nähe (stärker, schneller)
+    this.packBuff = 0;          // > 0: Rudelführer Silberzahn ist in der Nähe (stärker, schneller)
     this.shellT = 0;            // Panzerschnecke: Zeit im Haus
     this.state = 'idle';
     this.stateTimer = Math.random() * 2;
@@ -161,7 +161,7 @@ export class Enemy {
 
     // Kontur: normal dunkel, starke/Elite-Gegner dick in der Stufenfarbe (blau/gelb)
     if (!custom) addOutline(this.bodyGroup.parent, { color: this.tier.outline ?? OUTLINE.color, width: this.tier.outline ? 0.07 : OUTLINE.width, push: FACE_PUSH });
-    // Krone für Elite-Gegner (Graumähne erkennt man an Mähne und Glutaugen – keine Krone)
+    // Krone für Elite-Gegner (den Rudelführer erkennt man an Mähne und Glutaugen – keine Krone)
     if (this.tierId === 'elite' && !this.isWolf) {
       const crown = new THREE.Group();
       crown.add(new THREE.Mesh(GEO.crownBand, SHARED.gold));
@@ -423,7 +423,7 @@ export class Enemy {
 
   _rollDamage() {
     const d = this.def.damage;
-    const pack = this.packBuff && this.def.pack ? 1 + this.def.pack.damage : 1;   // Graumähne in der Nähe
+    const pack = this.packBuff && this.def.pack ? 1 + this.def.pack.damage : 1;   // Rudelführer in der Nähe
     return Math.round((d[0] + Math.random() * (d[1] - d[0])) * this.damageMult * pack);
   }
 
@@ -756,7 +756,7 @@ export class Enemy {
 
   /**
    * Schattenwolf: Schattenpfütze mit lauernden Augen, Auftauchen aus der Pfütze,
-   * Aura des Rudelführers, hellere Augen in Graumähnes Nähe
+   * Aura des Rudelführers, hellere Augen in der Nähe des Rudelführers
    */
   _animShadow(dt) {
     const S = this.shadow;
@@ -784,7 +784,7 @@ export class Enemy {
     for (const m of this.glowMats || []) m.emissiveIntensity = m.userData.glow0 * k;
   }
 
-  /** Schattenpfütze, Augen darin, Aura (Graumähne) */
+  /** Schattenpfütze, Augen darin, Aura (Rudelführer) */
   _buildShadow(g) {
     const tex = glowTexture();
     const puddle = new THREE.Mesh(new THREE.CircleGeometry(1.1, 24),
@@ -801,7 +801,7 @@ export class Enemy {
     g.add(puddle, eyes);
     const S = { puddle, eyes, eyeMat };
     if (this.tierId === 'elite' && this.def.pack) {
-      // Aura: dunkler, wabernder Ring – zeigt, wie weit Graumähne ihr Rudel stärkt
+      // Aura: dunkler, wabernder Ring – zeigt, wie weit der Rudelführer ihr Rudel stärkt
       const r = this.def.pack.radius / this.scale;
       S.aura = new THREE.Mesh(new THREE.RingGeometry(r * 0.94, r, 48),
         new THREE.MeshBasicMaterial({ color: 0x6a4a9a, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));

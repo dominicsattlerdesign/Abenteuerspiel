@@ -79,6 +79,7 @@ export class Quests {
     for (const q of this._active()) {
       const t = q.target || {};
       if (q.type === 'kill') {
+        if (t.bounty && enemy.bounty !== t.bounty) continue;   // Kopfgeld: nur der benannte Gegner
         if (t.enemy && enemy.def?.id !== t.enemy) continue;
         if (t.tier && enemy.tierId !== t.tier) continue;
         if (t.minLevel && enemy.level < t.minLevel) continue;
@@ -89,6 +90,11 @@ export class Quests {
         this._advance(q);
       }
     }
+  }
+
+  /** Truhe geöffnet (Aufträge der Auftragstafel: „Öffne 2 Truhen in …“) */
+  onChest(areaId) {
+    for (const q of this._active()) if (q.type === 'chests' && q.target.area === areaId) this._advance(q);
   }
 
   onWaypoint(id) {

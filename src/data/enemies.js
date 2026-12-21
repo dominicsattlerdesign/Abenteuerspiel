@@ -53,13 +53,13 @@ export const ENEMIES = {
   schattenwolf: {
     name: 'Schattenwolf', model: 'wolf', ai: 'prowl',
     weak: 'fire', resist: 'frost',   // Schwäche / Widerstand (src/data/elements.js)
-    eliteName: 'Rudelführer Graumähne',   // Elite-Wolf heißt so (statt „Elite Schattenwolf“)
+    eliteName: 'Rudelführer Silberzahn',   // Elite-Wolf heißt so (statt „Elite Schattenwolf“; Graumähne ist das Kopfgeld)
     health: 42, speed: 5.4, radius: 0.55, damage: [9, 13],
     aggroRange: 13, attackRange: 5.2, windup: 0.55, recover: 0.8,
     // Lauern: im Kreis um die Figur schleichen (Abstand circle), dann nacheinander anspringen
     prowl: { circle: 4.6, lurk: [1.2, 2.6] },
     leap: { time: 0.42, radius: 1.15, height: 1.1 },
-    // Rudelführer Graumähne stärkt Wölfe in der Nähe
+    // Rudelführer Silberzahn stärkt Wölfe in der Nähe
     pack: { radius: 9, damage: 0.25, speed: 0.15 },
     colors: { fur: 0x1e1924, eyes: 0xc9a8ff, ember: 0xff5a2a },
     puff: [0x4a3f5e, 0x2c2536, 0xc9a8ff],

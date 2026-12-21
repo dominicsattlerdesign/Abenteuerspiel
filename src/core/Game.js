@@ -46,6 +46,9 @@ import { buildVillage } from '../systems/VillageBuilder.js';
 import { Settlement } from '../systems/Settlement.js';
 import { Rescue } from '../systems/Rescue.js';
 import { Services } from '../systems/Services.js';
+import { Board } from '../systems/Board.js';
+import { Encounters } from '../systems/Encounters.js';
+import { JOB_BOARD } from '../data/village.js';
 import { VillageLife, PuffSystem } from '../systems/VillageLife.js';
 import { Interior } from '../systems/Interior.js';
 import { TAVERN_TIPS } from '../data/interiors.js';
@@ -195,10 +198,12 @@ export class Game {
     this.settlement = new Settlement(this);   // gerettete Bewohner, Bauplätze, Baustufen (Teil E)
     this.rescue = new Rescue(this);           // Gefangene in den Gebieten befreien
     this.services = new Services(this);       // Dienste der neuen Bewohner (Läden, Tränke, Schmiede …)
+    this.board = new Board(this);             // Auftragstafel + Kopfgelder
+    this.encounters = new Encounters(this);   // Wanderer, Späher … und der Händlerwagen in Not
     this.questDialog = new QuestDialog(hudRoot, this.input, this.hud);
     this._questLater = {};
     this.villageDefs = VILLAGE.buildings; this.doorOf = doorOf;
-    this.villageSpots = { paul: VILLAGE.paul, konrad: VILLAGE.konrad, travelStation: VILLAGE.travelStation };
+    this.villageSpots = { paul: VILLAGE.paul, konrad: VILLAGE.konrad, travelStation: VILLAGE.travelStation, board: { x: JOB_BOARD.x, z: JOB_BOARD.z + 1.2 } };
     this.areaNpcs = [];          // Leute in den Gebieten (z. B. am Handelsposten der Glutsand-Weiten)
     this.postStock = [];         // Ware der Händlerin am Handelsposten
     this.townPortalPos = null;  // wo im Wald das Rückkehr-Portal steht
@@ -256,6 +261,7 @@ export class Game {
         const hadSettlers = this.settlement.rescuedCount();
         this.settlement.reset();
         this.services.restock();
+        this.board.restore();
         if (hadSettlers) this._buildArea('village', AREAS.village.spawn);
         this._placePlayer(AREAS.village.spawn);
         this._refreshLabels();
@@ -397,7 +403,7 @@ export class Game {
     // Beute: aufsammeln, Truhen, Hinweis „RT Aufheben“
     this.loot.update(dt, this.time, this.rig.camera);
     this._updateInteraction(dt);
-    if (this.world.areaId !== 'village') this.rescue.update(dt, p);
+    if (this.world.areaId !== 'village') { this.rescue.update(dt, p); this.board.update(); this.encounters.update(dt, p); }
 
     this._updateWaypoints();
     this.quests.update(dt, p);
@@ -455,6 +461,7 @@ export class Game {
     this.audio.play('poof');
     if (e.isBoss) { this._bossDefeated(e); return; }
     this.quests.onKill(e);
+    this.board.onKill(e);
     // Helfer des Bosses: nur Gold/Tränke, ein Viertel der Erfahrung (sonst lohnt es sich, den Kampf zu strecken)
     this.loot.enemyDrop(e.position, e.level, e.tierId, { noItems: !!e.minion });
     const p = this.player;
@@ -779,7 +786,7 @@ export class Game {
     this.hud.showBanner(to === 'village' ? `🏡 ${A.name}` : `${g?.symbol || '🌲'} ${A.name}`,
       to === 'village' ? 'Hier bist du sicher.' : 'Pass gut auf dich auf!', 2.2);
     if (to === 'village') {
-      if (from !== 'village') { this._restockShop(); this.services.restock(); }
+      if (from !== 'village') { this._restockShop(); this.services.restock(); this.board.refresh(); }
       this.settlement.celebrate();
       this._save(true);
     }
@@ -808,6 +815,9 @@ export class Game {
     if (areaId === 'village') {
       this.village = buildVillage(this.world);
       this.settlement.build(this.world, this.village);
+      // Auftragstafel am Dorfplatz
+      this.interactables.push({ pos: new THREE.Vector3(JOB_BOARD.x + Math.sin(JOB_BOARD.rot) * 1.3, 0, JOB_BOARD.z + Math.cos(JOB_BOARD.rot) * 1.3),
+        range: 2.2, label: 'Auftragstafel lesen 📋', board: true, action: () => this.board.open() });
       this.villageLife = new VillageLife(this, this.world, this.village);
       // Bewohner: mit RT/F ansprechen
       for (const n of this.village.npcs) {
@@ -843,6 +853,8 @@ export class Game {
       loadedArea(areaId).build(this, this.world);
     }
     this.rescue.build(this.world, areaId);   // Gefangene + Wachen (nur Gebiete mit Leuten zum Retten)
+    this.board.spawn(this.world, areaId);    // angenommene Kopfgelder
+    this.encounters.build(this.world, areaId);
     // Wegsteine: vorbeilaufen aktiviert, RT/F (A) öffnet die Karte zum Reisen
     this.waypointStones = [];
     for (const def of WAYPOINT_LIST.filter((w) => w.area === areaId)) {
@@ -919,6 +931,7 @@ export class Game {
       } else if (it.portal) list.push({ pos: it.portal.position, height: 3.6, html: it.portal.label });
       else if (it.wp) list.push({ pos: it.wp.pos, height: 3.6, html: it.wp.active ? `🗿 ${it.wp.icon} ${it.wp.name}` : '🗿 Wegstein' });
       else if (it.gate) list.push({ pos: it.pos, height: 5.6, html: '🕷️ Kribbelbeins Reich' });
+      else if (it.board) list.push({ pos: it.pos, height: 3.0, html: `${this._npcMark('board')}📋 Auftragstafel` });
     }
     for (const it of this.interactables) {
       if (it.door) {
@@ -938,6 +951,7 @@ export class Game {
   _npcMark(id) {
     if (id === 'elder' && !this.quest.talkedToElder) return '<span class="mark">❗</span>';
     if (this.rescue.isCaged(id)) return '<span class="mark">❗</span>';
+    if (this.encounters.isWaiting(id)) return '<span class="mark ready">✅</span>';
     const m = this.quests.markFor(id);
     return m ? `<span class="mark ${m === '✅' ? 'ready' : 'new'}">${m}</span>` : '';
   }
@@ -1182,7 +1196,7 @@ export class Game {
       const a = FOREST.arena;
       out.push({ x: forestPathX(a.z), z: a.z, icon: '🕷️', label: 'Kribbelbeins Reich' });
     } else if (areaId !== 'village') out.push(...(loadedArea(areaId)?.mapSymbols?.(mini) || []));
-    if (areaId !== 'village') out.push(...this.rescue.mapSymbols(areaId, mini), ...this.services.chestSymbols(areaId));
+    if (areaId !== 'village') out.push(...this.rescue.mapSymbols(areaId, mini), ...this.services.chestSymbols(areaId), ...this.encounters.mapSymbols(areaId));
     out.push(...this._questSymbols(areaId, mini));
     // Minikarte: Gegner in der Nähe als rote Punkte
     if (mini && areaId === this.world.areaId) {
@@ -1541,7 +1555,7 @@ export class Game {
   }
 
   /** Hat der NPC sonst noch ein Menü (Laden, Tränke …)? Dann führt „Später“ dorthin */
-  _hasOwnMenu(id) { return ['smith', 'witch', 'host', 'elder', 'samira', 'ruben'].includes(id); }
+  _hasOwnMenu(id) { return ['smith', 'witch', 'host', 'elder', 'samira', 'ruben', 'board'].includes(id) || this.services.isSettler(id) || this.encounters.isEncounter(id); }
 
   _questDialog(npcId, q, mode) {
     const G = QUEST_GIVERS[npcId];
@@ -1608,6 +1622,7 @@ export class Game {
 
   /** Belohnung verteilen und im Fenster zeigen (mit Fanfare) */
   _questReward(q) {
+    this.board.prepareReward(q);   // Aufträge der Tafel: XP mit XP-Abzug
     const p = this.player, r = this.quests.makeReward(q);
     this.quests.finish(q.id);
     p.inventory.gold += r.gold;
@@ -1722,8 +1737,10 @@ export class Game {
   }
 
   _talkTo(id) {
+    if (id === 'board') { this.board.open(); return; }
     if (this._questTalk(id)) return;
     if (this.services.talk(id)) return;
+    if (this.encounters.talk(id)) return;
     if (id === 'samira') { this._talkSamira(); return; }
     if (id === 'ruben') { this._talkRuben(); return; }
     if (id === 'paul') { this._say('🧒', 'Dorfkind Paul', '„Peng! Zack! Ich bin ein Ritter! … Na gut, ein kleiner Ritter. Aber bald ein großer!“'); return; }
@@ -2265,6 +2282,7 @@ export class Game {
     this.postStock = d.postStock || [];
     this.settlement.fromSave(d.settlement);
     this.services.fromSave(d.services);
+    this.board.restore();
     if (this.settlement.rescuedCount()) this._buildArea('village', AREAS.village.spawn);   // Bauplätze/Häuser aus dem Spielstand
     this._preloadAreas();
     // Bedingung inzwischen erfüllt (z. B. älterer Spielstand nach Kribbelbein)? Dann mit Meldung freischalten

@@ -55,7 +55,7 @@ export const PALETTE = {
 
   // --- Leuchtfarben der Gegner (Material „glowX“ → Farbe „x“; blender/build_enemies.py, build_shadowwolf.py) ---
   shadowEye:   0xc9a8ff, // Schattenwolf: blassviolette Augen ohne Pupille
-  ember:       0xff5a2a, // Graumähne: glutrote Augen und Risse
+  ember:       0xff5a2a, // Rudelführer: glutrote Augen und Risse
   spore:       0xffa83a, // Grummelpilz: glimmende Sporen
   shroomEye:   0xffd050, // Grummelpilz: Augen
   spiderEye:   0xff5320, // Spinnchen: Bernstein-rote Augen (wie die Königin)
