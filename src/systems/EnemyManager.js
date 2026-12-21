@@ -185,6 +185,9 @@ export class EnemyManager {
     if (crit) dmg *= st.critMultiplier;
     // Elementarschaden aus dem Fertigkeitsbaum (+ % für Treffer dieses Elements)
     if (el !== 'physical' && !def.isElemFx) dmg *= 1 + (st.elem?.[el]?.more || 0) / 100;
+    // Elementtrank von Wilma: eine Weile mehr Schaden mit einem Element
+    const pot = owner.buffs?.elemPotion;
+    if (pot && pot.el === el) dmg *= 1 + pot.value / 100;
     const base = dmg;
     dmg = Math.max(1, Math.round(dmg * this._elemFactor(e, el, !def.isElemFx)));
     // Panzerschnecke im Haus: viel weniger Schaden (Blitze zucken trotzdem hindurch)

@@ -44,6 +44,8 @@ import { Settings } from '../systems/Settings.js';
 import { TREE_RULES } from '../data/skilltree.js';
 import { buildVillage } from '../systems/VillageBuilder.js';
 import { Settlement } from '../systems/Settlement.js';
+import { Rescue } from '../systems/Rescue.js';
+import { Services } from '../systems/Services.js';
 import { VillageLife, PuffSystem } from '../systems/VillageLife.js';
 import { Interior } from '../systems/Interior.js';
 import { TAVERN_TIPS } from '../data/interiors.js';
@@ -191,6 +193,8 @@ export class Game {
     this.quest = { talkedToElder: false, bossDefeated: false, log: {} };
     this.quests = new Quests(this);
     this.settlement = new Settlement(this);   // gerettete Bewohner, Bauplätze, Baustufen (Teil E)
+    this.rescue = new Rescue(this);           // Gefangene in den Gebieten befreien
+    this.services = new Services(this);       // Dienste der neuen Bewohner (Läden, Tränke, Schmiede …)
     this.questDialog = new QuestDialog(hudRoot, this.input, this.hud);
     this._questLater = {};
     this.villageDefs = VILLAGE.buildings; this.doorOf = doorOf;
@@ -251,6 +255,7 @@ export class Game {
         this.postStock = [];
         const hadSettlers = this.settlement.rescuedCount();
         this.settlement.reset();
+        this.services.restock();
         if (hadSettlers) this._buildArea('village', AREAS.village.spawn);
         this._placePlayer(AREAS.village.spawn);
         this._refreshLabels();
@@ -391,7 +396,8 @@ export class Game {
 
     // Beute: aufsammeln, Truhen, Hinweis „RT Aufheben“
     this.loot.update(dt, this.time, this.rig.camera);
-    this._updateInteraction();
+    this._updateInteraction(dt);
+    if (this.world.areaId !== 'village') this.rescue.update(dt, p);
 
     this._updateWaypoints();
     this.quests.update(dt, p);
@@ -476,13 +482,26 @@ export class Game {
     setTimeout(() => this._checkAreaUnlocks(), 3400);
   }
 
-  _updateInteraction() {
+  _updateInteraction(dt = 0) {
     const f = this.loot.focus, h = this.hud, p = this.player;
     // Bewohner, Portale, Lagertruhe haben Vorrang vor Beute
     let near = null, nearD = Infinity;
     for (const it of this.interactables) {
       const d = Math.hypot(it.pos.x - p.position.x, it.pos.z - p.position.z);
       if (d < it.range && d < nearD) { near = it; nearD = d; }
+    }
+    if (this._holdIt && this._holdIt !== near) { this._holdIt.holdT = 0; this._holdIt = null; this.rescue.setHold(0); }
+    if (near?.hold && !p.fainted) {
+      // Gedrückt halten (z. B. Gefangene befreien): Fortschrittskreis
+      h.setPrompt(`${h.btn('interact')} halten: ${near.label}`);
+      if (this.input.held('interact')) {
+        near.holdT = (near.holdT || 0) + dt;
+        this._holdIt = near;
+        if (Math.random() < dt * 6) this.audio.play('click');
+        this.rescue.setHold(Math.min(1, near.holdT / near.hold.time));
+        if (near.holdT >= near.hold.time) { near.holdT = 0; this._holdIt = null; this.rescue.setHold(0); h.setPrompt(null); near.hold.done(); }
+      } else if (near.holdT) { near.holdT = Math.max(0, near.holdT - dt * 2); this.rescue.setHold(near.holdT / near.hold.time); }
+      return;
     }
     if (near && !p.fainted) {
       h.setPrompt(`${h.btn('interact')} ${near.label}`);
@@ -760,7 +779,7 @@ export class Game {
     this.hud.showBanner(to === 'village' ? `🏡 ${A.name}` : `${g?.symbol || '🌲'} ${A.name}`,
       to === 'village' ? 'Hier bist du sicher.' : 'Pass gut auf dich auf!', 2.2);
     if (to === 'village') {
-      if (from !== 'village') this._restockShop();
+      if (from !== 'village') { this._restockShop(); this.services.restock(); }
       this.settlement.celebrate();
       this._save(true);
     }
@@ -769,7 +788,7 @@ export class Game {
   /** Gebiet neu aufbauen (altes komplett entfernen) */
   _buildArea(areaId, arrive) {
     this.companions.clear(); this.skillObjects.clear(); this.projectiles.clear(); this.classFx.clear();
-    this.loot.clear(); this.enemies.clear(); this.quests.clearPickups();
+    this.loot.clear(); this.enemies.clear(); this.quests.clearPickups(); this.rescue?.clear();
     if (this.interior) this._closeInterior();
     this.villageLife?.dispose(); this.villageLife = null;
     this.world.dispose();
@@ -823,6 +842,7 @@ export class Game {
       // Jedes andere Gebiet baut sein eigenes Szenen-Modul (src/areas/<gebiet>/, vorher geladen)
       loadedArea(areaId).build(this, this.world);
     }
+    this.rescue.build(this.world, areaId);   // Gefangene + Wachen (nur Gebiete mit Leuten zum Retten)
     // Wegsteine: vorbeilaufen aktiviert, RT/F (A) öffnet die Karte zum Reisen
     this.waypointStones = [];
     for (const def of WAYPOINT_LIST.filter((w) => w.area === areaId)) {
@@ -917,6 +937,7 @@ export class Game {
   /** Symbol über Auftraggebern: ❗ (Oma Linde am Anfang), 📜 neuer Auftrag, ✅ abgeben */
   _npcMark(id) {
     if (id === 'elder' && !this.quest.talkedToElder) return '<span class="mark">❗</span>';
+    if (this.rescue.isCaged(id)) return '<span class="mark">❗</span>';
     const m = this.quests.markFor(id);
     return m ? `<span class="mark ${m === '✅' ? 'ready' : 'new'}">${m}</span>` : '';
   }
@@ -983,7 +1004,7 @@ export class Game {
         while (d > Math.PI) d -= Math.PI * 2;
         while (d < -Math.PI) d += Math.PI * 2;
         g.rotation.y += d * Math.min(1, dt * 5);
-      } else if (Math.hypot(dx, dz) < (busy ? 3.2 : 7)) {
+      } else if (!n.fixed && Math.hypot(dx, dz) < (busy ? 3.2 : 7)) {
         // (im Haus und draußen) zur Figur drehen
         const want = Math.atan2(dx, dz);
         let d = want - g.rotation.y;
@@ -1161,6 +1182,7 @@ export class Game {
       const a = FOREST.arena;
       out.push({ x: forestPathX(a.z), z: a.z, icon: '🕷️', label: 'Kribbelbeins Reich' });
     } else if (areaId !== 'village') out.push(...(loadedArea(areaId)?.mapSymbols?.(mini) || []));
+    if (areaId !== 'village') out.push(...this.rescue.mapSymbols(areaId, mini), ...this.services.chestSymbols(areaId));
     out.push(...this._questSymbols(areaId, mini));
     // Minikarte: Gegner in der Nähe als rote Punkte
     if (mini && areaId === this.world.areaId) {
@@ -1701,6 +1723,7 @@ export class Game {
 
   _talkTo(id) {
     if (this._questTalk(id)) return;
+    if (this.services.talk(id)) return;
     if (id === 'samira') { this._talkSamira(); return; }
     if (id === 'ruben') { this._talkRuben(); return; }
     if (id === 'paul') { this._say('🧒', 'Dorfkind Paul', '„Peng! Zack! Ich bin ein Ritter! … Na gut, ein kleiner Ritter. Aber bald ein großer!“'); return; }
@@ -1980,16 +2003,16 @@ export class Game {
     });
   }
 
-  _confirmRespec(cost) {
+  _confirmRespec(cost, back = () => this._talkElder()) {
     const p = this.player;
     this._showMenu({
       icon: '🌀', title: 'Vergessenstrank',
       text: `„Trink diesen Vergessens-Tee, dann kannst du alle Punkte im Fertigkeitsbaum neu verteilen.“<br>Das kostet <b>${cost} 🪙</b>. Sicher?`,
       focus: 1,
-      onBack: () => this._talkElder(),
+      onBack: back,
       options: [
         { label: '✅ Ja, trinken!', action: () => {
-          if (p.inventory.gold < cost) { this.hud.toast('Nicht genug Gold! 🪙'); this.audio.play('error'); this._talkElder(); return; }
+          if (p.inventory.gold < cost) { this.hud.toast('Nicht genug Gold! 🪙'); this.audio.play('error'); back(); return; }
           p.inventory.gold -= cost;
           const n = p.resetTree();
           this._equipmentChanged();
@@ -1999,7 +2022,7 @@ export class Game {
           this._openMenu('skills');
           this.hud.toast(`${n} Skillpunkte zurück! ✨`);
         } },
-        { label: '↩️ Lieber nicht', action: () => this._talkElder() },
+        { label: '↩️ Lieber nicht', action: back },
       ],
     });
   }
@@ -2241,6 +2264,7 @@ export class Game {
     this.areasSeen = new Set(d.areas?.seen || d.areas?.unlocked || []);
     this.postStock = d.postStock || [];
     this.settlement.fromSave(d.settlement);
+    this.services.fromSave(d.services);
     if (this.settlement.rescuedCount()) this._buildArea('village', AREAS.village.spawn);   // Bauplätze/Häuser aus dem Spielstand
     this._preloadAreas();
     // Bedingung inzwischen erfüllt (z. B. älterer Spielstand nach Kribbelbein)? Dann mit Meldung freischalten
