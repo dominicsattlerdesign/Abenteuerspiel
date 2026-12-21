@@ -42,7 +42,7 @@ export function executeSkill(game, def) {
 
     case 'rain': {
       // Ziel: der anvisierte Gegner, sonst ein Stück vor der Figur
-      const at = p.target ? p.target.position.clone() : p.position.clone().addScaledVector(dir, 5);
+      const at = p.aimTarget() ? p.aimTarget().position.clone() : p.position.clone().addScaledVector(dir, 5);
       game.projectiles.zone(at, def, p);
       break;
     }
@@ -81,8 +81,9 @@ export function executeSkill(game, def) {
       // Blitz springt vom ersten Ziel zu weiteren Gegnern in der Nähe
       const lh = def.from === 'handL' && p.parts.custom?.find('mixamorigLeftHand');
       let from = (lh || p.parts.tip).getWorldPosition(new THREE.Vector3());
-      let cur = p.target && p.target.position.distanceTo(p.position) < def.range ? p.target
-        : game.enemies.nearest(p.position, def.range);
+      const tg = p.aimTarget();
+      let cur = tg && tg.position.distanceTo(p.position) < def.range ? tg
+        : p.action?.aim ? inCone(game, p, def.range) : game.enemies.nearest(p.position, def.range);
       const hit = new Set();
       for (let i = 0; i <= def.jumps && cur; i++) {
         hit.add(cur);
@@ -104,4 +105,17 @@ export function executeSkill(game, def) {
       game.skillObjects.spawn(def, p, dir);
       break;
   }
+}
+
+/** Touch-Zielen: nächster Gegner ungefähr in der gezogenen Richtung (höchstens etwa 30° daneben) */
+function inCone(game, p, range) {
+  const a = p.action.aim;
+  let best = null, bd = Infinity;
+  for (const e of game.enemies.enemies) {
+    if (e.dead) continue;
+    const dx = e.position.x - p.position.x, dz = e.position.z - p.position.z, d = Math.hypot(dx, dz);
+    if (d > range || d < 0.01 || (dx * a.x + dz * a.z) / d < 0.87) continue;
+    if (d < bd) { bd = d; best = e; }
+  }
+  return best;
 }

@@ -3,7 +3,10 @@ import { Game } from './core/Game.js';
 import { Models } from './systems/Models.js';
 import { Gear } from './systems/Gear.js';
 
+import { UiScale } from './systems/UiScale.js';
+
 const hud = document.getElementById('hud');
+UiScale.apply();   // HUD-Größe passend zum Bildschirm (Handy kleiner)
 const loading = document.createElement('div');
 loading.className = 'loading-screen';
 loading.innerHTML = '<div>✨🌲✨</div><div class="loading-text">Lade Funkelwald …</div>';

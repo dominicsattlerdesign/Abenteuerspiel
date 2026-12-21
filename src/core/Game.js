@@ -91,6 +91,8 @@ const AREA_PREVIEWS = Object.fromEntries(Object.entries(
   .map(([k, v]) => [k.split('/').pop().replace('.jpg', ''), v]));
 import { Minimap } from '../ui/Minimap.js';
 import { MenuScreen } from '../ui/MenuScreen.js';
+import { TouchControls } from '../ui/TouchControls.js';
+import { TOUCH } from '../data/touch.js';
 import { ShopScreen } from '../ui/ShopScreen.js';
 import { needsText } from '../systems/Loadout.js';
 import { Stats } from '../systems/Stats.js';
@@ -185,6 +187,7 @@ export class Game {
       sound: (n) => this.audio.play(n),
     });
     this.menu = new MenuScreen(hudRoot, this.input, this.hud);
+    this.touchUi = new TouchControls(hudRoot, this);   // Touch-Tasten (nur sichtbar bei Touch)
     this._closeMenu = closeMenu;
     this.input.onDeviceChange = (d) => { this.hud.setDevice(d); this._updateCreationHint(); };
 
@@ -318,7 +321,11 @@ export class Game {
     else if (this.state === 'worldmap') this.worldMap.update(dt);
     else if (this.state === 'dialog') this.questDialog.update(dt);
     else if (this.state === 'gallery') this.gallery?.update(dt);
+    else if (this.state === 'touchedit') { /* Layout-Editor: Spiel steht, Welt läuft weiter */ }
     else this._tickPlay(dt);
+    // Touch: beim Wechsel in ein Menü alle gehaltenen Tasten loslassen
+    if (this.state !== this._lastState) { if (this._lastState === 'play') this.touchUi.release(); this._lastState = this.state; }
+    if (this.state === 'play' || this.state === 'touchedit') this.touchUi.update(this.player);
     // Ausrüstungs-Manager: Waffen in der Hand / weggesteckt, Treffer-Blinken (in allen Zuständen)
     this.player.gearManager?.update(dt, { player: this.player, playing: this.state === 'play',
       peaceful: this.world.areaId === 'village' || !!this.interior });
@@ -365,6 +372,7 @@ export class Game {
 
     if (this._bossIntro(dt)) { this._updateBossFight(); return; }
 
+    this._touchWalk(dt);
     // Auto-Zielerkennung: nächster Gegner in Reichweite der Klasse
     const target = this.enemies.nearest(p.position, p.stats.autoTargetRange);
     // Hit Stop: Figur, Gegner und Geschosse stehen kurz still (Funken, Staub und Kamera laufen weiter)
@@ -540,6 +548,39 @@ export class Game {
         if (res.item.rarity === 'legendary') { h.toast('Legendär! 🌟'); this.input.rumble(0.6, 300); }
       }
     }
+  }
+
+  /**
+   * Touch: Beute direkt antippen. Liegt sie nah genug, wird sie sofort aufgehoben, sonst läuft die Figur hin
+   * (bis der Stick wieder benutzt wird).
+   */
+  touchTapWorld(x, y) {
+    if (this.state !== 'play') return;
+    const cam = this.rig.camera, v = new THREE.Vector3();
+    let best = null, bd = TOUCH.lootTapRadius;
+    for (const d of this.loot.drops) {
+      if (d.kind !== 'item' || !d.landed) continue;
+      v.set(d.pos.x, 0.4, d.pos.z).project(cam);
+      const dist = Math.hypot((v.x + 1) / 2 * innerWidth - x, (1 - v.y) / 2 * innerHeight - y);
+      if (dist < bd) { bd = dist; best = d; }
+    }
+    if (best) this._tapWalk = { drop: best, t: 8 };
+  }
+
+  _touchWalk(dt) {
+    const w = this._tapWalk, p = this.player;
+    if (!w) return;
+    w.t -= dt;
+    if (w.t <= 0 || !this.loot.drops.includes(w.drop) || Math.hypot(this.input.move.x, this.input.move.y) > 0.05) { this._tapWalk = null; return; }
+    const dx = w.drop.pos.x - p.position.x, dz = w.drop.pos.z - p.position.z, d = Math.hypot(dx, dz);
+    if (d < 1.1) {
+      this._tapWalk = null;
+      this.loot.focus = { type: 'item', drop: w.drop };
+      this.input.touch.tap('interact');   // wie die Kontext-Taste: aufheben im nächsten Frame
+      return;
+    }
+    // Kamera schaut von Süden: Welt -Z = Bildschirm oben
+    this.input.move.x = dx / d; this.input.move.y = -dz / d;
   }
 
   /** Ausrüstung geändert: Werte neu berechnen, Modell & HUD aktualisieren */
@@ -2179,6 +2220,7 @@ export class Game {
           this._showOptions(5); } },
         { label: '🕹️ Steuerung mit', note: this._inputModeName(), action: () => {
           this._cycleInputMode(); this._showOptions(6); } },
+        { label: '📱 Touch-Tasten anpassen', note: 'verschieben, Größe, Linkshänder', action: () => this._editTouch() },
         { label: '↩️ Zurück', action: () => this._openPause(7) },
       ],
     });
@@ -2288,6 +2330,16 @@ export class Game {
         { label: '🕹️ Steuerung mit', note: this._inputModeName(), action: () => { this._cycleInputMode(); this._showTitle(); this.menu.nav.focus(this.menu.el.querySelectorAll('button[data-opt]')[2]); } },
       ],
     });
+  }
+
+  /** Layout-Editor der Touch-Tasten (aus den Optionen) */
+  _editTouch() {
+    this._leaveMenu();
+    this.state = 'touchedit';
+    this.hud.root.classList.remove('hidden-hud');
+    this.hud.root.classList.add('touch-editing');
+    this.input.use('touch');
+    this.touchUi.edit(() => { this.hud.root.classList.remove('touch-editing'); this._showOptions(7); });
   }
 
   /** Name der bevorzugten Eingabeart (Optionen, Titel) */

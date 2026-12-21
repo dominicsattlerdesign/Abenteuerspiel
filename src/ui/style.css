@@ -657,3 +657,100 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .wm-help span { display: flex; align-items: center; gap: 6px; }
 .wm-close { cursor: pointer; }
 @media (max-width: 900px) { .wm-side { width: 220px; } .wm-name { font-size: 20px; } }
+
+/* =====================================================================
+   Touch-Steuerung (src/ui/TouchControls.js) – nur bei body[data-input="touch"]
+   ===================================================================== */
+:root { --safe-t: env(safe-area-inset-top, 0px); --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px); }
+.touch-ui { position: fixed; inset: 0; z-index: 5; color: #fff; text-shadow: 0 2px 0 #0007; pointer-events: none; display: none; --tc-opacity: .85;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+body[data-input="touch"] .touch-ui, .touch-ui.editing { display: block; }
+#hud.hidden-hud ~ .touch-ui:not(.editing) { display: none; }
+.tc-zone { position: absolute; top: 22%; bottom: 0; pointer-events: auto; touch-action: none; }
+.tc-zone-stick { left: 0; width: 50%; }
+.tc-zone-world { right: 0; width: 50%; }
+.touch-ui.lefty .tc-zone-stick { left: auto; right: 0; }
+.touch-ui.lefty .tc-zone-world { right: auto; left: 0; }
+.tc-stick { position: absolute; width: 124px; height: 124px; transform: translate(-50%, -50%); border-radius: 50%;
+  border: 3px solid #e8dbbd55; background: radial-gradient(circle, #26190f30, #26190f66); pointer-events: none;
+  opacity: calc(var(--tc-opacity) * .45); transition: opacity .15s; }
+.tc-stick.active { opacity: var(--tc-opacity); border-color: #e8dbbdaa; }
+.tc-knob { position: absolute; left: 50%; top: 50%; width: 48%; height: 48%; border-radius: 50%;
+  transform: translate(-50%, -50%); background: radial-gradient(circle at 35% 30%, #f3e6c6, #b39350);
+  border: 3px solid #3f2a1a; box-shadow: 0 3px 8px #0007; }
+.tc-btn { position: absolute; border-radius: 50%; pointer-events: auto; touch-action: none; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; opacity: var(--tc-opacity);
+  background: radial-gradient(circle at 40% 30%, #5a4130, #2a1c13); border: 3px solid #b39350;
+  box-shadow: inset 0 0 0 2px #261a12, 0 4px 10px #0008; transition: transform .06s, filter .1s; overflow: visible; }
+.tc-btn.down { transform: scale(.92); filter: brightness(1.35); }
+.tc-attack { border-width: 4px; background: radial-gradient(circle at 40% 30%, #7a5434, #3a2518); }
+.tc-icon { position: relative; z-index: 1; line-height: 1; filter: drop-shadow(0 2px 1px #0009); }
+.tc-cd { position: absolute; inset: 0; border-radius: 50%; z-index: 2; pointer-events: none; }
+.tc-sub { position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%); z-index: 3; font-size: 12px;
+  font-weight: bold; line-height: 16px; padding: 0 6px; border-radius: 8px; background: #261a12e6; color: #e8dbbd;
+  border: 1px solid #b3935088; white-space: nowrap; }
+.tc-sub:empty { display: none; }
+.tc-skill.cooling .tc-sub { background: #3a3a3ae6; color: #fff; font-size: 14px; }
+.tc-skill.nomana { filter: grayscale(.85) brightness(.75); }
+.tc-skill.nomana .tc-sub { color: #9cc3ff; }
+.tc-btn.empty { filter: grayscale(1) brightness(.6); }
+.tc-btn.cancel { border-color: #c9543f; filter: brightness(.7); }
+.tc-btn.cancel::after { content: '✕'; position: absolute; z-index: 4; font-size: 60%; color: #ffb3a6; }
+.tc-interact { display: none; border-color: #e3c779; background: radial-gradient(circle at 40% 30%, #6f6a3a, #2f2a13);
+  animation: tcPulse 1.2s ease-in-out infinite; }
+.tc-interact.show { display: flex; }
+@keyframes tcPulse { 50% { box-shadow: inset 0 0 0 2px #261a12, 0 0 0 6px #e3c77944, 0 4px 10px #0008; } }
+.tc-potionHealth, .tc-potionMana, .tc-dodge { border-color: #8a7550; }
+.tc-top { position: absolute; top: calc(var(--tc-top, 10px) + var(--safe-t)); right: calc(10px + var(--safe-r));
+  display: flex; flex-direction: row-reverse; gap: 8px; pointer-events: auto; opacity: var(--tc-opacity); }
+.touch-ui.lefty .tc-top { right: auto; left: calc(10px + var(--safe-l)); flex-direction: row; }
+.tc-tbtn { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  font-size: 24px; background: #26190fd9; border: 2px solid #b39350; box-shadow: 0 3px 8px #0007; touch-action: none; }
+.tc-tbtn.down { filter: brightness(1.4); transform: scale(.94); }
+.tc-editbar { display: none; }
+/* Layout-Editor */
+.touch-ui.editing { background: #140d0866; pointer-events: auto; }
+.touch-ui.editing .tc-zone { display: none; }
+.touch-ui.editing .tc-btn { display: flex; outline: 2px dashed #e8dbbd66; outline-offset: 4px; }
+.touch-ui.editing .tc-btn.sel, .touch-ui.editing .tc-stick.sel { outline: 3px solid #ffd76a; outline-offset: 5px; }
+.touch-ui.editing .tc-stick { pointer-events: auto; opacity: .9; touch-action: none; }
+.touch-ui.editing .tc-top { display: none; }
+.touch-ui.editing .tc-editbar { display: block; position: absolute; left: 50%; top: calc(8px + var(--safe-t)); transform: translateX(-50%);
+  pointer-events: auto; background: var(--panel); border: 3px solid var(--wood); border-radius: 12px; padding: 6px 10px;
+  color: var(--parchment); text-align: center; box-shadow: 0 6px 18px #000a; max-width: min(92vw, 560px); font-size: 13px; }
+.te-title { font-size: 15px; font-weight: bold; }
+.te-row { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+.te-row button { min-height: 40px; padding: 0 10px; font: inherit; font-weight: bold; font-size: 13px; color: var(--parchment);
+  background: #3f2a1a; border: 2px solid #b39350; border-radius: 10px; }
+body[data-short="1"] .te-hint { display: none; }
+.te-row button.te-done { background: #4c6b2e; }
+.te-hint { font-size: 12px; opacity: .75; }
+/* Im Touch-Modus übernimmt die Touch-Oberfläche die Aktionsleiste und den Rucksack-Knopf */
+body[data-input="touch"] #hud .hotbar, body[data-input="touch"] #hud .hud-bagbtn { display: none !important; }
+body[data-input="touch"] #hud .hud-device { display: none; }
+/* Touch-Modus: HUD neu verteilt (Lebens-/Manabalken oben links, Platz unten für Stick und Tasten).
+   Werte in HUD-Pixeln; die Tasten oben rechts sind echte Pixel, daher / var(--ui). */
+body[data-input="touch"] #hud .hud-bottom { top: 12px; left: 18px; bottom: auto !important; transform: none;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+body[data-input="touch"] #hud .hud-bottom .bar { margin-bottom: 6px; }
+body[data-input="touch"] #hud .hud-bottom .bar-mana { flex-direction: row-reverse; }
+body[data-input="touch"] #hud .xp-bar { top: 104px; left: 18px; bottom: auto; transform: none; width: 340px; }
+body[data-input="touch"] #hud .hud-player { top: 124px; font-size: 18px; }
+body[data-input="touch"] #hud .hud-counter { top: 152px; font-size: 17px; }
+body[data-input="touch"] #hud .hud-gold { top: 178px; font-size: 19px; }
+body[data-input="touch"] #hud .hud-points { top: 206px; }
+body[data-input="touch"] #hud .minimap { top: calc(66px / var(--ui, 1)); }
+body[data-input="touch"] #hud .hud-quest { top: calc(66px / var(--ui, 1) + 184px) !important; }
+body[data-input="touch"][data-short="1"] #hud .minimap { display: none; }
+body[data-input="touch"][data-short="1"] #hud .hud-quest { top: 54px !important; right: auto; left: 400px;
+  max-width: calc(100% - 420px - 300px / var(--ui, 1)); }
+body[data-input="touch"] #hud .bar-mana .bar-track { direction: ltr; }
+body[data-input="touch"] #hud .bar-mana .bar-fill { left: 0; right: auto; }
+/* Linkshänder: Tasten links → Balken und Infos nach rechts, Minikarte nach links */
+body[data-input="touch"][data-lefty="1"] #hud :is(.hud-bottom, .xp-bar, .hud-player, .hud-counter, .hud-gold, .hud-points) { left: auto; right: 18px; }
+body[data-input="touch"][data-lefty="1"] #hud .hud-bottom { align-items: flex-end; }
+body[data-input="touch"][data-lefty="1"] #hud .minimap { right: auto; left: 16px; }
+body[data-input="touch"][data-lefty="1"] #hud .hud-quest { right: auto !important; left: 20px; }
+body[data-input="touch"][data-lefty="1"][data-short="1"] #hud .hud-quest { left: calc(300px / var(--ui, 1)); }
+.te-title { font-size: 13px; }

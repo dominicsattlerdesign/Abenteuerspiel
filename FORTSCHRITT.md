@@ -12,7 +12,7 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | # | Schritt | Stand |
 |---|---|---|
 | 1 | Eingabe-System für alle drei Eingabearten (C1) | ✅ erledigt |
-| 2 | Touch-Steuerung + Layout-Editor (C2, C3) ⏸ Screenshots Handy/Tablet | offen |
+| 2 | Touch-Steuerung + Layout-Editor (C2, C3) ⏸ Screenshots Handy/Tablet | erledigt, wartet auf OK |
 | 3 | Touch-Menüs (C4) + Mobile-Besonderheiten (C6) | offen |
 | 4 | Grafikstufen + Leistungs-Grundlage (C5, A7) | offen |
 | 5 | Licht und Atmosphäre im Funkelwald (A2) ⏸ vorher/nachher neben Referenzbild | offen |
@@ -24,6 +24,17 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 11 | Abschluss-Test (alle Eingabearten, Geräte-Emulation, FPS je Grafikstufe) | offen |
 
 **Offen vom Auftrag:** Das Referenzbild `/referenzen/umgebung_referenz.webp` fehlt im Projekt. Es wird spätestens für Schritt 5 gebraucht.
+
+## 2. Touch-Steuerung + Layout-Editor (erledigt, wartet auf OK)
+
+- `src/ui/TouchControls.js` (neu), Zahlen in `src/data/touch.js` (Größen, Abstände, Stick, Zielen, Tablet-Vergrößerung).
+- Linke Seite: schwebender Stick, analoge Geschwindigkeit. Rechte Seite: große Angriffstaste (halten), 3 Fähigkeiten im Bogen, Ausweichen, 2 Tränke.
+- Fähigkeit antippen = automatisch zielen. Halten + ziehen = Zielpfeil am Boden, loslassen löst aus, zurück zur Taste ziehen bricht ab.
+- Abklingkreis, Manakosten, grau ohne genug Mana. Kontext-Taste mit Symbol (Reden, Lesen, Öffnen …). Beute direkt antippen → Figur läuft hin und hebt auf.
+- Tasten oben: Pause, Karte, Questlog, Fertigkeiten, Tasche. Vibration über `navigator.vibrate`.
+- Layout-Editor (Optionen → Touch-Tasten anpassen): verschieben, größer/kleiner, Deckkraft, Linkshänder (spiegelt auch das HUD), Standard. Gespeichert in den Einstellungen.
+- Vorgezogen aus C4: `src/systems/UiScale.js` verkleinert das HUD je nach Bildschirm (Option folgt in Schritt 3). Touch-HUD neu angeordnet; auf kurzen Handy-Bildschirmen wird die Minikarte ausgeblendet.
+- Fähigkeiten mit Zielrichtung: `Player.aimDir/aimTarget`, Kettenblitz und Regen folgen der Zielrichtung.
 
 ## 1. Eingabe-System (erledigt)
 

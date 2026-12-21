@@ -1,3 +1,4 @@
+import { UiScale } from '../systems/UiScale.js';
 import { FOREST } from '../data/forest.js';
 import { CLASS_NAMES, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
 import { meetsNeeds } from '../systems/Loadout.js';
@@ -237,7 +238,7 @@ export class Hud {
       const far = Math.hypot(l.pos.x - playerPos.x, l.pos.z - playerPos.z) > 22;
       if (far || v.z > 1) { l.el.style.display = 'none'; continue; }
       l.el.style.display = '';
-      l.el.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px, ${(1 - v.y) / 2 * innerHeight}px) translate(-50%, -100%)`;
+      l.el.style.transform = `translate(${(v.x + 1) / 2 * UiScale.vw}px, ${(1 - v.y) / 2 * UiScale.vh}px) translate(-50%, -100%)`;
     }
   }
 

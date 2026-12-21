@@ -189,6 +189,8 @@ export class Player {
 
   /** Richtung, in die Fähigkeiten wirken (zum Ziel, sonst Blickrichtung) */
   aimDir() {
+    // Touch: mit gezogener Fähigkeitstaste gezielt → genau diese Richtung
+    if (this.action?.aim) return new THREE.Vector3(this.action.aim.x, 0, this.action.aim.z);
     if (this.target) {
       const d = this.target.position.clone().sub(this.position).setY(0);
       if (d.lengthSq() > 0.01) return d.normalize();
@@ -196,8 +198,16 @@ export class Player {
     return new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing));
   }
 
-  /** Startet Standardangriff (slot = -1) oder Fähigkeit 0..2, falls möglich */
-  _tryUse(slot) {
+  /** Ziel für die laufende Aktion: bei Touch-Zielen nur ein Gegner, der ungefähr in der gezogenen Richtung steht */
+  aimTarget() {
+    const a = this.action?.aim, t = this.target;
+    if (!a || !t) return t;
+    const d = t.position.clone().sub(this.position).setY(0).normalize();
+    return d.x * a.x + d.z * a.z > 0.87 ? t : null; // höchstens etwa 30° daneben
+  }
+
+  /** Startet Standardangriff (slot = -1) oder Fähigkeit 0..2, falls möglich (aim: Touch-Zielrichtung {x, z}) */
+  _tryUse(slot, aim = null) {
     let def = this.basicAttack();
     if (slot >= 0) {
       const id = this.skillSlots[slot];
@@ -229,7 +239,7 @@ export class Player {
       dur = t.total;
       def = { ...def, tm: t, castAt: def.type === 'charge' || def.type === 'leapShot' ? 2 : t.hitAt };
     }
-    this.action = { def, timer: 0, duration: dur, cast: false, basic: slot < 0, slot, charge: 0, id: ++this._actionId || (this._actionId = 1) };
+    this.action = { def, timer: 0, duration: dur, cast: false, basic: slot < 0, slot, charge: 0, aim, id: ++this._actionId || (this._actionId = 1) };
     this.combatT = 5;
   }
 
@@ -505,7 +515,7 @@ export class Player {
     // Angriffs gedrückt werden, merken wir uns kurz (Eingabepuffer) –
     // so geht kein Tastendruck verloren.
     const pressedSkill = SKILL_ACTIONS.findIndex((a) => input.pressed(a));
-    if (pressedSkill >= 0) this.queued = { slot: pressedSkill, time: 0.5 };
+    if (pressedSkill >= 0) this.queued = { slot: pressedSkill, time: 0.5, aim: input.touch?.takeAim(SKILL_ACTIONS[pressedSkill]) || null };
     if (this.queued) { this.queued.time -= dt; if (this.queued.time <= 0) this.queued = null; }
     // Angriff während eines Schlags gedrückt: gemerkt, damit die Combo flüssig weiterläuft
     if (input.pressed('attack')) this.attackBuf = 0.45;
@@ -518,13 +528,14 @@ export class Player {
       this.action = null; this.comboT = act0.def.combo?.window || 0.3; this.attackBuf = 0;
       this._tryUse(-1);
     } else if (!this.action && !this.isDodging) {
-      if (this.queued) { this._tryUse(this.queued.slot); this.queued = null; }
+      if (this.queued) { this._tryUse(this.queued.slot, this.queued.aim); this.queued = null; }
       else if (input.held('attack') || this.attackBuf > 0) { this.attackBuf = 0; this._tryUse(-1); }
     }
 
     // Auto-Zielerkennung: zum Gegner drehen, sonst in Laufrichtung
     let targetAngle = null;
-    if (target) targetAngle = Math.atan2(target.position.x - this.position.x, target.position.z - this.position.z);
+    if (this.action?.aim) targetAngle = Math.atan2(this.action.aim.x, this.action.aim.z);
+    else if (target) targetAngle = Math.atan2(target.position.x - this.position.x, target.position.z - this.position.z);
     else if (moving) targetAngle = Math.atan2(mv.x, mv.z);
 
     const P = this.parts;
@@ -781,10 +792,11 @@ export class Player {
     if (!a.leap) {
       const from = this.position.clone();
       let to;
-      if (this.target && this.target.position.distanceTo(from) < S.reach + (this.target.radius || 0)) {
-        const d = this.target.position.clone().sub(from).setY(0);
+      const tg = this.aimTarget();
+      if (tg && tg.position.distanceTo(from) < S.reach + (tg.radius || 0)) {
+        const d = tg.position.clone().sub(from).setY(0);
         const len = d.length();
-        to = from.clone().addScaledVector(d.normalize(), Math.max(0, len - S.landBefore - (this.target.heavy ? (this.target.radius || 1) - 0.6 : 0)));
+        to = from.clone().addScaledVector(d.normalize(), Math.max(0, len - S.landBefore - (tg.heavy ? (tg.radius || 1) - 0.6 : 0)));
       } else {
         to = from.clone().add(new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing)).multiplyScalar(S.hop));
       }
@@ -827,7 +839,8 @@ export class Player {
     const dir = this.aimDir();
     // Mit Ziel: genau vor dem Gegner landen statt darüber hinaus
     let dist = def.distance;
-    if (this.target) dist = Math.min(dist, Math.max(0.5, this.target.position.distanceTo(this.position) - 0.9));
+    const tg = this.aimTarget();
+    if (tg) dist = Math.min(dist, Math.max(0.5, tg.position.distanceTo(this.position) - 0.9));
     this.dash = { dir, speed: dist / def.dashTime, timer: def.dashTime, total: def.dashTime, impact: def.impact };
     this.action = null;
   }

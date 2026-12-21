@@ -44,10 +44,24 @@ export const GRAPHICS_ORDER = ['low', 'medium', 'high'];
 export const AUTO_GRAPHICS = { target: 60, fps: 42, seconds: 5 };
 
 /** Grundeinstellungen beim allerersten Start */
+/**
+ * Größe von HUD und Menüs. „auto“ richtet sich nach dem Bildschirm: ab 1280 × 720 Pixel 100 %,
+ * kleinere Bildschirme (Handy) entsprechend kleiner, aber nie unter min. Die Touch-Tasten haben ihre eigene Größe.
+ */
+export const UI_SCALE = {
+  ref: { w: 1280, h: 720 },
+  min: 0.5, max: 1,
+  steps: ['auto', 0.6, 0.75, 0.9, 1, 1.15],   // Optionen: „Schrift & Anzeige“
+};
+
 export const DEFAULT_SETTINGS = {
   music: 0.6,          // Musiklautstärke 0…1
   sfx: 0.8,            // Geräusche 0…1
   rumble: true,        // Vibration (Controller, bei Touch das Gerät)
+  touchLayout: {},     // eigene Touch-Tasten: { id: { r, b, s } } (Layout-Editor, src/ui/TouchControls.js)
+  touchOpacity: 0.85,  // Deckkraft der Touch-Tasten
+  touchLefty: false,   // Linkshänder: Stick rechts, Tasten links
+  uiScale: 'auto',     // Größe von HUD und Menüs (UI_SCALE)
   inputMode: null,     // bevorzugte Eingabe: 'controller' | 'keyboard' | 'touch' (null = beim ersten Start fragen)
   shake: 2,            // Kamerawackeln: 0 aus, 1 wenig, 2 normal (src/data/attacks.js → SHAKE_LEVELS)
   difficulty: 'adventure',
