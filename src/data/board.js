@@ -45,7 +45,7 @@ export const BOUNTIES = [
   {
     id: 'graumaehne', name: 'Graumähne', gebiet: 'forest', enemy: 'schattenwolf', icon: '🐺',
     at: { path: -132, dx: 10 },                 // Dornendickicht, etwas abseits vom Weg
-    level: 7, hpMult: 3.2, scale: 1.25, tint: 0xb8c4d6, escorts: 2,
+    level: 7, hpMult: 3.2, scale: 1.25, tint: 0x9aa6bc, tintMix: 0.12, escorts: 2,
     gold: 120, xp: 1.6, loot: { rarity: 'rare', count: 2 },
     text: 'Ein riesiger grauer Wolf mit silberner Mähne jagt im Dornendickicht. Er ist schlau und schnell – nimm Tränke mit!',
     giver: 'jorin',                              // auch an der Auftragstafel

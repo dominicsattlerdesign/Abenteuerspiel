@@ -205,8 +205,10 @@ export class Effects {
     el.className = `num num-${kind}`;
     el.textContent = text;
     this.numberLayer.appendChild(el);
-    this.numbers.push({ el, pos: new THREE.Vector3(at.x + (Math.random() - 0.5) * 0.6, 1.6, at.z),
-      life: 1.0, vx: (Math.random() - 0.5) * 30 });
+    // Hinweise (Schwachstelle/Widersteht) stehen höher und gerade, damit die Schadenszahl sie nicht verdeckt
+    const hint = kind === 'weak' || kind === 'resist';
+    this.numbers.push({ el, pos: new THREE.Vector3(at.x + (hint ? 0 : (Math.random() - 0.5) * 0.6), hint ? 2.7 : 1.6, at.z),
+      life: hint ? 1.2 : 1.0, vx: hint ? 0 : (Math.random() - 0.5) * 30 });
   }
 
   update(dt) {

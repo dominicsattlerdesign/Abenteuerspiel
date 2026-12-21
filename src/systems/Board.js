@@ -155,15 +155,7 @@ export class Board {
       e.level = b.level;
       e.bounty = b.id;
       e.name = b.name;
-      e.maxHealth = Math.round(e.maxHealth * b.hpMult);
-      e.health = e.maxHealth;
-      e.mesh.scale.multiplyScalar(b.scale);
-      const tint = new THREE.Color(b.tint);
-      e.mesh.traverse((o) => {
-        if (!o.isMesh || !o.material?.color || o.material.transparent) return;
-        o.material = o.material.clone();
-        o.material.color.lerp(tint, 0.35);
-      });
+      bountyLook(e, b);
       this.bountyEnemies.push({ e, b });
     }
   }
@@ -200,4 +192,17 @@ export class Board {
     g.audio.play('victory');
     g.effects.puff(e.position.clone().setY(1.2), [0xffd84d, 0xffffff]);
   }
+}
+
+/** Kopfgeld-Gegner: mehr Leben, größer, eigene Farbe (auch für die Gegner-Galerie) */
+export function bountyLook(e, b) {
+  e.maxHealth = Math.round(e.maxHealth * b.hpMult);
+  e.health = e.maxHealth;
+  e.mesh.scale.multiplyScalar(b.scale);
+  const tint = new THREE.Color(b.tint);
+  e.mesh.traverse((o) => {
+    if (!o.isMesh || !o.material?.color || o.material.transparent || o.material.userData?.isOutline) return;   // Kontur nicht anfassen (Klon verliert den Shader)
+    o.material = o.material.clone();
+    o.material.color.lerp(tint, b.tintMix ?? 0.35);
+  });
 }

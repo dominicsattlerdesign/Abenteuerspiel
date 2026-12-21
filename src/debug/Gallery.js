@@ -13,12 +13,15 @@ import { registerArea } from '../systems/AreaLoader.js';
 import { Enemy } from '../entities/Enemy.js';
 import { Boss } from '../entities/Boss.js';
 import galerie from '../areas/galerie/index.js';
+import { BOUNTIES } from '../data/board.js';
+import { bountyLook } from '../systems/Board.js';
 
 /**
  * GEGNER-GALERIE (Aufruf: ?galerie, oder F9 im Debug-Modus)
  *
  * Zeigt jeden Gegnertyp in jeder Stufe (Stufe 1, Stufe 2, Elite), Königin Kribbelbein in
- * allen 3 Phasen und die Spinnen-Helfer – immer mit der Spielfigur daneben als Größenvergleich.
+ * allen 3 Phasen, Sandtyrann Glutstachel, die Kopfgeld-Gegner der Auftragstafel und die Spinnen-Helfer –
+ * immer mit der Spielfigur daneben als Größenvergleich.
  * Drei Ansichten: normale Spielkamera, Nahaufnahme ¾ von vorne, Angriff (mitten in der Bewegung).
  *
  * Steuerung: ←/→ Gegner · ↑/↓ Stufe · Q/E (LB/RB) Ansicht · Esc (B) zurück ins Spiel
@@ -41,6 +44,8 @@ function buildEntries() {
   for (let ph = 1; ph <= 3; ph++) {
     list.push({ id: 'sandtyrann', gegner: 'sandtyrann', name: SANDBOSS.name, stufe: `phase${ph}`, stufeName: `Phase ${ph}`, boss: true, sand: true, phase: ph, level: SANDBOSS.level });
   }
+  // Kopfgeld-Gegner der Auftragstafel (benannte, eingefärbte Elite mit mehr Leben)
+  for (const b of BOUNTIES) list.push({ id: `kg_${b.id}`, gegner: b.enemy, name: b.name, stufe: 'kopfgeld', tier: 'elite', stufeName: 'Kopfgeld', level: b.level, bounty: b });
   list.push({ id: 'spinnenhelfer', gegner: 'spinnchen', name: 'Spinnen-Helfer', stufe: 'helfer', tier: 'normal', stufeName: 'Helfer (Boss)', level: BOSS.level - 3 });   // wie Boss.js: Boss-Level − 3
   return list;
 }
@@ -97,7 +102,7 @@ export class Gallery {
         lebenZahl: hp, schaden: dmg, schadenKurz: `${Math.min(...all)}–${Math.max(...all)}`, xp: enemyXp('boss', C.level, C.level) };
     }
     const def = ENEMIES[e.gegner], T = TIERS[e.tier];
-    const hp = Math.round(def.health * enemyHealthMult(e.level) * T.health);
+    const hp = Math.round(def.health * enemyHealthMult(e.level) * T.health * (e.bounty?.hpMult || 1));
     const mult = enemyDamageMult(e.level) * T.damage;
     const d = `${Math.round(def.damage[0] * mult)}–${Math.round(def.damage[1] * mult)}`;
     return { level: e.level, leben: String(hp), lebenZahl: hp, schaden: d, schadenKurz: d, xp: enemyXp(e.tier, e.level, e.level) };
@@ -133,6 +138,7 @@ export class Gallery {
       this.current = b;
     } else {
       this.current = new Enemy(scene, ENEMIES[e.gegner], 0, 0, { tier: e.tier, level: e.level });
+      if (e.bounty) { bountyLook(this.current, e.bounty); this.current.scale *= e.bounty.scale; this.current.radius *= e.bounty.scale; }
       this.current.hidden = false;   // Schattenwolf: nicht in der Pfütze verstecken
       // Wüste: Schlange aufgetaucht, Kaktus wach (Gesicht zu sehen), nichts eingegraben
       Object.assign(this.current, this.current.ai ? { sink: 0, camo: 0, awake: true, untargetable: false } : {});
