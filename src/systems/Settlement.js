@@ -279,7 +279,7 @@ export class Settlement {
     const g = this.game;
     const r = rescueById(ids[0]), plot = plotOfNpc(ids[0]);
     this.party = { ids, t: 0, at: new THREE.Vector3(plot.x, 0, plot.z) };
-    g.hud.showBanner(`🎉 Einweihung: ${plot.house.name}!`,
+    g.hud.showBanner(ids.length > 1 ? `🎉 Einweihung: ${ids.length} neue Häuser!` : `🎉 Einweihung: ${plot.house.name}!`,
       ids.length > 1 ? `${ids.map((id) => rescueById(id).name).join(', ')} feiern ihre neuen Häuser` : `${r.name} wohnt jetzt in Sonnental`, 4);
     g.audio.play('fanfare');
     g.music.sting?.('victory');

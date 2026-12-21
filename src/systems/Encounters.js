@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Models } from './Models.js';
+import { Stats } from './Stats.js';
 import { scanMarks } from './VillageBuilder.js';
 import { ENCOUNTERS, MERCHANT_EVENT as ME } from '../data/npcs.js';
 import { forestPathX, zoneAt } from '../data/forest.js';
@@ -117,6 +118,7 @@ export class Encounters {
     const lines = [`+${gold} 🪙`, `+${R.potions} 🧪`];
     if (Math.random() < R.itemChance) {
       const it = generateItem({ level: Math.max(c.level, p.level), rarity: 'magic', classId: p.classId });
+      Stats.item('händlerwagen', it.rarity);
       if (!p.inventory.add(it)) g.loot.dropItem(it, p.position);
       lines.push(`<span class="r-${it.rarity}">${it.name}</span>`);
     }

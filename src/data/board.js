@@ -19,18 +19,21 @@ export const BOARD = {
   itemChance: 0.35,
 };
 
+// Anzahl: höchstens ~70 % der Gegner, die es in einem Ausflug sicher gibt (gezählt im Abschluss-Test, Schritt 11:
+// Wald 9–16 Schattenwölfe, 10–12 Spinnchen, 11–15 Grummelpilze; Glutsand 19–26 Skorpione, 12–13 Geier, 14–23 Kakteen).
+// Die ids (wolf15 …) bleiben wie sie sind: sie stehen in Spielständen.
 export const JOB_TEMPLATES = [
   // Funkelwald
-  { id: 'wolf15', gebiet: 'forest', typ: 'kill', target: { enemy: 'schattenwolf' }, count: 15, gold: 1.6, xp: 1.4,
+  { id: 'wolf15', gebiet: 'forest', typ: 'kill', target: { enemy: 'schattenwolf' }, count: 7, gold: 1.6, xp: 1.4,
     title: 'Wolfsplage', icon: '🐺', goal: 'Besiege Schattenwölfe', hint: 'Dornendickicht und Spinnenweg' },
-  { id: 'spinne12', gebiet: 'forest', typ: 'kill', target: { enemy: 'spinnchen' }, count: 12, gold: 1.2, xp: 1.1,
+  { id: 'spinne12', gebiet: 'forest', typ: 'kill', target: { enemy: 'spinnchen' }, count: 7, gold: 1.2, xp: 1.1,
     title: 'Krabbelalarm', icon: '🕷️', goal: 'Besiege Spinnchen', hint: 'Spinnenweg' },
-  { id: 'pilz10', gebiet: 'forest', typ: 'kill', target: { enemy: 'grummelpilz' }, count: 10, gold: 1.0, xp: 1.0,
+  { id: 'pilz10', gebiet: 'forest', typ: 'kill', target: { enemy: 'grummelpilz' }, count: 8, gold: 1.0, xp: 1.0,
     title: 'Grummelige Pilze', icon: '🍄', goal: 'Besiege Grummelpilze', hint: 'Pilzhain' },
   { id: 'truhen_wald', gebiet: 'forest', typ: 'chests', target: { area: 'forest' }, count: 2, gold: 1.0, xp: 0.8,
     title: 'Schatzsuche im Wald', icon: '💰', goal: 'Öffne Truhen im Funkelwald', hint: 'überall im Funkelwald' },
   // Glutsand-Weiten
-  { id: 'kaktusbluete8', gebiet: 'glutsand', typ: 'collect', target: { from: 'kaktus', chance: 0.55 }, count: 8, gold: 1.3, xp: 1.2,
+  { id: 'kaktusbluete8', gebiet: 'glutsand', typ: 'collect', target: { from: 'kaktus', chance: 0.6 }, count: 7, gold: 1.3, xp: 1.2,
     thing: { name: 'Kaktusblüte', icon: '🌸' },
     title: 'Kaktusblüten', icon: '🌵', goal: 'Sammle Kaktusblüten von Stachelkakteen', hint: 'Kaktussteppe' },
   { id: 'skorpion12', gebiet: 'glutsand', typ: 'kill', target: { enemy: 'skorpion' }, count: 12, gold: 1.3, xp: 1.2,

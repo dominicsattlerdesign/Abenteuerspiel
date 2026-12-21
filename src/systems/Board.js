@@ -6,6 +6,7 @@ import { xpPenalty } from '../data/scaling.js';
 import { forestPathX } from '../data/forest.js';
 import { glutsandPathX } from '../data/glutsand.js';
 import { generateItem } from './Items.js';
+import { Stats } from './Stats.js';
 
 const PATH_X = { forest: forestPathX, glutsand: glutsandPathX };
 const AREA_NAME = { forest: 'Funkelwald', glutsand: 'Glutsand-Weiten' };
@@ -186,6 +187,7 @@ export class Board {
     this._bar(null);
     for (let i = 0; i < b.loot.count; i++) {
       const it = generateItem({ level: Math.max(e.level, p.level), rarity: i === 0 ? b.loot.rarity : 'magic', classId: p.classId });
+      Stats.item('kopfgeld', it.rarity);
       g.loot.dropItem(it, e.position.clone().add(new THREE.Vector3(Math.cos(i * 2.4) * 0.8, 0, Math.sin(i * 2.4) * 0.8)));
     }
     g.hud.showBanner(`${b.icon} ${b.name} besiegt!`, 'Hol dir das Kopfgeld an der Auftragstafel in Sonnental', 3.2);
