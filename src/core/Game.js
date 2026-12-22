@@ -477,6 +477,12 @@ export class Game {
     if (f.umpf) this.audio.play('umpf');
     if (E.hitCrit) this.audio.play('critDing');
     E.hitFeel = null; E.hitCrit = false;
+    // Betäubungsleiste voll (src/data/combat.js → STUN_BAR): beim Boss ein großer Moment mit Zeitlupe
+    if (E.stunBreak) {
+      if (E.stunBreak === 'boss') { this.slowMo(0.3, 0.45); this.rig.shake(0.6); this.input.rumble(1, 380); }
+      else this.rig.shake(0.25);
+      E.stunBreak = null;
+    }
   }
 
   _openMenu(which) {

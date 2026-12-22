@@ -11,6 +11,7 @@ import { ENEMIES, ACTIVE_RANGE } from '../data/enemies.js';
 import { SPAWNS, forestCamps } from '../data/spawns.js';
 import { ELEMENTS, ELEMENT_ORDER, ELEMENT_RULES, elementOf } from '../data/elements.js';
 import { FEEL } from '../data/attacks.js';
+import { STUN_BAR } from '../data/combat.js';
 
 const FEEL_ORDER = ['ranged', 'light', 'skill', 'medium', 'heavy', 'finisher', 'slam'];
 
@@ -199,7 +200,22 @@ export class EnemyManager {
     // Schlagstärke (src/data/attacks.js → FEEL): bestimmt Rückstoß, Taumeln, Funken, Hit Stop
     const feelId = def.feel || (def.type === 'projectile' || def.arrow ? 'ranged' : 'skill');
     const feel = FEEL[feelId] || FEEL.skill;
-    e.takeDamage(dmg, fromPos, feel);
+    // Schwer betäubt: nimmt mehr Schaden (src/data/combat.js → STUN_BAR.vulnerable)
+    if (e.isBroken) dmg = Math.round(dmg * (STUN_BAR.vulnerable[e.heavy ? 'boss' : e.tierId] ?? 1.3));
+    e.takeDamage(dmg, fromPos, feel, feelId);
+    // Betäubungsleiste: starke Treffer, schwere Waffen, Finisher und Bodenstampfen füllen sie besonders
+    if (!def.isElemFx && e.addStun) {
+      const fam = owner.loadout?.family, heavyW = fam === 'axe' || fam === 'mace';
+      const fill = (STUN_BAR.fill[feelId] ?? STUN_BAR.fill.skill) * (heavyW && def.type !== 'projectile' ? STUN_BAR.heavyWeapon : 1);
+      if (!e.dead && e.addStun(fill)) {
+        const top = (e.top || 1) * (e.scale || 1);
+        this.effects.stunBurst({ x: e.position.x, y: top, z: e.position.z }, e.radius);
+        this.effects.number(e.position, e.heavy ? '💫 Am Boden!' : '💫 Betäubt!', 'info');
+        this.sound?.('stunBreak', e.heavy ? 1 : 0.7);
+        this.stunBreak = e.heavy ? 'boss' : 'enemy';   // für Hit Stop / Kamerawackeln im Spiel
+        if (!quiet) this.hitFeel = 'finisher';
+      }
+    }
     if (def.slow) e.applySlow(def.slow.amount, def.slow.time);
     if (def.root) e.applyRoot(def.root.time);
     if (def.stun) e.applyStun(def.stun);
@@ -488,6 +504,12 @@ export class EnemyManager {
         this.effects.puff(e.position, [0x8a6bd8, 0xc9a8ff]);
         e.startDissolve();
         this.dissolving.push(e);
+      } else if (!e.heavy && e.startDeath) {
+        // Fällt mit Wucht in Schlagrichtung und löst sich dann von außen nach innen auf (Enemy.startDeath)
+        if (e.tierId !== 'normal') this.effects.puff(e.position, [0xffffff, e.tierId === 'elite' ? 0xffd23a : 0x5ea8ff]);
+        e.startDeath();
+        e.deathMode = 'fall';
+        this.dissolving.push(e);
       } else {
         this.effects.puff(e.position, e.def.puff);
         if (e.tierId !== 'normal') this.effects.puff(e.position, [0xffffff, e.tierId === 'elite' ? 0xffd23a : 0x5ea8ff]);
@@ -505,7 +527,8 @@ export class EnemyManager {
     }
     for (let i = this.dissolving.length - 1; i >= 0; i--) {
       const e = this.dissolving[i];
-      if (e.updateDissolve(dt, this.shadowFx)) { e.dispose(); this.dissolving.splice(i, 1); }
+      const done = e.deathMode === 'fall' ? e.updateDeath(dt, this.world, this.effects, this.shadowFx) : e.updateDissolve(dt, this.shadowFx);
+      if (done) { e.dispose(); this.dissolving.splice(i, 1); }
     }
     this.shadowFx.update(dt);
     // Hinweis: Besiegte Gegner kommen erst beim nächsten Betreten des Walds wieder.
@@ -548,6 +571,11 @@ export class EnemyManager {
       if (ev.sand) this.effects.dust(ev.at, 24);
       if (ev.big) { this.effects.ring(ev.at, ev.radius * 1.4, 0xffffff); this.effects.puff(ev.at, [0xb784ff, 0xffffff]); }
       this.landed = ev.big ? 'big' : true; // für Kamerawackeln
+    } else if (ev.type === 'thud') {
+      // Weggeschleuderter Gegner schlägt auf dem Boden oder an einer Wand auf
+      this.effects.dust(ev.at, ev.big ? 12 : 6, { low: !ev.wall });
+      if (ev.wall || ev.big) this.effects.impact?.dustRing(ev.at, ev.big ? 1.6 : 1.0, ev.big ? 16 : 10);
+      this.sound?.('thump', ev.big ? 0.8 : 0.45);
     } else if (ev.type === 'smoke') {
       this.shadowFx.smoke(ev.at, ev.big ? 2 : 1, { size: ev.big ? 1.1 : 0.9, spread: 0.25, up: 0.45, life: 1.0, alpha: 0.8 });
     } else if (ev.type === 'howl') {

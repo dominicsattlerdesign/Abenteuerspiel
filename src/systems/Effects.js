@@ -101,6 +101,32 @@ export class Effects {
     }
   }
 
+  /**
+   * Besiegter Gegner löst sich auf: Teilchen je nach Gegner (src/data/combat.js → REACTIONS.dissolveFx).
+   * dust = heller Staub, sand = Sandkörner, leaves = Blätter (trudeln langsam), shadow macht ShadowFx.
+   */
+  motes(at, kind = 'dust', n = 3, r = 0.5) {
+    const C = { dust: [0xd8d0c0, 0xbfb6a6, 0xeae4d6], sand: [0xd8bc88, 0xc8a070, 0xe8d4a8], leaves: [0x6f8f3a, 0x8aa04a, 0xa8823a, 0x5d7a30] }[kind] || [0xd8d0c0];
+    const leaf = kind === 'leaves';
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, d = r * (0.6 + Math.random() * 0.5);
+      this._emit(at.x + Math.cos(a) * d, (at.y ?? 0.4) + Math.random() * r, at.z + Math.sin(a) * d, {
+        life: leaf ? 1.1 + Math.random() * 0.6 : 0.6 + Math.random() * 0.5,
+        vx: Math.cos(a) * (leaf ? 0.9 : 1.4), vy: leaf ? 0.8 + Math.random() : 1 + Math.random() * 1.5, vz: Math.sin(a) * (leaf ? 0.9 : 1.4),
+        size: leaf ? 0.32 + Math.random() * 0.2 : 0.25 + Math.random() * 0.3, color: C[i % C.length], drag: leaf ? 2.5 : 3, grav: leaf ? -1.2 : -2.5 });
+    }
+  }
+
+  /** Schwere Betäubung: Lichtkranz und Sterne um den Gegner */
+  stunBurst(at, r = 0.6) {
+    this.ring({ x: at.x, y: 0, z: at.z }, r * 2.2 + 0.6, 0xfff0a0);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      this._emit(at.x + Math.cos(a) * r, (at.y ?? 1) + 0.3, at.z + Math.sin(a) * r, {
+        life: 0.55, vx: Math.cos(a) * 3.2, vy: 1.5, vz: Math.sin(a) * 3.2, size: 0.4, color: i % 2 ? 0xfff0a0 : 0xffffff, drag: 4 });
+    }
+  }
+
   /** Leuchtspur hinter Geschossen */
   trail(at, color) {
     this._emit(at.x, at.y, at.z, { life: 0.25, vx: 0, vy: 0.3, vz: 0, size: 0.35, color, drag: 1 });

@@ -64,7 +64,8 @@ export class Hud {
       <div class="hud-area"></div>
       <div class="hud-quest"></div>
       <div class="boss-bar"><div class="bb-name"></div><div class="bb-track"><div class="bb-lag"></div><div class="bb-fill"></div>
-        <div class="bb-pip" style="left:66%"></div><div class="bb-pip" style="left:33%"></div></div></div>
+        <div class="bb-pip" style="left:66%"></div><div class="bb-pip" style="left:33%"></div></div>
+        <div class="bb-stun" title="Betäubung"><div class="bb-stun-fill"></div></div></div>
       <div class="hud-progress"><div class="pr-track"></div><div class="pr-dot">🧭</div></div>
       <div class="hud-counter">🍄 <span class="defeated">0</span> besiegt</div>
       <div class="hud-gold">🪙 <span class="gold">0</span></div>
@@ -97,7 +98,7 @@ export class Hud {
       hpBar: q('.bar-health'), player: q('.hud-player'),
       gold: q('.gold'), prompt: q('.prompt'), bagBtn: q('.hud-bagbtn'),
       banner: q('.banner'), xpFill: q('.xp-fill'), xpText: q('.xp-text'), points: q('.hud-points'), toast: q('.toast'), faint: q('.faint'), defeated: q('.defeated'),
-      area: q('.hud-area'), boss: q('.boss-bar'), bossName: q('.bb-name'), bossFill: q('.bb-fill'), bossLag: q('.bb-lag'), progress: q('.hud-progress'), prDot: q('.pr-dot'), prTrack: q('.pr-track'), quest: q('.hud-quest'), fade: q('.fade'), labels: q('.world-labels'),
+      area: q('.hud-area'), boss: q('.boss-bar'), bossName: q('.bb-name'), bossFill: q('.bb-fill'), bossLag: q('.bb-lag'), bossStun: q('.bb-stun-fill'), progress: q('.hud-progress'), prDot: q('.pr-dot'), prTrack: q('.pr-track'), quest: q('.hud-quest'), fade: q('.fade'), labels: q('.world-labels'),
     };
     this.frames = 0; this.fpsTime = 0; this.toastTime = 0; this.lag = 1;
     this.device = 'keyboard';
@@ -191,7 +192,11 @@ export class Hud {
     this.el.bossLag.style.width = `${this._bossLag * 100}%`;
     const html = `${boss.C?.icon || "🕷️"} ${boss.name} <small>· ${boss.sub || `Phase ${boss.phase}/3`}</small>`;   // sub: z. B. „Kopfgeld“
     if (this._bossHtml !== html) { this._bossHtml = html; this.el.bossName.innerHTML = html; }
-    this.el.boss.classList.toggle('roar', boss.invulnerable > 0);
+    this.el.boss.classList.toggle('roar', boss.invulnerable > 0 && !boss.isBroken);
+    // Betäubungsleiste des Bosses: füllt sich langsam; voll = Boss liegt am Boden (Leiste läuft dann ab)
+    const sb = boss.isBroken ? boss.brokenT / boss.brokenMax : (boss.stunBar || 0) / 100;
+    this.el.bossStun.style.width = `${sb * 100}%`;
+    this.el.boss.classList.toggle('broken', !!boss.isBroken);
   }
 
   /** Aktuelle Aufgabe (Quest) oben rechts */

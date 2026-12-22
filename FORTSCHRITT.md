@@ -18,12 +18,34 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 5 | Licht und Atmosphäre im Funkelwald (A2) ⏸ vorher/nachher neben Referenzbild | ✅ erledigt (OK) |
 | 6 | Testbereich Funkelwald komplett nach Teil A ⏸ Screenshots + Video, dann ganzer Wald | ✅ erledigt (OK) |
 | 7 | Glutsand-Weiten nach A6, Screenshots | ✅ erledigt (Screenshots gezeigt) |
-| 8 | Kampfanimationen (B1) + Betäubungsleiste (B2) | offen |
+| 8 | Kampfanimationen (B1) + Betäubungsleiste (B2) | erledigt |
 | 9 | Effekte in Schichten (B3) + Treffergefühl (B4) ⏸ Video aller Klassen + Bosskampf | offen |
 | 10 | Zerstörbare Objekte, Beute-Auftritt (B5), Gegnergruppen (B6) | offen |
 | 11 | Abschluss-Test (alle Eingabearten, Geräte-Emulation, FPS je Grafikstufe) | offen |
 
 **Offen vom Auftrag:** Das Referenzbild `/referenzen/umgebung_referenz.webp` fehlt im Projekt. Es wird spätestens für Schritt 5 gebraucht.
+
+## 8. Kampfanimationen + Betäubungsleiste (erledigt)
+Alle Werte stehen in `src/data/combat.js` (`STUN_BAR`, `REACTIONS`). Die Laufschuss-Werte (`mobile`) stehen in `src/data/attacks.js`.
+- **Angriff beim Laufen:** Bogen, Stab und Natur-Combos dürfen beim Laufen angreifen (`mobile: 0.7` = 70 % Tempo). Der Animator teilt dafür einen Clip in Oberkörper und Beine (`Clip#upper`, `setLegs`): Die Beine laufen weiter, der Oberkörper greift an. Ausholen, Ausfallschritt, Zielausrichtung und der Abbruch durch Ausweichen waren schon vorhanden.
+- **Gegner-Reaktionen:**
+  - leichter Treffer: kurzes Zucken (Neigen vom Angreifer weg)
+  - starker Treffer: wie bisher Taumeln und Rückstoß
+  - Finisher oder Bodenstampfen: Der Gegner fliegt, überschlägt sich, prallt von Hindernissen ab, springt am Boden, rollt aus und steht wieder auf. Es staubt und gibt ein dumpfes Geräusch.
+  - Betäubung: Wanken mit Sternen
+- **Besiegte Gegner** kippen mit Wucht in Schlagrichtung, rutschen nach, bleiben kurz liegen und lösen sich dann von außen nach innen auf. Das macht ein Shader mit leuchtendem Rand (`src/systems/Dissolve.js`). Dazu kommen Partikel je Gegner: Blätter (Pilz, Pusteblume), Staub (Schnecke, Geier), Sand (Kaktus, Skorpion, Schlange) oder Schatten (Spinne). Die Schattenwölfe behalten ihr eigenes Auflösen.
+- **Betäubungsleiste:**
+  - Sie sitzt unter der Lebensleiste und wird durch Treffer gefüllt: leicht 6, mittel 10, schwer 18, Finisher 30, Bodenstampfen 45. Axt und Kolben zählen ×1,4. Starke Gegner, Elite und Boss füllen langsamer.
+  - Nach 2,5 s ohne Treffer leert sie sich langsam.
+  - Voll: Der Gegner ist schwer betäubt, wankt, leuchtet kurz auf (Lichtring, „💫 Betäubt!“) und nimmt eine Weile 25–30 % mehr Schaden.
+- **Bosse** haben eine eigene, langsam füllende Leiste unter der Bossleiste. Voll heißt: kurze Zeitlupe, der Boss sinkt zu Boden (Spinnenkönigin duckt sich, der Sandtyrann lässt Scheren und Stachel sinken) und nimmt 4,5 s lang 50 % mehr Schaden. Danach kann die Leiste 10 s lang nicht wieder gefüllt werden.
+- **Geprüft:**
+  - Schnecke/Pilz nach 5 schweren Treffern betäubt
+  - Flug, Aufprall, Rollen, Aufstehen
+  - Fallen und Auflösen
+  - Spinnenkönigin nach 23 Stampfern am Boden, Sandtyrann nach 42
+  - Waldläufer schießt im Laufen
+  - Build ok, keine Fehler
 
 ## 7. Lebendige Glutsand-Weiten (erledigt)
 Alle Werte stehen in `src/data/desertDetail.js`. Die Lichtstimmungen sind in `src/data/lighting.js`.

@@ -437,6 +437,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .bb-fill { background: linear-gradient(90deg, #845a92, #d6ac52); transition: width .1s; }
 .bb-pip { position: absolute; top: 0; bottom: 0; width: 3px; background: #ffd23a; }
 .boss-bar.roar .bb-track { border-color: #fff; box-shadow: 0 0 20px #ff7ad8; }
+.bb-stun { position: relative; height: 9px; margin: 4px auto 0; width: 70%; background: #1b1430cc; border: 2px solid #b8963a; border-radius: 6px; overflow: hidden; }
+.bb-stun-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #c89a2a, #ffe27a); transition: width .1s; }
+.boss-bar.broken .bb-stun { border-color: #fff; box-shadow: 0 0 14px #ffe27a; }
+.boss-bar.broken .bb-stun-fill { background: #fff6c8; animation: bb-stun-blink .25s steps(2) infinite; }
+@keyframes bb-stun-blink { 50% { background: #ffd75a; } }
 #hud.hidden-hud .boss-bar { display: none; }
 #hud.boss-fight .hud-quest, #hud.boss-fight .hud-progress { display: none !important; }
 

@@ -10,6 +10,8 @@ import { Settings } from '../systems/Settings.js';
 import { makeRig } from './EnemyRig.js';
 import { DESERT_AI } from './desertAI.js';
 import { glowTexture } from '../systems/World.js';
+import { STUN_BAR, REACTIONS } from '../data/combat.js';
+import { makeDissolvable } from '../systems/Dissolve.js';
 
 // Geteilte Geometrien für alle Gegner (spart Speicher)
 const GEO = {
@@ -98,6 +100,13 @@ export class Enemy {
     this.slowTimer = 0; this.slowAmount = 0; // Frost: langsamer
     this.rootTimer = 0;                      // Ranken: festgehalten
     this.stunTimer = 0;                      // betäubt/eingeschlafen: keine Bewegung, kein Angriff
+    // Betäubungsleiste (src/data/combat.js → STUN_BAR): 0..100, voll = schwer betäubt (brokenT)
+    this.stunBar = 0; this.stunHitT = 0; this.brokenT = 0; this.stunCd = 0;
+    this.flinchT = 0;                        // leichter Treffer: kurzes Zucken
+    this.flyV = new THREE.Vector3();         // weggeschleudert: Flug-/Rollgeschwindigkeit
+    this.tumble = 0; this.rolling = 0;       // Überschlag-Winkel, Rollen am Boden
+    this.lastHit = new THREE.Vector3(0, 0, 1);   // Richtung des letzten Treffers (für den Fall beim Besiegen)
+    this.lastKnock = 1;
     this.events = [];                        // für den EnemyManager: { type: 'shot'|'land', ... }
 
     this.mesh = this._build();
@@ -233,6 +242,14 @@ export class Enemy {
     this.hpFill.position.z = 0.001;
     bg.renderOrder = 10; this.hpFill.renderOrder = 11;
     this.hpBar.add(bg, this.hpFill);
+    // Betäubungsleiste darunter (füllt sich durch starke Treffer, goldgelb; voll = schwer betäubt)
+    this.stunBg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.07), new THREE.MeshBasicMaterial({ color: 0x222233, depthTest: false }));
+    this.stunBg.position.y = -0.11;
+    this.stunFill = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.04).translate(0.47, 0, 0), new THREE.MeshBasicMaterial({ color: 0xf2c84a, depthTest: false }));
+    this.stunFill.position.set(-0.47, -0.11, 0.001);
+    this.stunBg.renderOrder = 10; this.stunFill.renderOrder = 11;
+    this.stunBg.visible = this.stunFill.visible = false;
+    this.hpBar.add(this.stunBg, this.stunFill);
     this.hpBar.position.y = this.top + 0.45;
     this.hpBar.scale.setScalar(1 / this.scale);
     this.hpBar.visible = this.tierId === 'elite';
@@ -367,8 +384,15 @@ export class Enemy {
   // =====================================================================
 
   /** Schaden nehmen. fromPos = von wo der Treffer kam (für den Rückstoß). */
-  takeDamage(amount, fromPos, feel = null) {
+  takeDamage(amount, fromPos, feel = null, feelId = null) {
     if (this.dead) return;
+    // Richtung des Treffers merken (Fall beim Besiegen, Wegschleudern)
+    if (fromPos) {
+      const ax = this.position.x - fromPos.x, az = this.position.z - fromPos.z, l = Math.hypot(ax, az);
+      if (l > 1e-3) this.lastHit.set(ax / l, 0, az / l);
+    }
+    this.lastKnock = feel?.knock ?? 1;
+    if (feel && !feel.stagger) this.flinchT = REACTIONS.flinch.time;   // leichter Treffer: kurzes Zucken
     if (this.ai) { if (this.state === 'idle' || this.hidden) this.ai.wake(this, true); }
     else if (this.hidden) this._emerge();
     if (this.def.shell && !this.inShell && Math.random() < this.def.shell.afterHitChance) this.shellT = this.def.shell.time;
@@ -390,12 +414,47 @@ export class Enemy {
       }
       // Bodenstampfen: hochgeschleudert
       if (feel?.launch && !heavyFoe) this.airV = Math.max(this.airV || 0, feel.launch / Math.max(0.8, this.scale));
+      // Finisher/Stampfen: weggeschleudert – fliegt durch die Luft, überschlägt sich, rollt aus, prallt von Wänden ab
+      const L = REACTIONS.launch, lk = (L.feels[feelId] || 0) * (L.tiers[this.tierId] || 0);
+      if (lk > 0 && !this.ai?.noLaunch) this.launch(away, lk);
     }
     // Ein Treffer bricht einen gerade erst angekündigten Schubser ab (nur bei normalen Nahkämpfern)
     if (this.def.ai === 'melee' && this.tierId === 'normal' && this.state === 'windup' && this.stateTimer > this.def.windup * 0.5) {
       this._setState('recover', 0.4);
     } else if (this.state === 'idle') this._setState('chase', 0);
     if (this.health <= 0) this.dead = true;
+  }
+
+  /** Wegschleudern (k = Stärke 0..1): Flug mit Überschlag, Aufprall, Rollen */
+  launch(dir, k = 1) {
+    const L = REACTIONS.launch, s = 1 / Math.max(0.8, this.scale);
+    this.flyV.set(dir.x, 0, dir.z).multiplyScalar(L.speed * k * s);
+    this.airV = Math.max(this.airV || 0, L.up * k * s);
+    this.airY = Math.max(this.airY || 0, 0.01);
+    this.knock.set(0, 0, 0);
+    this.facing = Math.atan2(-dir.x, -dir.z);   // schaut zur Figur → überschlägt sich nach hinten
+    this.flying = true;
+    if (this.state === 'windup' || this.state === 'chase') this._setState('recover', 0.6);
+  }
+
+  /** Schwer betäubt? (nimmt mehr Schaden, siehe STUN_BAR.vulnerable) */
+  get isBroken() { return this.brokenT > 0; }
+
+  /**
+   * Betäubungsleiste füllen. @returns true, wenn sie gerade voll wurde (schwere Betäubung beginnt)
+   * fill = Prozent vor Stufen-Faktor
+   */
+  addStun(fill) {
+    if (this.dead || this.brokenT > 0 || this.stunCd > 0) return false;
+    this.stunBar = Math.min(100, this.stunBar + fill * (STUN_BAR.tier[this.tierId] ?? 1));
+    this.stunHitT = STUN_BAR.decayAfter;
+    if (this.stunBar < 100) return false;
+    this.stunBar = 0;
+    this.brokenT = this.brokenMax = STUN_BAR.time[this.tierId] ?? 2;
+    this.applyStun(this.brokenMax / (this.tierId === 'elite' ? 0.5 : 1));   // Elite halbiert in applyStun
+    this.flash = 0.35;
+    this.hpBar.visible = true;
+    return true;
   }
 
   applySlow(amount, time) { this.slowAmount = amount; this.slowTimer = Math.max(this.slowTimer, time); }
@@ -463,7 +522,7 @@ export class Enemy {
     const dizzy = this.state === 'recover' && (this.def.ai === 'charge' || this.dizzy) && this.stateTimer > 0.3;
     this.stars.visible = (this.stunTimer > 0 && !(this.frozenT > 0)) || dizzy;   // im Eisblock keine Sternchen
     if (this.stars.visible) this.stars.rotation.y += dt * 5;
-    if (this.stunTimer > 0 && this.state !== 'action') {
+    if ((this.stunTimer > 0 || this.flying) && this.state !== 'action') {
       this.stateTimer = Math.max(this.stateTimer, 0.1);
     } else if (this.ai) {
       const r = this.ai.update(this, dt, { player, toPlayer, dist, canSee, reach, world });
@@ -561,7 +620,10 @@ export class Enemy {
     }
     this.position.addScaledVector(this.knock, dt);
     this.knock.multiplyScalar(Math.exp(-10 * dt));
+    if (this.flying) this.position.addScaledVector(this.flyV, dt);
+    const preX = this.position.x, preZ = this.position.z;
     world.resolveCollision(this.position, this.radius);
+    if (this.flying) this._bounceWall(preX, preZ);
 
     this._animate(dt, moveSpeed);
     this.mesh.position.copy(this.position);
@@ -571,17 +633,153 @@ export class Enemy {
     if (this.airV || this.airY) {
       this.airV = (this.airV || 0) - 24 * dt;
       this.airY = (this.airY || 0) + this.airV * dt;
-      if (this.airY <= 0) { this.airY = 0; this.airV = 0; this.hitSq = 0.3; this.hitPow = 0.8; }
+      if (this.airY <= 0) {
+        const L = REACTIONS.launch, v = -this.airV;
+        this.airY = 0; this.airV = 0; this.hitSq = 0.3; this.hitPow = 0.8;
+        if (this.flying) {
+          this.events.push({ type: 'thud', at: this.position.clone(), big: v > 6 });
+          if (v > 4) this.airV = v * L.bounce;            // abprallen
+          else this.rolling = 1;                          // ausrollen
+          this.flyV.multiplyScalar(0.75);
+        }
+      }
       this.mesh.position.y += this.airY;
     }
+    this._updateReactions(dt);
     this.mesh.rotation.y = this.facing;
     // Lebensbalken zur Kamera drehen
     if (this.hpBar.visible) {
       this.hpBar.quaternion.copy(this.mesh.quaternion).invert().multiply(camera.quaternion);
       const f = Math.max(0, this.health / this.maxHealth);
       this.hpFill.scale.x = f; this.hpFill.position.x = -(1 - f) * 0.47;
+      // Betäubungsleiste: nur sichtbar, wenn sie sich füllt oder der Gegner schwer betäubt ist
+      const sb = this.brokenT > 0 ? this.brokenT / this.brokenMax : this.stunBar / 100;
+      this.stunBg.visible = this.stunFill.visible = sb > 0.005;
+      this.stunFill.scale.x = Math.max(0.001, sb);
+      this.stunFill.material.color.setHex(this.brokenT > 0 ? (Math.sin(this.time * 18) > 0 ? 0xffffff : 0xffd75a) : 0xf2c84a);
     }
     return attackDamage;
+  }
+
+  /** Weggeschleudert gegen ein Hindernis/den Rand: abprallen (Geschwindigkeit an der Wand spiegeln) */
+  _bounceWall(preX, preZ) {
+    const nx = this.position.x - preX, nz = this.position.z - preZ, l = Math.hypot(nx, nz);
+    if (l < 1e-4) return;
+    const ux = nx / l, uz = nz / l, vn = this.flyV.x * ux + this.flyV.z * uz;
+    if (vn >= 0) return;
+    const sp = this.flyV.length();
+    this.flyV.x -= (1 + REACTIONS.launch.wall) * vn * ux;
+    this.flyV.z -= (1 + REACTIONS.launch.wall) * vn * uz;
+    if (sp > 2.5) { this.hitSq = 0.3; this.hitPow = 1.2; this.events.push({ type: 'thud', at: this.position.clone(), wall: true, big: sp > 6 }); }
+  }
+
+  /**
+   * Treffer-Reaktionen über der eigentlichen Animation:
+   *   Zucken (leichter Treffer), Überschlag in der Luft, Ausrollen am Boden,
+   *   Taumeln bei schwerer Betäubung, Betäubungsleiste leert sich langsam
+   */
+  _updateReactions(dt) {
+    const B = this.bodyGroup, L = REACTIONS.launch;
+    // Betäubungsleiste
+    this.stunCd = Math.max(0, this.stunCd - dt);
+    if (this.brokenT > 0) {
+      this.brokenT = Math.max(0, this.brokenT - dt);
+      if (this.brokenT === 0) this.stunCd = STUN_BAR.cooldown[this.tierId] ?? 1;
+    }
+    this.stunHitT = Math.max(0, this.stunHitT - dt);
+    if (this.stunHitT === 0 && this.stunBar > 0) this.stunBar = Math.max(0, this.stunBar - STUN_BAR.decay * dt);
+    // Zucken: kurz nach hinten weg
+    if (this.flinchT > 0) {
+      this.flinchT = Math.max(0, this.flinchT - dt);
+      const k = this.flinchT / REACTIONS.flinch.time;
+      B.rotation.x -= Math.sin(k * Math.PI) * REACTIONS.flinch.angle;
+    }
+    // Schwer betäubt: schwankt im Kreis, Kopf hängt
+    if (this.brokenT > 0) {
+      const w = Math.min(1, (this.brokenMax - this.brokenT) * 4, this.brokenT * 3);
+      B.rotation.z = Math.sin(this.time * 4.2) * 0.16 * w;
+      B.rotation.x += (0.12 + Math.cos(this.time * 4.2) * 0.08) * w;
+    } else if (B.rotation.z && !this.flying) B.rotation.z = 0;
+    // Weggeschleudert: Überschlag um die eigene Mitte, danach ausrollen und wieder aufstehen
+    if (this.flying) {
+      const sp = this.flyV.length();
+      if (this.airY > 0 || this.airV > 0) this.tumble += L.spin * dt * Math.min(1, sp / 4 + 0.3);
+      else if (this.rolling) {
+        this.flyV.multiplyScalar(Math.exp(-L.friction * dt));
+        this.tumble += (sp * dt / Math.max(0.3, this.top * 0.4)) * L.roll;
+        if (sp < 0.6) {
+          this.rolling = 0; this.flying = false; this.flyV.set(0, 0, 0);
+          // auf die Füße: weiter bis zur nächsten ganzen Drehung, dann aufrichten
+          this.standTo = Math.ceil(this.tumble / (Math.PI * 2) - 0.15) * Math.PI * 2;
+          this._setState('recover', 0.6);
+        }
+      }
+    } else if (this.standTo !== undefined) {
+      this.tumble += Math.min(dt * 7, this.standTo - this.tumble);
+      if (this.standTo - this.tumble < 0.01) { this.tumble = 0; this.standTo = undefined; this.hitSq = 0.3; this.hitPow = 1; }
+    }
+    if (this.tumble) {
+      const c = this.top * 0.45, a = -this.tumble;   // um die Körpermitte drehen, nicht um die Füße
+      B.rotation.x = a;
+      B.position.y += c - c * Math.cos(a);
+      B.position.z = -c * Math.sin(a);
+    } else if (B.position.z) B.position.z = 0;
+  }
+
+  /** Besiegt: fällt mit Wucht in Schlagrichtung, bleibt kurz liegen und löst sich dann von außen nach innen auf */
+  startDeath() {
+    const D = REACTIONS.death;
+    this.hpBar.visible = false; this.stars.visible = false; this.warn.visible = false;
+    if (this.targetRing) this.targetRing.visible = this.targetFill.visible = false;
+    this.deathT = 0;
+    // Fall-Richtung relativ zur Figur: Kopf kippt in Schlagrichtung
+    const rel = Math.atan2(this.lastHit.x, this.lastHit.z) - this.facing;
+    this.fallAxis = new THREE.Vector3(Math.cos(rel), 0, -Math.sin(rel));   // Achse quer zur Fallrichtung
+    this.deathV = this.lastHit.clone().multiplyScalar(D.push * Math.min(1.6, this.lastKnock) / Math.max(0.8, this.scale));
+    if (this.flying) this.deathV.addScaledVector(this.flyV, 0.5);
+    // Treffer-/Zustandsfarbe zurücksetzen (sonst bleibt das weiße Aufblitzen stehen)
+    for (const m of this.mats) if (m.userData.baseEm !== undefined) m.emissive.setHex(m.userData.baseEm);
+    this.deathY = this.mesh.position.y - this.position.y;
+    this.deathVy = this.flying ? this.airV : 2.2;
+    this.fallFrom = this.bodyGroup.quaternion.clone();
+    this.bodyGroup.rotation.z = 0;
+    this.dissolver = makeDissolvable(this.mesh, this.top * this.scale * 0.75, this.def.dissolveEdge ?? 0xfff0c8);
+    this.dissolveKind = REACTIONS.dissolveFx[this.def.id] || 'dust';
+  }
+
+  /** @returns {boolean} true, wenn ganz aufgelöst */
+  updateDeath(dt, world, fx, shadowFx) {
+    const D = REACTIONS.death, t = (this.deathT += dt);
+    // Rutschen + kleiner Hüpfer, mit Wänden
+    this.deathV.multiplyScalar(Math.exp(-5 * dt));
+    this.position.addScaledVector(this.deathV, dt);
+    world.resolveCollision(this.position, this.radius * 0.7);
+    this.deathVy -= 22 * dt;
+    this.deathY = Math.max(0, this.deathY + this.deathVy * dt);
+    if (this.deathY === 0 && this.deathVy < 0) {
+      if (this.deathVy < -4) { this.deathVy *= -0.25; fx?.dust({ x: this.position.x, z: this.position.z }, 5, { low: true }); }
+      else this.deathVy = 0;
+    }
+    this.mesh.position.set(this.position.x, this.position.y + this.deathY, this.position.z);
+    // Umfallen: schnell, mit kleinem Nachfedern
+    const f = Math.min(1, t / D.fall), ease = f < 1 ? f * f : 1 + Math.sin(Math.min(1, (t - D.fall) / 0.25) * Math.PI) * 0.06;
+    const q = this._dq ||= new THREE.Quaternion();
+    q.setFromAxisAngle(this.fallAxis, ease * Math.PI * 0.48);
+    this.bodyGroup.quaternion.copy(q);
+    const c = this.top * 0.3;
+    this.bodyGroup.position.set(0, -Math.sin(ease * Math.PI * 0.48) * c * 0.3, 0);
+    if (this.anim) this.anim.update(dt * 0.3);
+    // Auflösen von außen nach innen
+    const k = Math.max(0, (t - D.fall - D.lie) / D.dissolve);
+    const center = this._dc ||= new THREE.Vector3();
+    center.set(this.position.x + this.lastHit.x * this.top * this.scale * 0.35, this.mesh.position.y + this.top * this.scale * 0.2, this.position.z + this.lastHit.z * this.top * this.scale * 0.35);
+    this.dissolver?.set(Math.min(1, k), center);
+    if (k > 0 && k < 1) {
+      const at = { x: center.x, y: center.y, z: center.z }, r = this.top * this.scale * 0.5 * (1 - k * 0.6);
+      if (this.dissolveKind === 'shadow') shadowFx?.smoke(at, 1, { size: 0.7 * this.scale, spread: r, up: 0.9, life: 0.9, alpha: 0.6 });
+      else if (Math.random() < 0.8) fx?.motes(at, this.dissolveKind, 2, r);
+    }
+    return k >= 1;
   }
 
   /** Angriff ankündigen – je nach Verhalten unterschiedlich */
@@ -887,6 +1085,8 @@ export class Enemy {
     this.stars.children[0].material.dispose();
     if (this.custom) this.custom.mats.forEach((m) => m.dispose());
     this.eyeMats?.forEach((m) => m.dispose());
+    this.dissolver?.dispose();
+    this.stunBg.geometry.dispose(); this.stunBg.material.dispose(); this.stunFill.geometry.dispose(); this.stunFill.material.dispose();
     if (this.shadow) {
       this.shadow.puddle.geometry.dispose(); this.shadow.puddle.material.dispose(); this.shadow.eyeMat.dispose();
       if (this.shadow.aura) { this.shadow.aura.geometry.dispose(); this.shadow.aura.material.dispose(); }

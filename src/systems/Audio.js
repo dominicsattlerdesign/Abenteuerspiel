@@ -190,6 +190,10 @@ export class Audio {
         this._tone(1800, t, 0.08, { vol: 0.05, slide: 1.3 });
         this._tone(2100, t + 0.1, 0.07, { vol: 0.04, slide: 0.9 });
         break;
+      case 'stunBreak': // Betäubungsleiste voll: tiefer Schlag und kreisendes Klingeln („Sternchen“)
+        this._tone(90, t, 0.35, { type: 'triangle', vol: 0.35, slide: 0.6 });
+        [1320, 1760, 1480, 1980].forEach((f, i) => this._tone(f, t + 0.05 + i * 0.07, 0.18, { vol: 0.08 }));
+        break;
       case 'hop': // Hase hoppelt / Reh springt davon: weiches Klopfen
         this._tone(110, t, 0.06, { type: 'triangle', vol: 0.12 });
         this._tone(90, t + 0.12, 0.06, { type: 'triangle', vol: 0.08 });

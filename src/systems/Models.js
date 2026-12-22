@@ -109,11 +109,46 @@ export class Animator {
   }
 
   _clip(state) {
+    const h = state.indexOf('#');
+    if (h > 0) return this._part(state.slice(0, h), state.slice(h + 1));
     for (const n of this.map[state] || [state]) if (this.clips.has(n)) return this.clips.get(n);
     return null;
   }
 
   has(state) { return !!this._clip(state); }
+
+  /**
+   * Teil-Animation: 'Name#upper' = alles außer Beinen und Hüfte, 'Name#legs' = nur Beine und Hüfte.
+   * Damit kann der Oberkörper angreifen, während die Beine weiterlaufen (Angriff im Laufen).
+   */
+  _part(name, part) {
+    const key = `${name}#${part}`;
+    if (this.clips.has(key)) return this.clips.get(key);
+    const base = this._clip(name);
+    if (!base) return null;
+    const LEGS = /(UpLeg|Leg|Foot|Toe\w*|Hips)\.(quaternion|position|scale)$/;
+    const tracks = base.tracks.filter((t) => LEGS.test(t.name) === (part === 'legs'));
+    const clip = new THREE.AnimationClip(key, base.duration, tracks);
+    this.clips.set(key, clip);
+    return clip;
+  }
+
+  /** Beine getrennt laufen lassen (state = Laufen-Animation) oder die Beinschicht ausblenden (null) */
+  setLegs(state, speed = 1) {
+    if (!state) {
+      if (this.legs) { this.legs.fadeOut(0.15); this.legs = null; this.legsState = null; }
+      return;
+    }
+    const clip = this._part(state, 'legs');
+    if (!clip) return;
+    if (this.legsState !== state) {
+      const a = this.mixer.clipAction(clip);
+      a.reset(); a.setLoop(THREE.LoopRepeat, Infinity); a.enabled = true; a.setEffectiveWeight(1); a.play();
+      if (this.legs) a.crossFadeFrom(this.legs, 0.12, false); else a.fadeIn(0.12);
+      this.legs = a; this.legsState = state;
+    }
+    this.legs.timeScale = speed;
+  }
 
   /** Zustand wechseln (weiche Überblendung). `once`: nicht wiederholen, am Ende stehen bleiben. */
   play(state, once = false, restart = false, fade = MODEL_SETTINGS.fadeTime) {

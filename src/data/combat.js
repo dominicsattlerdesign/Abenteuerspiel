@@ -79,3 +79,50 @@ export const ARROWS = {
   frost: { name: 'Frostpfeile', short: 'Frost', icon: '❄️', color: 0x9fd4e8 },
   spark: { name: 'Blitzpfeile', short: 'Blitz', icon: '⚡', color: 0xf0d860 },
 };
+
+/**
+ * Betäubungsleiste (großes Update B2, inspiriert von PoE2).
+ * Starke Treffer füllen die Leiste unter dem Lebensbalken; ist sie voll, ist der Gegner „schwer betäubt“:
+ * er taumelt, leuchtet kurz auf und nimmt eine Weile mehr Schaden.
+ *   fill       Prozent der Leiste je Treffer nach Schlagstärke (src/data/attacks.js → FEEL)
+ *   heavyWeapon  Faktor für schwere Waffen (Axt, Streitkolben)
+ *   tier       wie schnell sich die Leiste je Gegnerstufe füllt (Boss: eigene, langsame Leiste)
+ *   decayAfter Sekunden ohne Treffer, danach sinkt die Leiste …
+ *   decay      … um so viel Prozent pro Sekunde
+ *   time       Dauer der schweren Betäubung (s) je Stufe
+ *   vulnerable Schadensfaktor während der schweren Betäubung
+ *   cooldown   danach füllt sich die Leiste so lange nicht (s)
+ */
+export const STUN_BAR = {
+  fill: { light: 6, medium: 10, heavy: 18, finisher: 30, slam: 45, skill: 9, ranged: 4 },
+  heavyWeapon: 1.4,
+  tier: { normal: 1, strong: 0.75, elite: 0.45, boss: 0.1 },
+  decayAfter: 2.5,
+  decay: 12,
+  time: { normal: 2.4, strong: 2.0, elite: 1.5, boss: 4.5 },
+  vulnerable: { normal: 1.3, strong: 1.3, elite: 1.25, boss: 1.5 },
+  cooldown: { normal: 1, strong: 1.5, elite: 3, boss: 10 },
+};
+
+/**
+ * Gegner-Reaktionen (großes Update B1).
+ *   flinch     leichter Treffer: kurzes Zucken (Sekunden, Winkel)
+ *   launch     Wegschleudern bei starken Schlägen: ab welcher Schlagstärke, wie weit/hoch, Überschlag,
+ *              Abprallen am Boden (bounce) und an Wänden (wall), Rollen nach der Landung (roll)
+ *   death      besiegt: Fall in Schlagrichtung, liegen bleiben, dann Auflösen von außen nach innen
+ *   dissolveFx Partikel beim Auflösen je Gegner (enemies.js → id); sonst 'dust'
+ */
+export const REACTIONS = {
+  flinch: { time: 0.16, angle: 0.22 },
+  launch: {
+    feels: { finisher: 0.7, slam: 1 },   // Faktor je Schlagstärke (andere schleudern nicht)
+    speed: 9, up: 6.5, gravity: 24, spin: 9,
+    bounce: 0.35, wall: 0.55, roll: 0.8, friction: 6,
+    tiers: { normal: 1, strong: 0.6 },   // Elite und Bosse fliegen nicht
+  },
+  death: { push: 3.2, fall: 0.28, lie: 0.5, dissolve: 1.0 },
+  dissolveFx: {
+    grummelpilz: 'leaves', schnecke: 'dust', pusteblume: 'leaves', schattenwolf: 'shadow', spinnchen: 'shadow',
+    kaktus: 'sand', skorpion: 'sand', schlange: 'sand', geier: 'dust',
+  },
+};

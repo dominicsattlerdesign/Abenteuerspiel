@@ -175,6 +175,7 @@ export class SandBoss extends Boss {
     W.raise = 0; W.open = 0.15; W.swingL = 0; W.swingR = 0; W.tailA = 0; W.tailB = 0; W.rattle = 0;
     if (this.state === 'move') { W.open = 0.25 + 0.15 * Math.sin(this.time * 2.3); W.raise = 0.1; }
     if (this.state === 'roar') { W.raise = 1; W.open = 0.6 + 0.4 * Math.sin(this.time * 22); W.rattle = 1; W.tailA = -0.25; }
+    if (this.state === 'broken') { W.open = 0.05; W.tailA = 0.35; W.tailB = 0.12; W.swingL = 0.25; W.swingR = -0.25; }   // betäubt: Schwanz und Scheren sinken
     const dmg = super.update(dt, player, world, camera);
     this.thread.visible = false;
     this.untargetable = this.state === 'intro' || (this.state === 'action' && this.attack === 'burrow' && this.burrowPh !== 'rise')

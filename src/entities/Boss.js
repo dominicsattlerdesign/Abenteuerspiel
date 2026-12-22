@@ -8,6 +8,7 @@ import { Settings } from '../systems/Settings.js';
 import { BOSS_POWER, bossPowerFactor } from '../data/scaling.js';
 import { webTexture } from '../systems/ForestBuilder.js';
 import { glowTexture } from '../systems/World.js';
+import { STUN_BAR } from '../data/combat.js';
 import { BossRig } from './BossRig.js';
 
 const lam = (c, extra) => new ToonMaterial({ color: c, flatShading: true, ...extra });
@@ -66,6 +67,8 @@ export class Boss {
     this.position = new THREE.Vector3(center.x, 0, center.z - 4);
     this.facing = 0;
     this.phase = 1;
+    // Eigene, langsam füllende Betäubungsleiste (src/data/combat.js → STUN_BAR.tier.boss)
+    this.stunBar = 0; this.stunHitT = 0; this.brokenT = 0; this.brokenMax = 1; this.stunCd = 0;
     this.state = 'intro';
     this.stateTimer = 0;
     this.attackCd = 1.2;
@@ -316,7 +319,29 @@ export class Boss {
   }
   applySlow(amount, time) { this.slowTimer = Math.max(this.slowTimer, time * 0.5); } // halb so lang
   applyRoot() {}   // Königinnen lassen sich nicht festhalten
-  applyStun() {}   // … und nicht betäuben
+  applyStun() {}   // … und nicht betäuben (nur über die Betäubungsleiste)
+
+  /** Schwer betäubt: sinkt zu Boden und nimmt mehr Schaden */
+  get isBroken() { return this.brokenT > 0; }
+
+  /** Betäubungsleiste füllen; voll = großer Moment: der Boss sinkt zu Boden (Zustand 'broken') */
+  addStun(fill) {
+    if (this.dead || this.brokenT > 0 || this.stunCd > 0 || this.untargetable) return false;
+    if (this.state === 'intro' || this.state === 'dying' || this.state === 'roar') return false;
+    this.stunBar = Math.min(100, this.stunBar + fill * STUN_BAR.tier.boss);
+    this.stunHitT = STUN_BAR.decayAfter;
+    if (this.stunBar < 100) return false;
+    if (Math.abs(this.jumpY) > 0.3) { this.stunBar = 99.9; return false; }   // in der Luft/im Sand: erst nach der Landung
+    this.stunBar = 0;
+    this._clearTele();
+    this.legOverrides = {};
+    this.jumpY = 0;
+    this.state = 'broken';
+    this.stateTimer = this.brokenT = this.brokenMax = STUN_BAR.time.boss;
+    this.flash = 0.3;
+    this.events.push({ type: 'hiss' });
+    return true;
+  }
   alert() {}
   setAsleep() {}
 
@@ -401,7 +426,24 @@ export class Boss {
       case 'dying':
         this._updateDying(dt);
         break;
+      case 'broken': {
+        // Betäubungsleiste voll: sackt in sich zusammen, Kopf am Boden, schwankt benommen; richtet sich am Ende wieder auf
+        const t = this.brokenMax - this.stateTimer, down = Math.min(1, t * 5, Math.max(0, this.stateTimer) * 1.5);
+        W.crouch = 1.6 * down; W.head = -0.5 * down; W.eye = 0;
+        W.jaw = 0.25 * down; W.lean = Math.sin(this.time * 2.4) * 0.1 * down;
+        this.brokenT = Math.max(0, this.stateTimer);
+        if (this.stateTimer <= 0) {
+          this.state = 'move'; this.attackCd = 0.9; this.brokenT = 0;
+          this.stunCd = STUN_BAR.cooldown.boss;
+          this.events.push({ type: 'hiss' });
+        }
+        break;
+      }
     }
+    // Betäubungsleiste: sinkt langsam, wenn eine Weile nichts trifft
+    this.stunCd = Math.max(0, this.stunCd - dt);
+    this.stunHitT = Math.max(0, this.stunHitT - dt);
+    if (this.stunHitT === 0 && this.stunBar > 0 && this.state !== 'broken') this.stunBar = Math.max(0, this.stunBar - STUN_BAR.decay * 0.25 * dt);
 
     dmg += this._updateSpit(dt, player);
     this._updateArena(dt, player);

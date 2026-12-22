@@ -570,8 +570,10 @@ export class Player {
       const speedBuff = this.buffs.speed ? this.buffs.speed.value : 1;
       const sticky = this.holdTimer > 0 ? 0 : this.slowTimer > 0 ? 0.5 : 1; // Skorpion packt: fest; Spinnennetz: halb so schnell
       this.dodgeRecover = Math.max(0, this.dodgeRecover - dt);
+      // Bogen/Stäbe: Angriff im Laufen (attacks.js → COMBOS.*.mobile), Nahkampf: im Schlag fast stehen (Ausfallschritt übernimmt)
+      const mob = this.action?.basic ? this._combo().c.mobile : 0;
       const actMove = !this.action ? 1 : this.action.def.anim === 'stomp' ? 0 : this.action.def.anim === 'whirl' ? WHIRL.moveSpeed
-        : this.action.striking ? 0.15 : 0.45;   // im Schlag selbst fast stehen (Ausfallschritt übernimmt)
+        : mob ? mob : this.action.striking ? 0.15 : 0.45;
       const speed = st.moveSpeed * speedBuff * sticky * actMove * (this.dodgeRecover > 0 ? 0.5 : 1);
       this.position.addScaledVector(mv, speed * dt);
       if (this.action?.leap) targetAngle = this.action.leap.angle;
@@ -609,12 +611,16 @@ export class Player {
       // ausgerichtet – so passen Treffer, Hit Stop und Zeitlupe genau zur Pose.
       const clip = act && !this.dash && !dodging ? this._clipFor(act) : null;
       if (clip) {
-        P.anim.play(clip, true, act.id !== this._animActId, 0.07);
+        // Angriff im Laufen: nur der Oberkörper spielt den Angriff, die Beine laufen weiter (Animator.setLegs)
+        const mobile = moving && act.basic && !!this._combo().c.mobile;
+        P.anim.play(mobile ? `${clip}#upper` : clip, true, act.id !== this._animActId, 0.07);
         this._animActId = act.id;
         P.anim.setTime(Math.min(P.anim.duration(clip) - 0.001, act.timer * P.anim.duration(clip) / act.duration));
+        P.anim.setLegs?.(mobile ? 'walk' : null, Math.max(0.5, mv.length() * (this.buffs.speed ? this.buffs.speed.value : 1)));
         P.anim.update(dt);
         return;
       }
+      P.anim.setLegs?.(null);
       P.anim.play(state, dodging || state === 'block', dodging && this._dodgeRestart);
       this._dodgeRestart = false;
       // Tempo: Angriffe passen in ihre Dauer, Laufen passt zur Geschwindigkeit

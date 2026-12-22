@@ -107,6 +107,7 @@ export function timingOf(clip) {
 /**
  * window   so lange nach einem Schlag darf der nächste kommen (großzügig; danach beginnt die Combo neu)
  * tempo    1 = Zeiten wie oben, < 1 = langsamer (schwere Waffen)
+ * mobile   Angriff im Laufen: Oberkörper greift an, Beine laufen weiter (Tempo-Faktor beim Laufen; fehlt = fast stehen)
  * steps    die Schläge der Reihe nach:
  *   clip     Animation (Sword/Shield/Dual wird je nach Ausrüstung eingesetzt, siehe `set`)
  *   dmg      Schadensfaktor auf den Standardangriff · range/arc Reichweite und Breite (Bogenmaß, halber Winkel)
@@ -147,7 +148,7 @@ export const COMBOS = {
   // Bogen: 1 und 2 schnelle Schüsse (Pfeil aus dem Köcher, spannen, loslassen),
   // 3 voll gespannt und zurückgelehnt: starker Durchschuss durch mehrere Gegner
   bow: {
-    window: 0.55, tempo: 1,
+    mobile: 0.7, window: 0.55, tempo: 1,
     steps: [
       { clip: 'Combo_Bow_1', dmg: 1.0, feel: 'ranged' },
       { clip: 'Combo_Bow_2', dmg: 1.0, feel: 'ranged' },
@@ -157,7 +158,7 @@ export const COMBOS = {
   // Zauberstab: Bolzen aus der Stabspitze, zweiter Bolzen aus der freien Hand,
   // Abschluss: große Magiekugel, die beim Aufprall im Ring explodiert
   staff: {
-    window: 0.6, tempo: 1,
+    mobile: 0.7, window: 0.6, tempo: 1,
     steps: [
       { clip: 'Combo_Staff_1', dmg: 1.0, feel: 'light', from: 'tip' },
       { clip: 'Combo_Staff_2', dmg: 1.0, feel: 'light', from: 'handL' },
@@ -166,7 +167,7 @@ export const COMBOS = {
   },
   // Naturstab: Rankenpeitsche rechts, Rankenhieb links, Abschluss: Dornen brechen im Halbkreis aus dem Boden
   nature: {
-    window: 0.6, tempo: 1,
+    mobile: 0.7, window: 0.6, tempo: 1,
     steps: [
       { clip: 'Combo_Nature_1', dmg: 1.1, feel: 'medium', type: 'melee', range: 4.3, arc: 0.85, fx: 'whipR', element: 'nature', effectChance: 15 },
       { clip: 'Combo_Nature_2', dmg: 1.1, feel: 'medium', type: 'melee', range: 4.3, arc: 0.85, fx: 'whipL', element: 'nature', effectChance: 15 },
