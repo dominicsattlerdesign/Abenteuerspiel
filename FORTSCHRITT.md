@@ -13,7 +13,7 @@ Frühere Aufträge: `docs/fortschritt/MEGA_UPDATE.md`, `docs/fortschritt/LEBENDI
 | # | Schritt | Stand |
 |---|---|---|
 | 1 | Freischaltung, `areas.js`, Ordner aus der Vorlage, Level-Einordnung | erledigt |
-| 2 | ⏸ Übersichtskarte des Gebiets | offen |
+| 2 | ⏸ Übersichtskarte des Gebiets | gezeigt, wartet auf OK |
 | 3 | Landschaft: Testbereich ⏸ Screenshots + Video, dann ganzes Gebiet | offen |
 | 4 | Kälte-Mechanik, rutschiges und dünnes Eis | offen |
 | 5 | ⏸ Übersichtsbild der 4 Gegnertypen, dann animieren und einbauen | offen |
@@ -40,3 +40,10 @@ Frühere Aufträge: `docs/fortschritt/MEGA_UPDATE.md`, `docs/fortschritt/LEBENDI
   Eis am Gletscher und See), Weg, 25 Lagern, Truhen, Wegpunkten und Platzhalter-Arena. Bis Schritt 5
   stehen Platzhalter-Gegner in den Lagern; die echten Arten sind schon eingetragen.
 - Getestet: vor dem Sieg gesperrt, danach offen; Reise hin, alle Abschnitte erreichbar, keine Fehler.
+
+## 2. Übersichtskarte (gezeigt, wartet auf OK)
+
+`docs/bilder/frostzinnen_uebersicht.png`: Draufsicht auf den Rohbau mit den 6 Abschnitten (Level und Gegnerarten),
+Hauptweg und Nebenwegen, 5 Wegpunkten, Bergposten, 3 Eishöhlen mit Runensteinen, Kristallhöhle, Bergsee mit
+dünnem Eis, Bergbach, Tempeltor, Bossarena, 25 Gegnerlagern, 9 Truhen (4 im Eis), Fundorten der 3 rettbaren
+Leute, Vorratskisten, Schneemännern, Begegnungen, Kopfgeld „Weißfang“ und den 3 Schneesturm-Abschnitten.
