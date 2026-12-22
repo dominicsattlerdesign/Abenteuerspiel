@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { Quality } from './Quality.js';
 import { glowTexture } from './World.js';
 import { ImpactFx } from './ImpactFx.js';
+import { fxLevel } from './SpellFx.js';
+import { Settings } from './Settings.js';
+import { DAMAGE_NUMBERS } from '../data/vfx.js';
 
 const MAX_PARTICLES = 800;
 const PUFF_COLORS = [0xff6fa8, 0xffd84d, 0x7ee0ff, 0xb784ff, 0x8dff8a, 0xffffff, 0xff9a3d];
@@ -64,7 +67,7 @@ export class Effects {
   }
 
   _emit(x, y, z, o) {
-    if (!Quality.particle()) return;   // Grafikstufe: weniger Partikel
+    if (!Quality.particle(fxLevel().particles)) return;   // Grafikstufe und Effektstärke: weniger Partikel
     const i = this.next;
     const p = this.parts[i];
     this.next = (this.next + 1) % MAX_PARTICLES;
@@ -229,15 +232,30 @@ export class Effects {
    * Schwebende Zahl/Text über einem Weltpunkt.
    * kind: 'dmg' (Gegner-Schaden), 'crit', 'hurt' (Spieler-Schaden), 'heal', 'mana', 'gold', 'info'
    */
-  number(at, text, kind = 'dmg') {
-    const el = document.createElement('div');
-    el.className = `num num-${kind}`;
-    el.textContent = text;
-    this.numberLayer.appendChild(el);
+  number(at, text, kind = 'dmg', el = null) {
+    // Schadenszahlen sind in den Optionen abschaltbar (Hinweise, Heilung, Gold bleiben)
+    const dmgNum = kind === 'dmg' || kind === 'crit' || kind === 'hurt' || kind.startsWith('el-');
+    if (dmgNum && Settings.get('numbers') === false) return;
+    const div = document.createElement('div');
+    // Krit mit Element: groß und wackelnd, aber in der Element-Farbe
+    div.className = `num num-${kind}${el && kind === 'crit' ? ` num-el-${el}` : ''}`;
+    div.textContent = text;
+    this.numberLayer.appendChild(div);
     // Hinweise (Schwachstelle/Widersteht) stehen höher und gerade, damit die Schadenszahl sie nicht verdeckt
     const hint = kind === 'weak' || kind === 'resist';
-    this.numbers.push({ el, pos: new THREE.Vector3(at.x + (hint ? 0 : (Math.random() - 0.5) * 0.6), hint ? 2.7 : 1.6, at.z),
-      life: hint ? 1.2 : 1.0, vx: hint ? 0 : (Math.random() - 0.5) * 30 });
+    const pos = new THREE.Vector3(at.x, hint ? 2.7 : 1.6, at.z);
+    let vx = hint ? 0 : (Math.random() - 0.5) * 30;
+    if (dmgNum) {
+      // Nicht stapeln: frische Zahlen am selben Ort bekommen eigene „Zeilen“ darüber, abwechselnd links/rechts
+      const D = DAMAGE_NUMBERS, fresh = this.numbers.filter((n) => n.dmg && 1 - n.life < D.window
+        && Math.hypot(n.anchor.x - at.x, n.anchor.z - at.z) < D.near);
+      if (fresh.length >= D.max) { const old = fresh[0]; old.life = Math.min(old.life, 0.12); fresh.shift(); }
+      const lane = fresh.length;
+      pos.y += lane * D.lane;
+      pos.x += lane ? (lane % 2 ? -1 : 1) * D.side : (Math.random() - 0.5) * 0.3;
+      vx = (lane % 2 ? -1 : 1) * (4 + Math.random() * 8);
+    } else if (!hint) pos.x += (Math.random() - 0.5) * 0.6;
+    this.numbers.push({ el: div, pos, anchor: { x: at.x, z: at.z }, dmg: dmgNum, life: hint ? 1.2 : 1.0, vx });
   }
 
   update(dt) {

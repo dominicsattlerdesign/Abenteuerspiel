@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { Settings } from './Settings.js';
 import { Quality } from './Quality.js';
 import { ARROWS } from '../data/combat.js';
+import { SpellFx } from './SpellFx.js';
+import { SPELL_SIZES } from '../data/vfx.js';
 
 const ORB_GEO = new THREE.IcosahedronGeometry(1, 1);
 const ARROW_GEO = new THREE.BoxGeometry(0.06, 0.06, 0.7);
@@ -44,7 +46,7 @@ export class Projectiles {
 
   /** Alle Geschosse & Flächen entfernen (Gebietswechsel, Ohnmacht) */
   clear() {
-    for (const p of this.list) this.scene.remove(p.mesh);
+    for (const p of this.list) { this.scene.remove(p.mesh); this.game.spellFx?.detach(p); }
     for (const L of this.lights) { L.owner = null; L.flash = 0; L.l.intensity = 0; }
     for (const z of this.zones) this.scene.remove(z.mesh, z.fill);
     this.list = []; this.zones = [];
@@ -74,6 +76,8 @@ export class Projectiles {
       pr.light = this._light(pr);
       if (pr.light) { pr.light.l.color.setHex(def.color); pr.light.l.intensity = 5; }
     }
+    // Zauber-Schichten: Leuchthof, Schweif, Rauch, Lichtfleck am Boden (src/systems/SpellFx.js)
+    this.game.spellFx?.attach(pr);
     this.list.push(pr);
   }
 
@@ -104,6 +108,7 @@ export class Projectiles {
       pr.travelled += step;
       if (!pr.def.arrow) pr.mesh.rotation.x += dt * 10;
       if (pr.light) pr.light.l.position.copy(pr.mesh.position);
+      this.game.spellFx?.flight(pr, dt);
       // Leuchtspur
       pr.trail -= dt;
       if (pr.trail <= 0) {
@@ -145,6 +150,16 @@ export class Projectiles {
           this.game.classFx.stickArrow(pr.mesh.position.clone().setY(0), pr.dir, pr.def.glowArrow ? pr.def.color : null);   // bleibt im Boden stecken
         } else effects.hitSpark(pr.mesh.position);
         if (pr.def.fx) this.game.classFx?.onImpact(pr.def, pr.mesh.position.clone());
+        // Einschlag + Nachwirkung in Element-Farbe: Explosionen groß, Treffer klein, Verfehlen am Boden mittel
+        const sfx = pr.sfx, SF = this.game.spellFx;
+        if (sfx && SF && (hit || pr.def.explode || blocked || !pr.def.arrow)) {
+          const at = pr.mesh.position.clone();
+          const big = !!pr.def.explode, scale = big ? 1 : sfx.arrow ? SPELL_SIZES.arrow : 0.6;
+          SF.impact(at, sfx.el, scale, pr.def.explode || 1.2);
+          if (big || !hit) SF.after(at.clone().setY(0), sfx.el, scale, pr.def.explode || 1.0);
+          if (big) this.game.audio?.play({ fire: 'elFire', frost: 'elFrost', lightning: 'elLightning', nature: 'elNature', arcane: 'elArcane' }[sfx.el], 1);
+        }
+        SF?.detach(pr);
         this.scene.remove(pr.mesh);
         pr.mesh.material.dispose();
         this.list.splice(i, 1);

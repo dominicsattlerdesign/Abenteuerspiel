@@ -53,11 +53,11 @@ export class WeaponTrail {
     this._a = new THREE.Vector3(); this._b = new THREE.Vector3();
   }
 
-  /** Waffe (Object3D) festlegen; legendary → Farbe der Seltenheit */
-  setWeapon(obj, legendary = false) {
+  /** Waffe (Object3D) festlegen; legendary → Farbe der Seltenheit; elemColor → Farbe des Elementarschadens auf der Waffe */
+  setWeapon(obj, legendary = false, elemColor = null) {
     this.weapon = obj;
-    this.mat.uniforms.color.value.setHex(legendary ? TRAIL.legendary : TRAIL.color);
-    this.mat.uniforms.opacity.value = legendary ? Math.min(0.8, TRAIL.opacity + 0.15) : TRAIL.opacity;
+    this.mat.uniforms.color.value.setHex(elemColor ?? (legendary ? TRAIL.legendary : TRAIL.color));
+    this.mat.uniforms.opacity.value = legendary || elemColor ? Math.min(0.8, TRAIL.opacity + 0.15) : TRAIL.opacity;
     this.base = null; this.tip = null;
     if (!obj) return;
     // Klinge = längste Achse der Waffenform (in Waffen-Koordinaten); Spitze = weiter entferntes Ende

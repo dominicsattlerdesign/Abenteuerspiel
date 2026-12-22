@@ -11,6 +11,8 @@ import { N8AOPass } from 'n8ao';
 import { GRAPHICS, AUTO_GRAPHICS } from '../data/graphics.js';
 import { Quality } from './Quality.js';
 import { setOutlineViewport } from './Materials.js';
+import { DISTORTION } from '../data/vfx.js';
+import { fxLevel } from './SpellFx.js';
 
 /**
  * Nachbearbeitung (Post-Processing) je nach Grafikstufe (src/data/graphics.js → GRAPHICS):
@@ -30,6 +32,10 @@ const GradeShader = {
     glowColor: { value: new THREE.Color(1, 1, 1) },
     glowPos: { value: new THREE.Vector2(0.5, 1.1) },
     vigTint: { value: new THREE.Color(0.92, 0.88, 1.06) },   // Farbe der Bildränder
+    // Druckwellen (Luftverzerrung bei großen Einschlägen): x, y = Bildmitte der Welle (0…1), z = Radius, w = Stärke
+    waves: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
+    aspect: { value: 1.6 },
+    waveWidth: { value: 0.05 },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -37,9 +43,20 @@ const GradeShader = {
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse; uniform float vignette, saturation, warmth, heat, time, glow;
     uniform vec3 glowColor, vigTint; uniform vec2 glowPos;
+    uniform vec4 waves[4]; uniform float aspect, waveWidth;
     varying vec2 vUv;
     void main() {
       vec2 uv = vUv;
+      // Druckwellen: ein Ring, der das Bild kurz nach außen verbiegt (wie flimmernde Luft)
+      for (int i = 0; i < 4; i++) {
+        vec4 w = waves[i];
+        if (w.w <= 0.0) continue;
+        vec2 d = (vUv - w.xy) * vec2(aspect, 1.0);
+        float dist = length(d);
+        float x = (dist - w.z) / waveWidth;
+        float ring = exp(-x * x) * x;   // vorne hinaus, hinten herein: wirkt wie Lichtbrechung
+        uv -= d / max(dist, 1e-4) / vec2(aspect, 1.0) * ring * w.w;
+      }
       if (heat > 0.0) {
         // Hitzeflimmern: feine, langsam wandernde Wellen, nur in der Ferne (obere Bildhälfte)
         float far = smoothstep(0.45, 1.0, uv.y);
@@ -137,6 +154,40 @@ export class PostFX {
       const fx = new ShaderPass(FXAAShader);
       fx.material.uniforms.resolution.value.set(1 / (w * r.getPixelRatio()), 1 / (h * r.getPixelRatio()));
       c.addPass(fx); this.passes.fxaa = fx;
+    }
+  }
+
+  /**
+   * Druckwelle an einem Weltpunkt (große Einschläge, Explosionen). radius in Metern, strength 0…1.
+   * Nur bei Stufen mit `distortion` und wenn die Effektstärke es erlaubt (src/data/vfx.js → DISTORTION, FX_LEVELS).
+   */
+  distort(at, radius = 3, strength = 1) {
+    if (!GRAPHICS[this.level]?.distortion || !this.passes?.grade) return;
+    const k = fxLevel().distort;
+    if (k <= 0) return;
+    this.waves ||= [];
+    if (this.waves.length >= DISTORTION.max) this.waves.shift();
+    this.waves.push({ at: new THREE.Vector3(at.x, Math.max(0.3, at.y ?? 0.5), at.z), radius, s: strength * k, t: 0 });
+  }
+
+  /** Druckwellen weiterlaufen lassen (Spielzeit, damit Hit Stop und Zeitlupe mitwirken) */
+  updateWaves(dt) {
+    const u = this.passes?.grade?.uniforms;
+    if (!u) return;
+    const W = this.waves || [], cam = this.camera, v = this._wv ||= new THREE.Vector3(), v2 = this._wv2 ||= new THREE.Vector3();
+    const right = this._wr ||= new THREE.Vector3();
+    right.setFromMatrixColumn(cam.matrixWorld, 0);
+    u.aspect.value = innerWidth / innerHeight;
+    u.waveWidth.value = DISTORTION.width;
+    for (let i = W.length - 1; i >= 0; i--) { W[i].t += dt / DISTORTION.life; if (W[i].t >= 1) W.splice(i, 1); }
+    for (let i = 0; i < 4; i++) {
+      const w = W[i], o = u.waves.value[i];
+      if (!w) { o.w = 0; continue; }
+      v.copy(w.at).project(cam);
+      v2.copy(w.at).addScaledVector(right, w.radius).project(cam);
+      const r = Math.hypot((v2.x - v.x) * 0.5 * u.aspect.value, (v2.y - v.y) * 0.5);
+      const e = 1 - (1 - w.t) ** 3;
+      o.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, r * (0.1 + e * 0.9), DISTORTION.strength * w.s * (1 - w.t) ** 1.5);
     }
   }
 

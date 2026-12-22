@@ -194,6 +194,79 @@ export class Audio {
         this._tone(90, t, 0.35, { type: 'triangle', vol: 0.35, slide: 0.6 });
         [1320, 1760, 1480, 1980].forEach((f, i) => this._tone(f, t + 0.05 + i * 0.07, 0.18, { vol: 0.08 }));
         break;
+      // --- Material-Schicht (unter dem Treffer; je 3 Varianten über v = 0, 1, 2) ---
+      case 'matWood': { // Holz/Pilz: hohles „Tock“
+        const v = (Math.random() * 3) | 0, f = [240, 300, 270][v] * (0.94 + Math.random() * 0.12);
+        this._tone(f, t, 0.07, { type: 'triangle', vol: 0.16, slide: 0.7 });
+        this._tone(f * 2.7, t, 0.04, { type: 'sine', vol: 0.05, slide: 0.8 });
+        break;
+      }
+      case 'matShell': { // Schneckenhaus: dumpf-heller Panzer-„Klock“
+        const v = (Math.random() * 3) | 0, f = [520, 610, 470][v] * (0.95 + Math.random() * 0.1);
+        this._tone(f, t, 0.09, { type: 'square', vol: 0.05, slide: 0.55 });
+        this._tone(f * 0.5, t, 0.08, { type: 'triangle', vol: 0.12, slide: 0.6 });
+        break;
+      }
+      case 'matChitin': { // Spinnen-/Skorpionpanzer: trockenes Klacken
+        const v = (Math.random() * 3) | 0;
+        this._noiseSweep(t, 0.035, [4200, 3600, 4800][v], 2000, 0.09);
+        this._tone([900, 1050, 800][v], t, 0.04, { type: 'square', vol: 0.05, slide: 0.5 });
+        break;
+      }
+      case 'matFur': { // Fell/Federn: weiches, gedämpftes „Pff“
+        const v = (Math.random() * 3) | 0;
+        this._noiseSweep(t, [0.08, 0.1, 0.07][v], [900, 700, 1100][v], 300, 0.08);
+        break;
+      }
+      case 'matPlant': { // Pflanze/Kaktus: saftiges Knacken
+        const v = (Math.random() * 3) | 0;
+        this._noiseSweep(t, 0.05, [2600, 3000, 2200][v], 800, 0.07);
+        this._tone([180, 210, 160][v], t + 0.01, 0.06, { type: 'sine', vol: 0.08, slide: 0.6 });
+        break;
+      }
+      case 'matScale': { // Schuppen: kurzes Schaben
+        const v = (Math.random() * 3) | 0;
+        this._noiseSweep(t, 0.06, [3600, 3000, 4000][v], 1500, 0.07);
+        break;
+      }
+      case 'matMetal': { // Klinge auf Panzer: helles Klirren
+        const v = (Math.random() * 3) | 0, f = [2350, 2700, 2100][v] * (0.97 + Math.random() * 0.06);
+        this._tone(f, t, 0.18, { type: 'sine', vol: 0.05, slide: 0.98 });
+        this._tone(f * 1.51, t, 0.12, { type: 'sine', vol: 0.025 });
+        break;
+      }
+      // --- Element-Schicht (auch bei Zauber-Einschlägen, dann lauter) ---
+      case 'elFire': { // Zischen + Fauchen
+        const v = (Math.random() * 3) | 0;
+        this._noiseSweep(t, [0.35, 0.45, 0.3][v], 5200, 1400, 0.12);
+        this._noiseSweep(t, 0.25, 600, 180, 0.12);
+        this._tone(80 + v * 10, t, 0.25, { type: 'sine', vol: vol > 0.8 ? 0.35 : 0.12, slide: 0.5 });
+        break;
+      }
+      case 'elFrost': { // Eis klirrt: helle, glasige Töne
+        const v = (Math.random() * 3) | 0, base = [2637, 2349, 2794][v];
+        [1, 1.26, 1.5].forEach((m, i) => this._tone(base * m, t + i * 0.035, 0.22, { type: 'sine', vol: 0.05 }));
+        this._noiseSweep(t, 0.12, 7000, 4000, 0.06);
+        break;
+      }
+      case 'elLightning': { // Knistern: viele kurze Rausch-Knackser
+        const n = 5 + ((Math.random() * 3) | 0);
+        for (let i = 0; i < n; i++) this._noiseSweep(t + i * (0.015 + Math.random() * 0.025), 0.02, 6000 + Math.random() * 3000, 2500, 0.08);
+        this._tone(120, t, 0.12, { type: 'square', vol: 0.04, slide: 0.6 });
+        break;
+      }
+      case 'elNature': { // Ranken rascheln, leises Blubbern
+        const v = (Math.random() * 3) | 0;
+        this._noiseSweep(t, 0.18, [2400, 2000, 2800][v], 1200, 0.07);
+        this._tone([300, 340, 270][v], t + 0.04, 0.08, { type: 'sine', vol: 0.06, slide: 1.4 });
+        break;
+      }
+      case 'elArcane': { // Zauberkugel platzt: glitzernder Klang
+        const v = (Math.random() * 3) | 0;
+        [784, 1047, 1319].forEach((f, i) => this._tone(f * [1, 1.06, 0.94][v], t + i * 0.03, 0.25, { type: 'triangle', vol: 0.05 }));
+        this._tone(110, t, 0.2, { type: 'sine', vol: 0.2, slide: 0.5 });
+        break;
+      }
       case 'hop': // Hase hoppelt / Reh springt davon: weiches Klopfen
         this._tone(110, t, 0.06, { type: 'triangle', vol: 0.12 });
         this._tone(90, t + 0.12, 0.06, { type: 'triangle', vol: 0.08 });

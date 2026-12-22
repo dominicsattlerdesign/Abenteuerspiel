@@ -90,6 +90,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .num-weak { color: #ffe6a0; font-size: 20px; background: rgba(120,40,20,.75); padding: 1px 8px; border-radius: 8px; }
 .num-resist { color: #c8c4bc; font-size: 18px; background: rgba(40,40,48,.7); padding: 1px 8px; border-radius: 8px; }
 .num-crit { color: #ffb02e; font-size: 42px; }
+/* Krit mit Element: groß wie Krit, aber in der Element-Farbe (Schadensart bleibt erkennbar) */
+.num-crit.num-el-fire { color: #ff9a4a; } .num-crit.num-el-frost { color: #a8e4ff; }
+.num-crit.num-el-lightning { color: #ffe45a; } .num-crit.num-el-nature { color: #a6e070; }
 .num-hurt { color: #ff6b81; font-size: 34px; }
 .num-heal { color: #7dff8a; }
 .num-mana { color: #8fd0ff; }

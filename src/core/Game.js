@@ -9,6 +9,8 @@ import { Projectiles } from '../systems/Projectiles.js';
 import { Companions } from '../entities/Companion.js';
 import { executeSkill } from '../systems/Skills.js';
 import { ClassFx } from '../systems/ClassFx.js';
+import { SpellFx } from '../systems/SpellFx.js';
+import { HIT_LAYERS, FX_LEVELS } from '../data/vfx.js';
 import { Hud } from '../ui/Hud.js';
 import { CharacterCreation } from '../ui/CharacterCreation.js';
 import { InventoryScreen } from '../ui/InventoryScreen.js';
@@ -168,6 +170,9 @@ export class Game {
     this.companions = new Companions(this.scene, this);
     this.skillObjects = new SkillObjects(this.scene, this);
     this.classFx = new ClassFx(this);   // Effekte der Klassen-Angriffe
+    this.spellFx = new SpellFx(this);   // Zauber in Schichten: Flug, Einschlag, Nachwirkung (src/data/vfx.js)
+    this.enemies.spellFx = this.spellFx;
+    this.enemies.distort = (at, r, s) => this.postfx.distort(at, r, s);
     this.audio = new Audio();
     this.music = new Music(this.audio);
     FocusNav.onMove = () => this.audio.play('nav'); // leises Ticken beim Menü-Navigieren
@@ -350,6 +355,7 @@ export class Game {
     this._updateAreaObjects(dt);
     this._updateDust(dt);
     this.effects.update(dt);
+    this.postfx.updateWaves(this.hitStop > 0 ? 0 : dt);
     this.music.setDuck(['inventory', 'skills', 'shop', 'menu', 'map', 'dialog'].includes(this.state) && this.state !== 'title');
     this.music.update(dt);
     this.renderer.info.reset();
@@ -406,6 +412,7 @@ export class Game {
     this.classFx.update(dt);
 
     this.projectiles.update(wdt);
+    this.spellFx.update(wdt);
     this.companions.update(wdt);
     this.skillObjects.update(wdt, this.time);
     this.enemies.update(wdt, p, this.rig.camera, (dmg, info = {}) => {
@@ -476,7 +483,12 @@ export class Game {
     this.audio.play(id === 'ranged' ? 'hitSoft' : f.umpf ? 'hitHeavy' : 'hit');
     if (f.umpf) this.audio.play('umpf');
     if (E.hitCrit) this.audio.play('critDing');
-    E.hitFeel = null; E.hitCrit = false;
+    // Schichten: Material des Gegners (Holz, Panzer, Fell …), Klinge auf Panzer klirrt, Element zischt/knistert/klirrt
+    const HL = HIT_LAYERS, melee = id !== 'ranged';
+    if (E.hitMat && HL.material[E.hitMat]) this.audio.play(HL.material[E.hitMat], HL.vol.material * (melee ? 1 : 0.6));
+    if (melee && (E.hitMat === 'shell' || E.hitMat === 'chitin') && !['staff', 'nature', 'bow'].includes(this.player.loadout?.family)) this.audio.play(HL.metal, HL.vol.metal);
+    if (E.hitEl && HL.element[E.hitEl]) this.audio.play(HL.element[E.hitEl], HL.vol.element);
+    E.hitFeel = null; E.hitCrit = false; E.hitMat = null; E.hitEl = null;
     // Betäubungsleiste voll (src/data/combat.js → STUN_BAR): beim Boss ein großer Moment mit Zeitlupe
     if (E.stunBreak) {
       if (E.stunBreak === 'boss') { this.slowMo(0.3, 0.45); this.rig.shake(0.6); this.input.rumble(1, 380); }
@@ -867,7 +879,7 @@ export class Game {
 
   /** Gebiet neu aufbauen (altes komplett entfernen) */
   _buildArea(areaId, arrive) {
-    this.companions.clear(); this.skillObjects.clear(); this.projectiles.clear(); this.classFx.clear();
+    this.companions.clear(); this.skillObjects.clear(); this.projectiles.clear(); this.classFx.clear(); this.spellFx.clear();
     this.loot.clear(); this.enemies.clear(); this.quests.clearPickups(); this.rescue?.clear();
     if (this.interior) this._closeInterior();
     this.villageLife?.dispose(); this.villageLife = null;
@@ -2232,6 +2244,11 @@ export class Game {
           S.set('rumble', !S.get('rumble')); this.input.rumble(0.6, 200); this._showOptions(2); } },
         { label: '📷 Kamerawackeln', note: SHAKE_LEVELS[S.get('shake') ?? 2].name, action: () => {
           S.set('shake', ((S.get('shake') ?? 2) + 1) % SHAKE_LEVELS.length); this._showOptions(3); } },
+        // Effektstärke (src/data/vfx.js → FX_LEVELS) und Schadenszahlen
+        { label: '✨ Effekte', note: FX_LEVELS[S.get('fx') ?? 1].name, action: () => {
+          S.set('fx', ((S.get('fx') ?? 1) + 1) % FX_LEVELS.length); this._showOptions(4); } },
+        { label: '🔢 Schadenszahlen', note: S.get('numbers') === false ? 'aus' : 'an', action: () => {
+          S.set('numbers', S.get('numbers') === false); this._showOptions(5); } },
         // Reihenfolge: Automatisch → Sehr niedrig → … → Ultra → Automatisch
         { label: '🖼️ Grafik', note: S.get('autoGraphics') ? `🤖 Auto: ${Quality.g.name}` : Quality.g.name, action: () => {
           if (S.get('autoGraphics')) { S.set('autoGraphics', false); this._setGraphics(GRAPHICS_ORDER[0]); }
@@ -2241,22 +2258,22 @@ export class Game {
             else { S.set('autoGraphics', true); this._setGraphics(Quality.guess()); this._startBenchmark(); }
           }
           if (!S.get('autoGraphics')) this.bench = null;   // selbst gewählt: nicht mehr automatisch ändern
-          this._showOptions(4); } },
+          this._showOptions(6); } },
         { label: '🔋 Akku sparen', note: S.get('batterySaver') ? 'an (30 FPS)' : 'aus', action: () => {
-          S.set('batterySaver', !S.get('batterySaver')); this._showOptions(5); } },
+          S.set('batterySaver', !S.get('batterySaver')); this._showOptions(7); } },
         { label: '🎯 Schwierigkeit', note: diff.name, action: () => {
           const i = DIFFICULTY_ORDER.indexOf(S.get('difficulty'));
           S.set('difficulty', DIFFICULTY_ORDER[(i + 1) % DIFFICULTY_ORDER.length]);
-          this._showOptions(6); } },
+          this._showOptions(8); } },
         { label: '🕹️ Steuerung mit', note: this._inputModeName(), action: () => {
-          this._cycleInputMode(); this._showOptions(7); } },
+          this._cycleInputMode(); this._showOptions(9); } },
         { label: '📱 Touch-Tasten anpassen', note: 'verschieben, Größe, Linkshänder', action: () => this._editTouch() },
         { label: '🔠 Schrift & Anzeige', note: this._uiScaleName(), action: () => {
           const steps = UI_SCALE.steps, cur = S.get('uiScale');
           S.set('uiScale', steps[(steps.indexOf(cur) + 1) % steps.length]);
-          UiScale.apply(); this._showOptions(9); } },
+          UiScale.apply(); this._showOptions(11); } },
         { label: '📺 Vollbild', note: Mobile.isFullscreen ? 'an' : 'aus', disabled: !document.fullscreenEnabled, action: () => {
-          Mobile.toggleFullscreen(); setTimeout(() => this.state === 'menu' && this._showOptions(10), 300); } },
+          Mobile.toggleFullscreen(); setTimeout(() => this.state === 'menu' && this._showOptions(12), 300); } },
         { label: '↩️ Zurück', action: () => this._openPause(7) },
       ],
     });
@@ -2443,7 +2460,7 @@ export class Game {
     this.hud.root.classList.remove('hidden-hud');
     this.hud.root.classList.add('touch-editing');
     this.input.use('touch');
-    this.touchUi.edit(() => { this.hud.root.classList.remove('touch-editing'); this._showOptions(8); });
+    this.touchUi.edit(() => { this.hud.root.classList.remove('touch-editing'); this._showOptions(10); });
   }
 
   /** Name der bevorzugten Eingabeart (Optionen, Titel) */

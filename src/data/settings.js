@@ -47,6 +47,8 @@ export const DEFAULT_SETTINGS = {
   uiScale: 'auto',     // Größe von HUD und Menüs (UI_SCALE)
   inputMode: null,     // bevorzugte Eingabe: 'controller' | 'keyboard' | 'touch' (null = beim ersten Start fragen)
   shake: 2,            // Kamerawackeln: 0 aus, 1 wenig, 2 normal (src/data/attacks.js → SHAKE_LEVELS)
+  fx: 1,               // Effektstärke: 0 wenig, 1 normal, 2 viel (src/data/vfx.js → FX_LEVELS)
+  numbers: true,       // Schadenszahlen anzeigen
   difficulty: 'adventure',
   graphics: null,      // Grafikstufe (src/data/graphics.js); null = beim ersten Start automatisch wählen (Leistungstest)
   autoGraphics: true,  // bei Ruckeln Auflösung senken, notfalls eine Stufe runter

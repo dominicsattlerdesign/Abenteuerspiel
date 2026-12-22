@@ -33,7 +33,7 @@ export const Quality = {
     return Math.min(devicePixelRatio || 1, GRAPHICS[level].pixelRatio, cap);
   },
   /** Partikel ausdünnen: true = diesen Partikel erzeugen */
-  particle() { const p = this.g.particles; return p >= 1 || Math.random() < p; },
+  particle(k = 1) { const p = this.g.particles * k; return p >= 1 || Math.random() < p; },
   /** Anzahl an die Stufe anpassen (Partikel) */
   count(n, key = 'particles') { return Math.max(0, Math.round(n * this.g[key])); },
 };

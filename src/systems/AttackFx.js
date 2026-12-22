@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { STOMP } from '../data/attacks.js';
 import { WeaponTrail } from './WeaponTrail.js';
 import { makeGlow } from './ImpactFx.js';
+import { ELEMENTS, ELEMENT_ORDER } from '../data/elements.js';
 
 /**
  * Darstellung der Angriffe der Spielfigur (die Spielregeln stehen in Player.js):
@@ -28,11 +29,15 @@ export class AttackFx {
   _bindWeapons(p) {
     const g = p.parts.gear || {};
     const w = g.weapon || null, o = p.loadout?.dual ? g.offhand || null : null;
-    if (w === this._weapon && o === this._off) return;
-    this._weapon = w; this._off = o;
+    // Elementarschaden auf allen Angriffen (Fertigkeitsbaum): die Spur leuchtet in der Farbe des stärksten Elements
+    let el = null, best = 0;
+    for (const k of ELEMENT_ORDER) { const a = p.stats?.elem?.[k]?.add || 0; if (a > best) { best = a; el = k; } }
+    if (w === this._weapon && o === this._off && el === this.elem) return;
+    this._weapon = w; this._off = o; this.elem = el;
+    this.elemColor = el ? ELEMENTS[el].color : null;
     const eq = p.inventory.equipment;
-    this.trailR.setWeapon(w, eq.weapon?.rarity === 'legendary');
-    this.trailL.setWeapon(o, eq.offhand?.rarity === 'legendary');
+    this.trailR.setWeapon(w, eq.weapon?.rarity === 'legendary', this.elemColor);
+    this.trailL.setWeapon(o, eq.offhand?.rarity === 'legendary', this.elemColor);
     this.glow.removeFromParent(); this.tipGlow.removeFromParent();
     if (w && this.trailR.tip) {
       w.add(this.glow); this.glow.position.copy(this.trailR.tip);
@@ -79,6 +84,7 @@ export class AttackFx {
           G.effects._emit(ev.at.x + Math.cos(a) * d, 0.2, ev.at.z + Math.sin(a) * d, { life: 0.8 + Math.random() * 0.5,
             vx: 0, vy: 1.5 + Math.random() * 2.5, vz: 0, size: 0.25, color: i % 2 ? 0xffa040 : 0xffe080, drag: 1 });
         }
+        G.postfx.distort(ev.at, r * 1.25, 1);
         G.audio.play('wumms');
         G.audio.play('crumble');
         G.rig.shake(1, new THREE.Vector3(0, -1, 0));
@@ -104,6 +110,12 @@ export class AttackFx {
     this.trailR.setActive(onR, long); this.trailL.setActive(onL, long);
     this.trailR.pivot = this.trailL.pivot = long ? G.player.position : null;
     this.trailR.update(G.hitStop > 0 ? 0 : dt); this.trailL.update(G.hitStop > 0 ? 0 : dt);
+    // Element auf der Waffe: Funken in Element-Farbe sprühen von der Klingenspitze
+    if (this.elemColor && onR && this._weapon && this.trailR.tip && Math.random() < 0.7) {
+      const at = this._v.copy(this.trailR.tip).applyMatrix4(this._weapon.matrixWorld);
+      G.effects._emit(at.x, at.y, at.z, { life: 0.3, vx: (Math.random() - 0.5) * 2, vy: this.elem === 'fire' ? 1.5 : 0.3,
+        vz: (Math.random() - 0.5) * 2, size: 0.16, color: this.elemColor, drag: 3 });
+    }
 
     // Wusch zum Schlagbeginn (einmal pro Schlag)
     if (a && a.striking && !a.whooshed && melee && d.anim !== 'stomp') {
@@ -142,7 +154,7 @@ export class AttackFx {
 
     // Zauberstab: Licht sammelt sich an der Spitze, beim Abfeuern kurz hell
     let tip = 0;
-    const staffGlow = /^(Attack_Staff|Combo_Staff_[13]|Cast_Fireball)$/.test(d?.clip || '');
+    const staffGlow = /^(Attack_Staff|Combo_Staff_[13]|Cast_Fireball)$/.test(d?.clip || '') || (d?.type === 'projectile' && !d.arrow && !!d.tm);
     if (staffGlow && a.def.tm) {
       const tm = a.def.tm, t = a.timer * tm.total / a.duration;
       tip = t < tm.antic ? (t / tm.antic) ** 1.5 : Math.max(0, 1 - (t - tm.antic) * 6);

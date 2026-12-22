@@ -12,6 +12,8 @@ import { SPAWNS, forestCamps } from '../data/spawns.js';
 import { ELEMENTS, ELEMENT_ORDER, ELEMENT_RULES, elementOf } from '../data/elements.js';
 import { FEEL } from '../data/attacks.js';
 import { STUN_BAR } from '../data/combat.js';
+import { HIT_MATERIAL, ENEMY_FX } from '../data/vfx.js';
+import { glowTexture } from './World.js';
 
 const FEEL_ORDER = ['ranged', 'light', 'skill', 'medium', 'heavy', 'finisher', 'slam'];
 
@@ -113,7 +115,7 @@ export class EnemyManager {
     for (const e of this.enemies) { this._dropStatus(e); e.dispose(); }
     for (const e of this.dissolving) e.dispose();
     this.dissolving = [];
-    for (const s of this.shots) this.scene.remove(s.mesh);
+    for (const s of this.shots) { this.scene.remove(s.mesh); if (s.halo) { this.scene.remove(s.halo); s.halo.material.dispose(); } }
     this.shots = [];
     for (const p of this.puddles) { this.scene.remove(p.mesh); p.mesh.material.dispose(); }
     this.puddles = [];
@@ -220,11 +222,16 @@ export class EnemyManager {
     if (def.root) e.applyRoot(def.root.time);
     if (def.stun) e.applyStun(def.stun);
     this.effects.hitSpark(e.position, feel, fromPos, e.radius, def.isArrowFx ? null : (def.sparkColor ?? (el !== 'physical' ? ELEMENTS[el].color : null)));
-    this.effects.number(e.position, crit ? `${dmg}!` : `${dmg}`, crit ? 'crit' : (el === 'physical' ? 'dmg' : `el-${el}`));
+    this.effects.number(e.position, crit ? `${dmg}!` : `${dmg}`, crit ? 'crit' : (el === 'physical' ? 'dmg' : `el-${el}`), el === 'physical' ? null : el);
+    // Elementtreffer im Nahkampf: kleiner Einschlag in Element-Farbe (Geschosse haben ihren eigenen, src/systems/SpellFx.js)
+    if (el !== 'physical' && !def.isElemFx && def.type !== 'projectile' && !def.arrow) this.spellFx?.meleeHit(e, el, fromPos);
     if (!quiet) {
       this.hits++;
       if (!this.hitFeel || FEEL_ORDER.indexOf(feelId) > FEEL_ORDER.indexOf(this.hitFeel)) this.hitFeel = feelId;
       if (crit) this.hitCrit = true;
+      // für die Geräusch-Schichten (Material des Gegners, Element des Treffers; src/data/vfx.js → HIT_LAYERS)
+      this.hitMat = e.isBoss ? HIT_MATERIAL.boss : HIT_MATERIAL[e.def?.id] || null;
+      if (el !== 'physical') this.hitEl = el;
     }
     // Wirkung des Elements (Fähigkeiten mit Element wirken immer, effectChance kann das senken)
     if (el !== 'physical' && !def.isElemFx && Math.random() * 100 < (def.effectChance ?? 100)) {
@@ -239,6 +246,8 @@ export class EnemyManager {
           const extra = Math.max(1, Math.round(base * x.add / 100 * this._elemFactor(e, k, false)));
           e.takeDamage(extra, fromPos, null);
           this.effects.number(e.position, `${extra}`, `el-${k}`);
+          if (def.type !== 'projectile') this.spellFx?.meleeHit(e, k, fromPos);
+          if (!quiet) this.hitEl = this.hitEl || k;
         }
         if (x.chance && Math.random() * 100 < x.chance) this.applyElement(e, k, base, owner, 1);
       }
@@ -362,6 +371,13 @@ export class EnemyManager {
         b.smoke = 0.18;
         this.effects.trail(e.position.clone().setY(1.2 + Math.random() * 0.6), Math.random() < 0.5 ? 0x5a5550 : 0xe8783a);
       }
+      // Flammen züngeln am Körper hoch
+      if (Math.random() < dt * 22) {
+        const r = e.radius * 0.8, a = Math.random() * Math.PI * 2, h = (e.top || 1) * (e.scale || 1);
+        this.effects._emit(e.position.x + Math.cos(a) * r, 0.2 + Math.random() * h * 0.7, e.position.z + Math.sin(a) * r,
+          { life: 0.35 + Math.random() * 0.2, vx: 0, vy: 1.6 + Math.random(), vz: 0, size: 0.3 + Math.random() * 0.2,
+            color: [0xffa040, 0xffd070, 0xe8783a][(Math.random() * 3) | 0], drag: 1 });
+      }
       e.burnT = b.time;
       if (b.time <= 0) { e.burn = null; e.burnT = 0; }
     }
@@ -388,6 +404,8 @@ export class EnemyManager {
     if (e.frostT > 0) {   // Frost: Reif-Flocken
       e.frostT -= dt;
       if (Math.random() < dt * 8) this.effects.trail(e.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * e.radius * 2, 0.4 + Math.random() * e.radius * 1.6, (Math.random() - 0.5) * e.radius * 2)), 0xd8f0f8);
+      // Eiskristalle blitzen auf der Reifschicht
+      if (Math.random() < dt * 5) this.effects.impact.glint(e.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * e.radius * 1.6, 0.4 + Math.random() * e.radius * 1.4, (Math.random() - 0.5) * e.radius * 1.6)), 0.35);
     }
     if (e.vineT > 0) {   // Ranken um die Füße
       e.vineT -= dt;
@@ -560,7 +578,13 @@ export class EnemyManager {
       mesh.position.copy(ev.from);
       if (!look.spin) mesh.lookAt(mesh.position.clone().add(ev.dir));
       this.scene.add(mesh);
-      this.shots.push({ mesh, look, dir: ev.dir, damage: ev.damage, travelled: 0, speed: def.speed, range: def.range,
+      // Gegner-Geschosse haben immer einen rot-orangen Leuchthof (src/data/vfx.js → ENEMY_FX): sofort als Gefahr erkennbar
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: ENEMY_FX.halo, transparent: true,
+        opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }));
+      halo.scale.setScalar(look.size * ENEMY_FX.haloSize * 2);
+      halo.position.copy(mesh.position);
+      this.scene.add(halo);
+      this.shots.push({ mesh, halo, look, dir: ev.dir, damage: ev.damage, travelled: 0, speed: def.speed, range: def.range,
         radius: def.radius, slow: ev.slow || 0, puddle: ev.puddle || null, t: 0, tier: ev.tier || 'normal' });
     } else if (ev.type === 'dust') {
       // Sand: aufgewirbelt beim Eingraben, Wellenlinie der Schlange, Sandhügel des Skorpions
@@ -569,7 +593,7 @@ export class EnemyManager {
       this.effects.ring(ev.at, ev.radius, ev.sand ? 0xffd08a : 0xd8c8ff);
       this.effects.puff(ev.at, ev.sand ? [0xd8bc88, 0xc8a070, 0xf0e0b8] : [0xd9c8a0, 0xffffff, 0xb8a888]);
       if (ev.sand) this.effects.dust(ev.at, 24);
-      if (ev.big) { this.effects.ring(ev.at, ev.radius * 1.4, 0xffffff); this.effects.puff(ev.at, [0xb784ff, 0xffffff]); }
+      if (ev.big) { this.effects.ring(ev.at, ev.radius * 1.4, 0xffffff); this.effects.puff(ev.at, [0xb784ff, 0xffffff]); this.distort?.(ev.at, ev.radius * 1.4, 0.8); }
       this.landed = ev.big ? 'big' : true; // für Kamerawackeln
     } else if (ev.type === 'thud') {
       // Weggeschleuderter Gegner schlägt auf dem Boden oder an einer Wand auf
@@ -613,6 +637,7 @@ export class EnemyManager {
       if (s.look.spin) s.mesh.rotation.y += dt * 6;
       s.travelled += step;
       if (Math.random() < 0.5) this.effects.trail(s.mesh.position, s.look.trail);
+      if (s.halo) { s.halo.position.copy(s.mesh.position); s.halo.material.opacity = 0.6 + Math.sin(s.t * 18) * 0.2; }
       const p = player.position;
       const hit = !player.fainted && !player.isDodging && Math.hypot(p.x - s.mesh.position.x, p.z - s.mesh.position.z) < s.radius + 0.45;
       if (hit) {
@@ -623,6 +648,7 @@ export class EnemyManager {
         this.effects.puff(s.mesh.position, s.look.puff);
         if (s.puddle) this._addPuddle(s.mesh.position, s.puddle, s.tier);
         this.scene.remove(s.mesh);
+        if (s.halo) { this.scene.remove(s.halo); s.halo.material.dispose(); }
         this.shots.splice(i, 1);
       }
     }
@@ -635,8 +661,11 @@ export class EnemyManager {
     mesh.position.set(at.x, 0.06, at.z);
     mesh.scale.setScalar(P.radius);
     mesh.renderOrder = 1;
+    // rot-oranger Rand: Gefahr am Boden
+    const rim = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 32), new THREE.MeshBasicMaterial({ color: ENEMY_FX.rim, transparent: true, opacity: 0, depthWrite: false }));
+    mesh.add(rim);
     this.scene.add(mesh);
-    this.puddles.push({ mesh, r: P.radius, life: P.time, max: P.time, damage: P.damage, tick: 0, tier });
+    this.puddles.push({ mesh, rim, r: P.radius, life: P.time, max: P.time, damage: P.damage, tick: 0, tier });
   }
 
   _updatePuddles(dt, player, onPlayerHit) {
@@ -645,6 +674,7 @@ export class EnemyManager {
       p.life -= dt;
       const age = p.max - p.life;
       p.mesh.material.opacity = 0.55 * Math.min(1, age * 4) * Math.min(1, p.life * 2);
+      if (p.rim) p.rim.material.opacity = p.mesh.material.opacity * (1.2 + Math.sin(age * 8) * 0.3);
       p.mesh.scale.setScalar(p.r * (1 + Math.sin(age * 5) * 0.04));
       if (Math.random() < dt * 6) this.effects.trail({ x: p.mesh.position.x + (Math.random() - 0.5) * p.r * 1.4, y: 0.15, z: p.mesh.position.z + (Math.random() - 0.5) * p.r * 1.4 }, 0x9aff5a);
       p.tick -= dt;
@@ -653,7 +683,7 @@ export class EnemyManager {
         p.tick = 0.6;
         onPlayerHit(p.damage, { tier: p.tier, unblockable: true, shot: true, poison: true });
       }
-      if (p.life <= 0) { this.scene.remove(p.mesh); p.mesh.material.dispose(); this.puddles.splice(i, 1); }
+      if (p.life <= 0) { this.scene.remove(p.mesh); p.mesh.material.dispose(); p.rim?.geometry.dispose(); p.rim?.material.dispose(); this.puddles.splice(i, 1); }
     }
   }
 }

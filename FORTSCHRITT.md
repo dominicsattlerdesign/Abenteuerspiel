@@ -19,11 +19,35 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 6 | Testbereich Funkelwald komplett nach Teil A ⏸ Screenshots + Video, dann ganzer Wald | ✅ erledigt (OK) |
 | 7 | Glutsand-Weiten nach A6, Screenshots | ✅ erledigt (Screenshots gezeigt) |
 | 8 | Kampfanimationen (B1) + Betäubungsleiste (B2) | erledigt |
-| 9 | Effekte in Schichten (B3) + Treffergefühl (B4) ⏸ Video aller Klassen + Bosskampf | offen |
+| 9 | Effekte in Schichten (B3) + Treffergefühl (B4) ⏸ Video aller Klassen + Bosskampf | wartet auf OK |
 | 10 | Zerstörbare Objekte, Beute-Auftritt (B5), Gegnergruppen (B6) | offen |
 | 11 | Abschluss-Test (alle Eingabearten, Geräte-Emulation, FPS je Grafikstufe) | offen |
 
 **Offen vom Auftrag:** Das Referenzbild `/referenzen/umgebung_referenz.webp` fehlt im Projekt. Es wird spätestens für Schritt 5 gebraucht.
+
+## 9. Effekte in Schichten + Treffergefühl (wartet auf OK)
+Alle Werte stehen in `src/data/vfx.js`. Gezeichnet wird in `src/systems/SpellFx.js`, die Verzerrung macht `src/systems/PostFX.js`.
+- **Zauber in vier Schichten:**
+  1. **Aufladen:** Licht sammelt sich an der Stabspitze, Funken werden angezogen. Das gilt jetzt für jeden Zauber-Schuss.
+  2. **Flug:** Glühender Kern in Element-Farbe mit Leuchthof, Schweif, Rauch (Feuer) oder Frostnebel, kleine Entladungen (Blitz) und ein Punktlicht. Dazu kommt ein Lichtfleck am Boden.
+  3. **Einschlag:** Heller Blitz, kurzes Licht und Funkenregen. Je nach Element kommen Glutbrocken, Eissplitter, Blitzbögen, Blätter oder Lichtpunkte dazu. Große Einschläge haben eine Druckwelle am Boden und eine Luftverzerrung im Bild.
+  4. **Nachwirkung:** Ein Bodenfleck, der langsam verblasst: Brandfleck mit Glut, Reif mit Eisblumen, Ruß-Stern, Moos oder Zauberkreis. Darüber steigen Rauch, Nebel, Funken oder Sporen auf.
+- **Luftverzerrung:** Druckwellen verbiegen das Bild kurz, höchstens 4 gleichzeitig. Das passiert bei Feuerball, Zauberkugel, Bodenstampfen und der Landung des Bosses, ab Grafikstufe Mittel.
+- **Elemente auf Waffen:** Liegt Elementarschaden aus dem Fertigkeitsbaum auf allen Angriffen, leuchtet die Waffenspur in der Element-Farbe. Funken sprühen von der Klinge, und Treffer zeigen einen kleinen Element-Einschlag.
+- **Element-Wirkungen am Gegner:** Neu sind Flammen, die am brennenden Körper hochzüngeln, und Eiskristalle, die auf der Reifschicht aufblitzen. Eisblock, Blitzbögen, Ranken und Giftblasen gab es schon.
+- **Lesbarkeit:** Alles Gefährliche von Gegnern ist rot-orange. Gegner-Geschosse haben jetzt immer einen rot-orangen Leuchthof, Giftpfützen einen rot-orangen Rand. Die Warnringe waren schon rot-orange.
+- **Optionen:**
+  - „✨ Effekte“ mit Wenig, Normal oder Viel: Partikelmenge, Verzerrung, Dauer der Bodenflecken und Nachwirkung.
+  - „🔢 Schadenszahlen“ an oder aus.
+- **Schadenszahlen:**
+  - Normal klein, kritisch groß mit Wackeln. Kritische Elementtreffer behalten die Element-Farbe.
+  - Mehrere frische Zahlen am selben Gegner stehen in eigenen Zeilen, abwechselnd links und rechts, statt übereinander. Höchstens 4 je Gegner.
+- **Geräusche in Schichten:**
+  - Schwung und Treffer wie bisher.
+  - **Material** des Gegners: Holz, Schneckenhaus, Panzer, Fell, Pflanze oder Schuppen. Eine Klinge auf Panzer klirrt zusätzlich.
+  - **Element:** Feuer zischt, Frost klirrt, Blitz knistert, Natur raschelt, Zauber glitzert.
+  - Jedes Geräusch hat 3 Varianten.
+- Hit Stop, einstellbares Kamerawackeln und Vibration (Controller und Handy) waren schon da.
 
 ## 8. Kampfanimationen + Betäubungsleiste (erledigt)
 Alle Werte stehen in `src/data/combat.js` (`STUN_BAR`, `REACTIONS`). Die Laufschuss-Werte (`mobile`) stehen in `src/data/attacks.js`.

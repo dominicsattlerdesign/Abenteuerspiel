@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Quality } from './Quality.js';
 import { glowTexture } from './World.js';
+import { fxLevel } from './SpellFx.js';
 
 /**
  * Wucht-Effekte für Angriffe (kinderfreundlich: Staub, Funken, Sterne – nichts Brutales).
@@ -221,7 +222,7 @@ export class ImpactFx {
   //  Staub
   // -------------------------------------------------------------------------
   _dust(x, y, z, o) {
-    if (!Quality.particle()) return;   // Grafikstufe: weniger Partikel
+    if (!Quality.particle(fxLevel().particles)) return;   // Grafikstufe: weniger Partikel
     const i = this.dustNext; this.dustNext = (this.dustNext + 1) % MAX_DUST;
     const p = this.dust[i];
     Object.assign(p, { life: o.life, max: o.life, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, size: o.size,
