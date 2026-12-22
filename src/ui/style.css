@@ -842,3 +842,17 @@ body[data-short="1"] .bm-dest { padding: 14px 10px; font-size: 22px; }
 @keyframes rh-turn { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 .rh-title { font-size: 30px; font-weight: 700; margin-top: 18px; color: #ffd98a; }
 .rh-text { font-size: 18px; opacity: .85; margin-top: 6px; }
+
+/* Legendäre Beute: Bildschirmrand leuchtet kurz in der Seltenheitsfarbe (Schritt 10) */
+.loot-edge {
+  position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0;
+  box-shadow: inset 0 0 90px 24px var(--edge, #e0925a), inset 0 0 220px 40px color-mix(in srgb, var(--edge, #e0925a) 45%, transparent);
+}
+.loot-edge.on { animation: lootEdge 1.6s ease-out 1; }
+@keyframes lootEdge {
+  0% { opacity: 0; }
+  12% { opacity: 0.95; }
+  35% { opacity: 0.55; }
+  55% { opacity: 0.75; }
+  100% { opacity: 0; }
+}

@@ -134,8 +134,11 @@ export class Projectiles {
         enemies.damage(hit, pr.def, pr.owner, pr.mesh.position);
         hit = null;
       }
-      const blocked = world.obstacles.some((o) =>
+      const blk = world.obstacles.find((o) =>
         Math.hypot(o.x - pr.mesh.position.x, o.z - pr.mesh.position.z) < o.r);
+      const blocked = !!blk;
+      // Zerbrechliches (Fass, Topf …) zerspringt beim Treffer, Explosionen erledigen das über hitArea
+      if (blk?.brk && !pr.def.explode) this.game.breakables?.hit(blk.brk, pr.dir, pr.def);
       if (hit || blocked || pr.travelled > pr.def.range) {
         if (pr.light) { pr.light.owner = null; pr.light.l.intensity = 0; pr.light = null; }
         if (pr.def.explode) {

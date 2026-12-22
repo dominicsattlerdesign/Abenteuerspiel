@@ -43,7 +43,7 @@ export const SPAWNS = {
    * Chance pro Gegner auf „stark“, Chance pro Gruppe auf einen Elite-Gegner, Wächter am Zonenende.
    */
   zones: {
-    lichtung:   { camps: 2, size: [1, 2], strong: 0.05, elite: 0,    guardian: false },
+    lichtung:   { camps: 2, size: [2, 2], strong: 0.05, elite: 0,    guardian: false },   // Schritt 10: keine Einzelgänger mehr
     pilzhain:   { camps: 3, size: [2, 4], strong: 0.15, elite: 0.2,  guardian: true },
     dornen:     { camps: 3, size: [3, 4], strong: 0.25, elite: 0.3,  guardian: true },
     spinnenweg: { camps: 2, size: [4, 5], strong: 0.3,  elite: 0.4,  guardian: true },

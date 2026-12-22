@@ -19,13 +19,41 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 6 | Testbereich Funkelwald komplett nach Teil A ⏸ Screenshots + Video, dann ganzer Wald | ✅ erledigt (OK) |
 | 7 | Glutsand-Weiten nach A6, Screenshots | ✅ erledigt (Screenshots gezeigt) |
 | 8 | Kampfanimationen (B1) + Betäubungsleiste (B2) | erledigt |
-| 9 | Effekte in Schichten (B3) + Treffergefühl (B4) ⏸ Video aller Klassen + Bosskampf | wartet auf OK |
-| 10 | Zerstörbare Objekte, Beute-Auftritt (B5), Gegnergruppen (B6) | offen |
+| 9 | Effekte in Schichten (B3) + Treffergefühl (B4) ⏸ Video aller Klassen + Bosskampf | erledigt |
+| 10 | Zerstörbare Objekte, Beute-Auftritt (B5), Gegnergruppen (B6) | erledigt |
 | 11 | Abschluss-Test (alle Eingabearten, Geräte-Emulation, FPS je Grafikstufe) | offen |
 
 **Offen vom Auftrag:** Das Referenzbild `/referenzen/umgebung_referenz.webp` fehlt im Projekt. Es wird spätestens für Schritt 5 gebraucht.
 
-## 9. Effekte in Schichten + Treffergefühl (wartet auf OK)
+## 10. Zerstörbare Objekte, Beute-Auftritt, Gegnergruppen (erledigt)
+- **Zerbrechliche Dinge** (`src/systems/Breakables.js`, Werte in `src/data/breakables.js`):
+  - Fässer, Kisten, Tontöpfe, Zaunstücke und kleine Eulen-Statuen. Jedes ist aus echten Einzelteilen gebaut (Dauben, Reifen, Bretter, Scherben, Steinbrocken).
+  - Ein Treffer schleudert die Teile in Schlagrichtung weg. Sie springen am Boden auf und schrumpfen dann weg. Dazu kommen Staub, Splitter, ein eigenes Geräusch (Holz, Ton, Stein, je 3 Varianten), ein kurzes Wackeln und Vibration.
+  - Statuen halten 2 Treffer aus und wackeln beim ersten.
+  - Es zerbricht durch jeden Angriff der Figur: Nahkampf, Flächenzauber, Explosionen und Geschosse.
+  - Selten liegt Gold darin (Statue 35 %, Topf 18 %, Fass/Kiste 14 %) oder ein Trank (4–8 %). Zäune sind leer.
+  - Platzierung:
+    - Am Rand der Gegnerlager (1–3 Stück) und in kleinen Gruppen am Wegrand.
+    - Nicht auf Hindernissen, Truhen, Wegsteinen, Portalen, in der Schlucht oder in der Boss-Arena.
+    - Funkelwald 30 Stück, Glutsand 41 Stück, höchstens 46.
+  - Solange sie stehen, sind sie echte Hindernisse, auch für Geschosse. Weiter als 38 m weg werden sie nicht gezeichnet.
+- **Beute-Auftritt** (`LOOT_SHOW` in `src/data/loot.js`):
+  - Gegenstände springen im hohen Bogen und drehen sich dabei. Sie prallen einmal auf, mit Staub und Aufprall-Geräusch.
+  - Danach wächst die Lichtsäule hoch: gewöhnlich 1,2 m, magisch 2,6 m, selten 4,2 m, legendär 9 m (heller und breiter). Ein Leuchtfleck am Boden zeigt die Seltenheitsfarbe, seltene Gegenstände pulsieren.
+  - Jede Seltenheit hat ihren eigenen Klang. Legendär hat einen eigenen Gong-Klang, ein kurzes Licht, einen Ring, eine leichte Erschütterung, und der Bildschirmrand leuchtet 1,6 s lang auf.
+  - **Gold** klimpert beim Aufkommen. Ab 2,8 m fliegt es mit kleinem Hüpfer und Glitzerspur zur Figur (mit Goldmagnet-Fertigkeit ab 4,5 m), beim Einsammeln klimpern mehrere Münzen.
+- **Gegnergruppen** (`src/data/groups.js`, `EnemyManager._groupTactics`, `Enemy._groupSteer`):
+  - **Umzingeln:** Kämpfende Nahkämpfer bekommen Plätze gleichmäßig rund um die Figur. Wer auf der falschen Seite steht, läuft erst seitlich herum (knapp außer Reichweite) und dann heran. Im Test standen 4 Gegner bei −23°, 80°, 159° und −123°, also etwa 90° auseinander.
+  - **Nahkämpfer drängen nach vorne:** In der Gruppe sind sie 12 % schneller.
+  - **Fernkämpfer** (Pusteblume, Kaktus) halten wie bisher Abstand. Sie wandern jetzt seitlich, verteilen sich auf einem Bogen und schauen dabei die Figur an.
+  - **Elite-Aura:**
+    - Ein Elite-Gegner stärkt seine Gruppe im Umkreis von 8 m mit +20 % Schaden und +12 % Tempo.
+    - Sichtbar ist das so: ein heller Ring um den Elite-Gegner, ein dezenter Ring in Aura-Reichweite, ein goldenes Leuchten und aufsteigende Funken unter den gestärkten Gegnern.
+    - Schattenwölfe behalten ihre eigene Rudel-Aura.
+  - Mitmachen: Grummelpilz, Schnecke, Spinnchen, Skorpion (Nahkampf), Pusteblume, Kaktus (Fernkampf). Schattenwölfe, Schlange und Geier haben eigene Taktiken.
+  - Menge: Weiterhin greifen höchstens 5 Gegner gleichzeitig an, und die Lager sind gleich geblieben. Nur die Lichtung hat keine Einzelgänger mehr (Gruppen zu 2 statt 1–2), das ist etwa +1 Gegner im ganzen Wald.
+
+## 9. Effekte in Schichten + Treffergefühl (erledigt)
 Alle Werte stehen in `src/data/vfx.js`. Gezeichnet wird in `src/systems/SpellFx.js`, die Verzerrung macht `src/systems/PostFX.js`.
 - **Zauber in vier Schichten:**
   1. **Aufladen:** Licht sammelt sich an der Stabspitze, Funken werden angezogen. Das gilt jetzt für jeden Zauber-Schuss.

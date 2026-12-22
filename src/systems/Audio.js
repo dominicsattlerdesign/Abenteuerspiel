@@ -330,6 +330,53 @@ export class Audio {
       case 'chest':
         [392, 494, 587, 784, 988].forEach((f, i) => this._tone(f, t + i * 0.06, 0.25, { type: 'triangle', vol: 0.3 }));
         break;
+      // --- Zerbrechen (Schritt 10): je 3 Varianten ---
+      case 'breakWood': { // Fass/Kiste/Zaun: Krachen + splitternde Bretter
+        const v = (Math.random() * 3) | 0;
+        this._noiseSweep(t, 0.22, [1600, 2000, 1300][v], 300, 0.2);
+        this._tone([150, 130, 170][v], t, 0.14, { type: 'triangle', vol: 0.26, slide: 0.5 });
+        for (let i = 0; i < 4; i++) this._tone(260 + Math.random() * 260, t + 0.03 + i * 0.035, 0.05, { type: 'triangle', vol: 0.09, slide: 0.7 });
+        break;
+      }
+      case 'breakPot': { // Tontopf: helles Scheppern mit Scherben
+        const v = (Math.random() * 3) | 0;
+        this._noiseSweep(t, 0.16, [4200, 3600, 4800][v], 1500, 0.16);
+        this._tone([620, 700, 560][v], t, 0.08, { type: 'square', vol: 0.05, slide: 0.6 });
+        for (let i = 0; i < 5; i++) this._tone(1400 + Math.random() * 1600, t + 0.04 + i * 0.03, 0.05, { type: 'sine', vol: 0.05 });
+        break;
+      }
+      case 'breakStone': { // Statue: dumpfes Bröckeln
+        const v = (Math.random() * 3) | 0;
+        this._tone([90, 80, 105][v], t, 0.25, { type: 'triangle', vol: 0.3, slide: 0.5 });
+        this._noiseSweep(t, 0.3, 900, 200, 0.18);
+        for (let i = 0; i < 4; i++) this._tone(180 + Math.random() * 160, t + 0.06 + i * 0.05, 0.07, { type: 'triangle', vol: 0.1, slide: 0.6 });
+        break;
+      }
+      // --- Beute landet (Klang je Seltenheit) ---
+      case 'dropLand': // Gegenstand plumpst auf den Boden
+        this._tone(180 + Math.random() * 40, t, 0.07, { type: 'triangle', vol: 0.14, slide: 0.6 });
+        this._noiseSweep(t, 0.06, 1200, 400, 0.05);
+        break;
+      case 'dropMagic':
+        [660, 880].forEach((f, i) => this._tone(f, t + i * 0.07, 0.25, { type: 'sine', vol: 0.12 }));
+        break;
+      case 'dropRare':
+        [587, 784, 988].forEach((f, i) => this._tone(f, t + i * 0.07, 0.35, { type: 'triangle', vol: 0.15 }));
+        this._tone(1976, t + 0.22, 0.4, { type: 'sine', vol: 0.05 });
+        break;
+      case 'dropLegendary': // eigener Klang: tiefer Gong + aufsteigender Glanz
+        this._tone(98, t, 1.2, { type: 'sine', vol: 0.32 });
+        this._tone(196, t, 0.9, { type: 'triangle', vol: 0.12 });
+        [523, 659, 784, 1047, 1319].forEach((f, i) => this._tone(f, t + 0.1 + i * 0.08, 0.6, { type: 'sine', vol: 0.12 }));
+        this._noiseSweep(t + 0.05, 0.8, 3000, 9000, 0.05);
+        break;
+      case 'coinLand': // Münze klimpert beim Aufkommen
+        this._tone(1800 + Math.random() * 900, t, 0.05, { type: 'sine', vol: 0.05 });
+        break;
+      case 'coins': // Gold einsammeln: mehrere Münzen klimpern
+        for (let i = 0; i < 4; i++) this._tone(1100 + Math.random() * 900, t + i * 0.045, 0.09, { type: 'square', vol: 0.06 });
+        this._tone(1319, t + 0.2, 0.18, { type: 'square', vol: 0.08 });
+        break;
       // --- Treffer (geschichtet, mehrere Varianten durch Zufall in Tonhöhe und Filter) ---
       case 'hit': { // normaler Treffer: dumpfes „Tock“ + kurzes Klacken
         const f = 160 + Math.random() * 70;

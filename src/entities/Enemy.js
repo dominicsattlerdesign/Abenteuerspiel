@@ -12,6 +12,7 @@ import { DESERT_AI } from './desertAI.js';
 import { glowTexture } from '../systems/World.js';
 import { STUN_BAR, REACTIONS } from '../data/combat.js';
 import { makeDissolvable } from '../systems/Dissolve.js';
+import { GROUPS } from '../data/groups.js';
 
 // Geteilte Geometrien für alle Gegner (spart Speicher)
 const GEO = {
@@ -483,7 +484,91 @@ export class Enemy {
   _rollDamage() {
     const d = this.def.damage;
     const pack = this.packBuff && this.def.pack ? 1 + this.def.pack.damage : 1;   // Rudelführer in der Nähe
-    return Math.round((d[0] + Math.random() * (d[1] - d[0])) * this.damageMult * pack);
+    const aura = this.auraBuff ? 1 + GROUPS.aura.damage : 1;                       // Elite-Aura der Gruppe
+    return Math.round((d[0] + Math.random() * (d[1] - d[0])) * this.damageMult * pack * aura);
+  }
+
+  /**
+   * Lenkt die Bewegung zum eigenen Platz in der Gruppe (Winkel slotAngle rund um die Figur).
+   * Nahkämpfer laufen erst seitlich um die Figur herum (umzingeln), dann heran.
+   * Fernkämpfer wandern im Wunschabstand seitlich, statt still zu stehen.
+   */
+  _groupSteer(dt, toPlayer, dist, reach, moveDir, moveSpeed) {
+    const G = GROUPS, a = Math.atan2(-toPlayer.z, -toPlayer.x);   // eigener Winkel rund um die Figur
+    let diff = this.slotAngle - a;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    const side = Math.sign(diff) || 1;
+    const tang = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));   // Richtung „Winkel wird größer“
+    if (this.def.keepDistance) {
+      if (moveSpeed > 0) return null;                               // läuft gerade heran oder weicht zurück
+      this.strafeT = (this.strafeT ?? 0) - dt;
+      if (this.strafeT <= 0) {
+        const [lo, hi] = G.ranged.switchEvery;
+        this.strafeT = lo + Math.random() * (hi - lo);
+        this.strafeSide = Math.random() < 0.5 ? -1 : 1;
+      }
+      const dir = tang.multiplyScalar(Math.abs(diff) > 0.15 ? side : this.strafeSide);
+      this.strafing = true;
+      return { moveDir: dir.normalize(), moveSpeed: this.speed * G.ranged.strafe };
+    }
+    if (moveSpeed <= 0) return null;
+    const ringR = reach * G.surround.ring;
+    let want;
+    if (Math.abs(diff) > 0.45) {
+      // seitlich um die Figur herum zum eigenen Platz (nicht mitten hindurch), knapp außer Reichweite
+      const keep = Math.max(ringR + 1.3, Math.min(dist, 3.6));
+      want = tang.multiplyScalar(side).addScaledVector(toPlayer, THREE.MathUtils.clamp((dist - keep) * 0.6, -1, 1) / Math.max(0.1, dist));
+    } else {
+      want = toPlayer.clone().add(new THREE.Vector3(Math.cos(this.slotAngle) * ringR, 0, Math.sin(this.slotAngle) * ringR));
+    }
+    if (want.lengthSq() < 0.0001) return null;
+    want.normalize();
+    const dir = moveDir.clone().normalize().lerp(want, G.surround.steer).normalize();
+    return { moveDir: dir, moveSpeed: moveSpeed * G.press };
+  }
+
+  /** Sichtbare Elite-Aura: Ring um den Elite-Gegner, Leuchten unter gestärkten Gruppenmitgliedern */
+  _updateAura(dt) {
+    const A = GROUPS.aura, src = this.auraSource && !this.dead && !this.hidden, buffed = this.auraBuff && !this.dead;
+    if (!src && !buffed && !this.auraFx) return;
+    if (!this.auraFx) {
+      const tex = glowTexture();
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 48), new THREE.MeshBasicMaterial({ color: A.color,
+        transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2;
+      const halo = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40), ring.material.clone());
+      halo.rotation.x = -Math.PI / 2;
+      const disc = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, color: A.color,
+        transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      disc.rotation.x = -Math.PI / 2;
+      ring.renderOrder = halo.renderOrder = disc.renderOrder = 2;
+      this.scene.add(ring, halo, disc);
+      this.auraFx = { ring, halo, disc, k: 0 };
+    }
+    const F = this.auraFx;
+    F.k = THREE.MathUtils.clamp(F.k + ((src || buffed) ? dt : -dt) * 3, 0, 1);
+    const p = this.position, pulse = 0.75 + Math.sin(this.time * 4) * 0.25, y = 0.05;
+    // Elite: großer Ring (Reichweite der Aura) + helles Leuchten; Mitglied: kleines Leuchten
+    F.ring.visible = F.halo.visible = !!src;
+    if (src) {
+      F.ring.position.set(p.x, y, p.z);
+      F.ring.scale.setScalar(A.radius * (0.97 + Math.sin(this.time * 2) * 0.03));
+      F.ring.material.opacity = A.ring * F.k * pulse;
+      F.halo.position.set(p.x, y + 0.005, p.z);
+      F.halo.scale.setScalar(this.radius * 1.7 * (1 + Math.sin(this.time * 5) * 0.06));
+      F.halo.material.opacity = A.halo * F.k * pulse;
+    }
+    F.disc.position.set(p.x, y + 0.01, p.z);
+    F.disc.scale.setScalar((src ? 3.2 : 2.4) * this.radius);
+    F.disc.material.opacity = (src ? 0.7 : 0.5) * F.k * pulse;
+    if (buffed && Math.random() < dt * 6) this.events.push({ type: 'auraMote', at: p.clone() });
+    if (F.k <= 0 && !src && !buffed) this._dropAura();
+  }
+
+  _dropAura() {
+    if (!this.auraFx) return;
+    for (const m of [this.auraFx.ring, this.auraFx.halo, this.auraFx.disc]) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
+    this.auraFx = null;
   }
 
   /** Aggro (z. B. wenn die Gruppe angegriffen wird) */
@@ -596,6 +681,15 @@ export class Enemy {
         break;
     }
 
+    // Gruppentaktik (EnemyManager._groupTactics): umzingeln, seitlich ausweichen, nach vorne drängen
+    this.strafing = false;
+    if (this.slotAngle != null && this.state === 'chase' && this.stunTimer <= 0 && moveDir) {
+      const st = this._groupSteer(dt, toPlayer, dist, reach, moveDir, moveSpeed);
+      if (st) { moveDir = st.moveDir; moveSpeed = st.moveSpeed; }
+    }
+    if (this.auraBuff) moveSpeed *= 1 + GROUPS.aura.speed;   // Elite-Aura
+    this._updateAura(dt);
+
     // Zustände: verlangsamt / festgehalten
     this.slowTimer = Math.max(0, this.slowTimer - dt);
     this.rootTimer = Math.max(0, this.rootTimer - dt);
@@ -607,7 +701,7 @@ export class Enemy {
     if (moveDir && moveSpeed > 0) this.position.addScaledVector(moveDir, moveSpeed * dt);
     if (moveDir && moveDir.lengthSq() > 0 && this.state !== 'action') {
       // Schattenwolf schaut beim Umkreisen und Zurückweichen die Figur an
-      const look = this.isWolf && (this.crouch > 0 || this.state === 'emerge') ? toPlayer : moveDir;
+      const look = (this.isWolf && (this.crouch > 0 || this.state === 'emerge')) || this.strafing ? toPlayer : moveDir;
       this.facing = lerpAngle(this.facing, Math.atan2(look.x, look.z), Math.min(1, 8 * dt));
     }
     // Rauchspur hinter rennenden Schattenwölfen
@@ -1072,6 +1166,7 @@ export class Enemy {
   }
 
   dispose() {
+    this._dropAura();
     this.scene.remove(this.mesh);
     this.ai?.dispose?.(this);
     this.mats.forEach((m) => m.dispose());

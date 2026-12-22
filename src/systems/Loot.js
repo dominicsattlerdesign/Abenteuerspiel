@@ -10,6 +10,8 @@ import { Chest } from '../entities/Chest.js';
 import { Settings } from './Settings.js';
 import { Stats } from './Stats.js';
 import { CHEST_RULES, CHEST_COUNT } from '../data/chests.js';
+import { LOOT_SHOW } from '../data/loot.js';
+import { glowTexture } from './World.js';
 
 const COIN_GEO = new THREE.CylinderGeometry(0.16, 0.16, 0.05, 10);
 const COIN_MAT = new ToonMaterial({ color: 0xffd23a, emissive: 0x7a5200, emissiveIntensity: 0.4 });
@@ -32,6 +34,10 @@ export class Loot {
     this.labelLayer = document.createElement('div');
     this.labelLayer.className = 'loot-labels';
     hudRoot.prepend(this.labelLayer);
+    // Bildschirmrand leuchtet bei legendärer Beute kurz auf
+    this.edge = document.createElement('div');
+    this.edge.className = 'loot-edge';
+    document.body.appendChild(this.edge);
     this.focus = null; // was gerade per Taste aufgehoben/geöffnet werden kann
   }
 
@@ -124,12 +130,43 @@ export class Loot {
     }
     mesh.position.set(at.x, 0.6, at.z);
     this.scene.add(mesh);
-    const a = Math.random() * Math.PI * 2, s = 1.5 + Math.random() * 2;
-    const d = { kind, mesh, pos: mesh.position, vel: new THREE.Vector3(Math.cos(a) * s, 5, Math.sin(a) * s),
-      landed: false, age: 0, ...extra };
+    // Im Bogen herausspringen (Gegenstände höher als Gold und Tränke)
+    const J = LOOT_SHOW.jump, a = Math.random() * Math.PI * 2;
+    const sp = J.side[0] + Math.random() * (J.side[1] - J.side[0]);
+    const up = kind === 'item' ? J.up[0] + Math.random() * (J.up[1] - J.up[0]) : 5 + Math.random();
+    const d = { kind, mesh, pos: mesh.position, vel: new THREE.Vector3(Math.cos(a) * sp, up, Math.sin(a) * sp),
+      landed: false, touched: false, age: 0, beamT: 0, ...extra };
     if (kind === 'item') this._addLabel(d);
     this.drops.push(d);
     return d;
+  }
+
+  /** Erstes Aufkommen am Boden: Staub, Aufprall-Geräusch, Klang je Seltenheit, legendär mit Bildschirmrand */
+  _land(d) {
+    const G = this.game, at = d.pos.clone().setY(0);
+    if (d.kind === 'gold') { if (Math.random() < 0.7) G.audio.play('coinLand', 0.8); return; }
+    if (d.kind === 'potion') { G.audio.play('dropLand', 0.6); return; }
+    const r = d.item.rarity;
+    G.effects.impact?.dustRing(at, 0.6, 8);
+    G.audio.play('dropLand');
+    const snd = LOOT_SHOW.sound[r];
+    if (snd) G.audio.play(snd);
+    if (r === 'rare' || r === 'legendary') G.effects.sparkleUp?.(at, RARITIES[r].hex);
+    if (r === 'legendary') {
+      G.projectiles?.flash(at.clone().setY(1), RARITIES[r].hex, 22);
+      G.effects.ring(at, 2.6, RARITIES[r].hex);
+      G.rig?.shake(0.12);
+      G.input?.rumble(0.4, 220);
+      this.flashEdge(RARITIES[r].color);
+    }
+  }
+
+  /** Bildschirmrand kurz in einer Farbe aufleuchten lassen (legendäre Beute) */
+  flashEdge(color) {
+    const e = this.edge;
+    e.style.setProperty('--edge', color);
+    e.style.animationDuration = `${LOOT_SHOW.edgeFlash}s`;
+    e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
   }
 
   /** Modell des Gegenstands (wie am Helden) + Lichtsäule in der Seltenheitsfarbe */
@@ -152,9 +189,21 @@ export class Loot {
     const beam = new THREE.Mesh(BEAM_GEO, new THREE.MeshBasicMaterial({
       color: RARITIES[r].hex, transparent: true, opacity: r === 'common' ? 0.12 : 0.28,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    beam.scale.y = { common: 1.2, magic: 2.5, rare: 3.5, legendary: 6 }[r];
+    beam.scale.y = 0.001;                       // wächst nach der Landung hoch (LOOT_SHOW.beamGrow)
+    beam.material.opacity = LOOT_SHOW.beamOpacity[r];
+    beam.visible = false;
     g.add(beam);
     g.userData.beam = beam; g.userData.shape = shape;
+    g.userData.beamH = LOOT_SHOW.beam[r];
+    g.userData.beamO = LOOT_SHOW.beamOpacity[r];
+    if (r === 'legendary') beam.scale.x = beam.scale.z = 1.35;
+    // Leuchtfleck am Boden in der Seltenheitsfarbe
+    if (LOOT_SHOW.glow[r]) {
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), color: RARITIES[r].hex,
+        transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      glow.rotation.x = -Math.PI / 2; glow.position.y = 0.04; glow.scale.setScalar(LOOT_SHOW.glow[r]);
+      g.add(glow); g.userData.glow = glow;
+    }
     return g;
   }
 
@@ -230,16 +279,28 @@ export class Loot {
   update(dt, t, camera) {
     const p = this.game.player;
     const inv = p.inventory;
-    const magnet = p.specials.goldMagnet ? 4.5 : 1.6;
+    const magnet = p.specials.goldMagnet ? LOOT_SHOW.goldMagnetSkill : LOOT_SHOW.goldMagnet;
     for (const c of this.chests) c.update(dt, t);
 
     for (const d of [...this.drops]) {
       d.age += dt;
       if (!d.landed) {
-        // Herausspringen mit kleinem Bogen
-        d.vel.y -= 18 * dt;
+        // Herausspringen im Bogen, beim ersten Aufkommen kurz abprallen
+        d.vel.y -= LOOT_SHOW.jump.gravity * dt;
         d.pos.addScaledVector(d.vel, dt);
-        if (d.pos.y <= 0.05) { d.pos.y = 0.05; d.landed = true; this.game.world.resolveCollision(d.pos, 0.3); }
+        if (d.kind === 'item') { const sh = d.mesh.userData.shape; sh.rotation.y += dt * 9; sh.rotation.z = Math.sin(d.age * 12) * 0.4; }
+        if (d.pos.y <= 0.05) {
+          d.pos.y = 0.05;
+          if (!d.touched) this._land(d);
+          if (!d.touched && d.vel.y < -4) {
+            d.touched = true;
+            d.vel.y *= -LOOT_SHOW.jump.bounce; d.vel.x *= 0.45; d.vel.z *= 0.45;
+          } else {
+            d.touched = true; d.landed = true;
+            this.game.world.resolveCollision(d.pos, 0.3);
+            if (d.kind === 'item') { d.mesh.userData.shape.rotation.z = 0; d.mesh.userData.beam.visible = true; }
+          }
+        }
         continue;
       }
       const dist = Math.hypot(d.pos.x - p.position.x, d.pos.z - p.position.z);
@@ -248,10 +309,14 @@ export class Loot {
         if (dist < magnet && !p.fainted) {
           // Gold fliegt zur Figur
           const to = p.position.clone().sub(d.pos).setY(0);
-          d.pos.addScaledVector(to.normalize(), Math.min(dist, (8 + d.age * 4) * dt));
+          d.pos.addScaledVector(to.normalize(), Math.min(dist, (LOOT_SHOW.goldSpeed + d.age * 4) * dt));
+          // kleiner Hüpfer auf dem Weg + Glitzerspur
+          d.magT = (d.magT || 0) + dt;
+          d.pos.y = 0.05 + Math.sin(Math.min(1, d.magT * 2.2) * Math.PI) * 0.7;
+          if (Math.random() < 0.6) this.game.effects.trail(d.pos.clone().setY(d.pos.y + 0.15), 0xffd23a);
           if (dist < 0.5) {
             inv.gold += d.amount;
-            this.game.audio.play('coin');
+            this.game.audio.play('coins');
             this.game.effects.number(p.position, `+${d.amount} 🪙`, 'gold');
             this._remove(d);
           }
@@ -264,10 +329,19 @@ export class Loot {
           this._remove(d);
         }
       } else {
-        const sh = d.mesh.userData.shape;
+        const U = d.mesh.userData, sh = U.shape;
         sh.rotation.y += dt * 1.5;
         sh.position.y = 0.2 + Math.sin(t * 2.5 + d.age) * 0.06;
-        d.mesh.userData.beam.material.opacity *= 1; // (Lichtsäule bleibt)
+        // Lichtsäule wächst nach der Landung hoch (mit kleinem Überschwingen) und pulsiert bei seltener Beute
+        d.beamT += dt;
+        const k = Math.min(1, d.beamT / LOOT_SHOW.beamGrow);
+        const ease = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
+        U.beam.scale.y = Math.max(0.001, U.beamH * ease);
+        const pulse = d.item.rarity === 'legendary' || d.item.rarity === 'rare' ? 0.82 + Math.sin(t * 4 + d.age) * 0.18 : 1;
+        // Aufleuchten direkt nach der Landung, dann normal
+        const burst = 1 + Math.max(0, 1 - d.beamT / 0.6) * (d.item.rarity === 'legendary' ? 1.2 : 0.5);
+        U.beam.material.opacity = U.beamO * pulse * burst;
+        if (U.glow) U.glow.material.opacity = Math.min(1, k * 0.55 * pulse * burst);
       }
     }
 

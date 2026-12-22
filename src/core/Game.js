@@ -10,6 +10,7 @@ import { Companions } from '../entities/Companion.js';
 import { executeSkill } from '../systems/Skills.js';
 import { ClassFx } from '../systems/ClassFx.js';
 import { SpellFx } from '../systems/SpellFx.js';
+import { Breakables } from '../systems/Breakables.js';
 import { HIT_LAYERS, FX_LEVELS } from '../data/vfx.js';
 import { Hud } from '../ui/Hud.js';
 import { CharacterCreation } from '../ui/CharacterCreation.js';
@@ -171,6 +172,8 @@ export class Game {
     this.skillObjects = new SkillObjects(this.scene, this);
     this.classFx = new ClassFx(this);   // Effekte der Klassen-Angriffe
     this.spellFx = new SpellFx(this);   // Zauber in Schichten: Flug, Einschlag, Nachwirkung (src/data/vfx.js)
+    this.breakables = new Breakables(this);   // Fässer, Kisten, Töpfe, Zäune, Statuen (src/data/breakables.js)
+    this.enemies.breakables = this.breakables;
     this.enemies.spellFx = this.spellFx;
     this.enemies.distort = (at, r, s) => this.postfx.distort(at, r, s);
     this.audio = new Audio();
@@ -413,6 +416,7 @@ export class Game {
 
     this.projectiles.update(wdt);
     this.spellFx.update(wdt);
+    this.breakables.update(wdt);
     this.companions.update(wdt);
     this.skillObjects.update(wdt, this.time);
     this.enemies.update(wdt, p, this.rig.camera, (dmg, info = {}) => {
@@ -879,7 +883,7 @@ export class Game {
 
   /** Gebiet neu aufbauen (altes komplett entfernen) */
   _buildArea(areaId, arrive) {
-    this.companions.clear(); this.skillObjects.clear(); this.projectiles.clear(); this.classFx.clear(); this.spellFx.clear();
+    this.companions.clear(); this.skillObjects.clear(); this.projectiles.clear(); this.classFx.clear(); this.spellFx.clear(); this.breakables.clear();
     this.loot.clear(); this.enemies.clear(); this.quests.clearPickups(); this.rescue?.clear();
     if (this.interior) this._closeInterior();
     this.villageLife?.dispose(); this.villageLife = null;
@@ -948,6 +952,7 @@ export class Game {
       this.waypointStones.push(w);
       this.interactables.push({ pos: w.pos, range: 2.4, label: `Wegstein: ${w.name}`, action: () => this._openMap(w.id), wp: w });
     }
+    this.breakables.build(this.world, areaId);   // nach Truhen, Wegsteinen und Portalen (die bleiben frei)
     this.zone = null;
     this._placePlayer(arrive);
     this.quests.spawnPickups();

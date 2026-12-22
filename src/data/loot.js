@@ -53,3 +53,25 @@ export const OWN_CLASS_CHANCE = 60;
  * Der Zähler steht im Spielstand.
  */
 export const PITY = { after: 300, sources: ['elite', 'wood', 'silver', 'gold', 'boss'] };
+
+/**
+ * Beute-Auftritt (Schritt 10, B5): Gegenstände springen im Bogen heraus, prallen kurz auf,
+ * Lichtsäule und Klang je Seltenheit; legendär mit eigenem Klang, hellem Strahl und Bildschirmrand.
+ * Gold fliegt beim Aufsammeln zur Figur (Magnet) und klimpert.
+ */
+export const LOOT_SHOW = {
+  /** Sprung: Höhe [min, max], seitlich [min, max] (m/s), Schwerkraft, Abprall (Anteil der Fallgeschwindigkeit) */
+  jump: { up: [6, 7.5], side: [1.2, 2.8], gravity: 18, bounce: 0.32 },
+  /** Lichtsäule: Höhe (m), Deckkraft, Zeit zum Hochwachsen (s) */
+  beam: { common: 1.2, magic: 2.6, rare: 4.2, legendary: 9 },
+  beamOpacity: { common: 0.12, magic: 0.28, rare: 0.36, legendary: 0.5 },
+  beamGrow: 0.45,
+  /** Leuchtfleck am Boden (Größe in m, 0 = keiner) */
+  glow: { common: 0, magic: 1.1, rare: 1.5, legendary: 2.4 },
+  /** Klang beim Landen (zusätzlich zum Aufprall) */
+  sound: { common: null, magic: 'dropMagic', rare: 'dropRare', legendary: 'dropLegendary' },
+  /** Bildschirmrand leuchtet kurz in der Seltenheitsfarbe (Sekunden; nur legendär) */
+  edgeFlash: 1.6,
+  /** Gold: ab dieser Entfernung fliegt es zur Figur (mit „Goldmagnet“-Fertigkeit weiter), Tempo */
+  goldMagnet: 2.8, goldMagnetSkill: 4.5, goldSpeed: 9,
+};

@@ -9,6 +9,7 @@ const BOSS_EVENTS = new Set(['phase', 'roar', 'telegraph', 'sweep', 'rain', 'sum
   'lunge', 'leap', 'spit', 'splat', 'steam', 'skitter', 'introName', 'introEnd', 'dying', 'eyeOut', 'dissolve', 'motes', 'sting', 'burrow', 'quake', 'spines']);
 import { ENEMIES, ACTIVE_RANGE } from '../data/enemies.js';
 import { SPAWNS, forestCamps } from '../data/spawns.js';
+import { GROUPS } from '../data/groups.js';
 import { ELEMENTS, ELEMENT_ORDER, ELEMENT_RULES, elementOf } from '../data/elements.js';
 import { FEEL } from '../data/attacks.js';
 import { STUN_BAR } from '../data/combat.js';
@@ -457,6 +458,8 @@ export class EnemyManager {
       this.damage(e, def, owner, center);
       count++;
     }
+    // Fässer, Kisten, Töpfe … zerbrechen mit (hitArea kommt nur von der Figur und ihren Helfern)
+    this.breakables?.hitArea(center, dir, range, arc, def);
     return count;
   }
 
@@ -475,6 +478,7 @@ export class EnemyManager {
       if (!e.def.pack) continue;
       e.packBuff = leaders.some((l) => l !== e && l.position.distanceTo(e.position) < l.def.pack.radius) ? 1 : 0;
     }
+    this._groupTactics(active, player);
     // Wie viele greifen gerade an? (höchstens SPAWNS.maxAttackers, s. requestEngage)
     this.engaged = 0;
     for (const e of active) if (e.state !== 'idle' && !e.heavy) this.engaged++;
@@ -534,6 +538,7 @@ export class EnemyManager {
       }
       if (this.onDefeat) this.onDefeat(e);
       this._dropStatus(e);
+      e._dropAura?.();
       if (!this.dissolving.includes(e)) e.dispose();
       this.enemies.splice(i, 1);
       const g = e.group;
@@ -550,6 +555,42 @@ export class EnemyManager {
     }
     this.shadowFx.update(dt);
     // Hinweis: Besiegte Gegner kommen erst beim nächsten Betreten des Walds wieder.
+  }
+
+  /**
+   * Gruppentaktik (src/data/groups.js): verteilt kämpfende Nahkämpfer auf Plätze rund um die Figur
+   * (Umzingeln), Fernkämpfer auf einen Bogen im Wunschabstand, und gibt Elite-Gegnern ihre Aura.
+   */
+  _groupTactics(active, player) {
+    const G = GROUPS, px = player.position.x, pz = player.position.z;
+    const melee = [], ranged = [];
+    for (const e of active) {
+      e.slotAngle = null; e.auraBuff = 0; e.auraSource = false;
+      if (e.heavy || e.hidden || e.dead || e.state === 'idle') continue;
+      const kind = G.kinds.melee.includes(e.def.ai) ? melee : G.kinds.ranged.includes(e.def.ai) ? ranged : null;
+      if (!kind || Math.hypot(e.position.x - px, e.position.z - pz) > G.surround.range) continue;
+      kind.push(e);
+    }
+    const assign = (list, spacing) => {
+      if (list.length < 2) return;
+      const ang = (e) => Math.atan2(e.position.z - pz, e.position.x - px);
+      list.sort((a, b) => ang(a) - ang(b));
+      // Drehung so wählen, dass alle möglichst wenig laufen müssen (Kreismittel der Abweichungen)
+      let sx = 0, sz = 0;
+      list.forEach((e, i) => { const d = ang(e) - i * spacing; sx += Math.cos(d); sz += Math.sin(d); });
+      const base = Math.atan2(sz, sx);
+      list.forEach((e, i) => { e.slotAngle = base + i * spacing; });
+    };
+    assign(melee, (Math.PI * 2) / Math.max(2, melee.length));
+    assign(ranged, Math.min((Math.PI * 2) / Math.max(2, ranged.length), G.ranged.spread));
+    // Elite-Aura: Gruppenmitglieder in der Nähe werden stärker und schneller (Wölfe: eigene Rudel-Aura)
+    for (const el of active) {
+      if (el.tierId !== 'elite' || el.dead || el.heavy || el.def.pack || !el.group) continue;
+      el.auraSource = true;
+      for (const o of el.group.alive) {
+        if (o !== el && !o.dead && o.position.distanceTo(el.position) < G.aura.radius) o.auraBuff = 1;
+      }
+    }
   }
 
   /** Darf dieser Schattenwolf jetzt springen? Nur einer aus dem Rudel zugleich (abwechselnd angreifen) */
@@ -570,6 +611,12 @@ export class EnemyManager {
 
   /** Ereignisse der Gegner: Geschosse, Sprung-Landung, Spinnchen rufen; Boss-Ereignisse gehen ans Spiel */
   _enemyEvent(ev) {
+    if (ev.type === 'auraMote') {   // Elite-Aura: goldene Funken steigen an gestärkten Gegnern auf
+      const a = Math.random() * Math.PI * 2, r = 0.3 + Math.random() * 0.4;
+      this.effects._emit(ev.at.x + Math.cos(a) * r, 0.15, ev.at.z + Math.sin(a) * r,
+        { life: 0.9, vx: 0, vy: 1.4 + Math.random(), vz: 0, size: 0.16, color: GROUPS.aura.color, drag: 1 });
+      return;
+    }
     if (ev.type === 'shot') {
       const look = SHOT_LOOK[ev.kind] || SHOT_LOOK.puff;
       const mesh = new THREE.Mesh(look.geo, look.mat);
