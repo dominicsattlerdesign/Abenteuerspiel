@@ -15,7 +15,7 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 2 | Touch-Steuerung + Layout-Editor (C2, C3) ⏸ Screenshots Handy/Tablet | ✅ erledigt (OK) |
 | 3 | Touch-Menüs (C4) + Mobile-Besonderheiten (C6) | ✅ erledigt |
 | 4 | Grafikstufen + Leistungs-Grundlage (C5, A7) | ✅ erledigt |
-| 5 | Licht und Atmosphäre im Funkelwald (A2) ⏸ vorher/nachher neben Referenzbild | ⏸ wartet auf OK |
+| 5 | Licht und Atmosphäre im Funkelwald (A2) ⏸ vorher/nachher neben Referenzbild | ✅ erledigt (OK) |
 | 6 | Testbereich Funkelwald komplett nach Teil A ⏸ Screenshots + Video, dann ganzer Wald | offen |
 | 7 | Glutsand-Weiten nach A6, Screenshots | offen |
 | 8 | Kampfanimationen (B1) + Betäubungsleiste (B2) | offen |
@@ -25,7 +25,7 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 
 **Offen vom Auftrag:** Das Referenzbild `/referenzen/umgebung_referenz.webp` fehlt im Projekt. Es wird spätestens für Schritt 5 gebraucht.
 
-## 5. Licht & Atmosphäre im Funkelwald (⏸ wartet auf OK)
+## 5. Licht & Atmosphäre im Funkelwald (erledigt, OK)
 
 - Referenzbild liegt in `referenzen/umgebung_referenz.webp`, Beschreibung der Stimmung in ART_STYLE.md → „Umgebungsstimmung“.
 - **Lichtstimmungen als Daten** (`src/data/lighting.js`): Morgen (Sonnenlichtung), goldener Nachmittag (Pilzhain),
