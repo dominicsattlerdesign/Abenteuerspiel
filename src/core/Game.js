@@ -26,7 +26,9 @@ function equipSound(it) {
 }
 import { Music } from '../systems/Music.js';
 import { MUSIC } from '../data/music.js';
-import { DIFFICULTY, DIFFICULTY_ORDER } from '../data/settings.js';
+import { DIFFICULTY, DIFFICULTY_ORDER, UI_SCALE } from '../data/settings.js';
+import { UiScale } from '../systems/UiScale.js';
+import { Mobile } from '../systems/Mobile.js';
 import { INPUT_MODES, INPUT_MODE_ORDER } from '../data/input.js';
 import { attackPower } from '../data/scaling.js';
 import { FocusNav } from '../ui/FocusNav.js';
@@ -361,7 +363,8 @@ export class Game {
     // Menüs öffnen (Spiel pausiert währenddessen). Mit Skillpunkten öffnet
     // Select direkt den Skilltree, sonst das Inventar. LB/RB wechselt den Reiter.
     if (!p.fainted && (this.input.pressed('inventory') || this.input.pressed('skilltree'))) {
-      const tree = this.input.pressed('skilltree') || p.skillPoints > 0;
+      // bei Touch gibt es einen eigenen Fertigkeiten-Knopf: Rucksack öffnet dann immer das Inventar
+      const tree = this.input.pressed('skilltree') || (p.skillPoints > 0 && this.input.mode !== 'touch');
       this._openMenu(tree ? 'skills' : 'inventory');
       return;
     }
@@ -2221,9 +2224,21 @@ export class Game {
         { label: '🕹️ Steuerung mit', note: this._inputModeName(), action: () => {
           this._cycleInputMode(); this._showOptions(6); } },
         { label: '📱 Touch-Tasten anpassen', note: 'verschieben, Größe, Linkshänder', action: () => this._editTouch() },
+        { label: '🔠 Schrift & Anzeige', note: this._uiScaleName(), action: () => {
+          const steps = UI_SCALE.steps, cur = S.get('uiScale');
+          S.set('uiScale', steps[(steps.indexOf(cur) + 1) % steps.length]);
+          UiScale.apply(); this._showOptions(8); } },
+        { label: '📺 Vollbild', note: Mobile.isFullscreen ? 'an' : 'aus', disabled: !document.fullscreenEnabled, action: () => {
+          Mobile.toggleFullscreen(); setTimeout(() => this.state === 'menu' && this._showOptions(9), 300); } },
         { label: '↩️ Zurück', action: () => this._openPause(7) },
       ],
     });
+  }
+
+  /** „Auto (75 %)“ bzw. „90 %“ – Größe von HUD und Menüs */
+  _uiScaleName() {
+    const v = Settings.get('uiScale');
+    return v === 'auto' || typeof v !== 'number' ? `Auto (${Math.round(UiScale.auto() * 100)} %)` : `${Math.round(v * 100)} %`;
   }
 
   /** Wache Gegner in der Nähe? (für die Kampf-Spur der Musik) */

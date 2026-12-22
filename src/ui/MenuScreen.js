@@ -1,4 +1,5 @@
 import { FocusNav } from './FocusNav.js';
+import { TOUCH } from '../data/touch.js';
 
 /**
  * Allgemeines Dialog-/Listenmenü, komplett mit dem Controller bedienbar.
@@ -45,7 +46,7 @@ export class MenuScreen {
     this.el.innerHTML = `<div class="mbox">
         ${opts.title ? `<div class="mtitle">${opts.icon ? `<span class="micon">${opts.icon}</span>` : ''}${opts.title}</div>` : ''}
         ${opts.text ? `<div class="mtext">${opts.text}</div>` : ''}
-        <div class="mopts">${options}</div>
+        <div class="mopts${opts.options.length >= TOUCH.menuTwoColumns ? ' many' : ''}">${options}</div>
       </div>
       <div class="inv-hint"><span>${h.btn('nav')} Auswählen</span><span>${h.btn('confirm')} OK</span>
         <span>${h.btn('back')} Zurück</span></div>`;

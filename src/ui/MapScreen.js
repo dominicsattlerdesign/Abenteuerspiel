@@ -1,4 +1,5 @@
 import { drawMap } from './MapView.js';
+import { attachGestures } from './Gestures.js';
 
 /**
  * Große Karte (M / Steuerkreuz oben): Pergament mit Draufsicht, Nebel über Unbekanntem,
@@ -45,19 +46,49 @@ export class MapScreen {
     this.travelEl = this.el.querySelector('.bm-travel');
     this.legendEl = this.el.querySelector('.bm-legend');
     this.helpEl = this.el.querySelector('.bm-help');
+    this.helpEl.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-act]')?.dataset.act;
+      if (a === 'legend') { this.legendOn = !this.legendOn; this._renderSide(); }
+      if (a === 'close') this.opts?.onClose?.();
+    });
     this.legendOn = true;
     this.isOpen = false;
-    this.canvas.addEventListener('wheel', (e) => { e.preventDefault(); this._zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
-    // Maus: Karte ziehen
-    let drag = null;
-    this.canvas.addEventListener('mousedown', (e) => { drag = { x: e.clientX, y: e.clientY }; });
-    window.addEventListener('mouseup', () => { drag = null; });
-    window.addEventListener('mousemove', (e) => {
-      if (!drag || !this.isOpen) return;
-      const k = (devicePixelRatio || 1) / this.view.scale;
-      this.view.cx -= (e.clientX - drag.x) * k; this.view.cz -= (e.clientY - drag.y) * k;
-      drag = { x: e.clientX, y: e.clientY };
+    this.canvas.addEventListener('wheel', (e) => { e.preventDefault(); this._zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+    // Finger/Maus: ziehen = verschieben, zwei Finger = Zoom
+    attachGestures(this.canvas, {
+      accept: () => this.isOpen && !!this.view,
+      onPan: (dx, dy) => {
+        const k = this._ratio() / this.view.scale;
+        this.view.cx -= dx * k; this.view.cz -= dy * k;
+        this._clamp();
+      },
+      onPinch: (f, cx, cy) => this._zoom(f, cx, cy),
     });
+    // Reiseziele antippen: wählen, nochmal tippen = reisen
+    this.travelEl.addEventListener('click', (e) => {
+      const d = e.target.closest('[data-dest]');
+      if (!d || !this.opts?.travel) return;
+      const i = +d.dataset.dest;
+      if (i === this.sel) this.input.touch?.tap('confirm');
+      else this._pickDest(i);
+    });
+    this.legendOn = !document.body.dataset.short;   // kurzer Bildschirm: Legende erst auf Wunsch
+  }
+
+  /** Canvas-Pixel je Bildschirm-Pixel */
+  _ratio() {
+    const r = this.canvas.getBoundingClientRect();
+    return r.width ? this.canvas.width / r.width : 1;
+  }
+
+  _pickDest(i) {
+    const t = this.opts.travel;
+    this.sel = (i + t.dests.length) % t.dests.length;
+    const d = t.dests[this.sel];
+    if (d.area !== this.areaId) this._show(d.area, true);
+    else { this.view.cx = d.x; this.view.cz = d.z; this._clamp(); }
+    this._renderSide();
+    this.opts.sound?.('nav');
   }
 
   /**
@@ -115,9 +146,16 @@ export class MapScreen {
     }
   }
 
-  _zoom(f) {
+  /** Zoomen; mit Bildschirmpunkt (Finger/Maus) bleibt dieser Punkt der Karte unter dem Finger */
+  _zoom(f, sx, sy) {
     if (!this.view) return;
-    this.view.scale = Math.max(this.minScale, Math.min(this.minScale * 6, this.view.scale * f));
+    const v = this.view, old = v.scale;
+    v.scale = Math.max(this.minScale, Math.min(this.minScale * 6, v.scale * f));
+    if (sx !== undefined) {
+      const r = this.canvas.getBoundingClientRect(), k = this._ratio();
+      const px = (sx - r.left) * k - v.w / 2, py = (sy - r.top) * k - v.h / 2;
+      v.cx += px / old - px / v.scale; v.cz += py / old - py / v.scale;
+    }
     this._clamp();
   }
 
@@ -137,16 +175,19 @@ export class MapScreen {
     if (t) {
       this.travelEl.style.display = '';
       this.travelEl.innerHTML = `<div class="bm-h">🌀 Wohin reisen?</div>` + t.dests.map((d, i) =>
-        `<div class="bm-dest ${i === this.sel ? 'sel' : ''} ${d.id === t.from ? 'here' : ''}">${d.icon} ${d.name}${
+        `<div class="bm-dest ${i === this.sel ? 'sel' : ''} ${d.id === t.from ? 'here' : ''}" data-dest="${i}">${d.icon} ${d.name}${
           d.id === t.from ? ' <small>(hier)</small>' : ''}</div>`).join('') +
-        `<div class="bm-small">${btn('nav')} wählen · ${btn('confirm')} reisen</div>`;
+        `<div class="bm-small">${this.input.mode === 'touch' ? '👆 antippen · nochmal tippen: reisen' : `${btn('nav')} wählen · ${btn('confirm')} reisen`}</div>`;
     } else {
       this.travelEl.style.display = 'none';
     }
     this.legendEl.style.display = this.legendOn ? '' : 'none';
+    this.el.querySelector('.bm-side').style.display = t || this.legendOn ? '' : 'none';   // leere Seite: Karte breiter
     this.legendEl.innerHTML = `<div class="bm-h">Legende</div>` + LEGEND.map(([i, l, k]) =>
       `<div class="bm-leg">${k === 'player' ? '<span class="bm-arrow">▲</span>' : `<span class="bm-sym">${i}</span>`} ${l}</div>`).join('');
-    this.helpEl.innerHTML = `${btn('move')} verschieben · ${kb ? btn('zoom') : `${btn('tabL')}${btn('tabR')}`} zoomen · ${
+    this.helpEl.innerHTML = this.input.mode === 'touch'
+      ? `☝️ Wischen: verschieben · 🤏 Zwei Finger: Zoom · <span class="bm-tapbtn" data-act="legend">ℹ️ Legende</span> · <span class="bm-tapbtn" data-act="close">✖ schließen</span>`
+      : `${btn('move')} verschieben · ${kb ? btn('zoom') : `${btn('tabL')}${btn('tabR')}`} zoomen · ${
       btn(kb ? 'legend' : 'skill1')} Legende · ${btn('back')} schließen`;
   }
 
@@ -159,14 +200,7 @@ export class MapScreen {
     if (inp.pressed('tabL')) this._zoom(1 / 1.3);
     if (t) {
       const step = (inp.pressed('down') || inp.pressed('right') ? 1 : 0) - (inp.pressed('up') || inp.pressed('left') ? 1 : 0);
-      if (step) {
-        this.sel = (this.sel + step + t.dests.length) % t.dests.length;
-        const d = t.dests[this.sel];
-        if (d.area !== this.areaId) this._show(d.area, true);
-        else { this.view.cx = d.x; this.view.cz = d.z; this._clamp(); }
-        this._renderSide();
-        this.opts.sound?.('nav');
-      }
+      if (step) this._pickDest(this.sel + step);
       if (inp.pressed('confirm')) {
         const d = t.dests[this.sel];
         if (d.id !== t.from) { t.onPick(d); return; }
@@ -192,13 +226,13 @@ export class MapScreen {
       ctx.fillText('Dieses Gebiet hast du noch nicht erkundet.', this.canvas.width / 2, this.canvas.height / 2);
       return;
     }
-    const k = Math.min(2, devicePixelRatio || 1);
+    const k = this._ratio();   // Symbole immer gleich groß auf dem Bildschirm
     const syms = this.opts.symbols(this.areaId).map((s) => {
       const t = this.opts.travel;
       return t && s.wpId === t.dests[this.sel]?.id ? { ...s, highlight: true } : s;
     });
     const p = this.opts.player;
     drawMap(ctx, this.area, this.view, syms, p.areaId === this.areaId ? p : null,
-      { iconSize: 22 * k, playerSize: 11 * k, labels: true });
+      { iconSize: 22 * k, playerSize: 11 * k, labels: this.view.scale / k > 2.2 });
   }
 }

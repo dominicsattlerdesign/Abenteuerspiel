@@ -264,8 +264,8 @@ export class Effects {
       // Herausploppen: schnell hoch, leicht zurückfedern. Krit: höher und wackelt kurz hin und her.
       const crit = n.el.classList.contains('num-crit');
       const pop = t < 0.1 ? -(t / 0.1) * (crit ? 26 : 16) : -(crit ? 26 : 16) + Math.min(1, (t - 0.1) / 0.12) * (crit ? 12 : 8);
-      const x = Math.round((v.x + 1) / 2 * UiScale.vw + n.vx * t - n.w / 2);
-      const y = Math.round((1 - v.y) / 2 * UiScale.vh - t * 60 + pop - n.h / 2);
+      const x = Math.round(UiScale.ndcX(v.x) + n.vx * t - n.w / 2);
+      const y = Math.round(UiScale.ndcY(v.y) - t * 60 + pop - n.h / 2);
       const wob = crit && t < 0.45 ? Math.sin(t * 46) * 11 * (1 - t / 0.45) : 0;
       n.el.style.transform = wob ? `translate3d(${x}px, ${y}px, 0) rotate(${wob.toFixed(1)}deg)` : `translate3d(${x}px, ${y}px, 0)`;
       n.el.style.opacity = Math.min(1, n.life * 2.5, t / 0.08);

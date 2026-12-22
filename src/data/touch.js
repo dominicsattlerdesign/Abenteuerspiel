@@ -49,4 +49,18 @@ export const TOUCH = {
     [/Aufheben/, '✋'], [/Wegstein|Weltkarte|Reisen/, '🗺️'], [/Auftragstafel/, '📋'], [/./, '👆'],
   ],
   lootTapRadius: 56,     // Beute direkt antippen: so nah (px) am Gegenstand auf dem Bildschirm
+  /** Wischen / Zwei-Finger-Zoom / Antippen in Karten und Fertigkeitsbaum (src/ui/Gestures.js) */
+  gestures: { tapSlop: 10, tapMaxMs: 450, doubleTapMs: 380 },
+  /** Inventar: Gegenstand mit dem Finger auf ein Ausrüstungsfeld ziehen */
+  drag: { start: 12 },   // so weit (px) bewegen, bis aus Tippen Ziehen wird
+  /** Menüs auf kurzen Bildschirmen (Handy quer): ab so vielen Einträgen zweispaltig */
+  menuTwoColumns: 7,
+};
+
+/** Handy & Tablet: Hochformat-Hinweis, Vollbild, Pausieren im Hintergrund */
+export const MOBILE = {
+  rotateHint: true,          // im Hochformat „Bitte Gerät drehen“ zeigen
+  fullscreenOnStart: true,   // beim „Zum Starten tippen“ Vollbild anfordern (nur Touch-Geräte)
+  lockLandscape: true,       // Querformat sperren, wo der Browser es erlaubt
+  pauseInBackground: true,   // App im Hintergrund: Pause + Speichern
 };

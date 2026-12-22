@@ -1,4 +1,5 @@
 import { MAP_W, MAP_H, INK, drawBase, rng, smoothPath, inkCloud } from './WorldMapArt.js';
+import { attachGestures } from './Gestures.js';
 import { GEBIETE, WORLD_HOME } from '../data/areas.js';
 
 /**
@@ -100,30 +101,27 @@ export class WorldMapScreen {
 
   _mouse() {
     const toMap = (e) => {
-      const r = this.canvas.getBoundingClientRect(), d = devicePixelRatio || 1;
+      const r = this.canvas.getBoundingClientRect(), d = this.canvas.width / r.width;   // Canvas- je Bildschirm-Pixel
       const px = (e.clientX - r.left) * d, py = (e.clientY - r.top) * d;
       return { x: (px - this.view.ox) / this.view.s, y: (py - this.view.oy) / this.view.s };
     };
-    let drag = null;
-    this.canvas.addEventListener('mousedown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; });
-    window.addEventListener('mouseup', (e) => {
-      if (!this.isOpen || !drag) { drag = null; return; }
-      if (drag.moved < 6) {
+    // Finger/Maus: antippen = Gebiet wählen (nochmal tippen = reisen), ziehen = verschieben, zwei Finger = Zoom
+    this.gest = attachGestures(this.canvas, {
+      accept: () => this.isOpen && !!this.view,
+      onTap: (e) => {
         const m = toMap(e), hit = this._hit(m.x, m.y);
-        if (hit) {
-          const now = performance.now();
-          if (hit === this.sel && now - (this._lastClick || 0) < 450) this._confirm();
-          else this._select(hit);
-          this._lastClick = now;
-        }
-      }
-      drag = null;
-    });
-    window.addEventListener('mousemove', (e) => {
-      if (!drag || !this.isOpen) return;
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
-      if (this.zoom > 1.01) { const d = (devicePixelRatio || 1) / this.view.s; this.center.x -= dx * d; this.center.y -= dy * d; this.follow = false; }
+        if (!hit) return;
+        const now = performance.now();
+        const again = hit === this.sel && (this.input.mode === 'touch' || now - (this._lastClick || 0) < 450);
+        if (again) this._confirm(); else this._select(hit);
+        this._lastClick = now;
+      },
+      onPan: (dx, dy) => {
+        if (this.zoom <= 1.01) return;
+        const k = this.canvas.width / this.canvas.getBoundingClientRect().width / this.view.s;
+        this.center.x -= dx * k; this.center.y -= dy * k; this.follow = false;
+      },
+      onPinch: (f) => { this._zoomBy(f, true); this.follow = false; },
     });
     this.canvas.addEventListener('wheel', (e) => { e.preventDefault(); this._zoomBy(e.deltaY < 0 ? ZOOM.step : 1 / ZOOM.step); }, { passive: false });
     this.el.addEventListener('click', (e) => { if (e.target.closest('.wm-go')) this._confirm(); if (e.target.closest('.wm-close')) this.close(); });
@@ -166,10 +164,12 @@ export class WorldMapScreen {
     if (best) this._select(best);
   }
 
-  _zoomBy(k) {
+  _zoomBy(k, quiet = false) {
     const z = Math.max(ZOOM.min, Math.min(ZOOM.max, this.zoom * k));
     if (z === this.zoom) return;
-    this.zoom = z; this.follow = true;
+    this.zoom = z;
+    if (quiet) return;   // Zwei-Finger-Zoom: fließend, ohne Klick-Geräusch
+    this.follow = true;
     this.opts.sound?.('nav');
   }
 
@@ -226,7 +226,9 @@ export class WorldMapScreen {
 
   _renderHelp() {
     const b = (x) => this.hud.btn(x);
-    this.q('.wm-help').innerHTML = `<span>${b('nav')} Gebiet wählen</span><span>${b('tabL')}${b('tabR')} Zoom</span>
+    this.q('.wm-help').innerHTML = this.input.mode === 'touch'
+      ? `<span>👆 Gebiet antippen${this.opts.travel ? ' · nochmal tippen: reisen' : ''}</span><span>🤏 Zwei Finger: Zoom</span><span class="wm-close">✖ Schließen</span>`
+      : `<span>${b('nav')} Gebiet wählen</span><span>${b('tabL')}${b('tabR')} Zoom</span>
       ${this.opts.travel ? `<span>${b('confirm')} Reisen</span>` : ''}<span class="wm-close">${b('back')} Schließen</span>`;
   }
 

@@ -1,4 +1,5 @@
 import { iconHtml } from './Icons.js';
+import { UiScale } from '../systems/UiScale.js';
 import { requiredLevel } from '../data/scaling.js';
 import { FocusNav } from './FocusNav.js';
 import { RARITIES, INVENTORY, SHOP } from '../data/items.js';
@@ -27,7 +28,11 @@ export class ShopScreen {
       const b = ev.target.closest('button');
       if (!b) return;
       if (b.dataset.menu) { this._menuAction(b.dataset.menu); return; }
-      if (b.dataset.side) this._pick(b.dataset.side, +b.dataset.i, b);
+      if (b.dataset.side) {
+        // Touch: erstes Tippen zeigt die Werte, zweites Tippen öffnet Kaufen/Verkaufen
+        if (this.input.mode === 'touch' && this.nav.current !== b) { this.nav.focus(b); this._tooltip(b); return; }
+        this._pick(b.dataset.side, +b.dataset.i, b);
+      }
     });
     this.el.addEventListener('mouseover', (ev) => {
       const b = ev.target.closest('button[data-side]');
@@ -143,8 +148,8 @@ export class ShopScreen {
     menu.innerHTML = `<div class="menu-title" style="color:${RARITIES[item.rarity].color}">${item.name}</div>` +
       opts.map(([k, t]) => `<button class="menu-btn" data-nav data-menu="${k}">${t}</button>`).join('');
     const r = btn.getBoundingClientRect();
-    menu.style.left = `${Math.min(innerWidth - 300, r.right + 8)}px`;
-    menu.style.top = `${Math.min(innerHeight - 200, r.top)}px`;
+    menu.style.left = `${Math.min(UiScale.vw - 300, UiScale.hudX(r.right) + 8)}px`;
+    menu.style.top = `${Math.max(8, Math.min(UiScale.vh - 200, UiScale.hudY(r.top)))}px`;
     menu.classList.add('show');
     this.menuOpen = true;
     this.nav.setRoot(menu);

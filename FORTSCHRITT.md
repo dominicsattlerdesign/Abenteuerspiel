@@ -12,8 +12,8 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | # | Schritt | Stand |
 |---|---|---|
 | 1 | Eingabe-System für alle drei Eingabearten (C1) | ✅ erledigt |
-| 2 | Touch-Steuerung + Layout-Editor (C2, C3) ⏸ Screenshots Handy/Tablet | erledigt, wartet auf OK |
-| 3 | Touch-Menüs (C4) + Mobile-Besonderheiten (C6) | offen |
+| 2 | Touch-Steuerung + Layout-Editor (C2, C3) ⏸ Screenshots Handy/Tablet | ✅ erledigt (OK) |
+| 3 | Touch-Menüs (C4) + Mobile-Besonderheiten (C6) | ✅ erledigt |
 | 4 | Grafikstufen + Leistungs-Grundlage (C5, A7) | offen |
 | 5 | Licht und Atmosphäre im Funkelwald (A2) ⏸ vorher/nachher neben Referenzbild | offen |
 | 6 | Testbereich Funkelwald komplett nach Teil A ⏸ Screenshots + Video, dann ganzer Wald | offen |
@@ -25,7 +25,19 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 
 **Offen vom Auftrag:** Das Referenzbild `/referenzen/umgebung_referenz.webp` fehlt im Projekt. Es wird spätestens für Schritt 5 gebraucht.
 
-## 2. Touch-Steuerung + Layout-Editor (erledigt, wartet auf OK)
+## 3. Touch-Menüs + Mobile-Besonderheiten (erledigt)
+
+- **Gesten** (`src/ui/Gestures.js`): Wischen, Zwei-Finger-Zoom, Tippen; Werte in `src/data/touch.js` (`gestures`, `drag`).
+- **Inventar/Laden:** 1. Tippen zeigt den Gegenstand mit Vergleich, 2. Tippen öffnet das Aktionsmenü. Gegenstände lassen sich auf Ausrüstungsplätze ziehen (passende Plätze leuchten) und zurück in den Rucksack.
+- **Fertigkeitsbaum, Gebietskarte, Weltkarte:** Wischen verschiebt, zwei Finger zoomen um den Fingerpunkt; Knoten/Ziele: antippen = ansehen, nochmal = lernen/reisen.
+- Hinweis-Chips unten (Zurück, Inventar, Legende …) sind auf Touch antippbar; große Menüs zweispaltig, große Tippflächen.
+- **Optionen:** „Schrift & Anzeige“ (Auto je Bildschirm oder feste Stufe) und „Vollbild“.
+- **Mobil** (`src/systems/Mobile.js`): „Zum Starten tippen“ (schaltet Ton frei, Vollbild + Querformat), „Bitte Gerät drehen“ im Hochformat (pausiert), Browser-Gesten gesperrt, Safe Areas, Auto-Pause + Speichern beim Wechsel in den Hintergrund.
+- **App-Installation (PWA):** `public/manifest.webmanifest`, `public/sw.js` (offline spielbar), App-Symbole.
+- Fehler behoben: Menüs/Karte waren auf dem Handy doppelt verkleinert (vw/vh im skalierten HUD → jetzt cqw/cqh); Gebietskarte und Gesprächsfenster nahmen keine Finger-/Mauseingaben an.
+- Test: Handy (iPhone 13 quer) und Tablet (iPad Pro 11 quer) per Emulation, PC Maus/Tastatur weiterhin ok, keine Fehler.
+
+## 2. Touch-Steuerung + Layout-Editor (erledigt)
 
 - `src/ui/TouchControls.js` (neu), Zahlen in `src/data/touch.js` (Größen, Abstände, Stick, Zielen, Tablet-Vergrößerung).
 - Linke Seite: schwebender Stick, analoge Geschwindigkeit. Rechte Seite: große Angriffstaste (halten), 3 Fähigkeiten im Bogen, Ausweichen, 2 Tränke.

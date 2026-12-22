@@ -31,6 +31,13 @@ export class TouchControls {
     this.editing = null;
     this._build();
     addEventListener('resize', () => this._place());
+    // Tasten-Hinweise in Menüs sind bei Touch selbst Knöpfe (z. B. „✕ Zurück“, „Lernen“)
+    document.addEventListener('click', (e) => {
+      if (this.input.mode !== 'touch') return;
+      const chip = e.target.closest('.inv-hint > span, .tree-legend > span, .tf-key, .menu-tabs > .btn');
+      const a = chip?.querySelector('.btn[data-a]')?.dataset.a || (chip?.matches('.btn') && chip.dataset.a);
+      if (a && a !== 'nav' && a !== 'move') { this.src.tap(a); e.stopPropagation(); }
+    }, true);
   }
 
   // ------------------------------------------------------------------ Aufbau

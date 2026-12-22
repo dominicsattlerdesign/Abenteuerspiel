@@ -238,7 +238,7 @@ export class Hud {
       const far = Math.hypot(l.pos.x - playerPos.x, l.pos.z - playerPos.z) > 22;
       if (far || v.z > 1) { l.el.style.display = 'none'; continue; }
       l.el.style.display = '';
-      l.el.style.transform = `translate(${(v.x + 1) / 2 * UiScale.vw}px, ${(1 - v.y) / 2 * UiScale.vh}px) translate(-50%, -100%)`;
+      l.el.style.transform = `translate(${UiScale.ndcX(v.x)}px, ${UiScale.ndcY(v.y)}px) translate(-50%, -100%)`;
     }
   }
 

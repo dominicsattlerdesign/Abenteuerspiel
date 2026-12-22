@@ -293,7 +293,7 @@ export class Loot {
       v.set(d.pos.x, 0.9, d.pos.z).project(camera);
       if (far || v.z > 1) { d.label.style.display = 'none'; continue; }
       d.label.style.display = '';
-      d.label.style.transform = `translate(${(v.x + 1) / 2 * UiScale.vw}px, ${(1 - v.y) / 2 * UiScale.vh}px) translate(-50%, -100%)`;
+      d.label.style.transform = `translate(${UiScale.ndcX(v.x)}px, ${UiScale.ndcY(v.y)}px) translate(-50%, -100%)`;
       d.label.classList.toggle('focus', best?.drop === d);
     }
   }

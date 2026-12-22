@@ -27,7 +27,8 @@ export class FocusNav {
     for (const el of this.items) {
       if (!el._navHooked) {
         el._navHooked = true;
-        el.addEventListener('mouseenter', () => this.focus(el));
+        // Touch löst nach dem Tippen auch Maus-Ereignisse aus: dort wählt erst das Tippen selbst aus
+        el.addEventListener('mouseenter', () => { if (this.input.mode !== 'touch') this.focus(el); });
       }
     }
   }

@@ -4,8 +4,12 @@ import { Models } from './systems/Models.js';
 import { Gear } from './systems/Gear.js';
 
 import { UiScale } from './systems/UiScale.js';
+import { Mobile } from './systems/Mobile.js';
 
 const hud = document.getElementById('hud');
+Mobile.blockGestures();
+Mobile.tapToStart(document.body, () => {});   // Ton freischalten, auf Touch-Geräten Vollbild
+Mobile.registerServiceWorker();
 UiScale.apply();   // HUD-Größe passend zum Bildschirm (Handy kleiner)
 const loading = document.createElement('div');
 loading.className = 'loading-screen';
@@ -23,5 +27,6 @@ Promise.all([Models.loadAll((done, total) => {
   loading.remove();
   const game = new Game(document.getElementById('game'), hud);
   game.start();
+  Mobile.attach(game);   // Hochformat-Hinweis, Pause + Speichern im Hintergrund
   window.__game = game; // praktisch zum Debuggen in der Browser-Konsole
 });

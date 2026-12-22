@@ -1,4 +1,6 @@
 import { FocusNav } from './FocusNav.js';
+import { attachGestures } from './Gestures.js';
+import { UiScale } from '../systems/UiScale.js';
 import { AREAS, NODE_STAT_TEXT, TREE_RULES, TREE_RADIUS, INNER_RADIUS, pathTo, recommendedPath } from '../data/skilltree.js';
 
 /**
@@ -36,8 +38,8 @@ export function tabsHtml(hud, active) {
   // Im Baum zoomen LB/RB – dort wechselt Select zum Inventar
   const [l, r] = active === 'skills' ? ['inventory', 'inventory'] : ['tabL', 'tabR'];
   return `<div class="menu-tabs">${hud.btn(l)}
-    <span class="tab ${active === 'inventory' ? 'active' : ''}">🎒 Inventar</span>
-    <span class="tab ${active === 'skills' ? 'active' : ''}">🌳 Fertigkeiten</span>${hud.btn(r)}</div>`;
+    <span class="tab ${active === 'inventory' ? 'active' : ''}" data-tab="inventory">🎒 Inventar</span>
+    <span class="tab ${active === 'skills' ? 'active' : ''}" data-tab="skills">🌳 Fertigkeiten</span>${hud.btn(r)}</div>`;
 }
 
 /**
@@ -71,34 +73,39 @@ export class SkillTreeScreen {
     this.filter = 0;
 
     this.el.addEventListener('click', (ev) => {
+      const tab = ev.target.closest('[data-tab]');
+      if (tab) { if (tab.dataset.tab === 'inventory') this.onTab('inventory'); return; }
       const b = ev.target.closest('button');
-      if (!b || this.dragged) return;
+      if (!b || this.gest.moved) return;
       if (b.dataset.assign !== undefined) { this._assign(+b.dataset.assign); return; }
       if (b.dataset.menu) { this._menuAction(b.dataset.menu); return; }
       if (b.dataset.filter !== undefined) { this._setFilter(+b.dataset.filter); return; }
-      if (b.dataset.node) { this._select(b.dataset.node); this._nodeAction(b.dataset.node); }
+      if (b.dataset.node) {
+        // Touch: erstes Tippen zeigt den Knoten, zweites Tippen lernt (kein versehentliches Lernen)
+        const again = this.sel === b.dataset.node;
+        this._select(b.dataset.node);
+        if (this.input.mode !== 'touch' || again) this._nodeAction(b.dataset.node);
+      }
       else if (b.dataset.skill) this._openMenu(b.dataset.skill, b);
     });
     this.el.addEventListener('mouseover', (ev) => {
       const b = ev.target.closest('[data-node]');
-      if (b && !this.menuOpen && !this.drag) this._select(b.dataset.node, false);
+      if (b && !this.menuOpen && !this.gest.moved && this.input.mode !== 'touch') this._select(b.dataset.node, false);
     });
-    // Ziehen = verschieben, Mausrad = Zoom
-    this.el.addEventListener('pointerdown', (ev) => {
-      if (!ev.target.closest('.tree-area')) return;
-      this.drag = { x: ev.clientX, y: ev.clientY, px: this.pan.x, py: this.pan.y }; this.dragged = false;
+    // Wischen/Ziehen = verschieben, zwei Finger oder Mausrad = Zoom (um den Finger-/Mauspunkt)
+    this.gest = attachGestures(this.el, {
+      accept: (e) => this.isOpen && !this.menuOpen && !!e.target.closest('.tree-area') && !e.target.closest('.tree-filters'),
+      onPan: (dx, dy) => {
+        const k = UiScale.value;   // Bildschirm-Pixel → HUD-Pixel
+        this.pan.x += dx / k; this.pan.y += dy / k;
+        this.follow = false; this.target = null; this._applyView();
+      },
+      onPinch: (f, cx, cy) => this._zoomBy(f, cx, cy),
     });
-    addEventListener('pointermove', (ev) => {
-      if (!this.drag) return;
-      const dx = ev.clientX - this.drag.x, dy = ev.clientY - this.drag.y;
-      if (Math.hypot(dx, dy) > 6) this.dragged = true;
-      if (this.dragged) { this.pan.x = this.drag.px + dx; this.pan.y = this.drag.py + dy; this.follow = false; this._applyView(); }
-    });
-    addEventListener('pointerup', () => { this.drag = null; setTimeout(() => { this.dragged = false; }, 0); });
     this.el.addEventListener('wheel', (ev) => {
       if (!this.isOpen || !ev.target.closest('.tree-area')) return;
       ev.preventDefault();
-      this._zoomBy(ev.deltaY < 0 ? ZOOM.step : 1 / ZOOM.step);
+      this._zoomBy(ev.deltaY < 0 ? ZOOM.step : 1 / ZOOM.step, ev.clientX, ev.clientY);
     }, { passive: false });
   }
 
@@ -170,10 +177,12 @@ export class SkillTreeScreen {
           </div>
           <div class="tree-filters">${TREE_FILTERS.map((f, i) => `<button class="tf${i === this.filter ? ' on' : ''}" data-filter="${i}">${f.icon} ${f.name}</button>`).join('')}
             <span class="tf-key">${this.hud.btn('interact')} Filter</span></div>
-          <div class="tree-legend">
+          <div class="tree-legend">${this.input.mode === 'touch' ? `
+            <span>☝️ Wischen: verschieben</span><span>🤏 Zwei Finger: Zoom</span><span>👆 Antippen: ansehen · nochmal: lernen</span>
+            <span>${this.hud.btn('skill1')} Empfehlung</span><span>${this.hud.btn('skill2')} Start</span>` : `
             <span>${this.hud.btn('nav')} Knoten</span><span>🕹️ rechts: verschieben</span>
             <span>${this.hud.btn('tabL')}${this.hud.btn('tabR')} Zoom</span>
-            <span>${this.hud.btn('skill1')} Empfehlung</span><span>${this.hud.btn('skill2')} Start</span>
+            <span>${this.hud.btn('skill1')} Empfehlung</span><span>${this.hud.btn('skill2')} Start</span>`}
           </div>
         </div>
         <div class="tree-side">
@@ -190,6 +199,8 @@ export class SkillTreeScreen {
         <span>${this.hud.btn('inventory')} Inventar</span><span>${this.hud.btn('back')} Schließen</span></div>`;
     this.world = this.el.querySelector('.tree-world');
     this.area = this.el.querySelector('.tree-area');
+    // der Browser darf den Bereich nie selbst rollen (z. B. beim Fokus eines Knotens) – verschoben wird nur über pan
+    this.area.addEventListener('scroll', () => { this.area.scrollTop = 0; this.area.scrollLeft = 0; });
     this.nodeEls = new Map([...this.el.querySelectorAll('[data-node]')].map((b) => [b.dataset.node, b]));
     this.lineEls = [...this.el.querySelectorAll('line')].map((l) => ({ el: l, ab: l.dataset.l.split('|') }));
   }
@@ -244,19 +255,20 @@ export class SkillTreeScreen {
   _centerOn(id, instant = false) {
     const n = this.player.tree.byId.get(id);
     if (!n || !this.area) return;
-    const r = this.area.getBoundingClientRect();
-    const tx = r.width / 2 - (this.off.x + n.x * UNIT) * this.zoom;
-    const ty = r.height / 2 - (this.off.y + n.y * UNIT) * this.zoom;
+    const r = this.area.getBoundingClientRect(), k = UiScale.value;
+    const tx = r.width / k / 2 - (this.off.x + n.x * UNIT) * this.zoom;
+    const ty = r.height / k / 2 - (this.off.y + n.y * UNIT) * this.zoom;
     if (instant) { this.pan.x = tx; this.pan.y = ty; } else this.target = { x: tx, y: ty };
     this._applyView();
   }
 
-  _zoomBy(f) {
-    const r = this.area.getBoundingClientRect();
+  /** Zoomen um einen Bildschirmpunkt (Finger, Maus) oder ohne Punkt um die Mitte der Ansicht */
+  _zoomBy(f, sx, sy) {
+    const r = this.area.getBoundingClientRect(), k = UiScale.value;
     const old = this.zoom;
     this.zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, this.zoom * f));
-    // um die Mitte der Ansicht zoomen
-    const cx = r.width / 2, cy = r.height / 2;
+    const cx = sx === undefined ? r.width / 2 / k : (sx - r.left) / k;
+    const cy = sy === undefined ? r.height / 2 / k : (sy - r.top) / k;
     this.pan.x = cx - (cx - this.pan.x) * (this.zoom / old);
     this.pan.y = cy - (cy - this.pan.y) * (this.zoom / old);
     this.target = null;
@@ -412,8 +424,8 @@ export class SkillTreeScreen {
 
   _showMenu(menu) {
     const r = this.el.querySelector('.tree-side').getBoundingClientRect();
-    menu.style.left = `${r.left - 330}px`;
-    menu.style.top = `${r.top + 60}px`;
+    menu.style.left = `${UiScale.hudX(r.left) - 330}px`;
+    menu.style.top = `${UiScale.hudY(r.top) + 60}px`;
     menu.classList.add('show');
     this.menuOpen = true;
     this.nav.setRoot(menu);

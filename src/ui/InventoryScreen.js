@@ -1,4 +1,6 @@
 import { iconHtml } from './Icons.js';
+import { UiScale } from '../systems/UiScale.js';
+import { TOUCH } from '../data/touch.js';
 import { requiredLevel } from '../data/scaling.js';
 import { CharacterPreview } from './CharacterPreview.js';
 import { FocusNav } from './FocusNav.js';
@@ -32,13 +34,27 @@ export class InventoryScreen {
     this.preview = new CharacterPreview();
 
     this.el.addEventListener('click', (ev) => {
-      const b = ev.target.closest('button');
+      if (this.dragJustEnded) return;   // nach dem Ziehen kein Klick
+      const tab = ev.target.closest('[data-tab]');
+      if (tab) { if (tab.dataset.tab === 'skills') this.onTab('skills'); return; }
+      let b = ev.target.closest('button');
       if (!b) return;
       if (b.dataset.menu) { this._menuAction(b.dataset.menu); return; }
+      if (b.dataset.act === 'close') { this.close(); return; }
+      if (b.dataset.bag === undefined && !b.dataset.eq) return;
+      // Touch: erstes Tippen wählt aus (Werte + Vergleich), zweites Tippen öffnet die Aktionen
+      if (this.input.mode === 'touch' && this.nav.current !== b) {
+        if (this.menuOpen) {   // Menü zu (zeichnet neu) und das gleiche Feld wiederfinden
+          const sel = b.dataset.eq ? `[data-eq="${b.dataset.eq}"]` : `[data-bag="${b.dataset.bag}"]`;
+          this._closeMenu(false);
+          b = this.el.querySelector(sel);
+        }
+        this.nav.focus(b); this._showTooltipFor(b); return;
+      }
       if (b.dataset.bag !== undefined) this._openMenu({ where: 'bag', index: +b.dataset.bag }, b);
-      else if (b.dataset.eq) this._openMenu({ where: 'eq', slot: b.dataset.eq }, b);
-      else if (b.dataset.act === 'close') this.close();
+      else this._openMenu({ where: 'eq', slot: b.dataset.eq }, b);
     });
+    this._dragSetup();
     this.el.addEventListener('mouseover', (ev) => {
       const b = ev.target.closest('button');
       if (b) this._showTooltipFor(b);
@@ -146,6 +162,63 @@ export class InventoryScreen {
 
   _tooltipHtml(item, compare) { return itemTooltipHtml(item, compare, this.player); }
 
+  // --- Ziehen: Gegenstand auf ein Ausrüstungsfeld (anlegen) oder in den Rucksack (ablegen) ----
+  _dragSetup() {
+    let d = null;
+    const slotOf = (el) => el?.closest?.('button[data-bag], button[data-eq]');
+    const targetAt = (x, y) => {
+      const el = document.elementFromPoint(x, y);
+      return { btn: slotOf(el), eqArea: !!el?.closest?.('.eq-grid'), bagArea: !!el?.closest?.('.bag-grid') };
+    };
+    const clearMarks = () => this.el.querySelectorAll('.drop-ok').forEach((e) => e.classList.remove('drop-ok'));
+    this.el.addEventListener('pointerdown', (e) => {
+      if (this.menuOpen || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const b = slotOf(e.target);
+      if (!b || b.classList.contains('empty')) return;
+      d = { b, x: e.clientX, y: e.clientY, from: b.dataset.eq ? { where: 'eq', slot: b.dataset.eq } : { where: 'bag', index: +b.dataset.bag } };
+    });
+    addEventListener('pointermove', (e) => {
+      if (!d || !this.isOpen) return;
+      if (!d.ghost) {
+        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < TOUCH.drag.start) return;
+        // Ziehen beginnt: Bild des Gegenstands folgt dem Finger, Werte + Vergleich bleiben sichtbar
+        d.ghost = document.createElement('div');
+        d.ghost.className = 'inv-ghost';
+        d.ghost.innerHTML = d.b.innerHTML;
+        document.body.appendChild(d.ghost);
+        d.b.classList.add('dragging');
+        this.nav.focus(d.b); this._showTooltipFor(d.b);
+        // passende Felder leuchten
+        const item = this._itemAt(d.from), inv = this.player.inventory;
+        if (d.from.where === 'bag') {
+          const slots = [inv.targetSlot(item)];
+          if (inv.canDual?.(item)) slots.push('offhand');
+          for (const s of slots) this.el.querySelector(`[data-eq="${s}"]`)?.classList.add('drop-ok');
+        } else this.el.querySelector('.bag-grid')?.classList.add('drop-ok');
+      }
+      d.ghost.style.left = `${e.clientX}px`; d.ghost.style.top = `${e.clientY}px`;
+    });
+    const end = (e) => {
+      if (!d) return;
+      const drag = d; d = null;
+      if (!drag.ghost) return;
+      drag.ghost.remove(); drag.b.classList.remove('dragging'); clearMarks();
+      this.dragJustEnded = true; setTimeout(() => { this.dragJustEnded = false; }, 0);
+      if (e.type !== 'pointerup' || !this.isOpen) return;
+      const t = targetAt(e.clientX, e.clientY), inv = this.player.inventory;
+      const item = this._itemAt(drag.from);
+      if (drag.from.where === 'bag' && (t.eqArea || t.btn?.dataset.eq)) {
+        const off = t.btn?.dataset.eq === 'offhand' && item.slot === 'weapon' && inv.canDual?.(item);
+        this._doAction(off ? 'equipOff' : 'equip', drag.from);
+      } else if (drag.from.where === 'eq' && (t.bagArea || t.btn?.dataset.bag !== undefined)) {
+        if (drag.from.slot === 'weapon') this.hud.toast('Die Haupthand braucht immer eine Waffe ⚔️');
+        else this._doAction('unequip', drag.from);
+      }
+    };
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+  }
+
   // --- Aktionsmenü --------------------------------------------------------
   _openMenu(target, btn) {
     const item = this._itemAt(target);
@@ -166,8 +239,8 @@ export class InventoryScreen {
     menu.innerHTML = `<div class="menu-title" style="color:${RARITIES[item.rarity].color}">${item.name}</div>` +
       opts.map(([k, t]) => `<button class="menu-btn" data-nav data-menu="${k}">${t}</button>`).join('');
     const r = btn.getBoundingClientRect();
-    menu.style.left = `${Math.min(innerWidth - 300, r.right + 8)}px`;
-    menu.style.top = `${Math.min(innerHeight - 60 - opts.length * 56, r.top)}px`;
+    menu.style.left = `${Math.min(UiScale.vw - 300, UiScale.hudX(r.right) + 8)}px`;
+    menu.style.top = `${Math.max(8, Math.min(UiScale.vh - 60 - opts.length * 56, UiScale.hudY(r.top)))}px`;
     menu.classList.add('show');
     this.menuOpen = true;
     this.nav.setRoot(menu);
@@ -184,8 +257,15 @@ export class InventoryScreen {
   }
 
   _menuAction(kind) {
-    const p = this.player, inv = p.inventory, t = this.menuTarget;
+    this._doAction(kind, this.menuTarget);
+    this._closeMenu();
+  }
+
+  /** Aktion mit einem Gegenstand (aus dem Menü oder durch Ziehen) */
+  _doAction(kind, t) {
+    const p = this.player, inv = p.inventory;
     const item = this._itemAt(t);
+    if (!item) return;
     if (kind === 'equip' || kind === 'equipOff') {
       if (inv.equipFromBag(t.index, kind === 'equipOff' ? 'offhand' : undefined)) {
         this.hud.toast(`${item.name} angelegt!`);
@@ -203,7 +283,11 @@ export class InventoryScreen {
       inv.removeFromBag(t.index);
       this.onDrop(item);
     }
-    this._closeMenu();
+    if (!this.menuOpen) {   // beim Ziehen: neu zeichnen, Auswahl bleibt
+      this._render();
+      this.nav.setRoot(this.el.querySelector('.inv-main'));
+      this._showTooltipFor(this.nav.current);
+    }
   }
 
   update(dt) {
