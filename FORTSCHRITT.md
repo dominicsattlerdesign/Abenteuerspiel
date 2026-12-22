@@ -16,7 +16,7 @@ Frühere Aufträge: `docs/fortschritt/MEGA_UPDATE.md`, `docs/fortschritt/LEBENDI
 | 2 | ⏸ Übersichtskarte des Gebiets | erledigt (OK) |
 | 3 | Landschaft: Testbereich ⏸ Screenshots + Video, dann ganzes Gebiet | erledigt (Testbereich OK, ganzes Gebiet gebaut) |
 | 4 | Kälte-Mechanik, rutschiges und dünnes Eis | erledigt |
-| 5 | ⏸ Übersichtsbild der 4 Gegnertypen, dann animieren und einbauen | offen |
+| 5 | ⏸ Übersichtsbild der 4 Gegnertypen, dann animieren und einbauen | Übersicht gezeigt (`docs/gegner/gebiet3_entwurf.png`), wartet auf OK |
 | 6 | Eisgolem: Kontrollbilder + Turntable, Rig, Animationen, Arena, Intro, Phasen, Besiegt | offen |
 | 7 | Bergposten, NPCs, Hauptquest, Nebenquests, Begegnungen, Kopfgeld „Weißfang“ | offen |
 | 8 | Rettbare NPCs + Dienste ⏸ Plan des Bergviertels, dann Gebäude in Blender | offen |
