@@ -17,7 +17,7 @@ Frühere Aufträge: `docs/fortschritt/MEGA_UPDATE.md`, `docs/fortschritt/LEBENDI
 | 3 | Landschaft: Testbereich ⏸ Screenshots + Video, dann ganzes Gebiet | erledigt (Testbereich OK, ganzes Gebiet gebaut) |
 | 4 | Kälte-Mechanik, rutschiges und dünnes Eis | erledigt |
 | 5 | ⏸ Übersichtsbild der 4 Gegnertypen, dann animieren und einbauen | erledigt (Entwurf OK) |
-| 6 | Eisgolem: Kontrollbilder + Turntable, Rig, Animationen, Arena, Intro, Phasen, Besiegt | offen |
+| 6 | Eisgolem: Kontrollbilder + Turntable, Rig, Animationen, Arena, Intro, Phasen, Besiegt | erledigt |
 | 7 | Bergposten, NPCs, Hauptquest, Nebenquests, Begegnungen, Kopfgeld „Weißfang“ | offen |
 | 8 | Rettbare NPCs + Dienste ⏸ Plan des Bergviertels, dann Gebäude in Blender | offen |
 | 9 | Weltkarte, Auftragstafel, Spielstand-Migration, Doku, Galerie | offen |
@@ -154,3 +154,25 @@ Entwurf (`docs/gegner/gebiet3_entwurf.png`) abgesegnet, dann eingebaut. Die Lage
   - `GEGNER.md` ergänzt
 - **Test:** Alle Gegner und Stufen wurden einzeln gegen die Figur getestet: Ankündigungen, Treffer, Kälte durch Frostatem, Rufen, Panzerbruch, Wucht, Eisring und Auflösen. Ein Durchlauf durch Wald, Glutsand, Frostzinnen und Dorf lief ohne Fehler.
 
+## 6. Boss Gletscherherz (erledigt)
+
+- **Modell:** `blender/build_ice_golem.py` → `assets/models/gletscherherz.glb` (≈ 9 m im Spiel, Gelenke als Teile-Hierarchie: Hüfte, Beine, Rumpf, Kopf, Herz, 4 Eisplatten, Arme, Unterarme, Fäuste) und `gletscherarena.glb` (Säule, Stumpf, Brocken, Eisblock, Eisspitze, Lawinenbrocken). Kontrollbilder `docs/boss/gletscherherz_{vorn,seite,hinten,spiel}.png`, Drehteller `docs/boss/gletscherherz_drehteller.mp4`.
+- **Verhalten:** `src/entities/IceBoss.js` (Kampf-Rahmen aus `Boss.js`), Zahlen `src/data/iceboss.js`.
+  - Intro: Portal bebt, Eiswand (`eiswand` in `frostorte.glb`) zerspringt, er stapft heraus, brüllt, Schneewelle. Beim zweiten Versuch kurz, A überspringt.
+  - Phase 1: Faustschlag mit Schockwelle, Eisspitzen-Linie, Eisblock-Wurf. Faust steckt oft fest: Betäubungsleiste ×3 → Eisplatten brechen, er sinkt aufs Knie.
+  - Phase 2: Frostatem (Deckung hinter Säulen), Splitterlinge, Schneesturm mit Eisboden (`cold.patches`), Platten wachsen nach.
+  - Phase 3: Doppelfaust, Lawinen, Kristallnova.
+  - Besiegt: Knie, Zerfall in Eis und Fels, Sturm endet, Herzsplitter zum Aufsammeln (`quest.heartShard`), Beute 2–3 Gegenstände (mind. 1 selten), 900 Gold beim ersten Sieg.
+- **Arena:** `src/systems/IceArena.js`: 4 Säulen (3 Treffer bis zum Bruch, dann Stumpf + Trümmer), 4 Feuerschalen an den `fx_bowl`-Markierungen (wärmen im Sturm).
+- **Nebenbei behoben:**
+  - Leuchtmaterialien ohne Palettenfarbe leuchteten gelb, auch bei den Frost- und Wüstengegnern. Jetzt nutzen sie die Blender-Farbe (eisblau, Gift grün …).
+  - Frostatem zeigt „❄️ Steifgefroren!“ statt „🕸️ Klebrig!“.
+- **Bot-Test** (magische Ausrüstung, Bot weicht 65 % der Angriffe aus):
+
+  | Figur | Ergebnis |
+  |---|---|
+  | Ritter L21 | Sieg nach 2:32, alle 3 Tränke |
+  | Zauberin L22 | Sieg nach 3:28, 70 Leben übrig, alle Tränke |
+  | Zauberin L21 (vor dem Feinschliff, mehr Schaden) | Ohnmacht in Phase 3 |
+
+  Keine Fehler in der Konsole.

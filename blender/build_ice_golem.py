@@ -16,7 +16,7 @@ aus Gletschereis und dunklem Fels. Gleiche Bausteine und Runen wie die Splitterl
 
   python3 blender/build_ice_golem.py                    → beide .glb
   python3 blender/build_ice_golem.py --render ordner    → Kontrollbilder (vorn, Seite, ¾ hinten, mit Spielfigur)
-  python3 blender/build_ice_golem.py --turntable ordner → 48 Bilder für ein Drehvideo
+  python3 blender/build_ice_golem.py --turntable ordner [--start n] → 48 Bilder für ein Drehvideo
 
 Koordinaten beim Bauen: x rechts, y oben, z vorne (Blickrichtung). Maße in Metern, Spielfigur ≈ 1,75 m.
 """
@@ -389,7 +389,7 @@ def render_views(folder):
     K.render(os.path.join(folder, 'arena_teile.png'), backdrop=0xb8c6d2)
 
 
-def render_turntable(folder, n=48):
+def render_turntable(folder, n=48, start=0):
     os.makedirs(folder, exist_ok=True)
     K.clear_scene()
     objs = build_golem()
@@ -404,7 +404,7 @@ def render_turntable(folder, n=48):
     bpy.context.view_layer.update()
     co = K.stage(res=(900, 900), transparent=True, world=1.0)
     K.frame_camera(co, objs + hm, direction=Vector((0, 1, -0.25)), margin=1.45)
-    for i in range(n):
+    for i in range(start, n):   # start: abgebrochene Folge fortsetzen
         piv.rotation_euler = (0, 0, i / n * math.tau)
         bpy.context.view_layer.update()
         K.render(os.path.join(folder, f'tt_{i:03d}.png'), backdrop=0xb8c6d2)
@@ -415,7 +415,7 @@ if __name__ == '__main__':
     if '--render' in args:
         render_views(args[args.index('--render') + 1])
     elif '--turntable' in args:
-        render_turntable(args[args.index('--turntable') + 1])
+        render_turntable(args[args.index('--turntable') + 1], start=int(args[args.index('--start') + 1]) if '--start' in args else 0)
     else:
         K.clear_scene()
         objs = build_golem(scale=1.0)

@@ -189,7 +189,7 @@ export class Gallery {
       if (view === 'angriff') this._attackPose();
       mid.set((g.player.position.x + c.position.x) / 2, 0, (g.player.position.z + c.position.z) / 2);
       // Spiel: echte Spielkamera (Bosskampf etwas weiter weg); Angriff: etwas näher, damit die Bewegung gut lesbar ist
-      g.rig.zoom = g.rig.zoomTarget = (c.isBoss ? 1.3 : 1) * (view === 'angriff' ? 0.72 : 1);
+      g.rig.zoom = g.rig.zoomTarget = (c.C?.id === 'gletscherherz' ? 2.1 : c.isBoss ? 1.3 : 1) * (view === 'angriff' ? 0.72 : 1);
       g.rig.snapTo(mid);
     } else {
       // Nahaufnahme ¾ von vorne: Kamera vorne-rechts vom Gegner, leicht erhöht

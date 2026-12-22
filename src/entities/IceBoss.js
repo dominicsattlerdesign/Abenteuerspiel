@@ -3,6 +3,7 @@ import { Boss, pick } from './Boss.js';
 import { ICEBOSS } from '../data/iceboss.js';
 import { lerpAngle } from './Player.js';
 import { Models } from '../systems/Models.js';
+import { glowTexture } from '../systems/World.js';
 
 const ease = (k) => k * k * (3 - 2 * k);
 const clamp01 = (k) => Math.min(1, Math.max(0, k));
@@ -108,6 +109,20 @@ export class IceBoss extends Boss {
     this.J = {};
     this.model.traverse((o) => { if (JOINTS.includes(o.name) && !this.J[o.name]) this.J[o.name] = o; });
     this.hipRest = this.J.hips ? this.J.hips.position.y : 0;
+    // Herz schimmert durch die Eisplatten: Platten leicht durchsichtig, davor ein weicher Lichthof (pulsiert mit dem Herz)
+    for (let i = 1; i <= 4; i++) {
+      this.J[`plate_${i}`]?.traverse((o) => {
+        if (!o.isMesh || /^glow/.test(o.material.name || '')) return;
+        o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.72;
+      });
+    }
+    if (this.J.heart) {
+      this.heartGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x6fd0ff, transparent: true,
+        depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 }));
+      this.heartGlow.position.copy(this.J.heart.position).add(new THREE.Vector3(0, 0, 0.45));   // vor den Platten (das Herz dreht sich)
+      this.heartGlow.scale.setScalar(2.6);
+      this.J.heart.parent.add(this.heartGlow);
+    }
     this.pose = { ...this.pose, ...POSE0 };
     this.want = { ...this.want, ...POSE0 };
     this.g = { ...POSE0 };
@@ -979,6 +994,11 @@ export class IceBoss extends Boss {
       this.eyeMat.emissiveIntensity += (target - this.eyeMat.emissiveIntensity) * Math.min(1, dt * 8);
     }
     if (J.heart) J.heart.rotation.y += dt * (0.6 + hb);
+    if (this.heartGlow) {
+      const k = this.heartMat ? this.heartMat.emissiveIntensity / 2.4 : 1;
+      this.heartGlow.material.opacity = Math.min(1, 0.25 + k * 0.3) * (this.plateCount < 4 ? 1.2 : 1);
+      this.heartGlow.scale.setScalar(2.2 + k * 0.6);
+    }
     // Treffer: kurz aufhellen; Phasenwechsel: eisblau schimmern
     this.flash = Math.max(0, this.flash - dt);
     for (const m of this.bodyMats) {

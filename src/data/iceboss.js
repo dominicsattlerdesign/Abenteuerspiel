@@ -36,7 +36,7 @@ export const ICEBOSS = {
   icon: '🧊',
   level: 24,
   recommended: 21,
-  health: 64000,
+  health: 80000,             // Bot-Test (FORTSCHRITT.md Schritt 6, magische Ausrüstung): Ritter L21 ≈ 2,5 min, Zauberin L22 ≈ 3,5 min (knapp)
   planPower: 24,             // geplante Angriffskraft (Level 21–22, magische/seltene Ausrüstung)
   healthPerLevel: 0.15,
   damagePerLevel: 0.08,
@@ -45,8 +45,9 @@ export const ICEBOSS = {
   floorY: 0.06,
   keep: [5.5, 8.5],          // Abstand zur Figur beim Umkreisen (min, max)
   colors: {},
-  damage: { slam: [56, 72], wave: [30, 40], spikes: [48, 62], throw: [52, 68], breath: [16, 22],
-    double: [60, 78], avalanche: [50, 66], nova: [66, 86], shockwave: [26, 34] },
+  // Schaden: etwa wie ein starker Frostgegner auf Level 21–24 (Frostbär 13–18 × 8–10), Wucht-Angriffe deutlich darüber
+  damage: { slam: [170, 215], wave: [90, 120], spikes: [145, 185], throw: [155, 205], breath: [50, 65],
+    double: [180, 235], avalanche: [150, 200], nova: [200, 255], shockwave: [80, 100] },
   windup: { slam: 1.05, spikes: 0.95, throw: 1.0, summon: 1.1, breath: 1.2, storm: 1.0, double: 1.25, avalanche: 1.3, nova: 1.7 },
   slam: { reach: 5.2, radius: 3.0, strike: 0.32, wave: 9.5, waveTime: 1.0, waveWidth: 0.9, stuck: 3.6, stuckChance: [0.6, 0.35, 0.3] },
   spikes: { width: 2.0, length: 17, speed: 15, hold: 0.9 },
