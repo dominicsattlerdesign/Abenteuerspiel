@@ -8,7 +8,7 @@ import { glowTexture } from './World.js';
 import { buildCharacter, attachTool } from '../entities/PlayerModel.js';
 import { PALETTE as P } from '../data/palette.js';
 import { DECOR, BUNTING, BUNTING_COLORS, LAUNDRY, VILLAGERS, ANIMALS } from '../data/villageLife.js';
-import { GRAPHICS } from '../data/settings.js';
+import { Quality } from './Quality.js';
 import { Settings } from './Settings.js';
 
 /**
@@ -31,7 +31,7 @@ export class VillageLife {
     this.root = new THREE.Group();
     this.root.name = 'villageLife';
     world.root.add(this.root);
-    this.level = GRAPHICS[Settings.get('graphics')] || GRAPHICS.high;
+    this.level = Quality.g;   // Grafikstufe (src/data/graphics.js)
     this.marks = { smoke: [], steam: [], sparks: [], forge: [], light: [] };
     this.time = 0;
 
@@ -188,7 +188,7 @@ export class VillageLife {
   //  Schmetterlinge (2 InstancedMeshes: linke + rechte Flügel)
   // ---------------------------------------------------------------------------
   _buildButterflies() {
-    const n = ANIMALS.butterflies;
+    const n = Quality.count(ANIMALS.butterflies, 'animals');
     const wing = new THREE.BufferGeometry();
     wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.05, 0.16, 0, 0.12, 0.13, 0, -0.06, 0, 0, -0.04, 0, 0, 0.05, 0.13, 0, -0.06], 3));
     wing.computeVertexNormals();
@@ -258,10 +258,10 @@ export class VillageLife {
       colored(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 4).translate(0.08, 0.07, 0), P.gold),
       colored(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 4).translate(-0.08, 0.07, 0), P.gold),
     ].map((g) => g.toNonIndexed()));
-    const A = ANIMALS.chickens;
-    this.chickenMesh = new THREE.InstancedMesh(geo, new ToonMaterial({ vertexColors: true, flatShading: true }), A.count);
+    const A = ANIMALS.chickens, n = Math.max(2, Quality.count(A.count, 'animals'));
+    this.chickenMesh = new THREE.InstancedMesh(geo, new ToonMaterial({ vertexColors: true, flatShading: true }), n);
     this.chickenMesh.castShadow = true;
-    this.chickens = Array.from({ length: A.count }, () => {
+    this.chickens = Array.from({ length: n }, () => {
       const x = rnd(A.area.x0, A.area.x1), z = rnd(A.area.z0, A.area.z1);
       return { pos: new THREE.Vector3(x, 0, z), target: new THREE.Vector3(x, 0, z), yaw: rnd(0, 6), t: rnd(0, 5), peck: 0, wait: rnd(0, 3), speed: 1 };
     });
@@ -308,7 +308,7 @@ export class VillageLife {
   //  Pollen + fallende Blätter
   // ---------------------------------------------------------------------------
   _buildPollen() {
-    const n = Math.round(90 * (this.level.decor ?? 1));
+    const n = Quality.count(90);
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) pos.set([rnd(-12, 12), rnd(0.4, 3.5), rnd(-10, 10)], i * 3);
     const geo = new THREE.BufferGeometry();
@@ -371,11 +371,10 @@ export class VillageLife {
   }
 
   // ---------------------------------------------------------------------------
-  //  Warme Lichter an Laternen und Esse (nur auf „Hoch“, Punktlichter kosten Leistung)
+  //  Warme Lichter an der Esse (wie viele leuchten, regelt das Lichtbudget der Grafikstufe)
   // ---------------------------------------------------------------------------
   _buildLights() {
     this.lights = [];
-    if (!this.level.post) return;
     for (const f of this.marks.forge) {
       const l = new THREE.PointLight(P.ember, 6, 6, 1.6);
       l.position.copy(f).add(_v.set(0, 0.5, 0));
@@ -797,6 +796,7 @@ export class PuffSystem {
   }
 
   emit(x, y, z, o) {
+    if (!Quality.particle()) return;   // Grafikstufe: weniger Rauch/Staub
     const i = this.next;
     this.next = (this.next + 1) % this.max;
     const p = this.parts[i];

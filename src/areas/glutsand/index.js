@@ -226,6 +226,7 @@ export default function glutsand(gebiet) {
 /** Kakteen, Büsche, Gras-Büschel, Steine und Palmen aus glutsand.glb (instanziert) */
 function buildFlora(world) {
   const T = new Trees(world.root, 'glutsand', 80);
+  T.lights = { hemi: world.hemi, sun: world.sun, key: 'glutsand' };   // Licht für die Tafeln in der Ferne
   const r = rng(77), terr = world.terrain;
   const near = (x, z) => world._nearReserved(x, z);
   for (const zn of GLUTSAND.zones) {
@@ -257,6 +258,7 @@ function buildFlora(world) {
     if (palm) world.obstacles.push({ x, z, r: 0.35 });
   }
   T.build();
+  world.registerTrees?.(T);   // Sichtweite + Tafeln je Grafikstufe
   return T;
 }
 

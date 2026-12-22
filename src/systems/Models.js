@@ -2,6 +2,30 @@ import * as THREE from 'three';
 import { ToonMaterial, addOutline, FACE_PARTS } from './Materials.js';
 import { PALETTE, ITEM_PALETTE } from '../data/palette.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+/** GLTF-Lader, der auch komprimierte Modelle (Meshopt, siehe vite.config.js) lesen kann */
+export function makeGltfLoader() {
+  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+}
+
+/**
+ * Komprimierte Modelle speichern Normalen als kleine Ganzzahlen. Das Spiel fügt Geometrien zusammen
+ * und rechnet mit ihnen → beim Laden wieder in normale Kommazahlen umwandeln (wie unkomprimiert).
+ */
+export function floatAttributes(root) {
+  root.traverse((o) => {
+    const g = o.geometry;
+    if (!g) return;
+    for (const name of ['position', 'normal', 'tangent', 'uv', 'uv1']) {
+      const a = g.attributes[name];
+      if (!a || a.array instanceof Float32Array || a.isInterleavedBufferAttribute && a.data.array instanceof Float32Array) continue;
+      const out = new Float32Array(a.count * a.itemSize);
+      for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
+      g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+    }
+  });
+}
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODELS, MODEL_SETTINGS } from '../data/models.js';
@@ -158,7 +182,7 @@ export const Models = {
 
   async _loadOne(key, cfg) {
     try {
-      const loader = (this._loader ||= new GLTFLoader());
+      const loader = (this._loader ||= makeGltfLoader());
       const url = urlFor(cfg.file);
       // Im Build sind die Modelle als data:-Adresse ins Skript eingebettet. Manche Seiten (z. B. der
       // geteilte Link) verbieten fetch() auf data:-Adressen → selbst dekodieren und direkt einlesen.
@@ -166,6 +190,7 @@ export const Models = {
         ? await loader.parseAsync(decodeDataUrl(url), '')
         : await loader.loadAsync(url);
       const scene = gltf.scene;
+      floatAttributes(scene);
       // Materialien einmal umwandeln, Schatten setzen
       scene.traverse((o) => {
         if (!o.isMesh) return;

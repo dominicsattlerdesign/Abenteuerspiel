@@ -6,7 +6,7 @@ import { buildCharacter } from '../entities/PlayerModel.js';
 import { PALETTE as P } from '../data/palette.js';
 import { INTERIOR_NPCS, INTERIOR_LIGHT } from '../data/interiors.js';
 import { Settings } from './Settings.js';
-import { GRAPHICS } from '../data/settings.js';
+import { Quality } from './Quality.js';
 import { snapToShadowTexels } from './World.js';
 
 /** Innenräume liegen weit weg vom Dorf (das Dorf ist währenddessen unsichtbar) */
@@ -65,16 +65,17 @@ export class Interior {
     this.hemi = new THREE.HemisphereLight(L.sky, L.ground, L.hemi);
     const sun = this.sun = new THREE.DirectionalLight(L.sun, L.sunPower);
     sun.castShadow = true;
-    const size = GRAPHICS[Settings.get('graphics')]?.shadows || 2048;
+    const size = Quality.g.shadows || 512;
     sun.shadow.mapSize.set(size, size);
+    sun.castShadow = Quality.g.shadows > 0;
     Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
     this.root.add(this.hemi, sun, sun.target);
     // Warme, flackernde Punktlichter (Lampen, Kerzen, Kamin)
     const list = [...(this.marks.fx_light || []), ...(this.marks.fx_fire || [])];
-    const high = !!GRAPHICS[Settings.get('graphics')]?.post;
+    // Wie viele davon gleichzeitig leuchten, regelt das Lichtbudget der Grafikstufe (src/systems/LightBudget.js)
     this.points = [];
-    list.slice(0, high ? 4 : 2).forEach((o, i) => {
+    list.slice(0, 4).forEach((o, i) => {
       const fire = (o.name || '').startsWith('fx_fire');
       const l = new THREE.PointLight(fire ? P.ember : P.glow, fire ? 3.6 : 2, fire ? 7 : 5, 1.8);
       l.position.copy(this.root.worldToLocal(o.getWorldPosition(new THREE.Vector3())));
@@ -136,6 +137,12 @@ export class Interior {
 
   get exit() { return this.mark('door_exit') || OFFSET.clone(); }
   heightAt() { return 0; }
+  /** Grafikstufe: Schatten an/aus und Auflösung (Lichter regelt das Lichtbudget) */
+  applyQuality() {
+    const sh = Quality.g.shadows || 512;
+    this.sun.castShadow = Quality.g.shadows > 0;
+    if (this.sun.shadow.mapSize.x !== sh) { this.sun.shadow.mapSize.set(sh, sh); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
+  }
   reserve() {}
 
   update(dt, t) {

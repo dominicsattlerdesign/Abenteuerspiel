@@ -93,14 +93,24 @@ export class Vegetation {
     const cfg = world.cfg;
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler();
     this._s = new THREE.Vector3(); this._p = new THREE.Vector3(); this._c = new THREE.Color();
+    // factor = Baudichte für Kleinzeug (Gras, Blumen, Pilze); die Grafikstufe dünnt davon aus (World.applyQuality).
+    // Steine und Büsche blockieren teils den Weg → immer gleich viele, egal welche Grafikstufe.
     this._grass(Math.round(cfg.grass * factor));
     this._flowers(Math.round(cfg.flowers * factor));
-    this._stones(Math.round((cfg.rocks || 0) * 3 * factor + 10));
+    this._stones(Math.round((cfg.rocks || 0) * 3 + 10));
     // Pilze nur, wo es feucht genug ist (Gebiete können sie mit decorDensity.mushrooms: 0 abschalten)
     if (cfg.mushrooms !== 0) this._mushrooms(Math.round(((cfg.rocks || 0) * 2 + 12) * factor));
     this._bushes(cfg.bushes || 0);
     if (world.areaId === 'village') this._crops();
+    // Abschnitte nach Entfernung zeichnen (World._updateDetail): Kleinzeug bis grassDistance, Rest bis viewDistance
+    this.root.traverse((o) => {
+      if (!o.isInstancedMesh || o.userData.cull || o.userData.dynamic) return;
+      o.userData.cull = o.userData.thin ? 'grass' : 'view';
+    });
   }
+
+  /** Kleinzeug: wird je Grafikstufe ausgedünnt und nur in der Nähe gezeichnet */
+  _thin(...meshes) { for (const m of meshes) m.userData.thin = true; }
 
   /** Freie Stelle für Kleinzeug (nicht auf Wegen, im Wasser, auf dem Feld, vor Häusern) */
   _spot(pad = 3, pathPad = 0.4, avoidReserved = true, kind = null) {
@@ -138,6 +148,7 @@ export class Vegetation {
     }
     mesh.count = k;
     mesh.receiveShadow = true;
+    this._thin(mesh);
     this.root.add(mesh);
   }
 
@@ -164,6 +175,7 @@ export class Vegetation {
       }
     }
     for (const m of [stems, heads, centres]) { m.count = k; this.root.add(m); }
+    this._thin(stems, heads, centres);
   }
 
   _stones(n) {
@@ -213,6 +225,7 @@ export class Vegetation {
       }
     }
     for (const m of [stems, caps, dotMesh]) { m.count = k; m.castShadow = true; this.root.add(m); }
+    this._thin(stems, caps, dotMesh);
   }
 
   _bushes(n) {

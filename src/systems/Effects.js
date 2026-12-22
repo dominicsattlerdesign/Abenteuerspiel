@@ -1,5 +1,6 @@
 import { UiScale } from './UiScale.js';
 import * as THREE from 'three';
+import { Quality } from './Quality.js';
 import { glowTexture } from './World.js';
 import { ImpactFx } from './ImpactFx.js';
 
@@ -63,6 +64,7 @@ export class Effects {
   }
 
   _emit(x, y, z, o) {
+    if (!Quality.particle()) return;   // Grafikstufe: weniger Partikel
     const i = this.next;
     const p = this.parts[i];
     this.next = (this.next + 1) % MAX_PARTICLES;

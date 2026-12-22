@@ -33,7 +33,10 @@ import { INPUT_MODES, INPUT_MODE_ORDER } from '../data/input.js';
 import { attackPower } from '../data/scaling.js';
 import { FocusNav } from '../ui/FocusNav.js';
 import { PostFX } from '../systems/PostFX.js';
-import { GRAPHICS, GRAPHICS_ORDER, AUTO_GRAPHICS } from '../data/settings.js';
+import { GRAPHICS, GRAPHICS_ORDER, AUTO_GRAPHICS, BENCHMARK } from '../data/graphics.js';
+import { Quality } from '../systems/Quality.js';
+import { LightBudget } from '../systems/LightBudget.js';
+import { setTreeRenderer } from '../systems/Trees.js';
 import { LEVELS, ENEMY_XP, enemyXp } from '../data/progression.js';
 import { Afterimages } from '../systems/Afterimages.js';
 import { Loot } from '../systems/Loot.js';
@@ -113,7 +116,7 @@ import { FEEL, HIT_STOP_MAX, DEBUG_SLOWMO, SHAKE_LEVELS } from '../data/attacks.
 export class Game {
   constructor(container, hudRoot) {
     // Kantenglättung macht bei Nachbearbeitung der Composer (MSAA/FXAA); ohne Nachbearbeitung der Renderer
-    this.renderer = new THREE.WebGLRenderer({ antialias: !GRAPHICS[Settings.get('graphics')]?.post, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: !Quality.g.post, powerPreference: 'high-performance' });
     this.renderer.setSize(innerWidth, innerHeight);
     this.renderer.info.autoReset = false; // Draw Calls aller Passes zusammenzählen (Debug-Anzeige)
     this.renderer.shadowMap.enabled = true;
@@ -127,8 +130,12 @@ export class Game {
     this.rig = new CameraRig();
     // Nachbearbeitung (Bloom, Kontaktschatten, Vignette, Kantenglättung) je nach Grafikstufe
     this.postfx = new PostFX(this.renderer, this.scene, this.rig.camera);
-    this.postfx.setLevel(Settings.get('graphics'));
+    this.postfx.setLevel(Quality.id);
     this.perf = { slow: 0 };
+    // Erster Start: Grafikstufe per kurzem Leistungstest im Spiel bestimmen (src/data/graphics.js → BENCHMARK)
+    if (!GRAPHICS[Settings.get('graphics')]) this.bench = { t: 0, frames: 0, round: 0, dir: 0 };
+    setTreeRenderer(this.renderer);              // für die Baum-Tafeln (Impostors) in der Ferne
+    this.lightBudget = new LightBudget(this.scene);
     this.debug = /[?&]debug/.test(location.search);
     addEventListener('keydown', (e) => {
       if (e.code === 'F3') { this.debug = !this.debug; e.preventDefault(); }
@@ -300,6 +307,12 @@ export class Game {
   }
 
   tick() {
+    // „Akku sparen“: höchstens 30 Bilder pro Sekunde (übrige Bildschirm-Takte auslassen)
+    if (Settings.get('batterySaver')) {
+      const now = performance.now();
+      if (now - (this._lastFrame || 0) < 1000 / AUTO_GRAPHICS.battery - 4) return;
+      this._lastFrame = now;
+    }
     let dt = Math.min(this.clock.getDelta(), 0.05); // große Sprünge (Tab-Wechsel) abfangen
     // Zeitlupe: Debug-Schalter (25 %) und kurze Momente im Spiel (z. B. Sprung-Stampfer am höchsten Punkt)
     if (this.debugSlow) dt *= DEBUG_SLOWMO;
@@ -333,6 +346,7 @@ export class Game {
       peaceful: this.world.areaId === 'village' || !!this.interior });
     this.quests.updateArrow(dt);
     this.world.update(dt, this.time, this.rig.camera);
+    this.lightBudget.update(dt, this.player.position);
     this._updateAreaObjects(dt);
     this._updateDust(dt);
     this.effects.update(dt);
@@ -2212,24 +2226,31 @@ export class Game {
           S.set('rumble', !S.get('rumble')); this.input.rumble(0.6, 200); this._showOptions(2); } },
         { label: '📷 Kamerawackeln', note: SHAKE_LEVELS[S.get('shake') ?? 2].name, action: () => {
           S.set('shake', ((S.get('shake') ?? 2) + 1) % SHAKE_LEVELS.length); this._showOptions(3); } },
-        { label: '🖼️ Grafik', note: GRAPHICS[S.get('graphics')].name, action: () => {
-          const i = GRAPHICS_ORDER.indexOf(S.get('graphics'));
-          this._setGraphics(GRAPHICS_ORDER[(i + 1) % GRAPHICS_ORDER.length]);
-          S.set('autoGraphics', false); // selbst gewählt: nicht mehr automatisch ändern
+        // Reihenfolge: Automatisch → Sehr niedrig → … → Ultra → Automatisch
+        { label: '🖼️ Grafik', note: S.get('autoGraphics') ? `🤖 Auto: ${Quality.g.name}` : Quality.g.name, action: () => {
+          if (S.get('autoGraphics')) { S.set('autoGraphics', false); this._setGraphics(GRAPHICS_ORDER[0]); }
+          else {
+            const i = GRAPHICS_ORDER.indexOf(Quality.id);
+            if (i + 1 < GRAPHICS_ORDER.length) this._setGraphics(GRAPHICS_ORDER[i + 1]);
+            else { S.set('autoGraphics', true); this._setGraphics(Quality.guess()); this._startBenchmark(); }
+          }
+          if (!S.get('autoGraphics')) this.bench = null;   // selbst gewählt: nicht mehr automatisch ändern
           this._showOptions(4); } },
+        { label: '🔋 Akku sparen', note: S.get('batterySaver') ? 'an (30 FPS)' : 'aus', action: () => {
+          S.set('batterySaver', !S.get('batterySaver')); this._showOptions(5); } },
         { label: '🎯 Schwierigkeit', note: diff.name, action: () => {
           const i = DIFFICULTY_ORDER.indexOf(S.get('difficulty'));
           S.set('difficulty', DIFFICULTY_ORDER[(i + 1) % DIFFICULTY_ORDER.length]);
-          this._showOptions(5); } },
+          this._showOptions(6); } },
         { label: '🕹️ Steuerung mit', note: this._inputModeName(), action: () => {
-          this._cycleInputMode(); this._showOptions(6); } },
+          this._cycleInputMode(); this._showOptions(7); } },
         { label: '📱 Touch-Tasten anpassen', note: 'verschieben, Größe, Linkshänder', action: () => this._editTouch() },
         { label: '🔠 Schrift & Anzeige', note: this._uiScaleName(), action: () => {
           const steps = UI_SCALE.steps, cur = S.get('uiScale');
           S.set('uiScale', steps[(steps.indexOf(cur) + 1) % steps.length]);
-          UiScale.apply(); this._showOptions(8); } },
+          UiScale.apply(); this._showOptions(9); } },
         { label: '📺 Vollbild', note: Mobile.isFullscreen ? 'an' : 'aus', disabled: !document.fullscreenEnabled, action: () => {
-          Mobile.toggleFullscreen(); setTimeout(() => this.state === 'menu' && this._showOptions(9), 300); } },
+          Mobile.toggleFullscreen(); setTimeout(() => this.state === 'menu' && this._showOptions(10), 300); } },
         { label: '↩️ Zurück', action: () => this._openPause(7) },
       ],
     });
@@ -2255,47 +2276,109 @@ export class Game {
   }
 
   /**
-   * Läuft das Spiel länger zu langsam, eine Grafikstufe runterschalten (abschaltbar in den Optionen).
-   * Im Debug-Modus (?debug oder F3) zeigt das HUD FPS und Draw Calls.
+   * Leistung beobachten (jedes Bild):
+   *   1. Leistungstest beim ersten Start (oder „Grafik: Automatisch“) → passende Stufe wählen
+   *   2. dynamische Auflösung: unter der Ziel-Bildrate wird die Renderauflösung schrittweise gesenkt
+   *   3. reicht das nicht und „automatisch“ ist an: eine Grafikstufe tiefer
+   * Im Debug-Modus (?debug oder F3) zeigt das HUD FPS, Draw Calls, Abschnitte, Bäume und Lichter.
    */
   _watchPerformance() {
     const now = performance.now(), real = (now - (this.perf.last || now)) / 1000;
     this.perf.last = now;
-    if (this.debug) this.hud.setDebug(`${this.renderer.info.render.calls} Draw Calls · ${(this.renderer.info.render.triangles / 1000).toFixed(0)}k Dreiecke · ${GRAPHICS[this.postfx.level].name} · ${Math.round(this.postfx.scale * 100)} % Auflösung`);
-    else this.hud.setDebug(null);
-    if (this.state !== 'play' || !Settings.get('autoGraphics') || real <= 0 || real > 0.5) return;
-    // 1. Dynamische Auflösung: alle 2 s prüfen; unter 55 FPS gröber, über 59 FPS wieder feiner
     const pf = this.perf;
+    pf.fpsT = (pf.fpsT || 0) + real; pf.fpsN = (pf.fpsN || 0) + 1;
+    if (pf.fpsT >= 1) { pf.fps = pf.fpsN / pf.fpsT; pf.fpsT = 0; pf.fpsN = 0; }
+    if (this.debug) {
+      const ri = this.renderer.info.render, ws = this.world.detailStats?.() || {};
+      const lights = this.lightBudget.list.filter((l) => l.visible).length;
+      this.hud.setDebug(`${Math.round(pf.fps || 0)} FPS · ${ri.calls} Draw Calls · ${(ri.triangles / 1000).toFixed(0)}k Dreiecke · `
+        + `${GRAPHICS[this.postfx.level].name} · ${Math.round(this.postfx.scale * 100)} % Auflösung · `
+        + `Abschnitte ${ws.chunks ?? '–'} · Bäume ${ws.full ?? 0} echt / ${ws.far ?? 0} Tafel · Lichter ${lights}/${this.lightBudget.list.length}`
+        + (this.bench ? ' · Leistungstest läuft' : ''));
+    } else this.hud.setDebug(null);
+    if (this.state !== 'play' || real <= 0) return;
+    // Leistungstest zählt auch sehr langsame Bilder (sonst endet er auf schwachen Geräten nie)
+    if (this.bench) { this._benchmarkStep(Math.min(real, 3)); return; }
+    if (real > 0.5) return;   // Ausreißer (Tab-Wechsel, Laden) nicht werten
+    const target = Settings.get('batterySaver') ? AUTO_GRAPHICS.battery : AUTO_GRAPHICS.target;
+    // 1. Dynamische Auflösung: alle 2 s prüfen; deutlich unter dem Ziel gröber, am Ziel wieder feiner
     pf.win = (pf.win || 0) + real; pf.frames = (pf.frames || 0) + 1;
     if (pf.win >= 2) {
       const fps = pf.frames / pf.win;
       pf.win = 0; pf.frames = 0;
       const sc = this.postfx.scale;
-      if (fps < AUTO_GRAPHICS.target - 5 && sc > 0.6) this.postfx.setScale(sc - 0.1);
-      else if (fps > AUTO_GRAPHICS.target - 1 && sc < 1) pf.good = (pf.good || 0) + 1;
+      if (fps < target - 5 && sc > AUTO_GRAPHICS.minScale) this.postfx.setScale(sc - 0.1);
+      else if (fps > target - 1 && sc < 1) pf.good = (pf.good || 0) + 1;
       else pf.good = 0;
       if (pf.good >= 3) { pf.good = 0; this.postfx.setScale(sc + 0.1); }
     }
     // 2. Reicht das nicht (schon gröbste Auflösung und immer noch langsam): Grafikstufe senken
-    if (this.postfx.scale > 0.61) { this.perf.slow = 0; return; }
-    this.perf.slow = 1 / real < AUTO_GRAPHICS.fps ? this.perf.slow + real : Math.max(0, this.perf.slow - real * 0.5);
+    if (!Settings.get('autoGraphics') || this.postfx.scale > AUTO_GRAPHICS.minScale + 0.01) { pf.slow = 0; return; }
+    const minFps = Math.min(AUTO_GRAPHICS.fps, target - 8);
+    pf.slow = 1 / real < minFps ? pf.slow + real : Math.max(0, pf.slow - real * 0.5);
     const i = GRAPHICS_ORDER.indexOf(this.postfx.level);
-    if (this.perf.slow > AUTO_GRAPHICS.seconds && i > 0) {
-      this.perf.slow = 0;
+    if (pf.slow > AUTO_GRAPHICS.seconds && i > 0) {
+      pf.slow = 0;
       this._setGraphics(GRAPHICS_ORDER[i - 1]);
       this.postfx.setScale(0.8);
       this.hud.toast(`Grafik auf ${GRAPHICS[GRAPHICS_ORDER[i - 1]].name} gestellt, damit es flüssig läuft`);
     }
   }
 
-  _setGraphics(level) {
-    Settings.set('graphics', level);
-    this.postfx.setLevel(level);
-    const sh = GRAPHICS[level].shadows;
-    if (sh && this.world.sun.shadow.mapSize.x !== sh) {
-      this.world.sun.shadow.mapSize.set(sh, sh);
-      this.world.sun.shadow.map?.dispose(); this.world.sun.shadow.map = null;
+  /** Leistungstest (neu) starten: misst im Spiel und passt die Stufe an */
+  _startBenchmark() {
+    this.bench = { t: 0, frames: 0, round: 0, dir: 0 };
+  }
+
+  /**
+   * Ein Schritt des Leistungstests: nach `warmup` Sekunden `measure` Sekunden lang Bilder zählen.
+   * Schnell genug → eine Stufe höher (höchstens bis maxAuto), zu langsam → eine tiefer; höchstens `rounds` Wechsel,
+   * und nie erst runter und dann wieder hoch (kein Hin und Her).
+   */
+  _benchmarkStep(real) {
+    const B = BENCHMARK, b = this.bench;
+    b.t += real;
+    if (b.t < B.warmup) return;
+    b.frames++;
+    if (b.t < B.warmup + B.measure) return;
+    const fps = b.frames / (b.t - B.warmup);
+    const target = Settings.get('batterySaver') ? AUTO_GRAPHICS.battery : AUTO_GRAPHICS.target;
+    const up = Math.min(B.up, target - 2), down = Math.min(B.down, target * 0.57);
+    const i = GRAPHICS_ORDER.indexOf(this.postfx.level), max = GRAPHICS_ORDER.indexOf(B.maxAuto);
+    let next = i;
+    if (fps >= up && i < max && b.dir >= 0) next = i + 1;
+    else if (fps < down && i > 0 && b.dir <= 0) next = i - 1;
+    if (this.debug) console.info(`Leistungstest: ${GRAPHICS_ORDER[i]} → ${Math.round(fps)} FPS`);
+    if (next !== i && b.round < B.rounds) {
+      b.dir = next > i ? 1 : -1; b.round++;
+      b.t = 0; b.frames = 0;
+      this._setGraphics(GRAPHICS_ORDER[next], false);
+      return;
     }
+    // fertig: Stufe merken
+    this.bench = null;
+    this._setGraphics(GRAPHICS_ORDER[i]);
+    this.hud.toast(`🖼️ Grafik automatisch eingestellt: ${GRAPHICS[GRAPHICS_ORDER[i]].name} (änderbar in den Optionen)`);
+  }
+
+  /**
+   * Grafikstufe wechseln – sofort, ohne Neuladen: Nachbearbeitung, Auflösung, Schatten, Grasdichte, Sichtweite,
+   * Lichter, Partikel. (Mehr Gras als beim Bauen des Gebiets gibt es erst nach dem nächsten Gebietswechsel.)
+   * @param save  false = nur ausprobieren (Leistungstest), nicht speichern
+   */
+  _setGraphics(level, save = true) {
+    const prevSoft = GRAPHICS[this.postfx.level]?.softShadows;
+    if (save) Settings.set('graphics', level);
+    else Settings.values.graphics = level;   // Leistungstest: nur ausprobieren, noch nicht speichern
+    this.postfx.setLevel(level);
+    this.world.applyQuality?.();
+    if (this.interior && this.interior !== this.world) this.interior.applyQuality?.();
+    this.lightBudget.refresh();
+    // Schattenart (weich/hart) steckt in den Shadern: Materialien neu bauen lassen
+    if (prevSoft !== GRAPHICS[level].softShadows) this.scene.traverse((o) => {
+      if (!o.material) return;
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; });
+    });
   }
 
   /** Passendes Geräusch zu Angriff/Fähigkeit */
@@ -2354,7 +2437,7 @@ export class Game {
     this.hud.root.classList.remove('hidden-hud');
     this.hud.root.classList.add('touch-editing');
     this.input.use('touch');
-    this.touchUi.edit(() => { this.hud.root.classList.remove('touch-editing'); this._showOptions(7); });
+    this.touchUi.edit(() => { this.hud.root.classList.remove('touch-editing'); this._showOptions(8); });
   }
 
   /** Name der bevorzugten Eingabeart (Optionen, Titel) */

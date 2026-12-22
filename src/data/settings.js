@@ -23,25 +23,8 @@ export const DIFFICULTY = {
 };
 export const DIFFICULTY_ORDER = ['cozy', 'adventure', 'brave'];
 
-/**
- * Grafikstufen – im Pausenmenü unter „⚙️ Optionen“ umstellbar.
- *   pixelRatio  max. Auflösungsfaktor (Retina-Displays)    shadows  Schattenauflösung (0 = aus)
- *   post        Nachbearbeitung an                          ao       Kontaktschatten ('full'|'half'|false)
- *   msaa        Kantenglättung im Render-Ziel               aa       zusätzliche Glättung ('smaa'|'fxaa'|null)
- *   decor       Faktor für Gras/Blumen-Menge
- */
-export const GRAPHICS = {
-  low:    { name: '🐢 Niedrig', pixelRatio: 1,    shadows: 1024, post: false, ao: false,  msaa: 0, aa: null,   decor: 0.5 },
-  medium: { name: '🙂 Mittel',  pixelRatio: 1.25, shadows: 2048, post: true,  ao: false,  msaa: 0, aa: 'fxaa', decor: 0.8 },
-  high:   { name: '✨ Hoch',    pixelRatio: 1.5,  shadows: 2048, post: true,  ao: 'half', msaa: 4, aa: null,   decor: 1 },
-};
-export const GRAPHICS_ORDER = ['low', 'medium', 'high'];
-/**
- * Automatische Anpassung (abschaltbar in den Optionen):
- *   target   Ziel-Bilder pro Sekunde: darunter wird die Auflösung schrittweise bis 60 % gesenkt
- *   fps, seconds  reicht das nicht – länger als `seconds` unter `fps` → eine Grafikstufe tiefer
- */
-export const AUTO_GRAPHICS = { target: 60, fps: 42, seconds: 5 };
+// Grafikstufen und automatische Anpassung stehen jetzt in src/data/graphics.js
+export { GRAPHICS, GRAPHICS_ORDER, AUTO_GRAPHICS } from './graphics.js';
 
 /** Grundeinstellungen beim allerersten Start */
 /**
@@ -65,6 +48,7 @@ export const DEFAULT_SETTINGS = {
   inputMode: null,     // bevorzugte Eingabe: 'controller' | 'keyboard' | 'touch' (null = beim ersten Start fragen)
   shake: 2,            // Kamerawackeln: 0 aus, 1 wenig, 2 normal (src/data/attacks.js → SHAKE_LEVELS)
   difficulty: 'adventure',
-  graphics: 'high',
-  autoGraphics: true,  // bei Ruckeln automatisch eine Stufe runter
+  graphics: null,      // Grafikstufe (src/data/graphics.js); null = beim ersten Start automatisch wählen (Leistungstest)
+  autoGraphics: true,  // bei Ruckeln Auflösung senken, notfalls eine Stufe runter
+  batterySaver: false, // „Akku sparen“: höchstens 30 Bilder pro Sekunde
 };

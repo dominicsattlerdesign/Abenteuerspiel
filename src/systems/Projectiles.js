@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Settings } from './Settings.js';
-import { GRAPHICS } from '../data/settings.js';
+import { Quality } from './Quality.js';
 import { ARROWS } from '../data/combat.js';
 
 const ORB_GEO = new THREE.IcosahedronGeometry(1, 1);
@@ -18,7 +18,7 @@ export class Projectiles {
     // Zauberlicht: wenige feste Punktlichter, die Zaubern folgen und bei Explosionen aufblitzen.
     // Sie bleiben immer in der Szene (Intensität 0 = aus), damit keine Shader neu gebaut werden.
     this.lights = [];
-    if (GRAPHICS[Settings.get('graphics')]?.post) {
+    if (Quality.g.lights >= 4) {
       for (let i = 0; i < 3; i++) {
         const l = new THREE.PointLight(0xffffff, 0, 6, 1.6);
         scene.add(l);

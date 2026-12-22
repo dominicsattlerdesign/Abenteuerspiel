@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ToonMaterial } from './Materials.js';
 import { ITEM_PALETTE, PALETTE } from '../data/palette.js';
-import { Models } from './Models.js';
+import { Models, makeGltfLoader, floatAttributes } from './Models.js';
 
 /**
  * Waffen, Schilde, Köcher und Scheiden aus Blender (blender/build_weapons.py →
@@ -104,11 +103,12 @@ export const Gear = {
   /** Alle Waffenmodelle laden (beim Spielstart, klein: ~25 Dateien) */
   loadAll() {
     if (loading) return loading;
-    const loader = new GLTFLoader();
+    const loader = makeGltfLoader();
     loading = Promise.all(Object.entries(FILES).map(async ([path, url]) => {
       const id = path.split('/').pop().replace(/\.glb$/, '');
       try {
         const gltf = url.startsWith('data:') ? await loader.parseAsync(decodeDataUrl(url), '') : await loader.loadAsync(url);
+        floatAttributes(gltf.scene);
         templates[id] = buildTemplate(gltf.scene);
       } catch (err) {
         console.warn(`Waffenmodell ${id} fehlt`, err);

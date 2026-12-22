@@ -7,14 +7,15 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { N8AOPass } from 'n8ao';
-import { GRAPHICS } from '../data/settings.js';
+import { GRAPHICS, AUTO_GRAPHICS } from '../data/graphics.js';
+import { Quality } from './Quality.js';
 import { setOutlineViewport } from './Materials.js';
 
 /**
- * Nachbearbeitung (Post-Processing) je nach Grafikstufe (src/data/settings.js → GRAPHICS):
+ * Nachbearbeitung (Post-Processing) je nach Grafikstufe (src/data/graphics.js → GRAPHICS):
  *   Szene → [Kontaktschatten N8AO] → Bloom (nur Leuchtendes) → Tonemapping (ACES)
  *         → Farbkorrektur + Vignette → Kantenglättung (SMAA/FXAA)
- * Stufe „Niedrig“ rendert direkt ohne Nachbearbeitung.
+ * Stufen ohne `post` (Sehr niedrig, Niedrig) rendern direkt ohne Nachbearbeitung.
  */
 const GradeShader = {
   uniforms: {
@@ -61,14 +62,14 @@ export class PostFX {
   }
 
   /** Höchste Auflösung der Stufe (Bildschirm-Pixel je CSS-Pixel) */
-  maxRatio() { return Math.min(devicePixelRatio, (GRAPHICS[this.level] || GRAPHICS.medium).pixelRatio); }
+  maxRatio() { return Quality.maxPixelRatio(GRAPHICS[this.level] ? this.level : 'medium'); }
 
   /**
    * Dynamische Auflösung: bei zu wenig Bildern pro Sekunde etwas gröber rechnen (statt Effekte abzuschalten).
    * k = Anteil der vollen Auflösung der Stufe.
    */
   setScale(k) {
-    k = Math.max(0.6, Math.min(1, k));
+    k = Math.max(AUTO_GRAPHICS.minScale, Math.min(1, k));
     if (Math.abs(k - this.scale) < 1e-3) return;
     this.scale = k;
     const r = this.renderer;
@@ -82,9 +83,10 @@ export class PostFX {
     const G = GRAPHICS[level] || GRAPHICS.medium;
     this.level = level;
     const r = this.renderer;
-    r.setPixelRatio(Math.min(devicePixelRatio, G.pixelRatio) * this.scale);
+    r.setPixelRatio(this.maxRatio() * this.scale);
     setOutlineViewport(innerHeight * r.getPixelRatio());
     r.shadowMap.enabled = G.shadows > 0;
+    r.shadowMap.type = G.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.shadowSize = G.shadows;
     this.composer?.dispose();
     this.composer = null;
@@ -108,7 +110,7 @@ export class PostFX {
       c.addPass(ao); this.passes.ao = ao;
     } else c.addPass(new RenderPass(this.scene, this.camera));
     // Bloom: Schwelle über normal beleuchteten Flächen, nur Emissive-Teile (Fenster, Magie, Loot) leuchten
-    if (!this.off.has('bloom')) {
+    if (G.bloom && !this.off.has('bloom')) {
       const bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.4, 0.5, 1.0);
       c.addPass(bloom); this.passes.bloom = bloom;
     }
@@ -116,7 +118,7 @@ export class PostFX {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     const grade = new ShaderPass(GradeShader);
     c.addPass(grade); this.passes.grade = grade;
-    grade.uniforms.heat.value = this.heat || 0;
+    grade.uniforms.heat.value = G.distortion ? this.heat || 0 : 0;
     if (this.off.has('aa')) { /* Debug: ohne Kantenglättung */ }
     else if (G.aa === 'smaa') c.addPass(new SMAAPass(w * r.getPixelRatio(), h * r.getPixelRatio()));
     else if (G.aa === 'fxaa') {
@@ -130,7 +132,7 @@ export class PostFX {
   setMood({ vignette, bloom, heat } = {}) {
     if (this.passes?.grade && vignette !== undefined) this.passes.grade.uniforms.vignette.value = vignette;
     if (heat !== undefined) this.heat = heat;
-    if (this.passes?.grade) this.passes.grade.uniforms.heat.value = this.heat || 0;
+    if (this.passes?.grade) this.passes.grade.uniforms.heat.value = GRAPHICS[this.level]?.distortion ? this.heat || 0 : 0;
     if (this.passes?.bloom && bloom !== undefined) this.passes.bloom.strength = bloom;
   }
 

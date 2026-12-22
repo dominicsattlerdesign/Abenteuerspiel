@@ -14,7 +14,7 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 1 | Eingabe-System für alle drei Eingabearten (C1) | ✅ erledigt |
 | 2 | Touch-Steuerung + Layout-Editor (C2, C3) ⏸ Screenshots Handy/Tablet | ✅ erledigt (OK) |
 | 3 | Touch-Menüs (C4) + Mobile-Besonderheiten (C6) | ✅ erledigt |
-| 4 | Grafikstufen + Leistungs-Grundlage (C5, A7) | offen |
+| 4 | Grafikstufen + Leistungs-Grundlage (C5, A7) | ✅ erledigt |
 | 5 | Licht und Atmosphäre im Funkelwald (A2) ⏸ vorher/nachher neben Referenzbild | offen |
 | 6 | Testbereich Funkelwald komplett nach Teil A ⏸ Screenshots + Video, dann ganzer Wald | offen |
 | 7 | Glutsand-Weiten nach A6, Screenshots | offen |
@@ -24,6 +24,24 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 11 | Abschluss-Test (alle Eingabearten, Geräte-Emulation, FPS je Grafikstufe) | offen |
 
 **Offen vom Auftrag:** Das Referenzbild `/referenzen/umgebung_referenz.webp` fehlt im Projekt. Es wird spätestens für Schritt 5 gebraucht.
+
+## 4. Grafikstufen + Leistungs-Grundlage (erledigt)
+
+- **5 Grafikstufen** in `src/data/graphics.js`: Sehr niedrig, Niedrig, Mittel, Hoch, Ultra. Pro Stufe: Renderauflösung, Schatten (Größe, weich/hart), Bloom, Kontaktschatten, Verzerrung, Kantenglättung, Grasdichte + Gras-Sichtweite, Sichtweite, Baum-Tafel-Entfernung, Lichter, Partikel, Tiere, Nebel/God Rays/Wasser (für Schritt 5 vorbereitet).
+- **Umschalten ohne Neuladen** (Optionen → 🖼️ Grafik: 🤖 Auto → Sehr niedrig → … → Ultra). Mehr Gras als beim Betreten gebaut gibt es erst nach dem nächsten Gebietswechsel.
+- **Erster Start:** Schätzung nach Gerät (Handy Niedrig, Tablet Mittel, PC Hoch), dann kurzer **Leistungstest** im Spiel (≈ 7 s), höchstens 2 Stufen hoch/runter, Ergebnis wird gespeichert und angezeigt.
+- **Dynamische Auflösung:** unter der Ziel-Bildrate bis 60 % Auflösung; reicht das nicht → eine Stufe tiefer (nur bei „Auto“).
+- **Pixelverhältnis begrenzt:** Handy höchstens 1,5, Tablet 2.
+- **Akku sparen** (Optionen): höchstens 30 FPS.
+- **Abschnitte (Chunks):** Gras/Blumen/Pilze nur bis zur Gras-Sichtweite, Bäume und Deko bis zur Sichtweite, mit Pufferzone gegen Flackern (`src/systems/World.js`).
+- **LOD + Impostors:** ferne Bäume (auch Kakteen/Palmen) werden als Bild-Tafel gezeichnet; das Bild wird beim Betreten einmal aus der Spielkamera-Richtung mit dem Licht des Gebiets gerendert, Laub behält seine Farbe (`src/systems/Trees.js`).
+- **Lichtbudget** (`src/systems/LightBudget.js`): nur die nächsten Punktlichter leuchten (0/2/4/8/16), Anzahl bleibt konstant → kein Shader-Neubau, kein Ruckeln.
+- **Partikel und Tiere** je Stufe ausgedünnt (Staub, Funken, Rauch, Pollen, Glühwürmchen, Schmetterlinge, Hühner).
+- Steine und Büsche (blockieren den Weg) sind jetzt auf allen Stufen gleich – Spielablauf hängt nicht von der Grafik ab.
+- **Komprimierte Modelle:** beim Build Meshopt-Kompression (`vite.config.js`), 35 MB → 17,7 MB; Originale bleiben für Blender unverändert. Gebiete werden weiterhin erst beim Betreten geladen.
+- Debug-Anzeige (F3): FPS, Draw Calls, Abschnitte, Bäume echt/Tafel, Lichter, laufender Leistungstest.
+- Test: alle 5 Stufen im Funkelwald, Wüste und Dorf ohne Fehler; Leistungstest PC und Handy-Emulation; Build mit komprimierten Modellen sieht gleich aus wie vorher.
+- Hinweis: echte FPS-Messung auf Handy/Tablet steht noch aus (im Test-Browser läuft die Grafik nur per Software).
 
 ## 3. Touch-Menüs + Mobile-Besonderheiten (erledigt)
 

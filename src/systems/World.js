@@ -8,9 +8,12 @@ import { Terrain } from './Terrain.js';
 import { Vegetation, WIND } from './Vegetation.js';
 import { Trees } from './Trees.js';
 import { PALETTE } from '../data/palette.js';
-import { Settings } from './Settings.js';
-import { GRAPHICS } from '../data/settings.js';
+import { Quality } from './Quality.js';
+import { GRAPHICS, LOD_BUFFER } from '../data/graphics.js';
 import { chunkInstances } from './Chunks.js';
+
+/** Gras/Blumen werden mit dieser Dichte gebaut und je Grafikstufe ausgedünnt (ohne Neubau umschaltbar) */
+const GRASS_BUILD = Math.max(...Object.values(GRAPHICS).map((g) => g.grass));
 
 /**
  * Baut eine Waldlichtung aus Three.js-Grundformen (Platzhalter,
@@ -46,6 +49,7 @@ export class World {
     this.walkways = [];  // (x, z) => Höhe oder -Infinity: begehbare Flächen über dem Boden (Turmtreppe)
     this.tickers = [];   // (dt, t) => …: kleine Animationen (Mühlrad, Leuchten)
     this.fadeables = []; // Bäume, die durchsichtig werden, wenn sie die Figur verdecken
+    this.treeSets = [];  // Baum-Sammlungen (Trees) mit Tafeln in der Ferne
     this._buildLights();
     this.reserve(this.area.portal.x, this.area.portal.z, 4);
     this.reserve(this.area.spawn.x, this.area.spawn.z, 4);
@@ -61,9 +65,75 @@ export class World {
     this.heightAt = (x, z) => this.terrain.heightAt(x, z);
     if (Trees.available()) this._buildModelTrees();
     else { this._buildTrees(); this._buildPines(); }
-    this.vegetation = new Vegetation(this, this.terrain, GRAPHICS[Settings.get('graphics')]?.decor ?? 1);
-    chunkInstances(this.root);   // Gras/Blumen/Steine in Kacheln: nur Sichtbares wird gezeichnet
+    // Gras & Co. so dicht bauen, wie die aktuelle Stufe höchstens braucht (mind. 1): beim Umschalten
+    // wird nur ausgedünnt. Auf Handys (Stufe Niedrig) spart das Bauzeit und Speicher.
+    this.grassBuilt = Math.min(GRASS_BUILD, Math.max(1, Quality.g.grass));
+    this.vegetation = new Vegetation(this, this.terrain, this.grassBuilt);
+    chunkInstances(this.root);   // Gras/Blumen/Steine in Kacheln (Abschnitte): nur Sichtbares wird gezeichnet
     this._buildFireflies();
+    this._collectCullables();
+    this.applyQuality();
+  }
+
+  /**
+   * Abschnitte (Chunks) sammeln, die je nach Entfernung zur Figur gezeichnet werden:
+   * Gras-Abschnitte bis grassDistance, Bäume und übrige Deko bis viewDistance (Grafikstufe).
+   */
+  _collectCullables() {
+    this.cullables = [];
+    this.root.traverse((o) => {
+      if (!o.isInstancedMesh || !o.userData.cull) return;
+      if (!o.boundingSphere) o.computeBoundingSphere();
+      o.userData.full ??= o.count;     // volle Anzahl (wird je Stufe ausgedünnt, wenn userData.thin)
+      o.userData.shown = true;
+      this.cullables.push(o);
+    });
+    this._cullT = 0;
+  }
+
+  /** Grafikstufe anwenden, soweit ohne Neubau möglich (Grasdichte, Glühwürmchen, Schatten) */
+  applyQuality() {
+    const G = Quality.g;
+    const k = Math.min(1, G.grass / this.grassBuilt);
+    for (const o of this.cullables) if (o.userData.thin) o.count = Math.round(o.userData.full * k);
+    if (this.fireflies) this.fireflies.geometry.setDrawRange(0, Quality.count(this.cfg.fireflies || 0));
+    this.sun.castShadow = G.shadows > 0;
+    const sh = G.shadows || 512;
+    if (this.sun.shadow.mapSize.x !== sh) {
+      this.sun.shadow.mapSize.set(sh, sh);
+      this.sun.shadow.map?.dispose(); this.sun.shadow.map = null;
+    }
+    this._cullT = 0; this._lodFocus = null;
+  }
+
+  /** Entfernte Abschnitte ausblenden, ferne Bäume als Tafel (alle 0,25 s, mit Pufferzone gegen Flackern) */
+  _updateDetail(focus) {
+    const now = performance.now();
+    if (now < this._cullT) return;
+    this._cullT = now + 250;
+    const G = Quality.g;
+    for (const o of this.cullables) {
+      const s = o.boundingSphere;
+      const d = Math.max(0, Math.hypot(s.center.x - focus.x, s.center.z - focus.z) - s.radius);
+      const limit = o.userData.cull === 'grass' ? G.grassDistance : G.viewDistance;
+      const show = o.userData.shown ? d <= limit + LOD_BUFFER : d <= limit;
+      if (show !== o.userData.shown) { o.userData.shown = show; o.visible = show; }
+    }
+    for (const T of this.treeSets) T.updateLod(focus, G.impostorDistance);
+  }
+
+  /** Weitere Baum-Sammlung anmelden (z. B. Kakteen und Palmen der Glutsand-Weiten): Sichtweite + Tafeln */
+  registerTrees(T) {
+    if (!this.treeSets.includes(T)) this.treeSets.push(T);
+    this._collectCullables();
+    this.applyQuality();
+  }
+
+  /** Debug-Anzeige: gezeichnete Abschnitte und Bäume */
+  detailStats() {
+    const shown = this.cullables.filter((o) => o.visible).length, t = { full: 0, far: 0 };
+    for (const T of this.treeSets) { const s = T.lodStats(); t.full += s.full; t.far += s.far; }
+    return { chunks: `${shown}/${this.cullables.length}`, ...t };
   }
 
   _buildLights() {
@@ -74,8 +144,9 @@ export class World {
     // Warme, tiefer stehende Sonne -> lange, weiche Schatten
     const sun = new THREE.DirectionalLight(L.sun, L.sunPower);
     sun.castShadow = true;
-    const size = GRAPHICS[Settings.get('graphics')]?.shadows || 2048;
+    const size = Quality.g.shadows || 512;
     sun.shadow.mapSize.set(size, size);
+    sun.castShadow = Quality.g.shadows > 0;
     // Enger Schattenbereich um die Figur (folgt ihr) -> scharfe Schatten
     const s = this.shadowSpan = 19;
     Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 80 });
@@ -137,6 +208,8 @@ export class World {
   /** Bäume aus den Blender-Varianten (instanziert, mit Raster-Ausblenden) */
   _buildModelTrees() {
     const T = this.trees = new Trees(this.root);
+    T.lights = { hemi: this.hemi, sun: this.sun, key: this.areaId };
+    this.treeSets.push(T);
     const village = this.areaId === 'village';
     const leafs = [PALETTE.leaf, PALETTE.grass, 0x63804a, 0x4f6e40, 0x7a8a4a];
     const colFor = (i, z) => this.clearings ? this.zoneAt(z).crowns[i % this.zoneAt(z).crowns.length] : leafs[i % leafs.length];
@@ -331,6 +404,7 @@ export class World {
     this.sun.position.copy(p).add(SUN_OFFSET);
     this.sun.target.position.copy(p);
     if (this.clearings) this._updateMood(target.z);
+    if (this.cullables) this._updateDetail(target);
   }
 
   /** Funkelwald: Nebelfarbe & Licht weich an die aktuelle Zone anpassen */

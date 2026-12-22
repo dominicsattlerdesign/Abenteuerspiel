@@ -1,4 +1,5 @@
 import { DIFFICULTY, DEFAULT_SETTINGS } from '../data/settings.js';
+import { GRAPHICS } from '../data/graphics.js';
 
 /**
  * Optionen (Musik, Geräusche, Vibration, Schwierigkeit). Gelten für alle Spielstände
@@ -14,6 +15,7 @@ export const Settings = {
       const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
       this.values = { ...DEFAULT_SETTINGS, ...raw };
       if (!DIFFICULTY[this.values.difficulty]) this.values.difficulty = DEFAULT_SETTINGS.difficulty;
+      if (this.values.graphics && !GRAPHICS[this.values.graphics]) this.values.graphics = null;   // unbekannte Stufe → neu wählen
     } catch { this.values = { ...DEFAULT_SETTINGS }; }
     return this.values;
   },
