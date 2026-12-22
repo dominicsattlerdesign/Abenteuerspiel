@@ -108,6 +108,8 @@ export const MODELS = {
 
   // Stimmungsorte im Funkelwald (blender/build_landmarks.py): Hütte, Mühle, Turm, Ruine, Steinkreis
   landmarks:    { file: 'landmarks.glb', scale: 1, lazy: true },
+  // Lebendiger Funkelwald (blender/build_forestlife.py): Bodendecker, Totholz, Schlucht, Bäume mit Moos, Tiere
+  forestlife:   { file: 'forestlife.glb', scale: 1, lazy: true },
   // Glutsand-Weiten (blender/build_glutsand.py): Orte, Tafelberge, Kakteen …; Obelisken-Wegstein der Wüste
   glutsand:     { file: 'glutsand.glb', scale: 1, lazy: true },
   obelisk:      { file: 'obelisk.glb', scale: 1, lazy: true },

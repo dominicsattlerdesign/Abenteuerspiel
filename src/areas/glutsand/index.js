@@ -182,7 +182,7 @@ export default function glutsand(gebiet) {
     update(game, dt) {
       const p = game.player.position;
       fx?.update(dt, p);
-      flora?.updateFading(dt, p);
+      // Ausblenden verdeckender Pflanzen: World.updateFading (flora ist per registerTrees angemeldet)
       // Neue Zone → Banner
       const zone = glutsandZoneAt(p.z);
       if (zone !== this.zone) {

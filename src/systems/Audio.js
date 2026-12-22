@@ -149,6 +149,35 @@ export class Audio {
       case 'flutter': // Vögel fliegen auf
         for (let i = 0; i < 5; i++) this._noiseSweep(t + i * 0.05, 0.1, 1800, 900, 0.1);
         break;
+      case 'chirp': { // Waldvogel: kurze Triller, jedes Mal etwas anders (Amsel, Meise, Fink …)
+        const kind = Math.floor(Math.random() * 4), base = 2200 + Math.random() * 1400;
+        if (kind === 0) for (let i = 0; i < 3; i++) this._tone(base + i * 180, t + i * 0.09, 0.07, { vol: 0.05, slide: 1.25 });
+        else if (kind === 1) { this._tone(base, t, 0.14, { vol: 0.05, slide: 0.7 }); this._tone(base * 1.2, t + 0.18, 0.1, { vol: 0.04, slide: 0.8 }); }
+        else if (kind === 2) for (let i = 0; i < 5; i++) this._tone(base * (i % 2 ? 1.12 : 1), t + i * 0.055, 0.045, { vol: 0.035 });
+        else { this._tone(base * 0.7, t, 0.22, { vol: 0.045, slide: 1.4 }); this._tone(base * 0.9, t + 0.25, 0.16, { vol: 0.035, slide: 0.75 }); }
+        break;
+      }
+      case 'twig': // Ast knackt unter dem Fuß
+        this._noiseSweep(t, 0.035, 4200, 1500, 0.2);
+        this._noiseSweep(t + 0.05, 0.03, 3200, 1200, 0.12);
+        this._tone(180, t, 0.05, { type: 'triangle', vol: 0.05 });
+        break;
+      case 'rustle': // Blätter/Farne rascheln
+        this._noiseSweep(t, 0.25, 3000, 1800, 0.05);
+        this._noiseSweep(t + 0.08, 0.2, 2400, 1500, 0.035);
+        break;
+      case 'gust': // Windböe in den Baumkronen: anschwellendes, tiefes Rauschen
+        this._noiseSweep(t, 2.6, 380, 900, 0.07);
+        this._noiseSweep(t + 0.6, 2.2, 600, 1400, 0.05);
+        break;
+      case 'splash': // Fisch springt
+        this._noiseSweep(t, 0.18, 1600, 500, 0.12);
+        this._tone(520, t + 0.02, 0.1, { vol: 0.05, slide: 1.6 });
+        break;
+      case 'hop': // Hase hoppelt / Reh springt davon: weiches Klopfen
+        this._tone(110, t, 0.06, { type: 'triangle', vol: 0.12 });
+        this._tone(90, t + 0.12, 0.06, { type: 'triangle', vol: 0.08 });
+        break;
       case 'cluck': // Huhn: „bok-bok“
         this._tone(560, t, 0.07, { type: 'triangle', vol: 0.18, slide: 0.7 });
         this._tone(620, t + 0.11, 0.1, { type: 'triangle', vol: 0.2, slide: 0.6 });

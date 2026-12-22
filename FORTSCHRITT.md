@@ -16,7 +16,7 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 3 | Touch-Menüs (C4) + Mobile-Besonderheiten (C6) | ✅ erledigt |
 | 4 | Grafikstufen + Leistungs-Grundlage (C5, A7) | ✅ erledigt |
 | 5 | Licht und Atmosphäre im Funkelwald (A2) ⏸ vorher/nachher neben Referenzbild | ✅ erledigt (OK) |
-| 6 | Testbereich Funkelwald komplett nach Teil A ⏸ Screenshots + Video, dann ganzer Wald | offen |
+| 6 | Testbereich Funkelwald komplett nach Teil A ⏸ Screenshots + Video, dann ganzer Wald | ⏸ Testbereich fertig, wartet auf OK |
 | 7 | Glutsand-Weiten nach A6, Screenshots | offen |
 | 8 | Kampfanimationen (B1) + Betäubungsleiste (B2) | offen |
 | 9 | Effekte in Schichten (B3) + Treffergefühl (B4) ⏸ Video aller Klassen + Bosskampf | offen |
@@ -24,6 +24,41 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 11 | Abschluss-Test (alle Eingabearten, Geräte-Emulation, FPS je Grafikstufe) | offen |
 
 **Offen vom Auftrag:** Das Referenzbild `/referenzen/umgebung_referenz.webp` fehlt im Projekt. Es wird spätestens für Schritt 5 gebraucht.
+
+## 6. Testbereich Funkelwald (⏸ wartet auf OK)
+Testbereich: Südteil des Funkelwalds von z = 14 bis z = −42 (Start bis hinter die Schlucht). Danach soll der ganze Wald so werden.
+Alle Werte stehen in `src/data/forestDetail.js`.
+- **Neue Modelle** (`blender/build_forestlife.py` → `forestlife.glb`, wird erst beim Betreten des Walds geladen):
+  - Bodendecker: Farn, Moos, Klee, Laub, Zweige
+  - Unterholz: Beerenstrauch, Stumpf, bemooster Stamm, Moosfels
+  - Bäume: alter knorriger Baum mit Moosbärten und Baumpilzen, Urwaldriese mit Brettwurzeln, junger Baum, toter Baum
+  - Schlucht: Schluchtwand, Stammbrücke, Trittsteine, Schilf
+  - Tiere: Reh, Hase, Eichhörnchen, Vogel, Fisch, Libelle
+- **ForestDetail.js**:
+  - Bodendecker in natürlichen Gruppen; mehr und höheres Gras
+  - weiche Wegränder: Gras und Klee wachsen in den Weg, Steine am Rand, Wurzeln quer über den Weg
+  - alte, junge, tote und riesige Bäume; sie werden in der Ferne zu Tafeln und durchsichtig, wenn sie die Figur verdecken
+- **Schlucht mit Bach** (Terrain.js):
+  - geschwungen, mit unregelmäßigen, bemoosten Felswänden und fließendem Wasser
+  - Kanten bewachsen
+  - nur über die Stammbrücke begehbar; ein zweiter umgestürzter Stamm liegt als Deko daneben
+  - Lager wurden aus der Schlucht verschoben
+- **ForestLife.js**:
+  - Gemeinsamer Wind mit Böen für Gras und Pflanzen; fallende Blätter und Samen.
+  - Gras biegt sich weg von der Figur und von Gegnern.
+  - Tiere, die nicht angreifbar sind und vor der Figur und vor Kämpfen in der Nähe fliehen:
+    - Rehe flüchten in Sprüngen
+    - Hasen hoppeln davon
+    - Eichhörnchen klettern den Baum hoch
+    - Vogelschwärme fliegen auf
+    - Schmetterlinge, Libellen am Bach, Fische (springen manchmal)
+  - Geflohene Tiere kommen später woanders wieder.
+- **Geräusche nach Entfernung**: Bachrauschen, Vogelstimmen, Windböen, knackende Äste, Rascheln, Platschen, Hufe.
+- **Getestet**:
+  - Brücke begehbar (Höhe 0,52 m); neben der Brücke hält die Schluchtkante auf
+  - Grafikstufen „Hoch“ und „Sehr niedrig“ ohne Fehler; Bodendecker werden je Stufe ausgedünnt
+  - Build ok
+- Glutsand: Das Ausblenden verdeckender Pflanzen läuft jetzt über die gemeinsame Baumliste der Welt.
 
 ## 5. Licht & Atmosphäre im Funkelwald (erledigt, OK)
 

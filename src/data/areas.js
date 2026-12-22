@@ -1,4 +1,5 @@
 import { FOREST, forestPathX } from './forest.js';
+import { FOREST_DETAIL } from './forestDetail.js';
 import { PALETTE as P } from './palette.js';
 import { VILLAGE_BOUNDS, villageDecorAllowed, inPlot, desertAmount } from './village.js';
 
@@ -40,6 +41,7 @@ export const AREAS = {
     moods: true,       // Lichtstimmungen je Zone (src/data/lighting.js, ART_STYLE.md → Umgebungsstimmung)
     backlight: true,   // Gegenlicht: Sonne hinter dem Bild (BACKLIGHT_SUN)
     pathX: forestPathX,
+    ravine: FOREST_DETAIL.ravine,   // Schlucht mit Bach und Baumstamm-Brücke (src/data/forestDetail.js)
   },
 };
 

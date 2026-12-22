@@ -1,3 +1,4 @@
+import { FOREST_DETAIL, ravineZ } from './forestDetail.js';
 import { FOREST, WAYPOINTS, forestPathX } from './forest.js';
 
 /**
@@ -79,10 +80,13 @@ export function forestCamps() {
     let z1 = cfg.guardian ? guardZ + 7 : zone.to;
     if (next !== undefined) z1 = Math.max(z1, next + S.waypointSafe);
     for (let i = 0; i < cfg.camps; i++) {
-      const z = z0 + (z1 - z0) * ((i + 0.5) / cfg.camps) + (r() - 0.5) * 2;
+      let z = z0 + (z1 - z0) * ((i + 0.5) / cfg.camps) + (r() - 0.5) * 2;
       side = -side;
       const x = forestPathX(z) + side * (S.campOffset[0] + r() * (S.campOffset[1] - S.campOffset[0]));
       const t = cfg.camps > 1 ? i / (cfg.camps - 1) : 0;
+      // Lager nie in der Schlucht: auf die nördliche Seite schieben (der Spieler kommt von Süden)
+      const R = FOREST_DETAIL.ravine, rz = ravineZ(R, x), need = R.top + S.campRadius + 1;
+      if (Math.abs(z - rz) < need) z = rz - need;
       camps.push({ x, z, zone, t, size: Math.round(cfg.size[0] + (cfg.size[1] - cfg.size[0]) * t), r: S.campRadius });
     }
     if (cfg.guardian) camps.push({ x: forestPathX(guardZ), z: guardZ, zone, t: 1, size: S.guardian.count, guardian: true, r: S.campRadius });

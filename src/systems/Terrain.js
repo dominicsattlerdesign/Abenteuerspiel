@@ -1,3 +1,4 @@
+import { ravineZ } from '../data/forestDetail.js';
 import * as THREE from 'three';
 import { ToonMaterial, toon } from './Materials.js';
 import { PALETTE as P } from '../data/palette.js';
@@ -17,6 +18,7 @@ export class Terrain {
   constructor(world) {
     this.world = world;
     this.village = world.areaId === 'village';
+    this.ravine = world.area.ravine || null;
     this.root = world.root;
     this._buildPathGraph();
     this._buildGround();
@@ -25,6 +27,65 @@ export class Terrain {
       this._buildStream();
       this._buildBridge();
     }
+    if (this.ravine) this._buildRavine();
+  }
+
+  // ---------------------------------------------------------------------------
+  //  Schlucht mit Bach (Funkelwald, src/data/forestDetail.js → ravine)
+  // ---------------------------------------------------------------------------
+  /** Mittellinie der Schlucht bei x */
+  ravineZ(x) { return ravineZ(this.ravine, x); }
+  /** Abstand zur Mitte der Schlucht (99 = keine Schlucht) */
+  ravineDist(x, z) { return this.ravine ? Math.abs(z - this.ravineZ(x)) : 99; }
+  /** x der Brücke: dort, wo der Weg die Schlucht kreuzt */
+  get bridgeX() {
+    if (this._bx !== undefined) return this._bx;
+    const px = this.world.area.pathX;
+    let x = px(this.ravine.z);
+    for (let i = 0; i < 4; i++) x = px(this.ravineZ(x));
+    return (this._bx = x);
+  }
+
+  _buildRavine() {
+    const R = this.ravine, b = this.world.bounds, W = this.world;
+    // Wasser: Band entlang der Mittellinie, etwas über dem Grund
+    const x0 = b.minX - 40, x1 = b.maxX + 40, steps = 140, hw = R.water + 0.35;
+    const pos = [], uv = [], idx = [];
+    for (let i = 0; i <= steps; i++) {
+      const x = x0 + (x1 - x0) * (i / steps), z = this.ravineZ(x);
+      const dz = this.ravineZ(x + 0.1) - this.ravineZ(x - 0.1), len = Math.hypot(0.2, dz);
+      const nx = -dz / len, nz = 0.2 / len;
+      pos.push(x - nx * hw, 0, z - nz * hw, x + nx * hw, 0, z + nz * hw);
+      uv.push(x * 0.25, 0, x * 0.25, 1);
+      if (i < steps) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    this.waterMat = waterMaterial();
+    const water = new THREE.Mesh(geo, this.waterMat);
+    water.position.y = -R.depth + 0.32;
+    water.name = 'ravineWater';
+    this.root.add(water);
+    // Nicht hineinfallen: Kreise entlang beider Kanten, Lücke nur auf der Brücke (Geländer aus Kreisen)
+    const bx = this.bridgeX, half = R.bridge.half;
+    for (let x = b.minX - 1; x <= b.maxX + 1; x += 0.5) {
+      if (Math.abs(x - bx) < half + 0.05) continue;
+      for (const s of [-1, 1]) W.obstacles.push({ x, z: this.ravineZ(x) + s * (R.top - 0.35), r: 0.45 });
+    }
+    const zc = this.ravineZ(bx);
+    for (let z = zc - R.top - 0.2; z <= zc + R.top + 0.2; z += 0.45) {
+      for (const s of [-1, 1]) W.obstacles.push({ x: bx + s * (half + 0.42), z, r: 0.38 });
+    }
+    // Brücke trägt die Figur: Lauffläche auf dem Stamm, an den Enden sanft auf Bodenhöhe
+    W.walkways.push((x, z) => {
+      if (Math.abs(x - bx) > half + 0.15) return -Infinity;
+      const d = Math.abs(z - this.ravineZ(bx));
+      if (d > R.top + 1.6) return -Infinity;
+      return R.bridge.height * (1 - smooth(R.top - 0.3, R.top + 1.6, d));
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -79,8 +140,11 @@ export class Terrain {
   /** Abstand zur Mitte des Bachs (nur Dorf) */
   streamDist(x, z) { return this.village ? Math.abs(z - streamZ(x)) : 99; }
 
-  /** Liegt der Punkt im/am Wasser? (keine Deko, kein Gras) */
-  isWet(x, z, pad = 0) { return this.streamDist(x, z) < VILLAGE.stream.width / 2 + 0.5 + pad; }
+  /** Liegt der Punkt im/am Wasser (oder in der Schlucht)? (keine Deko, kein Gras) */
+  isWet(x, z, pad = 0) {
+    if (this.ravine && this.ravineDist(x, z) < this.ravine.top + 0.3 + pad) return true;
+    return this.streamDist(x, z) < VILLAGE.stream.width / 2 + 0.5 + pad;
+  }
 
   /** Feld-Rechteck im Dorf */
   inField(x, z, pad = 0) {
@@ -104,6 +168,11 @@ export class Terrain {
       const k = smooth(-2, 16, out);
       h += k * k * (3.5 + fbm(x * 0.05 + 3, z * 0.05 - 2) * 5);
     }
+    if (this.ravine) {
+      // Schlucht: steile Wände, flacher Grund
+      const d = this.ravineDist(x, z), R = this.ravine;
+      if (d < R.top) h -= R.depth * (1 - smooth(R.floor, R.top, d)) ** 0.8;
+    }
     if (this.village) {
       // Bachbett: Ufer fallen zum Wasser hin ab
       const sd = this.streamDist(x, z), hw = VILLAGE.stream.width / 2;
@@ -120,7 +189,7 @@ export class Terrain {
   _buildGround() {
     const w = this.world, pad = 44;
     const gw = w.w + pad * 2, gl = w.l + pad * 2;
-    const res = this.village ? 0.7 : 1.1;
+    const res = this.village ? 0.7 : this.ravine ? 0.8 : 1.1;   // Schlucht braucht ein feineres Netz
     const geo = new THREE.PlaneGeometry(gw, gl, Math.ceil(gw / res), Math.ceil(gl / res));
     geo.rotateX(-Math.PI / 2);
     geo.translate(w.cx, 0, w.cz);
@@ -157,6 +226,12 @@ export class Terrain {
           const F = VILLAGE.fields, rows = Math.sin((z - F.z) * 3.4) * 0.5 + 0.5;
           c.copy(furrowA).lerp(furrowB, rows);
         }
+      }
+      if (this.ravine) {
+        // Schlucht: dunkler, feuchter Grund und Steinwände
+        const d = this.ravineDist(x, z), R = this.ravine;
+        c.lerp(mud, 1 - smooth(R.floor - 0.4, R.top - 0.2, d));
+        c.lerp(gDark, (1 - smooth(R.top - 0.2, R.top + 1.2, d)) * 0.5);
       }
       // Gebiete können den Boden zusätzlich einfärben (area.groundTint, z. B. Sandrippeln)
       w.area.groundTint?.(x, z, c, fbm, smooth);

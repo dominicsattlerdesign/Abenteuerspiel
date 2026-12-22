@@ -6,6 +6,10 @@ import { VILLAGE } from '../data/areas.js';
 
 /** Gemeinsame Zeit für alle Wind-Shader (wird in World.update gesetzt) */
 export const WIND = { value: 0 };
+/** Windstärke (1 = ruhig, Böen bis ~2; setzt src/systems/ForestLife.js) */
+export const GUST = { value: 1 };
+/** Figuren, denen das Gras ausweicht: (x, z, Radius, Stärke), bis zu 8 (setzt ForestLife) */
+export const PUSHERS = { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) };
 
 /**
  * Wind: verbiegt die Spitzen (abhängig von der Höhe im Modell) sanft hin und her.
@@ -14,9 +18,9 @@ export const WIND = { value: 0 };
 export function windMaterial(params, strength = 0.12) {
   const m = new ToonMaterial(params);
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uWind = WIND;
+    sh.uniforms.uWind = WIND; sh.uniforms.uGust = GUST; sh.uniforms.uPush = PUSHERS;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uWind;')
+      .replace('#include <common>', '#include <common>\nuniform float uWind, uGust;\nuniform vec4 uPush[8];')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec2 ip = instanceMatrix[3].xz;
@@ -24,17 +28,33 @@ export function windMaterial(params, strength = 0.12) {
           vec2 ip = vec2(0.0);
         #endif
         float ph = ip.x * 0.35 + ip.y * 0.22;
-        float sway = sin(uWind * 1.7 + ph) * 0.7 + sin(uWind * 3.1 + ph * 1.7) * 0.3;
+        float sway = (sin(uWind * 1.7 + ph) * 0.7 + sin(uWind * 3.1 + ph * 1.7) * 0.3) * uGust + (uGust - 1.0) * 0.6;
         float bend = max(position.y, 0.0);
         transformed.x += sway * bend * ${strength.toFixed(3)};
-        transformed.z += cos(uWind * 1.3 + ph) * bend * ${(strength * 0.5).toFixed(3)};`);
+        transformed.z += cos(uWind * 1.3 + ph) * bend * ${(strength * 0.5).toFixed(3)} * uGust;
+        #ifdef USE_INSTANCING
+          // Figuren drücken das Gras zur Seite (Richtung in Welt-Koordinaten → zurück ins Modell)
+          vec2 pushW = vec2(0.0);
+          for (int i = 0; i < 8; i++) {
+            vec4 P = uPush[i];
+            if (P.z <= 0.0) continue;
+            vec2 d = ip - P.xy; float l = length(d);
+            pushW += d / max(l, 0.05) * (1.0 - smoothstep(0.0, P.z, l)) * P.w;
+          }
+          if (dot(pushW, pushW) > 0.0) {
+            mat3 im = mat3(instanceMatrix); float s2 = dot(im[0], im[0]);
+            vec3 pl = transpose(im) * vec3(pushW.x, 0.0, pushW.y) / s2;
+            transformed.xz += pl.xz * bend;
+            transformed.y -= length(pushW) * bend * bend * 0.35;
+          }
+        #endif`);
   };
   m.customProgramCacheKey = () => `wind_${strength}`;
   return m;
 }
 
 /** Vertex-Farben: unten dunkel, oben hell (Grashalme wirken plastischer) */
-function gradientColors(geo, bottom, top, h) {
+export function gradientColors(geo, bottom, top, h) {
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
   const a = new THREE.Color(bottom), b = new THREE.Color(top);
   for (let i = 0; i < pos.count; i++) {
@@ -46,7 +66,7 @@ function gradientColors(geo, bottom, top, h) {
 }
 
 /** Ein Grasbüschel: 5 schmale, leicht schräge Halme */
-function tuftGeometry() {
+export function tuftGeometry() {
   const parts = [];
   for (let i = 0; i < 5; i++) {
     const h = 0.24 + (i % 3) * 0.08;

@@ -12,6 +12,7 @@ import { Quality } from './Quality.js';
 import { GRAPHICS, LOD_BUFFER } from '../data/graphics.js';
 import { chunkInstances } from './Chunks.js';
 import { Atmosphere, clearAtmosphere } from './Atmosphere.js';
+import { ravineZ } from '../data/forestDetail.js';
 import { BACKLIGHT_SUN } from '../data/lighting.js';
 
 /** Gras/Blumen werden mit dieser Dichte gebaut und je Grafikstufe ausgedünnt (ohne Neubau umschaltbar) */
@@ -50,6 +51,7 @@ export class World {
     this.obstacles = []; // { x, z, r }
     this.walkways = [];  // (x, z) => Höhe oder -Infinity: begehbare Flächen über dem Boden (Turmtreppe)
     this.tickers = [];   // (dt, t) => …: kleine Animationen (Mühlrad, Leuchten)
+    this.disposers = []; // () => …: Aufräumen beim Verlassen (Geräusche, gemeinsame Werte)
     this.fadeables = []; // Bäume, die durchsichtig werden, wenn sie die Figur verdecken
     this.treeSets = [];  // Baum-Sammlungen (Trees) mit Tafeln in der Ferne
     clearAtmosphere();   // Atmosphäre des vorigen Gebiets aus (auch beim Backen der Baum-Tafeln)
@@ -59,6 +61,8 @@ export class World {
     this.reserve(this.area.portal.x, this.area.portal.z, 4);
     this.reserve(this.area.spawn.x, this.area.spawn.z, 4);
     for (const q of this.area.reserved || []) this.reserve(q.x, q.z, q.r);   // Gebiets-Orte (z. B. Handelsposten)
+    const R = this.area.ravine;   // Schlucht: dort wachsen keine Bäume
+    if (R) for (let x = b.minX - 30; x <= b.maxX + 30; x += 1.5) this.reserve(x, ravineZ(R, x), R.top + 1.2);
     if (areaId === 'village') {
       // Dorf: Platz für Häuser, Bewohner, Brunnen und Lagertruhe freihalten
       const V = VILLAGE;
@@ -383,7 +387,7 @@ export class World {
    * damit man die Figur (und Gegner) immer sieht.
    */
   updateFading(dt, target) {
-    this.trees?.updateFading(dt, target);
+    for (const T of this.treeSets) T.updateFading(dt, target);
     for (const f of this.fadeables) {
       const dz = f.z - target.z;            // Kamera steht auf der +Z-Seite
       const hides = dz > -1 && dz < 7 && Math.abs(f.x - target.x) < f.r + 0.6;
@@ -399,6 +403,7 @@ export class World {
 
   /** Gebiet entfernen (beim Reisen) und Speicher freigeben */
   dispose() {
+    for (const f of this.disposers) f();
     this.atmosphere?.dispose();
     this.scene.remove(this.root);
     this.root.traverse((o) => {
