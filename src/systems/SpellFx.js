@@ -221,10 +221,13 @@ export class SpellFx {
     const I = S.impact, G = this.game, y = Math.max(0.5, Math.min(1.1, at.y ?? 0.8));
     const c = new THREE.Vector3(at.x, y, at.z);
     // heller Blitz
-    this._flash(c, I.flash, 1 + scale * 1.4 + radius * 0.25, 0.14 + scale * 0.05, 0.85);
-    this._flash(c, S.glow, 1.6 + scale * 2 + radius * 0.45, 0.3, 0.55);
+    // große Einschläge: heller Blitz + Farbschein; kleine (Pfeil, Nahkampf): nur ein dezenter Farbschein
+    if (scale >= 0.8) {
+      this._flash(c, I.flash, 1 + scale * 1.4 + radius * 0.25, 0.14 + scale * 0.05, 0.85);
+      this._flash(c, S.glow, 1.6 + scale * 2 + radius * 0.45, 0.3, 0.55);
+    } else this._flash(c, S.glow, 0.8 + scale * 1.4, 0.2, 0.35);
     // kurzes Licht
-    G.projectiles?.flash(c, S.light, 8 + scale * 10);
+    if (scale >= 0.5) G.projectiles?.flash(c, S.light, 4 + scale * 10);
     // Luftverzerrung (nur bei größeren Einschlägen)
     if (scale >= 0.8) G.postfx?.distort(c, radius * 1.3, I.distort * scale);
     // Funkenregen
