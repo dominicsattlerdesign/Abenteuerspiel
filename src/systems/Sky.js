@@ -80,6 +80,12 @@ export class Sky {
     this.bounds = b;
   }
 
+  /** Farben weich ändern (Lichtstimmungen, src/systems/Atmosphere.js) */
+  setColors(horizon, top, sun) {
+    const u = this.dome.material.uniforms;
+    u.horizon.value.copy(horizon); u.top.value.copy(top); u.sun.value.copy(sun);
+  }
+
   update(dt, camera) {
     // Kuppel folgt der Kamera (wirkt unendlich weit weg)
     this.dome.position.copy(camera.position);

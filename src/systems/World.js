@@ -11,6 +11,8 @@ import { PALETTE } from '../data/palette.js';
 import { Quality } from './Quality.js';
 import { GRAPHICS, LOD_BUFFER } from '../data/graphics.js';
 import { chunkInstances } from './Chunks.js';
+import { Atmosphere, clearAtmosphere } from './Atmosphere.js';
+import { BACKLIGHT_SUN } from '../data/lighting.js';
 
 /** Gras/Blumen werden mit dieser Dichte gebaut und je Grafikstufe ausgedünnt (ohne Neubau umschaltbar) */
 const GRASS_BUILD = Math.max(...Object.values(GRAPHICS).map((g) => g.grass));
@@ -50,6 +52,9 @@ export class World {
     this.tickers = [];   // (dt, t) => …: kleine Animationen (Mühlrad, Leuchten)
     this.fadeables = []; // Bäume, die durchsichtig werden, wenn sie die Figur verdecken
     this.treeSets = [];  // Baum-Sammlungen (Trees) mit Tafeln in der Ferne
+    clearAtmosphere();   // Atmosphäre des vorigen Gebiets aus (auch beim Backen der Baum-Tafeln)
+    // Gegenlicht (Funkelwald): Sonne hinter dem Bild; sonst tief von links vorne
+    this.sunOffset = this.area.backlight ? new THREE.Vector3(BACKLIGHT_SUN.x, BACKLIGHT_SUN.y, BACKLIGHT_SUN.z) : SUN_OFFSET.clone();
     this._buildLights();
     this.reserve(this.area.portal.x, this.area.portal.z, 4);
     this.reserve(this.area.spawn.x, this.area.spawn.z, 4);
@@ -73,6 +78,7 @@ export class World {
     this._buildFireflies();
     this._collectCullables();
     this.applyQuality();
+    if (this.area.moods) this.atmosphere = new Atmosphere(this);   // Licht & Atmosphäre (Funkelwald)
   }
 
   /**
@@ -94,6 +100,7 @@ export class World {
   /** Grafikstufe anwenden, soweit ohne Neubau möglich (Grasdichte, Glühwürmchen, Schatten) */
   applyQuality() {
     const G = Quality.g;
+    this.atmosphere?.applyQuality();
     const k = Math.min(1, G.grass / this.grassBuilt);
     for (const o of this.cullables) if (o.userData.thin) o.count = Math.round(o.userData.full * k);
     if (this.fireflies) this.fireflies.geometry.setDrawRange(0, Quality.count(this.cfg.fireflies || 0));
@@ -160,7 +167,7 @@ export class World {
     this.scene.background = new THREE.Color(L.fog);
     // Himmel mit Wolken und wandernden Wolkenschatten
     this.sky = new Sky(this.root, { horizon: L.fog, top: L.skyTop, area: this.area,
-      sunDir: SUN_OFFSET.clone().normalize(), shadows: this.area.cloudShadows ?? (this.areaId === 'village' ? 6 : 10) });
+      sunDir: this.sunOffset.clone().normalize(), shadows: this.area.cloudShadows ?? (this.areaId === 'village' ? 6 : 10) });
   }
 
   /** Wie weit innen (positiv) bzw. außerhalb (negativ) des Gebiets ein Punkt liegt */
@@ -208,7 +215,7 @@ export class World {
   /** Bäume aus den Blender-Varianten (instanziert, mit Raster-Ausblenden) */
   _buildModelTrees() {
     const T = this.trees = new Trees(this.root);
-    T.lights = { hemi: this.hemi, sun: this.sun, key: this.areaId };
+    T.lights = { hemi: this.hemi, sun: this.sun, key: this.areaId, offset: this.sunOffset };
     this.treeSets.push(T);
     const village = this.areaId === 'village';
     const leafs = [PALETTE.leaf, PALETTE.grass, 0x63804a, 0x4f6e40, 0x7a8a4a];
@@ -343,6 +350,7 @@ export class World {
   update(dt, t, camera) {
     for (const f of this.tickers) f(dt, t);
     if (camera) this.sky.update(dt, camera);
+    this.atmosphere?.update(dt, t, camera);
     WIND.value = t;
     this.terrain.update(t);
     const p = this.fireflies.geometry.attributes.position, b = this._fireBase;
@@ -391,6 +399,7 @@ export class World {
 
   /** Gebiet entfernen (beim Reisen) und Speicher freigeben */
   dispose() {
+    this.atmosphere?.dispose();
     this.scene.remove(this.root);
     this.root.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
@@ -400,10 +409,11 @@ export class World {
 
   /** Lässt den Sonnenschatten dem Spieler folgen (spart Schattenauflösung). */
   followTarget(target) {
-    const p = snapToShadowTexels(target, (this.shadowSpan * 2) / this.sun.shadow.mapSize.x, this.snapShadow ?? true);
-    this.sun.position.copy(p).add(SUN_OFFSET);
+    const p = snapToShadowTexels(target, (this.shadowSpan * 2) / this.sun.shadow.mapSize.x, this.snapShadow ?? true, this.sunOffset);
+    this.sun.position.copy(p).add(this.sunOffset);
     this.sun.target.position.copy(p);
-    if (this.clearings) this._updateMood(target.z);
+    if (this.atmosphere) this.atmosphere.focus.copy(target);
+    else if (this.clearings) this._updateMood(target.z);
     if (this.cullables) this._updateDetail(target);
   }
 

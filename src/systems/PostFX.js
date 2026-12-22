@@ -1,3 +1,4 @@
+import { MOOD_GRADE } from './Atmosphere.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -25,12 +26,17 @@ const GradeShader = {
     warmth: { value: 0.06 },
     heat: { value: 0 },          // Hitzeflimmern (Wüste): 0 = aus
     time: { value: 0 },
+    glow: { value: 0 },          // Gegenlicht-Schein im Dunst (Funkelwald, src/systems/Atmosphere.js)
+    glowColor: { value: new THREE.Color(1, 1, 1) },
+    glowPos: { value: new THREE.Vector2(0.5, 1.1) },
+    vigTint: { value: new THREE.Color(0.92, 0.88, 1.06) },   // Farbe der Bildränder
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float vignette, saturation, warmth, heat, time;
+    uniform sampler2D tDiffuse; uniform float vignette, saturation, warmth, heat, time, glow;
+    uniform vec3 glowColor, vigTint; uniform vec2 glowPos;
     varying vec2 vUv;
     void main() {
       vec2 uv = vUv;
@@ -43,11 +49,17 @@ const GradeShader = {
       vec4 c = texture2D(tDiffuse, uv);
       float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
       c.rgb = mix(vec3(l), c.rgb, saturation);              // etwas gedämpftere, natürlichere Farben
+      if (glow > 0.0) {
+        // Gegenlicht im Dunst: großer, weicher, heller Schein oben in der Bildmitte (hellt auf wie Nebel, ohne zu überstrahlen)
+        float gd = length((vUv - glowPos) * vec2(1.1, 1.6));
+        float g = glow * exp(-gd * gd * 2.2);
+        c.rgb = mix(c.rgb, glowColor, g * 0.75) + glowColor * g * 0.25;
+      }
       c.rgb += vec3(warmth, warmth * 0.4, -warmth);          // warmer Nachmittagsstich
       vec2 d = vUv - 0.5;
       float v = smoothstep(0.85, 0.25, length(d * vec2(1.0, 0.85)));
       c.rgb *= mix(1.0 - vignette, 1.0, v);                  // weiche Vignette
-      c.rgb = mix(c.rgb, c.rgb * vec3(0.92, 0.88, 1.06), (1.0 - v) * 0.6); // Ränder leicht bläulich
+      c.rgb = mix(c.rgb, c.rgb * vigTint, (1.0 - v) * 0.6);   // Ränder leicht bläulich (Wald: moosgrün)
       gl_FragColor = c;
     }`,
 };
@@ -147,7 +159,23 @@ export class PostFX {
   }
 
   render() {
-    if (this.passes?.grade) this.passes.grade.uniforms.time.value = performance.now() / 1000;
+    const gr = this.passes?.grade;
+    if (gr) {
+      const u = gr.uniforms;
+      u.time.value = performance.now() / 1000;
+      // Lichtstimmung (Funkelwald) überschreibt die Farbkorrektur; sonst die gewohnten Werte
+      if (MOOD_GRADE.active) {
+        u.saturation.value = MOOD_GRADE.saturation; u.warmth.value = MOOD_GRADE.warmth; u.vignette.value = MOOD_GRADE.vignette;
+        u.glow.value = MOOD_GRADE.glow; u.glowColor.value.copy(MOOD_GRADE.glowColor); u.glowPos.value.copy(MOOD_GRADE.glowPos);
+        u.vigTint.value.copy(MOOD_GRADE.vigTint);
+        if (this.passes.bloom) this.passes.bloom.strength = MOOD_GRADE.bloom;
+        this._moodOn = true;
+      } else if (this._moodOn) {
+        this._moodOn = false;
+        u.saturation.value = 0.8; u.warmth.value = 0.06; u.vignette.value = 0.35; u.glow.value = 0; u.vigTint.value.setRGB(0.92, 0.88, 1.06);
+        if (this.passes.bloom) this.passes.bloom.strength = 0.4;
+      }
+    }
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
   }

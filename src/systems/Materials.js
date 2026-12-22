@@ -18,12 +18,83 @@ function makeGradient(steps) {
 /** Helligkeit der 4 Licht-Stufen: Schatten, Halbschatten, Licht, Glanzlicht */
 export const TOON_GRADIENT = makeGradient([105, 165, 225, 255]);
 
-/** Drop-in-Ersatz für MeshLambertMaterial: gleiche Parameter, aber Toon-Look */
+// ---------------------------------------------------------------------------
+//  Atmosphäre im Material (ART_STYLE.md → Umgebungsstimmung)
+// ---------------------------------------------------------------------------
+/**
+ * Gemeinsame Werte für alle Toon-Materialien. Gesetzt von src/systems/Atmosphere.js je Gebiet/Stimmung
+ * und Grafikstufe; 0 = aus (Dorf, Wüste, Innenräume sehen aus wie vorher).
+ *   uRim         Kantenlicht (helle Ränder gegen den Dunst)
+ *   uCookie      wandernde Lichtflecken der Blätter auf Oberseiten (nur wo Sonne hinkommt: steckt im direkten Licht)
+ *   uMist        treibender Bodennebel (nach unten dichter, in Schwaden)
+ */
+export const ATMOS = {
+  uAtmTime: { value: 0 },
+  uRim: { value: 0 }, uRimColor: { value: new THREE.Color(0xffffff) },
+  uCookie: { value: 0 }, uCookieScale: { value: 0.42 },
+  uMist: { value: 0 }, uMistColor: { value: new THREE.Color(0xffffff) }, uMistHeight: { value: 1.8 },
+};
+
+const ATM_PARS = /* glsl */`
+uniform float uAtmTime, uRim, uCookie, uCookieScale, uMist, uMistHeight;
+uniform vec3 uRimColor, uMistColor;
+varying vec3 vAtmW; varying vec3 vAtmN;
+float atmWave(vec2 p) { return sin(p.x) * sin(p.y) * 0.5 + sin(p.x * 0.63 + p.y * 0.81 + 1.7) * 0.5; }`;
+
+/** Hängt Kantenlicht, Lichtflecken und Bodennebel in einen Toon-Shader */
+function injectAtmosphere(sh) {
+  if (sh.vertexShader.includes('vAtmW')) return;
+  Object.assign(sh.uniforms, ATMOS);
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vAtmW;\nvarying vec3 vAtmN;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 atmW = vec4(transformed, 1.0);
+      vec3 atmN = objectNormal;
+      #ifdef USE_INSTANCING
+        atmW = instanceMatrix * atmW; atmN = mat3(instanceMatrix) * atmN;
+      #endif
+      vAtmW = (modelMatrix * atmW).xyz;
+      vAtmN = normalize(mat3(modelMatrix) * atmN);`);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\n' + ATM_PARS)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      if (uCookie > 0.0) {
+        // Lichtflecken: zwei langsam wandernde Wellenmuster; nur auf Oberseiten, nur im Sonnenlicht
+        vec2 cp = vAtmW.xz * uCookieScale;
+        float ck = atmWave(cp * 2.3 + vec2(uAtmTime * 0.21, -uAtmTime * 0.17)) + 0.6 * atmWave(cp * 5.1 + vec2(-uAtmTime * 0.35, uAtmTime * 0.27));
+        ck = smoothstep(-0.25, 0.65, ck);
+        reflectedLight.directDiffuse *= mix(1.0, mix(0.5, 1.45, ck), uCookie * clamp(vAtmN.y, 0.0, 1.0));
+      }`)
+    .replace('#include <opaque_fragment>', `
+      if (uRim > 0.0) {
+        // Kantenlicht: Flächen, die fast seitlich zur Kamera stehen, leuchten in der Dunstfarbe auf
+        float atmF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        outgoingLight += uRimColor * atmF * uRim * (0.55 + 0.45 * clamp(vAtmN.y + 0.5, 0.0, 1.0));
+      }
+      #include <opaque_fragment>`)
+    .replace('#include <fog_fragment>', `#include <fog_fragment>
+      if (uMist > 0.0) {
+        // Bodennebel: nach unten dichter, in treibenden Schwaden
+        float atmH = clamp(1.0 - vAtmW.y / uMistHeight, 0.0, 1.0);
+        atmH *= smoothstep(20.0, 42.0, length(vViewPosition));   // erst hinter der Figur: Spielfläche bleibt klar
+        vec2 mp = vAtmW.xz * 0.075 + vec2(uAtmTime * 0.03, uAtmTime * 0.012);
+        float atmM = smoothstep(-0.35, 0.9, atmWave(mp * 1.7) + 0.5 * atmWave(mp * 3.9 + 2.0));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uMistColor, uMist * atmH * atmH * atmM);
+      }`);
+}
+
+/** Drop-in-Ersatz für MeshLambertMaterial: gleiche Parameter, aber Toon-Look (+ Atmosphäre) */
 export class ToonMaterial extends THREE.MeshToonMaterial {
   constructor(params = {}) {
     const { reflectivity, ...rest } = params; // Lambert-only Werte ignorieren
     super({ gradientMap: TOON_GRADIENT, ...rest });
   }
+  // Eigene Shader-Anpassungen (Wind, Durchsicht …) bleiben möglich: sie laufen zuerst, danach die Atmosphäre
+  get onBeforeCompile() {
+    return this._atmObc ||= (sh, r) => { this._userObc?.(sh, r); injectAtmosphere(sh); };
+  }
+  set onBeforeCompile(fn) { this._userObc = fn; }
+  customProgramCacheKey() { return `atm|${this._userObc ? this._userObc.toString() : ''}`; }
 }
 
 /** Kurzform: Toon-Material in einer Farbe (geteilt, wenn keine Extras) */

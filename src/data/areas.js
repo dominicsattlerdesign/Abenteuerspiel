@@ -37,6 +37,9 @@ export const AREAS = {
     portal: { x: forestPathX(3) - 4.5, z: 3 },      // Rückweg ins Dorf (gleich neben dem Start)
     light: { sky: 0xb4c0cc, ground: 0x34432a, hemi: 1.15, sun: P.sunlight, sunPower: 2.6, fog: 0x6a8480, skyTop: 0x5f7f98, fogNear: 26, fogFar: 62 },
     decor: 'density',  // Menge ergibt sich aus FOREST.decorDensity × Fläche
+    moods: true,       // Lichtstimmungen je Zone (src/data/lighting.js, ART_STYLE.md → Umgebungsstimmung)
+    backlight: true,   // Gegenlicht: Sonne hinter dem Bild (BACKLIGHT_SUN)
+    pathX: forestPathX,
   },
 };
 

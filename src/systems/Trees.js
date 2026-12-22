@@ -66,7 +66,7 @@ function bakeImpostor(file, variant, parts, lights) {
   // dasselbe Licht wie im Gebiet: Himmel/Boden + tiefe Sonne von links vorne (ohne Licht: Ersatzwerte)
   const hemi = lights?.hemi ? lights.hemi.clone() : new THREE.HemisphereLight(0xcfe0ff, 0x4a5a3a, 1.2);
   const sun = lights?.sun ? new THREE.DirectionalLight(lights.sun.color, lights.sun.intensity) : new THREE.DirectionalLight(0xffe2b0, 2.2);
-  sun.position.set(-17, 17, 11);
+  sun.position.copy(lights?.offset || new THREE.Vector3(-17, 17, 11));
   scene.add(hemi, sun);
   // Ausmaß des Baums in Kamera-Ebene (rechts = x, oben = up)
   const up = new THREE.Vector3(0, VIEW_DIR.z, -VIEW_DIR.y);

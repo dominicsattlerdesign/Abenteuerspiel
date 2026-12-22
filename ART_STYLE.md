@@ -84,6 +84,36 @@ Die Oberfläche (HUD, Menüs) nutzt dieselben Stoffe: Holz, Leder, Pergament, du
   Nur diese Dinge bekommen eine Leuchtfarbe (Emissive) und damit Bloom.
 - **Innenräume:** warmes, flackerndes Licht von Kamin und Kerzen, insgesamt dunkler als draußen.
 
+## Umgebungsstimmung (Referenz: `referenzen/umgebung_referenz.webp`)
+Das Referenzbild zeigt einen alten, nebligen Bergwald. Was die Stimmung ausmacht, in eigenen Worten:
+
+- **Licht von hinten durch Dunst:** Die Sonne steht hinter den Bäumen, verdeckt vom Nebel. Daraus wird ein großer,
+  heller, warm-weißer Schein in der Bildmitte und Tiefe, kein harter Sonnenfleck. Wo Licht durch Lücken fällt,
+  sieht man weiche Strahlen im Dunst.
+- **Warm gegen kalt:** Lichter sind warm-weiß bis zart gelb, Schatten und Nebel kühl grün-blau. Es gibt keine
+  schwarzen Schatten: selbst die dunkelsten Stellen sind moosgrün.
+- **Kantenlicht:** Äste, Moos und Blätter, die gegen den hellen Dunst stehen, bekommen helle Ränder. Die Formen
+  lesen sich als Silhouetten.
+- **Tiefe durch Luft:** Je weiter weg, desto heller, blasser und blauer (Luftperspektive). Der Vordergrund ist dunkel
+  und kräftig, der Mittelgrund (die Spielfläche) klar, der Hintergrund löst sich im Dunst auf.
+- **Gedämpfte, grüne Farbwelt:** Moos- und Salbeigrün, Oliv und Grau-Grün; kaum reine, gesättigte Farben.
+  Erdtöne nur am Boden (Laub, Wurzeln).
+- **Dichte und Ebenen:** viele Schichten hintereinander: dunkle Zweige ganz vorn, Büsche und Farne, verdrehte
+  Stämme, Kronen im Dunst. Nichts ist leer, aber die Mitte bleibt offen und hell (dorthin wandert der Blick).
+- **Ruhe und Bewegung:** Der Nebel treibt langsam, Staub und Pollen schweben im Licht, Lichtflecken auf dem Boden
+  wandern mit dem Wind in den Blättern.
+
+Umsetzung im Spiel (Funkelwald, Schritt 5 des großen Updates):
+- **Lichtstimmungen als Daten** in `src/data/lighting.js` (Morgen, goldener Nachmittag, Abend, Dämmerung).
+  Jede Waldzone hat eine Stimmung, die beim Laufen weich überblendet wird.
+- **Gegenlicht:** Die Sonne steht im Funkelwald im Nordwesten (hinter dem Bild). Schatten fallen zur Kamera hin,
+  die Oberseiten sind warm beleuchtet, die zur Kamera gewandten Seiten kühl.
+- **Atmosphäre im Material** (`src/systems/Materials.js`, alle Toon-Materialien): Kantenlicht, wandernde Lichtflecken
+  auf dem Boden (Light Cookies) und treibender Bodennebel.
+- **Effekte** (`src/systems/Atmosphere.js`): Lichtstrahlen (God Rays), schwebender Staub und Pollen, dunkle
+  überhängende Äste in der vordersten Ebene.
+- Alles hängt an den Grafikstufen (`src/data/graphics.js`: rim, cookies, fog, godRays, foreground).
+
 ## Material & Rendering
 - **Ein Material für alles:** `MeshToonMaterial` mit 4-stufiger Verlaufs-Map (`src/systems/Materials.js`).
   Es gibt keine glänzenden PBR-Materialien.

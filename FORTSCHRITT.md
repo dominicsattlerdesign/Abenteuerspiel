@@ -15,7 +15,7 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 2 | Touch-Steuerung + Layout-Editor (C2, C3) ⏸ Screenshots Handy/Tablet | ✅ erledigt (OK) |
 | 3 | Touch-Menüs (C4) + Mobile-Besonderheiten (C6) | ✅ erledigt |
 | 4 | Grafikstufen + Leistungs-Grundlage (C5, A7) | ✅ erledigt |
-| 5 | Licht und Atmosphäre im Funkelwald (A2) ⏸ vorher/nachher neben Referenzbild | offen |
+| 5 | Licht und Atmosphäre im Funkelwald (A2) ⏸ vorher/nachher neben Referenzbild | ⏸ wartet auf OK |
 | 6 | Testbereich Funkelwald komplett nach Teil A ⏸ Screenshots + Video, dann ganzer Wald | offen |
 | 7 | Glutsand-Weiten nach A6, Screenshots | offen |
 | 8 | Kampfanimationen (B1) + Betäubungsleiste (B2) | offen |
@@ -24,6 +24,19 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 11 | Abschluss-Test (alle Eingabearten, Geräte-Emulation, FPS je Grafikstufe) | offen |
 
 **Offen vom Auftrag:** Das Referenzbild `/referenzen/umgebung_referenz.webp` fehlt im Projekt. Es wird spätestens für Schritt 5 gebraucht.
+
+## 5. Licht & Atmosphäre im Funkelwald (⏸ wartet auf OK)
+
+- Referenzbild liegt in `referenzen/umgebung_referenz.webp`, Beschreibung der Stimmung in ART_STYLE.md → „Umgebungsstimmung“.
+- **Lichtstimmungen als Daten** (`src/data/lighting.js`): Morgen (Sonnenlichtung), goldener Nachmittag (Pilzhain),
+  Abend (Dornendickicht), Dämmerung (Spinnenweg). Weiche Überblendung beim Laufen: Himmels-/Sonnenlicht, Dunst, Himmel, Farbkorrektur.
+- **Gegenlicht:** Sonne im Funkelwald hinter dem Bild, Schatten fallen zur Kamera.
+- **Im Material** (alle Toon-Materialien, `src/systems/Materials.js`): Kantenlicht, wandernde Lichtflecken der Blätter, Bodennebel hinter der Figur.
+- **Effekte** (`src/systems/Atmosphere.js`): Lichtstrahlen, schwebender Staub/Pollen, dunkle überhängende Äste in der vordersten Ebene
+  (blenden zur Bildmitte hin aus), warmer Dunst-Schein oben in der Bildmitte, moosgrüne Bildränder.
+- **Dunst unabhängig vom Zoom:** fängt hinter der Figur an, Luftperspektive nach oben.
+- An die Grafikstufen gebunden (`rim`, `cookies`, `fog`, `godRays`, `foreground`, `particles`); Dorf, Wüste und Innenräume unverändert.
+- Test: alle Zonen und alle Stufen ohne Fehler, Wechsel ins Dorf setzt alles zurück, Build ok.
 
 ## 4. Grafikstufen + Leistungs-Grundlage (erledigt)
 

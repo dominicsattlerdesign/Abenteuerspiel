@@ -19,6 +19,8 @@
  *   fog             Nebelqualität: 'simple' (nur Entfernung) | 'height' (Höhen- und Bodennebel, Schritt 5)
  *   godRays         Lichtstrahlen durch die Baumkronen (Schritt 5)
  *   water           Wasser: 'simple' (ohne Glanz/Schaum) | 'full'
+ *   rim             Kantenlicht an Rändern   cookies  wandernde Lichtflecken auf dem Boden
+ *   foreground      dunkle Äste in der vordersten Ebene (Bildrand)
  */
 export const GRAPHICS = {
   veryLow: {
@@ -26,30 +28,35 @@ export const GRAPHICS = {
     post: false, bloom: false, ao: false, distortion: false, msaa: 0, aa: null,
     grass: 0.25, grassDistance: 18, viewDistance: 42, impostorDistance: 22, lights: 0,
     particles: 0.35, animals: 0.4, fog: 'simple', godRays: false, water: 'simple',
+    rim: false, cookies: false, foreground: false,
   },
   low: {
     name: '🐢 Niedrig', pixelRatio: 1, shadows: 1024, softShadows: false,
     post: false, bloom: false, ao: false, distortion: false, msaa: 0, aa: null,
     grass: 0.5, grassDistance: 24, viewDistance: 55, impostorDistance: 28, lights: 2,
     particles: 0.6, animals: 0.7, fog: 'simple', godRays: false, water: 'simple',
+    rim: true, cookies: false, foreground: true,
   },
   medium: {
     name: '🙂 Mittel', pixelRatio: 1.25, shadows: 2048, softShadows: true,
     post: true, bloom: true, ao: false, distortion: true, msaa: 0, aa: 'fxaa',
     grass: 0.8, grassDistance: 32, viewDistance: 75, impostorDistance: 36, lights: 4,
     particles: 0.85, animals: 1, fog: 'height', godRays: false, water: 'full',
+    rim: true, cookies: true, foreground: true,
   },
   high: {
     name: '✨ Hoch', pixelRatio: 1.5, shadows: 2048, softShadows: true,
     post: true, bloom: true, ao: 'half', distortion: true, msaa: 4, aa: null,
     grass: 1, grassDistance: 42, viewDistance: 100, impostorDistance: 48, lights: 8,
     particles: 1, animals: 1, fog: 'height', godRays: true, water: 'full',
+    rim: true, cookies: true, foreground: true,
   },
   ultra: {
     name: '💎 Ultra', pixelRatio: 2, shadows: 4096, softShadows: true,
     post: true, bloom: true, ao: 'full', distortion: true, msaa: 4, aa: null,
     grass: 1.3, grassDistance: 60, viewDistance: 140, impostorDistance: Infinity, lights: 16,
     particles: 1.25, animals: 1.2, fog: 'height', godRays: true, water: 'full',
+    rim: true, cookies: true, foreground: true,
   },
 };
 export const GRAPHICS_ORDER = ['veryLow', 'low', 'medium', 'high', 'ultra'];
