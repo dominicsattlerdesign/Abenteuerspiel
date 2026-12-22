@@ -420,6 +420,53 @@ export function mergeStatic(root, keep = /^(door|sign)/, mats = null) {
 }
 
 /**
+ * Gegner-Modelle (Schritt 11, Leistung): Ein Knoten aus Blender mit mehreren Materialien kommt als
+ * Gruppe aus mehreren Meshes an (eins pro Farbe). Solche reinen Material-Gruppen werden zu EINEM
+ * Mesh mit Vertex-Farben – Bewegung bleibt erhalten, weil nur Geschwister im selben Knoten verbunden
+ * werden (Arme, Beine, Kopf … bewegen sich weiter einzeln).
+ * Ausgenommen: Leuchtteile (glow…), durchsichtige/texturierte Materialien, Skelett- und Formziel-Meshes.
+ * @returns Zahl der eingesparten Meshes
+ */
+export function mergePrimitiveGroups(root, mats = null) {
+  const groups = [];
+  root.traverse((o) => {
+    if (o.isMesh || o.children.length < 2) return;
+    if (!o.children.every((c) => c.isMesh && !c.isSkinnedMesh && !c.morphTargetInfluences && !c.children.length)) return;
+    groups.push(o);
+  });
+  let saved = 0;
+  for (const node of groups) {
+    const geos = [], victims = [];
+    for (const c of node.children) {
+      const m = c.material;
+      if (Array.isArray(m) || m.transparent || /^(glow|orb)/i.test(m.name || '') || !m.color || m.map) continue;
+      let g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      c.updateMatrix();
+      g.applyMatrix4(c.matrix);
+      const n = g.attributes.position.count, col = new Float32Array(n * 3), cc = m.color;
+      for (let i = 0; i < n; i++) { col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geos.push(g); victims.push(c);
+    }
+    if (geos.length < 2) { geos.forEach((g) => g.dispose()); continue; }
+    const merged = mergeGeometries(geos);
+    geos.forEach((g) => g.dispose());
+    if (!merged) continue;
+    for (const c of victims) node.remove(c);
+    const mat = new ToonMaterial({ name: 'merged', vertexColors: true });
+    mats?.push(mat);
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.name = `${node.name || 'part'}_merged`;
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    node.add(mesh);
+    saved += victims.length - 1;
+  }
+  return saved;
+}
+
+/**
  * Teile einer Skelett-Figur (ein Teil pro Farbe) zu EINEM SkinnedMesh mit Vertex-Farben verbinden.
  * Teile mit Formzielen (Kopf mit „blink“) werden getrennt davon zu einem zweiten Mesh verbunden.
  */

@@ -5,7 +5,7 @@ import { lerpAngle } from './Player.js';
 import { TIERS } from '../data/enemies.js';
 import { enemyHealthMult, enemyDamageMult } from '../data/scaling.js';
 import { SPAWNS } from '../data/spawns.js';
-import { Models } from '../systems/Models.js';
+import { Models, mergePrimitiveGroups } from '../systems/Models.js';
 import { Settings } from '../systems/Settings.js';
 import { makeRig } from './EnemyRig.js';
 import { DESERT_AI } from './desertAI.js';
@@ -148,6 +148,8 @@ export class Enemy {
         if ((n.startsWith('tier2_') && this.tierId === 'normal') || (n.startsWith('elite_') && this.tierId !== 'elite')) drop.push(o);
       });
       drop.forEach((o) => o.parent?.remove(o));
+      // Mehrfarbige Teile zu je einem Mesh verbinden (weniger Draw Calls, Bewegung bleibt)
+      mergePrimitiveGroups(custom.object, custom.mats);
       this.bodyGroup.add(custom.object);
       // Leuchtende Augen/Sporen/Kristalle: je Stufe heller
       const glowK = { normal: 0.55, strong: 0.85, elite: 1.15 }[this.tierId] || 0.55;
@@ -1168,6 +1170,7 @@ export class Enemy {
   dispose() {
     this._dropAura();
     this.scene.remove(this.mesh);
+    this.mesh.traverse((o) => { if (o.isMesh && /_merged$/.test(o.name) && !o.userData.isOutlineHull) o.geometry.dispose(); });
     this.ai?.dispose?.(this);
     this.mats.forEach((m) => m.dispose());
     this.warn.geometry.dispose(); this.warn.material.dispose();

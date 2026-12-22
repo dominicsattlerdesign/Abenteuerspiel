@@ -21,9 +21,74 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 8 | Kampfanimationen (B1) + Betäubungsleiste (B2) | erledigt |
 | 9 | Effekte in Schichten (B3) + Treffergefühl (B4) ⏸ Video aller Klassen + Bosskampf | erledigt |
 | 10 | Zerstörbare Objekte, Beute-Auftritt (B5), Gegnergruppen (B6) | erledigt |
-| 11 | Abschluss-Test (alle Eingabearten, Geräte-Emulation, FPS je Grafikstufe) | offen |
+| 11 | Abschluss-Test (alle Eingabearten, Geräte-Emulation, FPS je Grafikstufe) | erledigt |
 
 **Offen vom Auftrag:** Das Referenzbild `/referenzen/umgebung_referenz.webp` fehlt im Projekt. Es wird spätestens für Schritt 5 gebraucht.
+
+## 11. Abschluss-Test (erledigt)
+
+**Durchlauf mit allen drei Eingabearten** (Dorf → Weltkarte → Funkelwald → Glutsand-Weiten, echte
+Tasten/Pad-Knöpfe/Fingertipper in Echtzeit, keine Abkürzungen über den Code außer Reisen/Teleport an ein Lager):
+
+| Eingabe | Klasse | Erkannt als | Dorf + Weltkarte | Funkelwald | Glutsand | Fehler |
+|---|---|---|---|---|---|---|
+| Maus & Tastatur | Ritter | keyboard, kein Touch-UI | laufen ✓, Karte per F auf/Esc zu ✓ | 2 besiegt, Ausweichen ✓ | 2 Dinge im Kampf zerbrochen | 0 |
+| Controller (Xbox) | Zauberin | controller, Xbox-Symbole | laufen ✓, Karte per Menü-Taste ✓ | 3 besiegt, Ausweichen ✓ | Kampf ohne Tod (68 % LP) | 0 |
+| Touch | Waldläuferin / Druidin | touch, Touch-UI | laufen ✓, Karte über Aktions-Knopf ✓ | 2 besiegt, Ausweichen ✓ | 1 besiegt, Trank ✓, Ding zerbrochen ✓ | 0 |
+
+**Mobil (Geräte-Emulation):** iPhone 13 quer (750×342), Pixel 7 quer (863×360), iPad Pro 11 quer (1194×834).
+Der Aktions-Knopf erscheint vor der Reisestation mit 🗺️ und öffnet die Weltkarte; Lebens-/Manabalken,
+Fähigkeiten und Tränke überlappen nicht; Weltkarte passt auf alle drei. Ein echtes Gerät im WLAN war aus
+der Cloud nicht möglich – dafür `npx vite --host` starten und die angezeigte Netzwerk-Adresse am Handy öffnen.
+
+**Leistung je Grafikstufe** (1280×720, feste Stelle mit Gegnern, Draw Calls über alle Durchgänge inkl.
+Schatten, Bildzeit = Median aus 20 Bildern). Gemessen in einem Software-Renderer ohne Grafikkarte: die
+Millisekunden sind nur untereinander vergleichbar, echte FPS auf Geräten liegen weit höher.
+„Logik“ = Spiellogik ohne Zeichnen (KI, Physik, Partikel).
+
+| Gebiet | Stufe | Draw Calls vorher | Draw Calls jetzt | Dreiecke | Bildzeit | Logik |
+|---|---|---|---|---|---|---|
+| Dorf | Sehr niedrig | 297 | 297 | 614k | 5 ms | 1,1 ms |
+| Dorf | Niedrig | 525 | 536 | 914k | 8 ms | 1,0 ms |
+| Dorf | Mittel | 562 | 563 | 972k | 11 ms | 1,0 ms |
+| Dorf | Hoch | 614 | 614 | 1,04 M | 22 ms* | 1,3 ms |
+| Dorf | Ultra | 617 | 615 | 1,06 M | 12 ms* | 1,0 ms |
+| Funkelwald | Sehr niedrig | 900 | **434** | 437k | 16 ms | 2,3 ms |
+| Funkelwald | Niedrig | 1519 | **826** | 740k | 11 ms | 1,6 ms |
+| Funkelwald | Mittel | 1536 | **852** | 980k | 12 ms | 1,5 ms |
+| Funkelwald | Hoch | 1633 | **906** | 1,15 M | 20 ms | 1,6 ms |
+| Funkelwald | Ultra | 1644 | **913** | 1,28 M | 28 ms | 1,6 ms |
+| Glutsand | Sehr niedrig | 433 | **210** | 365k | 10 ms | 2,4 ms |
+| Glutsand | Niedrig | 869 | **464** | 606k | 8 ms | 1,6 ms |
+| Glutsand | Mittel | 979 | **572** | 849k | 11 ms | 1,7 ms |
+| Glutsand | Hoch | 1062 | **663** | 1,03 M | 17 ms | 1,7 ms |
+| Glutsand | Ultra | 1083 | **677** | 1,14 M | 19 ms | 1,8 ms |
+
+\* Schwankung des Software-Renderers. Ab „Niedrig“ verdoppeln Schatten die Draw Calls (jedes Ding wird
+zweimal gezeichnet); „Sehr niedrig“ hat keine Schatten und 75 % Auflösung.
+
+**Gefundenes Problem + Lösung:** Im Wald waren es bis zu 1640 Draw Calls – zu viel für Handys. Aufschlüsselung
+der sichtbaren Meshes: 382 von 621 gehörten zu Gegnern, 122 zu zerbrechlichen Dingen. Ursache: Teile mit
+mehreren Farben kommen aus Blender als ein Mesh je Farbe, und Fässer/Kisten/Töpfe bestehen aus 10–20 Teilen.
+- `mergePrimitiveGroups` (Models.js): mehrfarbige Teile eines Gegners werden zu je einem Mesh mit
+  Vertex-Farben verbunden – Arme, Beine, Kopf bewegen sich weiter einzeln, Leuchtteile bleiben getrennt.
+- Zerbrechliche Dinge stehen als EIN verbundenes Mesh in der Welt; erst beim Zerbrechen werden die
+  Einzelteile eingesetzt und weggeschleudert.
+- Ergebnis: Funkelwald −45 %, Glutsand −47 % Draw Calls, Aussehen unverändert (Vergleichsbilder geprüft).
+
+**Selbstkritische Prüfung**
+- *Wirkt die Welt lebendig wie im Referenzbild?* Weitgehend ja: Licht-Schächte, Wind in Gras und Bäumen,
+  Vögel, Schmetterlinge, Bach, Staub und Hitzeflimmern in der Wüste, zerbrechliche Dinge an Lagern und Wegen.
+  Schwächer als das Referenzbild: der Waldboden ist zwischen den Lichtungen noch etwas gleichförmig, und
+  Nebel/Tiefe wirken auf „Sehr niedrig“ deutlich flacher.
+- *Fühlt sich der Kampf wuchtig an wie ein großes ARPG?* Ja bei Nahkampf und Fähigkeiten (Hit Stop, Rückstoß,
+  Kamerawackeln, Schichten-Effekte, Betäubungsleiste, Gegner umzingeln, Elite-Aura, springende Beute).
+  Schwächer: einfache Fernkampf-Treffer (Pfeil auf normalen Gegner) wirken leichter als Nahkampf, und
+  Gegnergruppen sind mit 3–6 Gegnern kleiner als in großen ARPGs (bewusst, wegen Handy-Leistung).
+- *Kann man bequem am Handy spielen?* Ja: Stick links, Angriff groß rechts, Fähigkeiten im Bogen, Aktions-
+  Knopf erscheint nur bei Bedarf, Menüs per Fingertipp, Layout-Editor. Grenzen: auf kleinen Handys (342 px
+  Höhe) liegen Questhinweis und obere Knöpfe eng; echte Bildrate auf einem Mittelklasse-Handy ist nur
+  auf einem echten Gerät zu prüfen (Ziel: „Niedrig“, im Wald jetzt ~830 Draw Calls).
 
 ## 10. Zerstörbare Objekte, Beute-Auftritt, Gegnergruppen (erledigt)
 - **Zerbrechliche Dinge** (`src/systems/Breakables.js`, Werte in `src/data/breakables.js`):

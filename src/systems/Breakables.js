@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ToonMaterial, addOutline } from './Materials.js';
+import { mergeStatic } from './Models.js';
 import { BREAKABLES } from '../data/breakables.js';
 import { AREA_LEVELS } from '../data/areas.js';
 import { forestCamps } from '../data/spawns.js';
@@ -120,6 +121,12 @@ const BUILD = {
   },
 };
 
+const wholeMats = {};
+/** Gemeinsames Material für alle verbundenen Dinge (Vertex-Farben); Töpfe zweiseitig */
+function wholeMat(double) {
+  return (wholeMats[double] ||= new ToonMaterial({ name: 'breakable', vertexColors: true, flatShading: true, side: double ? THREE.DoubleSide : THREE.FrontSide }));
+}
+
 export class Breakables {
   constructor(game) {
     this.game = game;
@@ -129,7 +136,10 @@ export class Breakables {
   }
 
   clear() {
-    for (const b of this.list) b.group.parent?.remove(b.group);
+    for (const b of this.list) {
+      b.group.parent?.remove(b.group);
+      for (const o of b.group.children) if (o.name === 'merged') o.geometry.dispose();
+    }
     for (const f of this.flying) f.m.parent?.remove(f.m);
     this.list = []; this.flying = [];
   }
@@ -185,13 +195,20 @@ export class Breakables {
 
   _place(type, x, z, colors, r) {
     const T = B.types[type];
-    const group = new THREE.Group();
-    BUILD[type](group, colors, r);
+    // Einzelteile (für später) und ein verbundenes Ganzes mit Vertex-Farben (1 Mesh + Kontur statt ~10–20)
+    const pieces = new THREE.Group();
+    BUILD[type](pieces, colors, r);
     const y = this.world.heightAt?.(x, z) || 0;
-    group.position.set(x, y, z);
+    pieces.position.set(x, y, z);
+    const group = pieces.clone();
+    const whole = mergeStatic(group, /(?!)/);
+    if (whole) {
+      whole.material.dispose();
+      whole.material = wholeMat(type === 'pot');
+    }
     addOutline(group);
     this.world.root.add(group);
-    const b = { type, def: T, x, z, rad: type === 'fence' ? 0.9 : T.radius, hp: T.hp, group, wobble: 0, obstacles: [] };
+    const b = { type, def: T, x, z, rad: type === 'fence' ? 0.9 : T.radius, hp: T.hp, group, pieces, wobble: 0, obstacles: [] };
     if (type === 'fence') {
       // Zaun: zwei kleine Kreise an den Pfosten statt eines großen
       const a = group.rotation.y;
@@ -232,8 +249,14 @@ export class Breakables {
     this.list.splice(this.list.indexOf(b), 1);
     for (const o of b.obstacles) { const i = this.world.obstacles.indexOf(o); if (i >= 0) this.world.obstacles.splice(i, 1); }
     this.broken++;
-    // Teile in Weltkoordinaten herauslösen und wegschleudern
+    // Das verbundene Ganze gegen die Einzelteile tauschen (Kontur erst jetzt, nur für diese)
     const parent = this.world.root, P = B.burst;
+    parent.remove(b.group);
+    for (const o of b.group.children) if (o.name === 'merged') o.geometry.dispose();
+    b.pieces.rotation.z = b.group.rotation.z;
+    addOutline(b.pieces);
+    parent.add(b.pieces);
+    b.group = b.pieces;
     b.group.updateMatrixWorld(true);
     const center = new THREE.Vector3(b.x, b.group.position.y + 0.4, b.z);
     for (const m of [...b.group.children]) {
