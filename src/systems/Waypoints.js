@@ -9,12 +9,15 @@ import { Models } from './Models.js';
  */
 const DARK = { color: 0x4a4c58, emissive: 0x000000, intensity: 0 };
 const LIT = { color: 0xffc46a, emissive: 0xe8962a, intensity: 1.6 };
+/** Frostzinnen: Runensäulen leuchten kühl eisblau */
+const LIT_FROST = { color: 0xb4e6ff, emissive: 0x4aaee8, intensity: 1.8 };
+const MODEL = { obelisk: ['obelisk', 'waypoint'], runensaeule: ['runensaeule', 'waypoint'] };
 
 export function buildWaypointStone(world, def) {
   const g = new THREE.Group();
   let runeMats = [], crystal = null;
   // Wüste: Obelisken-Tor (obelisk.glb, gleicher Aufbau: Runen + Kristall), sonst Steinbogen
-  const m = Models.create(def.style === 'obelisk' ? ['obelisk', 'waypoint'] : 'waypoint');
+  const m = Models.create(MODEL[def.style] || 'waypoint');
   if (m) {
     m.outline?.(0x2b1d36, 0.035);
     g.add(m.object);
@@ -36,7 +39,7 @@ export function buildWaypointStone(world, def) {
   world.root.add(g);
   // Nur die Säulen und Menhire blockieren, durch den Bogen kann man laufen
   for (const sx of [-1.12, 1.12]) world.obstacles.push({ x: def.x + sx, z: def.z, r: 0.45 });
-  const w = { ...def, pos: new THREE.Vector3(def.x, 0, def.z), group: g, runeMats, crystal,
+  const w = { ...def, pos: new THREE.Vector3(def.x, 0, def.z), group: g, runeMats, crystal, lit: def.style === 'runensaeule' ? LIT_FROST : LIT,
     crystalY: crystal ? crystal.position.y : 1.5, active: false, glow: 0 };
   setWaypointLit(w, false, true);
   return w;
@@ -51,8 +54,9 @@ export function setWaypointLit(w, on, instant = false) {
 function applyGlow(w) {
   const k = w.glow;
   for (const m of w.runeMats) {
-    m.color.setHex(DARK.color).lerp(new THREE.Color(LIT.color), k);
-    if (m.emissive) { m.emissive.setHex(LIT.emissive); m.emissiveIntensity = LIT.intensity * k; }
+    const L = w.lit || LIT;
+    m.color.setHex(DARK.color).lerp(new THREE.Color(L.color), k);
+    if (m.emissive) { m.emissive.setHex(L.emissive); m.emissiveIntensity = L.intensity * k; }
   }
 }
 

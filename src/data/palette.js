@@ -107,6 +107,30 @@ export const PALETTE = {
   lizard:      0x9c8a5c,
   hawk:        0x7a5a40,
   oasisGreen:  0x5f8f4a, // üppiges Grün an der Oase
+  // --- Frostzinnen (blender/build_frostzinnen.py, build_frostlife.py): kühl, gedämpft, warme Akzente nur an Feuer/Fenstern ---
+  snow:        0xeef1f4, // frischer Schnee (leicht bläulich, nie reinweiß)
+  snowShade:   0xc6d2de, // Schnee im Schatten, Wehen-Unterseiten
+  ice:         0x9cc6dc, // Gletschereis
+  iceDeep:     0x5f8fb0, // tiefes Eis, Spalten
+  iceLight:    0xd2e6f0, // Reif, Eiszapfen-Spitzen
+  pine:        0x3c5a4a, // Tannengrün (kühl, gedämpft)
+  pineDark:    0x2c4438,
+  pineLight:   0x506e5a,
+  rockCold:    0x6e6c74, // Fels (kühles Grau)
+  rockColdDark: 0x4c4b54,
+  rockColdLight: 0x8e8c94,
+  woodAlpine:  0x5e4636, // dunkles Bergholz (Hütten)
+  woodAlpineDark: 0x3e2e24,
+  shingle:     0x4c3e36, // Holzschindeln
+  hay:         0xc2aa6c, // Heu
+  window:      0xffbe6a, // warmes Fensterlicht (Material glowWindow)
+  ember:       0xff8a3a, // Glut im Feuer (Material glowEmber)
+  furWhite:    0xe6e3dc, // Winterfell (Schneehase, Schneehuhn)
+  foxRed:      0xb4683e, // Fuchs (gedämpft)
+  eagle:       0x5a4636, // Steinadler
+  ibex:        0x8c806e, // Steinbock
+  marmot:      0x8a6e52, // Murmeltier
+  runeFrost:   0x8fd0f0, // Runen der Frostzinnen-Wegpunkte (kühl leuchtend)
 };
 
 /** Kontur-Farbe und -Breite (Meter) für Figuren und wichtige Objekte */

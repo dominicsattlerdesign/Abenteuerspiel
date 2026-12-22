@@ -115,6 +115,10 @@ export const MODELS = {
   // Glutsand-Weiten (blender/build_glutsand.py): Orte, Tafelberge, Kakteen …; Obelisken-Wegstein der Wüste
   glutsand:     { file: 'glutsand.glb', scale: 1, lazy: true },
   obelisk:      { file: 'obelisk.glb', scale: 1, lazy: true },
+  // Frostzinnen (blender/build_frostzinnen.py): verschneite Tannen, Felsen, Hütten, Wasserfall …; Runensäulen-Wegpunkt; Bergtiere
+  frostzinnen:  { file: 'frostzinnen.glb', scale: 1, lazy: true },
+  runensaeule:  { file: 'runensaeule.glb', scale: 1, lazy: true },
+  frostlife:    { file: 'frostlife.glb', scale: 1, lazy: true },
 
   // --- Truhen (eigene Datei pro Sorte, sonst die gemeinsame „truhe.glb“) ---
   // Wegstein (blender/build_waypoint.py)
