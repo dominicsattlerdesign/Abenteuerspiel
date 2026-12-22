@@ -188,11 +188,11 @@ export default function glutsand(gebiet) {
       for (const n of POST_NPCS) game.spawnAreaNpc(n.id, n.icon, TRADING_POST.x + n.dx, TRADING_POST.z + n.dz, n.face);
       // 4. Wind: Staubteufel und Steppenroller
       const M = DESERT_DETAIL.motion;
-      fx = new DesertFx(world, { devils: M.devils, weeds: M.weeds });
+      fx = game.desertFx = new DesertFx(world, { devils: M.devils, weeds: M.weeds });
       // Tiere, Wind mit Böen, Sandschleier, Sand von den Kämmen, Zeltplanen, Windrad, Geräusche
       const life = game.desertLife = new DesertLife(game, world, detail);
       world.tickers.push((dt) => life.update(dt));
-      world.disposers.push(() => { life.dispose(); if (game.desertLife === life) game.desertLife = null; });
+      world.disposers.push(() => { life.dispose(); if (game.desertLife === life) game.desertLife = null; if (game.desertFx === fx) game.desertFx = null; });
       this.zone = null;
       // 5. Boss im Tempelhof: betritt man den Hof, bricht der Sandtyrann aus dem Sand (Game._updateBossFight)
       game.bossFight = { state: 'open', boss: null, area: 'glutsand', cfg: SANDBOSS,

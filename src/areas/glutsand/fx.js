@@ -107,7 +107,7 @@ export class DesertFx {
     w.x = Math.max(b.minX + 1, target.x - 22 - Math.random() * 6);   // kommt von der windabgewandten Seite
     w.z = THREE.MathUtils.clamp(target.z - 2 - Math.random() * 16, b.minZ + 2, b.maxZ - 2);
     w.vx = 3.2 + Math.random() * 2;
-    w.vy = 0; w.y = 0; w.life = 0;
+    w.vy = 0; w.y = 0; w.life = 0; w.vz = 0;
     w.active = true;
     w.holder.visible = true;
   }
@@ -121,7 +121,9 @@ export class DesertFx {
     w.life += dt;
     const gust = 0.75 + 0.5 * Math.sin(this.t * 0.6 + w.s * 9);
     w.x += w.vx * gust * dt;
-    w.z += WIND.z * w.vx * 0.3 * dt;
+    w.z += (WIND.z * w.vx * 0.3 + w.vz) * dt;
+    w.vz *= Math.max(0, 1 - dt * 1.5);
+    this._collide(w);
     // kleine Hüpfer, wenn er den Boden berührt
     w.vy -= 14 * dt;
     w.y += w.vy * dt;
@@ -133,6 +135,27 @@ export class DesertFx {
     if (w.x > b.maxX + 6 || w.x > target.x + 30 || w.life > 16) {
       w.active = false; w.holder.visible = false; w.wait = 2 + Math.random() * 7;
     }
+  }
+
+  /** Hindernisse (Zelte, Zäune, Felsen, Kakteen, Gebäude) sind fest: abprallen und seitlich vorbeirollen */
+  _collide(w) {
+    const r = 0.42 * w.s;
+    let hit = false;
+    for (const o of this.world.obstacles) {
+      const dx = w.x - o.x, dz = w.z - o.z, min = o.r + r;
+      if (Math.abs(dx) > min || Math.abs(dz) > min) continue;
+      const d = Math.hypot(dx, dz);
+      if (d >= min) continue;
+      const nx = d > 1e-4 ? dx / d : -1, nz = d > 1e-4 ? dz / d : 0;
+      w.x = o.x + nx * min; w.z = o.z + nz * min;
+      // seitlich ausweichen: Seite beim ersten Anstoßen wählen und beibehalten (sonst bleibt er zwischen zwei Kreisen hängen)
+      if (!w.side) w.side = nz >= 0 ? 1 : -1;
+      w.vz = w.side * Math.max(Math.abs(w.vz), w.vx * 0.9);
+      if (w.vy > 0) w.vy *= 0.5;
+      hit = true;
+    }
+    w.free = hit ? 0 : (w.free || 0) + 1;
+    if (w.free > 20) w.side = 0;
   }
 
   update(dt, target) {

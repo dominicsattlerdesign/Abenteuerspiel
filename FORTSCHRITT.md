@@ -70,6 +70,7 @@ Alle Werte stehen in `src/data/desertDetail.js`. Die Lichtstimmungen sind in `sr
   | „Niedrig“ | – | 343 Draw Calls, 572 000 Dreiecke |
 
 - Gebietswechsel Wald → Wüste → Wald → Dorf: ohne Fehler; der Wind wird zurückgesetzt.
+- **Nachbesserung:** Steppenläufer rollten durch Zelte. Jetzt sind alle Hindernisse fest: Steppenläufer prallen ab und rollen seitlich vorbei. Zelte haben zwei Kollisionskreise entlang des Firsts. Test: 0 von rund 9 100 Schritten steckt ein Steppenläufer in einem Hindernis.
 
 ## 6. Lebendiger Funkelwald (erledigt, OK)
 Der Testbereich (Start bis hinter die Schlucht) wurde abgenommen. Danach ging der Ausbau auf den ganzen Wald, bis vor das Tor der Boss-Arena (z 14 bis −184):

@@ -333,8 +333,13 @@ export class DesertDetail {
       for (let i = 0; i < 3; i++) {
         const a = -Math.PI / 2 + (i - 1) * 0.95, d = 3.4;
         const tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d;
-        const t = this._single('tent', tx, tz, Math.atan2(x - tx, z - tz) + Math.PI, rand(0.9, 1.1));
-        if (t) { this.tents.push({ o: t, flap: t.getObjectByName('tent_flap'), x: tx, z: tz, ph: Math.random() * 6 }); this._obstacle(tx, tz, 1.2); }
+        const ry = Math.atan2(x - tx, z - tz) + Math.PI, s = rand(0.9, 1.1);
+        const t = this._single('tent', tx, tz, ry, s);
+        if (t) {
+          this.tents.push({ o: t, flap: t.getObjectByName('tent_flap'), x: tx, z: tz, ph: Math.random() * 6 });
+          // längliches Zelt (2,4 m): zwei Kreise entlang der Firstlinie
+          for (const k of [-0.65, 0.65]) this._obstacle(tx + Math.sin(ry) * k * s, tz + Math.cos(ry) * k * s, 1.05 * s);
+        }
         this.drifts.push({ x: tx + 1.2, z: tz + 0.6, s: 0.6 });
       }
       wheels.push(this._matrix(x + 2.6, this.world.heightAt(x, z) + 0.2, z + 2, 1, 0.4, 1));
