@@ -152,7 +152,7 @@ export const FROST_CHESTS = [
 
 /** Bodenfarben und Licht (kühl, gedämpft – ART_STYLE.md) */
 export const FROST_LOOK = {
-  ground: { light: 0xeef0f2, mid: 0xdfe4e8, dark: 0xc4ccd4, path: 0x9a8e80, pathDark: 0x6f665c },
+  ground: { light: 0xeef0f2, mid: 0xdfe4e8, dark: 0xc4ccd4, path: 0xc6c6c8, pathDark: 0xa9adb4 },
   meadow: 0x8a9a6a,     // letzte grüne Flecken auf den Bergwiesen
   rock: 0x6c6a70,
   ice: 0x9cc8e0,

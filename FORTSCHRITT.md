@@ -13,8 +13,8 @@ Frühere Aufträge: `docs/fortschritt/MEGA_UPDATE.md`, `docs/fortschritt/LEBENDI
 | # | Schritt | Stand |
 |---|---|---|
 | 1 | Freischaltung, `areas.js`, Ordner aus der Vorlage, Level-Einordnung | erledigt |
-| 2 | ⏸ Übersichtskarte des Gebiets | gezeigt, wartet auf OK |
-| 3 | Landschaft: Testbereich ⏸ Screenshots + Video, dann ganzes Gebiet | offen |
+| 2 | ⏸ Übersichtskarte des Gebiets | erledigt (OK) |
+| 3 | Landschaft: Testbereich ⏸ Screenshots + Video, dann ganzes Gebiet | Testbereich gezeigt, wartet auf OK |
 | 4 | Kälte-Mechanik, rutschiges und dünnes Eis | offen |
 | 5 | ⏸ Übersichtsbild der 4 Gegnertypen, dann animieren und einbauen | offen |
 | 6 | Eisgolem: Kontrollbilder + Turntable, Rig, Animationen, Arena, Intro, Phasen, Besiegt | offen |
@@ -47,3 +47,40 @@ Frühere Aufträge: `docs/fortschritt/MEGA_UPDATE.md`, `docs/fortschritt/LEBENDI
 Hauptweg und Nebenwegen, 5 Wegpunkten, Bergposten, 3 Eishöhlen mit Runensteinen, Kristallhöhle, Bergsee mit
 dünnem Eis, Bergbach, Tempeltor, Bossarena, 25 Gegnerlagern, 9 Truhen (4 im Eis), Fundorten der 3 rettbaren
 Leute, Vorratskisten, Schneemännern, Begegnungen, Kopfgeld „Weißfang“ und den 3 Schneesturm-Abschnitten.
+
+## 3. Landschaft – Testbereich (Bergwiesen, Bergbach, verschneiter Tannenwald)
+
+Gezeigt: `docs/bilder/frostzinnen_testbereich_*.jpg` und ein kurzes Video (Steg über den Bach, Tannenwald mit Hütte und Tieren).
+
+**Modelle (Blender, `blender/build_frostzinnen.py`)**
+- `frostzinnen.glb`: 3 verschneite Tannen (Etagen mit hängender Krempe unter der Schneelast, Schneehauben),
+  junge und tote Tanne, umgestürzter Stamm mit Wurzelteller, Baumstumpf, 3 Felsen mit Schneekappen, Latschenbusch,
+  Schneewehe, Berggras, Eisbrocken, Kreuzzaun, Wegkreuz mit Dach, Holzsteg, Eisplatten fürs Bachufer.
+  Stimmungsorte: Almhütte (Steinsockel, Blockwände, Schindeldach mit dicker Schneedecke, Eiszapfen, warm leuchtende
+  Fenster, Kamin mit Rauch, Bank, Schlitten, Holzstapel), Jagdhütte, Heustadel, Felswand mit gefrorenem Wasserfall.
+- `runensaeule.glb`: Wegpunkt der Frostzinnen – zwei Runensäulen mit Sturz, Eiszapfen und schwebendem Eiskristall,
+  Runen leuchten nach dem Erwecken eisblau (`Waypoints.js`, Stil `runensaeule`).
+- `frostlife.glb`: Schneehase, Fuchs, Schneehuhn, Adler, Steinbock, Murmeltier, Fisch (bewegliche Teile für Beine, Flügel, Kopf, Schwanz).
+
+**Spiel**
+- `src/data/frostDetail.js`: Dichten je Abschnitt, Bach, Zäune, Wegkreuze, Wetter, Spuren, Tiere, Geräusche.
+- `FrostDetail.js`: Tannen und Felsen über `Trees` (Tafeln in der Ferne, ausblenden wenn verdeckend),
+  Kleinzeug instanziert und in Abschnitte geteilt; Bergbach über die Schlucht aus `Terrain.js` (jetzt auch schräg: `tilt`)
+  mit Eisrändern, verschneiten Ufersteinen und Holzsteg; Eis leuchtet auf höheren Stufen kühl von innen.
+- Licht (`lighting.js`): 6 neue Stimmungen (bergwiese, schneewald, pass, gletscher, bergsee, alpengluehen) und
+  `schneesturm`; tiefe Wintersonne hinter dem Bild (`WINTER_SUN`) → lange blaue Schatten zur Kamera hin;
+  warm nur an Fenstern (und später Feuern/Laternen); Wolkenschatten kühl-blau statt violett; keine dunklen Vordergrund-Äste.
+- `Snow.js`: Schneefall (ein Punkt-Mesh, Bewegung im Shader, Stärke je Abschnitt, Sturm treibt seitwärts),
+  Fußspuren als Spur-Textur um die Figur (füllen sich in ~40 s wieder, bei Schneefall schneller; sehr niedrige Stufe:
+  einzelne Abdrücke), Atemwolken, Pulverschnee, Glitzern auf dem Schnee.
+- `FrostLife.js`: Spuren von Figur, Gegnern und Tieren, Atemwolken (Figur und Gegner), Schnee rieselt bei Böen von
+  Tannen, Kaminrauch, Fenster-Leuchten; Tiere: Schneehasen (hoppeln, flüchten in Haken), Fuchs (schnürt, springt
+  kopfüber in den Schnee), Schneehühner (fliegen gemeinsam auf), Murmeltiere (pfeifen und verschwinden), Steinböcke am
+  Hang, kreisende Adler. Geräusche: Wind (im Sturm stärker), Knirschen bei jedem Schritt, Eis knackt, ferne Lawine,
+  Adlerschrei, Murmeltier-Pfiff, Schneehühner, Schnee von Ästen.
+- Grafikstufen (`graphics.js`): `snow` (Flocken), `trails` ('decal' | 'map'), `trailRes`, `ice`, `aurora`.
+
+Noch offen für das ganze Gebiet: Passstraße (Hängebrücken, Mauern, Bergposten, Seilbahn, Stollen), Gletscher und
+Eishöhlen, Bergsee mit Eis und Fischen, Gipfel mit Tempel, Gebetsfahnen, Polarlicht und Alpenglühen, Steinmänner,
+Schneemänner, zerstörbare Eisblöcke und Eiszapfen, Schnee auf den Schultern, Musik.
+

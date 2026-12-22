@@ -13,7 +13,7 @@ import { GRAPHICS, LOD_BUFFER } from '../data/graphics.js';
 import { chunkInstances } from './Chunks.js';
 import { Atmosphere, clearAtmosphere } from './Atmosphere.js';
 import { ravineZ } from '../data/forestDetail.js';
-import { BACKLIGHT_SUN } from '../data/lighting.js';
+import { BACKLIGHT_SUN, WINTER_SUN } from '../data/lighting.js';
 
 /** Gras/Blumen werden mit dieser Dichte gebaut und je Grafikstufe ausgedünnt (ohne Neubau umschaltbar) */
 const GRASS_BUILD = Math.max(...Object.values(GRAPHICS).map((g) => g.grass));
@@ -56,7 +56,8 @@ export class World {
     this.treeSets = [];  // Baum-Sammlungen (Trees) mit Tafeln in der Ferne
     clearAtmosphere();   // Atmosphäre des vorigen Gebiets aus (auch beim Backen der Baum-Tafeln)
     // Gegenlicht (Funkelwald): Sonne hinter dem Bild; sonst tief von links vorne
-    this.sunOffset = this.area.backlight ? new THREE.Vector3(BACKLIGHT_SUN.x, BACKLIGHT_SUN.y, BACKLIGHT_SUN.z) : SUN_OFFSET.clone();
+    const SO = this.area.backlight === 'winter' ? WINTER_SUN : this.area.backlight ? BACKLIGHT_SUN : null;
+    this.sunOffset = SO ? new THREE.Vector3(SO.x, SO.y, SO.z) : SUN_OFFSET.clone();
     this._buildLights();
     this.reserve(this.area.portal.x, this.area.portal.z, 4);
     this.reserve(this.area.spawn.x, this.area.spawn.z, 4);

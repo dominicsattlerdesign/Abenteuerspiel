@@ -63,7 +63,9 @@ export class Sky {
 
     // --- Wolkenschatten: weiche dunkle Flecken, die über den Boden wandern ---
     const tex = shadowTexture();
-    const shMat = new THREE.MeshBasicMaterial({ color: 0x2a2668, alphaMap: tex, transparent: true, opacity: 0.2,
+    // Farbe/Stärke je Gebiet (area.cloudShadow, z. B. kühles Blau auf Schnee statt Violett)
+    const CS = area?.cloudShadow || {};
+    const shMat = new THREE.MeshBasicMaterial({ color: CS.color ?? 0x2a2668, alphaMap: tex, transparent: true, opacity: CS.opacity ?? 0.2,
       depthWrite: false, fog: false });
     this.shadows = [];
     for (let i = 0; i < shadows; i++) {

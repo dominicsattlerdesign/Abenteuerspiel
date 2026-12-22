@@ -112,6 +112,94 @@ export const LIGHT_MOODS = {
     motes: 0xffd0a0, moteCount: 80,
     grade: { saturation: 1.0, warmth: 0.11, vignette: 0.5, bloom: 0.55, glow: 0.9 },
   },
+
+  // --- Frostzinnen (Gebiet 3) -------------------------------------------------------
+  // Tiefe Wintersonne: warmes, flaches Licht auf den Oberseiten, lange blaue Schatten (kühles Himmelslicht),
+  // warm nur an Feuern, Laternen und Fenstern. „motes“ = glitzernder Diamantstaub in der Luft.
+  // Bergwiesen: klarer, heller Wintermorgen
+  bergwiese: {
+    sky: 0xc4d4e8, ground: 0x4a5a78, hemi: 1.05,
+    sun: 0xffe2bc, sunPower: 2.8,
+    fog: 0xc6d2e0, fogNear: 24, fogFar: 84, skyTop: 0x7c9cc4,
+    rim: 0xfff0dc, rimPower: 0.45,
+    cookies: 0,
+    mist: 0xdce6f0, mistPower: 0.18, mistHeight: 1.0,
+    rays: 0xffe8c8, rayPower: 0.14, rayCount: 5,
+    motes: 0xf4f8ff, moteCount: 60,
+    grade: { saturation: 0.9, warmth: -0.02, vignette: 0.42, bloom: 0.45, glow: 0.45 },
+  },
+  // Verschneiter Tannenwald: gedämpfter, blauer, Sonnenstrahlen zwischen den Tannen
+  schneewald: {
+    sky: 0xb4c6dc, ground: 0x3e4c6c, hemi: 1.0,
+    sun: 0xffdcb4, sunPower: 2.5,
+    fog: 0xb0c0d4, fogNear: 18, fogFar: 70, skyTop: 0x7090b8,
+    rim: 0xffe8cc, rimPower: 0.55,
+    cookies: 0,
+    mist: 0xd0dcec, mistPower: 0.3, mistHeight: 1.4,
+    rays: 0xffe6c4, rayPower: 0.3, rayCount: 11,
+    motes: 0xf0f6ff, moteCount: 80,
+    grade: { saturation: 0.86, warmth: -0.03, vignette: 0.5, bloom: 0.5, glow: 0.5 },
+  },
+  // Passstraße: kälter und grauer, Wind, Wolken ziehen tief
+  pass: {
+    sky: 0xb0bccc, ground: 0x464e64, hemi: 1.0,
+    sun: 0xf4e0c8, sunPower: 2.2,
+    fog: 0xb4bcc8, fogNear: 16, fogFar: 62, skyTop: 0x74869e,
+    rim: 0xe8eef8, rimPower: 0.4,
+    cookies: 0,
+    mist: 0xd4dbe4, mistPower: 0.42, mistHeight: 1.8,
+    rays: 0xf0e4d0, rayPower: 0.08, rayCount: 3,
+    motes: 0xffffff, moteCount: 30,
+    grade: { saturation: 0.8, warmth: -0.05, vignette: 0.5, bloom: 0.4, glow: 0.3 },
+  },
+  // Gletscher und Eishöhlen: tiefes Blau, Eis leuchtet von innen
+  gletscher: {
+    sky: 0xa8c4e0, ground: 0x34507a, hemi: 1.1,
+    sun: 0xf0f0ff, sunPower: 2.3,
+    fog: 0xa4bcd6, fogNear: 18, fogFar: 66, skyTop: 0x5e82b0,
+    rim: 0xc8e8ff, rimPower: 0.7,
+    cookies: 0,
+    mist: 0xc0d8f0, mistPower: 0.32, mistHeight: 1.2,
+    rays: 0xd8ecff, rayPower: 0.12, rayCount: 4,
+    motes: 0xd8f0ff, moteCount: 90,
+    grade: { saturation: 0.92, warmth: -0.08, vignette: 0.48, bloom: 0.6, glow: 0.4 },
+  },
+  // Zugefrorener Bergsee: still, klar, weiter Blick, Spiegelglanz auf dem Eis
+  bergsee: {
+    sky: 0xc0d0e4, ground: 0x445878, hemi: 1.05,
+    sun: 0xffe6c8, sunPower: 2.6,
+    fog: 0xbccadc, fogNear: 22, fogFar: 80, skyTop: 0x6c8cb8,
+    rim: 0xfff0e0, rimPower: 0.5,
+    cookies: 0,
+    mist: 0xd8e4f0, mistPower: 0.36, mistHeight: 0.8,
+    rays: 0xffead0, rayPower: 0.1, rayCount: 4,
+    motes: 0xf4f8ff, moteCount: 70,
+    grade: { saturation: 0.88, warmth: -0.03, vignette: 0.44, bloom: 0.5, glow: 0.5 },
+  },
+  // Schneesturm (Sturm-Abschnitte): weiß-grau, kurze Sicht, kaum Sonne, Nebel überall
+  schneesturm: {
+    sky: 0xc8d0dc, ground: 0x5a6478, hemi: 1.25,
+    sun: 0xe4e8f0, sunPower: 1.4,
+    fog: 0xd0d6e0, fogNear: 6, fogFar: 40, skyTop: 0xa8b4c4,
+    rim: 0xffffff, rimPower: 0.25,
+    cookies: 0,
+    mist: 0xe4e8f0, mistPower: 0.6, mistHeight: 2.4,
+    rays: 0xffffff, rayPower: 0, rayCount: 0,
+    motes: 0xffffff, moteCount: 0,
+    grade: { saturation: 0.7, warmth: -0.06, vignette: 0.6, bloom: 0.35, glow: 0.1 },
+  },
+  // Gipfel: Alpenglühen – rosa-goldenes Licht auf dem Schnee, violette Schatten, Wolkenmeer unten
+  alpengluehen: {
+    sky: 0xe0c4d0, ground: 0x4a3e68, hemi: 1.0,
+    sun: 0xffb88c, sunPower: 2.6,
+    fog: 0xd0b8c8, fogNear: 18, fogFar: 72, skyTop: 0x6a6ca4,
+    rim: 0xffc8a0, rimPower: 0.75,
+    cookies: 0,
+    mist: 0xe0ccd8, mistPower: 0.3, mistHeight: 1.2,
+    rays: 0xffc8a0, rayPower: 0.24, rayCount: 8,
+    motes: 0xffe8e0, moteCount: 70,
+    grade: { saturation: 0.95, warmth: 0.06, vignette: 0.5, bloom: 0.6, glow: 0.85 },
+  },
 };
 
 /** Ohne Stimmung (Dorf, Innenräume): keine Atmosphäre-Effekte – Aussehen wie bisher */
@@ -122,6 +210,8 @@ export const NO_ATMOSPHERE = { rimPower: 0, cookies: 0, mistPower: 0, rayPower: 
  * Schatten fallen zur Kamera hin; Oberseiten warm beleuchtet, zur Kamera gewandte Seiten kühl.
  */
 export const BACKLIGHT_SUN = { x: -9, y: 17, z: -14 };
+/** Frostzinnen: tiefe Wintersonne (flacher → lange Schatten zur Kamera hin) */
+export const WINTER_SUN = { x: -11, y: 10.5, z: -16 };
 
 /** Lichtstrahlen: Länge (m), Breite unten/oben (m), Lebensdauer (s), Abstand zur Figur (m) */
 export const RAYS = { length: 16, width: [2.2, 4.2], life: [9, 16], radius: [4, 26] };

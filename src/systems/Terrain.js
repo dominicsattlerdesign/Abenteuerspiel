@@ -199,7 +199,7 @@ export class Terrain {
     // Bodenfarben: Gebiete können eigene mitbringen (area.ground, z. B. Schnee oder Sand)
     const G = w.area.ground || {};
     const gLight = C(G.light ?? P.grassLight), gMid = C(G.mid ?? P.grass), gDark = C(G.dark ?? P.grassDark);
-    const dirt = C(G.path ?? P.dirt), dirtDark = C(G.pathDark ?? P.dirtDark), mud = C(P.dirtDark).lerp(C(P.stoneDark), 0.4);
+    const dirt = C(G.path ?? P.dirt), dirtDark = C(G.pathDark ?? P.dirtDark), mud = G.mud != null ? C(G.mud) : C(P.dirtDark).lerp(C(P.stoneDark), 0.4);
     const furrowA = C(P.dirtDark), furrowB = C(P.dirt).lerp(C(P.dirtDark), 0.4);
     const c = new THREE.Color(), t = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {

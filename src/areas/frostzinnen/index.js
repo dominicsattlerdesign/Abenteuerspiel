@@ -5,12 +5,18 @@ import {
   FROST_LOOK, MOUNTAIN_POST, LAKE,
 } from '../../data/frostzinnen.js';
 import { buildArena } from '../_vorlage/index.js';
+import { Models } from '../../systems/Models.js';
+import { placeLandmarks } from '../../systems/Landmarks.js';
+import { chunkInstances } from '../../systems/Chunks.js';
+import { FrostDetail } from '../../systems/FrostDetail.js';
+import { FrostLife, stormAt } from '../../systems/FrostLife.js';
+import { FROST_DETAIL } from '../../data/frostDetail.js';
 
 /**
  * Szenen-Modul der Frostzinnen (Gebiet 3): Bergwiesen → Tannenwald → Passstraße → Gletscher → Bergsee → Gipfel.
  * Zahlen und Orte: src/data/frostzinnen.js. Aufbau in Schritten (FORTSCHRITT.md):
  *   Schritt 1  spielbarer Rohbau (Gelände, Weg, Wegpunkte, Lager, Truhen, Platzhalter-Arena)
- *   Schritt 3  Landschaft aus Blender (frostzinnen.glb), Schnee, Licht, Tiere
+ *   Schritt 3  Landschaft aus Blender (frostzinnen.glb), Schnee, Licht, Tiere (FrostDetail, FrostLife, Snow)
  *   Schritt 5  eigene Gegner (bis dahin stehen Platzhalter-Gegner in den Lagern)
  */
 
@@ -114,12 +120,17 @@ export default function frostzinnen(gebiet) {
     arrive: { x: pathX(4), z: 4.5 },
     portal: { x: pathX(3) - 4.5, z: 3 },
     light: FROST_LOOK.light,
-    ground: FROST_LOOK.ground,
+    ground: { ...FROST_LOOK.ground, mud: 0x4c5260 },   // mud: Bachbett (dunkler, nasser Fels)
     grassTints: FROST_LOOK.grassTints,
     music: 'forest',
-    moods: false,
+    moods: true,                    // Lichtstimmungen je Zone (lighting.js: bergwiese … alpengluehen, schneesturm)
+    moodAt: (x, z) => (stormAt(z) > 0.45 ? 'schneesturm' : null),
+    backlight: 'winter',
+    cloudShadow: { color: 0x4a64a0, opacity: 0.13 },   // Wolkenschatten auf Schnee: kühles Blau
+    foreground: false,              // keine dunklen Ast-Silhouetten am Bildrand (wirken auf Schnee wie Löcher)            // tiefe Wintersonne hinter dem Bild: lange blaue Schatten zur Kamera hin
+    ravine: FROST_DETAIL.brook,     // Bergbach mit Eisrändern (Terrain-Schlucht, flach und schräg)
     decor: 'density',
-    decorDensity: { trees: 0, pines: 9, bushes: 2, flowers: 4, grass: 60, rocks: 5, fireflies: 0, mushrooms: 0 },
+    decorDensity: { trees: 0, pines: 0, bushes: 0, flowers: 0, grass: 0, rocks: 0, fireflies: 0, mushrooms: 0 },
     pathX,
     pathEnd: ARENA.z,
     paths: FROST_PATHS,
@@ -135,6 +146,7 @@ export default function frostzinnen(gebiet) {
     ],
     reserved: [
       ...FROST_LANDMARKS.filter((l) => l.r).map((l) => ({ x: l.x, z: l.z, r: l.r })),
+      ...FROST_DETAIL.huts.map((h) => ({ x: h.x, z: h.z, r: 5 })),
       { x: LAKE.x, z: LAKE.z, r: Math.max(LAKE.rx, LAKE.rz) + 2 },
     ],
   };
@@ -143,15 +155,30 @@ export default function frostzinnen(gebiet) {
     scene,
     waypoints,
     camps: CAMPS,
+    prepare: () => Promise.all([Models.load('frostzinnen'), Models.load('runensaeule'), Models.load('frostlife')]),
+
     build(game, world) {
+      // 1. Stimmungsorte aus frostzinnen.glb (Almhütte, Heustadel, Wasserfall, Jagdhütte; weitere folgen)
+      const lm = placeLandmarks(world, [...FROST_LANDMARKS, ...FROST_DETAIL.huts.map((h) => ({ ...h, r: 5 }))], 'frostzinnen');
+      this.places = lm.places;
+      // 2. Freiraum für Truhen, Lager, Wegpunkte; dann Tannen, Felsen, Bach, Zäune
       for (const c of FROST_CHESTS) world.reserve(c.x, c.z, 2.2);
       for (const c of CAMPS) world.reserve(c.x, c.z, 4);
+      for (const w of waypoints) world.reserve(w.x, w.z, 3.5);
+      world.reserve(ARENA.x, ARENA.z, ARENA.r + 2);
+      const detail = new FrostDetail(world);
+      chunkInstances(detail.root, 56);
+      world._collectCullables(); world.applyQuality();
       game.loot.placeForestChests(world, FROST_CHESTS);
       game.enemies.spawnCamps(world, standInCamps(CAMPS));
       world.camps = CAMPS;
       game._addPortal(scene.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
         () => game.travel('village', AREAS.village.arrive));
       buildArena(world, ARENA.x, ARENA.z, ARENA.r);
+      // 3. Wetter, Spuren, Tiere, Geräusche
+      const life = game.frostLife = new FrostLife(game, world, detail, lm.places);
+      world.tickers.push((dt) => life.update(dt));
+      world.disposers.push(() => { life.dispose(); if (game.frostLife === life) game.frostLife = null; });
       this.zone = null;
     },
 

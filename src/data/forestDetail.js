@@ -52,5 +52,6 @@ export const FOREST_DETAIL = {
 
 /** Mittellinie der Schlucht bei x (zwei überlagerte Bögen → natürlich geschwungen) */
 export function ravineZ(R, x) {
-  return R.z + Math.sin(x * R.freq) * R.amp + Math.sin(x * R.freq * 2.7 + 1.3) * R.amp * 0.35;
+  // tilt: schräg durchs Gebiet (Bergbach der Frostzinnen fällt von links oben nach rechts unten)
+  return R.z + (R.tilt || 0) * x + Math.sin(x * R.freq) * R.amp + Math.sin(x * R.freq * 2.7 + 1.3) * R.amp * 0.35;
 }

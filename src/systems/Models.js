@@ -279,6 +279,12 @@ export const Models = {
     return [...byMat].map(([material, geos]) => ({ material, geos }));
   },
   list() { return Object.keys(loaded); },
+  /** Alle (geteilten) Materialien einer geladenen Datei, z. B. um Eis leuchten zu lassen */
+  materials(key) {
+    const set = new Set();
+    loaded[key]?.scene.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach((m) => set.add(m)); });
+    return [...set];
+  },
 
   /**
    * Eine Kopie eines Modells bauen.

@@ -190,6 +190,42 @@ export class Audio {
         this._tone(1800, t, 0.08, { vol: 0.05, slide: 1.3 });
         this._tone(2100, t + 0.1, 0.07, { vol: 0.04, slide: 0.9 });
         break;
+      // --- Frostzinnen ---
+      case 'crunch': { // Schritt im Schnee: kurzes, körniges Knirschen (jedes Mal etwas anders)
+        const f = 1500 + Math.random() * 900;
+        this._noiseSweep(t, 0.07, f * 1.6, f * 0.7, 0.09);
+        this._noiseSweep(t + 0.03, 0.05, f, f * 0.5, 0.06);
+        break;
+      }
+      case 'iceCrack': { // Eis knackt: heller, singender Riss mit tiefem Nachklang
+        const f = 900 + Math.random() * 500;
+        this._noiseSweep(t, 0.05, 6000, 2400, 0.12);
+        this._tone(f, t + 0.01, 0.4, { vol: 0.035, slide: 0.55 });
+        this._tone(f * 2.3, t + 0.02, 0.3, { vol: 0.02, slide: 0.5 });
+        this._tone(110, t + 0.03, 0.5, { type: 'triangle', vol: 0.05, slide: 0.8 });
+        break;
+      }
+      case 'avalanche': // ferne Lawine: langes, tiefes Grollen
+        this._noiseSweep(t, 3.2, 160, 70, 0.12);
+        this._noiseSweep(t + 0.4, 2.6, 260, 90, 0.07);
+        this._tone(48, t + 0.2, 2.4, { type: 'triangle', vol: 0.07, slide: 0.85 });
+        break;
+      case 'flump': // Schnee fällt von einem Ast: weiches „Pfff-flump“
+        this._noiseSweep(t, 0.35, 2600, 700, 0.06);
+        this._noiseSweep(t + 0.22, 0.14, 500, 180, 0.1);
+        break;
+      case 'eagle': // Adler hoch über dem Grat: rauer, langer Schrei
+        this._tone(1900, t, 0.6, { type: 'sawtooth', vol: 0.012, slide: 0.7 });
+        this._tone(2300, t, 0.55, { vol: 0.035, slide: 0.66 });
+        this._tone(2000, t + 0.65, 0.3, { vol: 0.02, slide: 0.75 });
+        break;
+      case 'whistle': // Murmeltier warnt: schriller Pfiff
+        this._tone(2900, t, 0.16, { vol: 0.06, slide: 1.05 });
+        this._tone(2800, t + 0.22, 0.12, { vol: 0.04, slide: 0.95 });
+        break;
+      case 'grouse': // Schneehühner: knarrendes „kerr-kerr“
+        for (let i = 0; i < 3; i++) this._tone(420 + Math.random() * 60, t + i * 0.11, 0.07, { type: 'sawtooth', vol: 0.02, slide: 0.8 });
+        break;
       case 'stunBreak': // Betäubungsleiste voll: tiefer Schlag und kreisendes Klingeln („Sternchen“)
         this._tone(90, t, 0.35, { type: 'triangle', vol: 0.35, slide: 0.6 });
         [1320, 1760, 1480, 1980].forEach((f, i) => this._tone(f, t + 0.05 + i * 0.07, 0.18, { vol: 0.08 }));

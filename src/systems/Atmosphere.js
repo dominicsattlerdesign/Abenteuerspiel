@@ -239,7 +239,7 @@ export class Atmosphere {
   update(dt, t, camera, focus) {
     if (focus) this.focus.copy(focus);
     ATMOS.uAtmTime.value = t;
-    const want = LIGHT_MOODS[this.world.zoneAt(this.focus.z).mood];
+    const want = LIGHT_MOODS[this.world.area.moodAt?.(this.focus.x, this.focus.z) ?? this.world.zoneAt(this.focus.z).mood];   // moodAt: z. B. Schneesturm
     if (want) this.target = want;
     const k = 1 - Math.exp(-dt * 0.55), s = this.state, T = this.target;
     const c = this._c ||= new THREE.Color();

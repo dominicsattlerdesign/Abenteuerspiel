@@ -21,6 +21,11 @@
  *   water           Wasser: 'simple' (ohne Glanz/Schaum) | 'full'
  *   rim             Kantenlicht an Rändern   cookies  wandernde Lichtflecken auf dem Boden
  *   foreground      dunkle Äste in der vordersten Ebene (Bildrand)
+ *   snow            Schneeflocken um die Kamera (Frostzinnen; im Schneesturm bis zu doppelt so viele sichtbar)
+ *   trails          Fußspuren im Schnee: 'decal' (einzelne Abdrücke, wenige) | 'map' (Spur-Textur, Render-Texture)
+ *   trailRes        Auflösung der Spur-Textur (Pixel für 28 × 28 m um die Figur)
+ *   ice             Eis: 'simple' (deckend) | 'full' (durchscheinend mit Tiefe und Glanz)
+ *   aurora          Polarlicht über dem Gipfel
  *   detailTier      Bodendecker-Stufe (lebendiger Wald): 1 = nur Farne/Gras/Unterholz, 2 = + Klee, Moos, hohes Gras, 3 = + Laub, Zweige
  */
 export const GRAPHICS = {
@@ -30,6 +35,7 @@ export const GRAPHICS = {
     grass: 0.25, grassDistance: 18, viewDistance: 42, impostorDistance: 22, lights: 0,
     particles: 0.35, animals: 0.4, fog: 'simple', godRays: false, water: 'simple',
     rim: false, cookies: false, foreground: false, detailTier: 1,
+    snow: 350, trails: 'decal', trailRes: 0, ice: 'simple', aurora: false,
   },
   low: {
     name: '🐢 Niedrig', pixelRatio: 1, shadows: 1024, softShadows: false,
@@ -37,6 +43,7 @@ export const GRAPHICS = {
     grass: 0.5, grassDistance: 24, viewDistance: 55, impostorDistance: 28, lights: 2,
     particles: 0.6, animals: 0.7, fog: 'simple', godRays: false, water: 'simple',
     rim: true, cookies: false, foreground: true, detailTier: 1,
+    snow: 800, trails: 'map', trailRes: 384, ice: 'simple', aurora: false,
   },
   medium: {
     name: '🙂 Mittel', pixelRatio: 1.25, shadows: 2048, softShadows: true,
@@ -44,6 +51,7 @@ export const GRAPHICS = {
     grass: 0.8, grassDistance: 32, viewDistance: 75, impostorDistance: 36, lights: 4,
     particles: 0.85, animals: 1, fog: 'height', godRays: false, water: 'full',
     rim: true, cookies: true, foreground: true, detailTier: 2,
+    snow: 1600, trails: 'map', trailRes: 512, ice: 'full', aurora: true,
   },
   high: {
     name: '✨ Hoch', pixelRatio: 1.5, shadows: 2048, softShadows: true,
@@ -51,6 +59,7 @@ export const GRAPHICS = {
     grass: 1, grassDistance: 42, viewDistance: 100, impostorDistance: 48, lights: 8,
     particles: 1, animals: 1, fog: 'height', godRays: true, water: 'full',
     rim: true, cookies: true, foreground: true, detailTier: 3,
+    snow: 2600, trails: 'map', trailRes: 768, ice: 'full', aurora: true,
   },
   ultra: {
     name: '💎 Ultra', pixelRatio: 2, shadows: 4096, softShadows: true,
@@ -58,6 +67,7 @@ export const GRAPHICS = {
     grass: 1.3, grassDistance: 60, viewDistance: 140, impostorDistance: Infinity, lights: 16,
     particles: 1.25, animals: 1.2, fog: 'height', godRays: true, water: 'full',
     rim: true, cookies: true, foreground: true, detailTier: 3,
+    snow: 4000, trails: 'map', trailRes: 1024, ice: 'full', aurora: true,
   },
 };
 export const GRAPHICS_ORDER = ['veryLow', 'low', 'medium', 'high', 'ultra'];
