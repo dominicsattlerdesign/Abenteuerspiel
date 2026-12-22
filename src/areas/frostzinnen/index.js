@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { AREAS } from '../../data/areas.js';
 import {
   FROST, frostPathX as pathX, frostZoneAt, FROST_WAYPOINTS, FROST_LANDMARKS, FROST_PATHS, FROST_CHESTS,
-  FROST_LOOK, MOUNTAIN_POST, LAKE, GORGES, gorgeZ, CREVASSES, crevasseAt, lakeE, frostDip,
+  FROST_LOOK, MOUNTAIN_POST, LAKE, GORGES, gorgeZ, CREVASSES, crevasseAt, lakeE, frostDip, FROST_POST_NPCS, ICE_GATE, ICE_CAVES, FROST_SPOTS,
 } from '../../data/frostzinnen.js';
+import { IceGate } from '../../systems/IceGate.js';
 import { buildArena } from '../_vorlage/index.js';
 import { Models } from '../../systems/Models.js';
 import { placeLandmarks } from '../../systems/Landmarks.js';
@@ -22,6 +23,8 @@ import { ICEBOSS } from '../../data/iceboss.js';
  *   Schritt 3  Landschaft aus Blender (frostzinnen.glb), Schnee, Licht, Tiere (FrostDetail, FrostLife, Snow)
  *   Schritt 4  Kälte, Rutscheis, dünnes Seeeis (Cold.js, Werte: src/data/cold.js)
  *   Schritt 5  eigene Gegner: Schneebestie, Frostgeist, Frostbär, Splitterling (src/entities/frostAI.js)
+ *   Schritt 6  Boss Gletscherherz im Gletschertempel (src/entities/IceBoss.js, src/systems/IceArena.js)
+ *   Schritt 7  Bergposten (Hedda, Gunnar), Aufträge (src/data/quests.js), Tor im Eis mit Runensteinen (src/systems/IceGate.js)
  */
 
 function rng(seed) {
@@ -210,7 +213,7 @@ export default function frostzinnen(gebiet) {
       const lmB = placeLandmarks(world, FROST_LANDMARKS.filter((l) => l.file === 'frostorte')
         .map((l) => (l.id === 'fz_haengebruecke' ? { ...l, y: 0 } : l)), 'frostorte');
       const lm = { places: { ...lmA.places, ...lmB.places } };
-      this.places = lm.places;
+      this.places = game.frostPlaces = lm.places;   // frostPlaces: für Tests (?debug)
       gorgesAndIce(world);
       // 2. Freiraum für Truhen, Lager, Wegpunkte; dann Tannen, Felsen, Bach, Zäune
       for (const c of FROST_CHESTS) world.reserve(c.x, c.z, 2.2);
@@ -220,6 +223,11 @@ export default function frostzinnen(gebiet) {
       // Gletschertempel: Feuerschalen an den vier Markierungen, Eiswand im Portal (bricht im Boss-Intro)
       const tempel = lm.places.fz_tempel;
       const v = new THREE.Vector3();
+      // Runensteine genau auf die Sockel fx_runestone der Eishöhlen legen (Auftrag „Das Tor im Eis“)
+      ICE_CAVES.forEach((c, i) => {
+        const n = lm.places[c.id]?.marks?.fx_runestone?.[0];
+        if (n) { n.getWorldPosition(v); Object.assign(FROST_SPOTS.runen[i], { x: v.x, z: v.z, ay: v.y }); }
+      });
       world.arenaFires = (tempel?.marks.fx_bowl || []).map((n) => { n.getWorldPosition(v); return { x: v.x, y: v.y, z: v.z }; });
       const iceWall = tempel?.part.getObjectByName('eiswand') || null;
       const done = !!game.quest?.frostBossDefeated;
@@ -250,6 +258,12 @@ export default function frostzinnen(gebiet) {
       game.bossFight = { state: done ? 'done' : 'open', boss: null, area: 'frostzinnen', cfg: ICEBOSS, center, radius: ARENA.r,
         faintWp: 'fz_tempel', introKey: 'frostIntroSeen', doneKey: 'frostBossDefeated', arena, wall: iceWall };
       this.warned = false;
+      // 6. Bergposten: Kommandantin Hedda (Aufträge, Kopfgeld) und Händler Gunnar (Pelzware, Tee)
+      for (const n of FROST_POST_NPCS) game.spawnAreaNpc(n.id, n.icon, MOUNTAIN_POST.x + n.dx, MOUNTAIN_POST.z + n.dz, n.face);
+      // 7. Tor im Eis vor dem Tempel: öffnet sich mit den drei Runensteinen (Hauptgeschichte „Das Tor im Eis“)
+      this.gate = game.iceGate = new IceGate(game, world, lm.places.fz_tor, done);
+      world.tickers.push((dt) => this.gate.update(dt));
+      world.disposers.push(() => this.gate.dispose());
     },
 
     update(game) {
@@ -278,6 +292,8 @@ export default function frostzinnen(gebiet) {
     mapSymbols() {
       return [
         { x: MOUNTAIN_POST.x, z: MOUNTAIN_POST.z, icon: '🛡️', label: 'Bergposten' },
+        { x: ICE_GATE.x, z: ICE_GATE.z, icon: this.gate?.open ? '⛩️' : '🔒', label: this.gate?.open ? 'Tor im Eis (offen)' : 'Tor im Eis (zugefroren)' },
+        ...ICE_CAVES.map((c) => ({ x: c.x, z: c.z, icon: '🕳️', label: c.name })),
         { x: LAKE.x, z: LAKE.z, icon: '🎣', label: 'Zugefrorener Bergsee' },
         { x: ARENA.x, z: ARENA.z, icon: '🧊', label: 'Gletschertempel' },
       ];

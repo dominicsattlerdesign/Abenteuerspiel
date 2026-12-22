@@ -25,6 +25,7 @@ export const SaveGame = {
       stash: game.stash,
       shopStock: game.shopStock,
       postStock: game.postStock,           // Ware der Händlerin am Handelsposten (Glutsand)
+      mountStock: game.mountStock,         // Pelzware von Händler Gunnar (Frostzinnen)
       settlement: game.settlement?.toSave(),   // gerettete Bewohner + Baustufen
       services: game.services?.toSave(),       // Ware der Bewohner-Läden
       quest: game.quest,
@@ -50,7 +51,7 @@ export const SaveGame = {
       if (!raw) return null;
       const d = JSON.parse(raw);
       const inv = d.player.inventory;
-      ensureNextId([...inv.bag, ...Object.values(inv.equipment), ...(d.stash || []), ...(d.shopStock || []), ...(d.postStock || [])]);
+      ensureNextId([...inv.bag, ...Object.values(inv.equipment), ...(d.stash || []), ...(d.shopStock || []), ...(d.postStock || []), ...(d.mountStock || [])]);
       return d;
     } catch (e) {
       console.warn('Spielstand beschädigt', e);

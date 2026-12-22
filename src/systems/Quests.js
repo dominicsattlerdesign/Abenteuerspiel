@@ -3,7 +3,9 @@ import { ToonMaterial, addOutline } from './Materials.js';
 import { QUESTS, QUEST_GIVERS, questById, zoneCenter } from '../data/quests.js';
 import { FOREST, forestPathX } from '../data/forest.js';
 import { waypointById } from '../data/waypoints.js';
-import { generateItem } from './Items.js';
+import { generateItem, furify } from './Items.js';
+import { RESCUE_NPCS } from '../data/npcs.js';
+import { BREAKABLES } from '../data/breakables.js';
 
 /**
  * Auftragssystem: Zustand je Auftrag (im Spielstand unter quest.log), Fortschritt,
@@ -32,7 +34,7 @@ export class Quests {
   forGiver(giver) {
     const mine = QUESTS.filter((q) => q.giver === giver);
     return {
-      ready: mine.find((q) => this.st(q.id) === 'ready' && q.type !== 'deliver') || null,
+      ready: mine.find((q) => this.st(q.id) === 'ready' && q.type !== 'deliver' && !q.turnIn) || null,   // turnIn: Abschluss am Ort
       offer: mine.find((q) => this.available(q)) || null,
       active: mine.find((q) => this.st(q.id) === 'active') || null,
     };
@@ -40,8 +42,11 @@ export class Quests {
 
   /** Aufträge, die bei diesem NPC abgeliefert werden (Botengänge) */
   deliveriesFor(npc) {
-    return QUESTS.filter((q) => q.type === 'deliver' && q.target.npc === npc && this.st(q.id) === 'active');
+    return QUESTS.filter((q) => q.type === 'deliver' && q.target.npc === npc && this.st(q.id) === 'active' && this.canDeliver(q));
   }
+
+  /** Botengang abgabebereit? (target.needs: erst wenn quest[needs] gesetzt ist, z. B. Herzsplitter aufgesammelt) */
+  canDeliver(q) { return !q.target?.needs || !!this.game.quest[q.target.needs]; }
 
   /** Symbol über einem Auftraggeber: '✅' abgeben, '📜' neu, '' nichts */
   markFor(giver) {
@@ -57,7 +62,13 @@ export class Quests {
     // schon erledigt? (z. B. Wegstein vorher schon aktiviert)
     if (q.type === 'reach' && this.game.waypoints.includes(q.target.waypoint)) this._advance(q, 1);
     if (q.type === 'boss' && this.game._areaCtx().bossDefeated(q.target?.boss || 'forest')) this._advance(q, 1);
+    if (q.type === 'rescue' && this.game.settlement?.rescued?.(q.target.rescue)) this._advance(q, 1);
     if (q.type === 'collect' && q.target.from === 'herb' || q.type === 'find') this.spawnPickups();
+  }
+
+  /** Jemand wurde befreit (Rescue.js) */
+  onRescue(id) {
+    for (const q of this._active()) if (q.type === 'rescue' && q.target.rescue === id) this._advance(q);
   }
 
   /** Fortschritt +k; true wenn dadurch fertig */
@@ -117,7 +128,10 @@ export class Quests {
     if (r.item) {
       const slots = (r.item.slots || [r.item.slot]).filter((s) => s !== 'shield' || p.classId === 'knight');
       const slot = slots[Math.floor(Math.random() * slots.length)];
-      items.push(generateItem({ level: Math.max(2, p.level), rarity: r.item.rarity, slot, classId: p.classId }));
+      const it = generateItem({ level: Math.max(2, p.level), rarity: r.item.rarity, slot, classId: p.classId });
+      if (r.item.warmth) furify(it, r.item.warmth);           // Pelzware mit Wärme (Frostzinnen)
+      if (r.item.name) it.name = r.item.name;
+      items.push(it);
     }
     return { gold: r.gold || 0, xp: r.xp || 0, skillPoint: r.skillPoint || 0, potions: r.potions || null, luck: !!r.luck, items };
   }
@@ -141,40 +155,93 @@ export class Quests {
           this._addPickup(q, makeHerb(), x, z);
         }
       } else if (q.type === 'find') {
-        // Mehrere Fundorte (spots): nur die noch nicht gefundenen (Fortschritt zählt von vorn)
+        // Mehrere Fundorte (spots): nur die noch nicht gefundenen (log.got = gefundene Nummern; ältere Stände: von vorn)
         const spots = q.target.spots || [q.target.spot];
-        const make = { Holzschwert: makeToySword, Wasserflasche: makeFlask, Riesenschuppe: makeScale }[q.thing.name] || makeToySword;
-        for (const s of spots.slice(this.n(q.id))) this._addPickup(q, make(), s.x, s.z);
+        const got = (this.log[q.id].got ||= spots.map((_, i) => i).slice(0, this.n(q.id)));
+        if (q.target.breakable) { this._spawnBreakables(q, spots, got); continue; }
+        const make = { Holzschwert: makeToySword, Wasserflasche: makeFlask, Riesenschuppe: makeScale,
+          Runenstein: makeRunestone, Vorratskiste: makeCrate, Kletterseil: makeRope }[q.thing.name] || makeToySword;
+        spots.forEach((s, i) => { if (!got.includes(i)) this._addPickup(q, make(), s.x, s.z, s).idx = i; });
       }
     }
   }
 
-  _addPickup(q, mesh, x, z) {
+  _addPickup(q, mesh, x, z, spot = {}) {
     const g = this.game;
     const pos = new THREE.Vector3(x, 0, z);
-    g.world.resolveCollision(pos, 0.6);
+    if (!spot.fixed) g.world.resolveCollision(pos, 0.6);   // fixed: genau dort (z. B. auf einem Sockel)
+    pos.y = spot.ay ?? (g.world.heightAt?.(pos.x, pos.z) || 0) + (spot.y || 0);   // Gelände mit Höhen (Frostzinnen); ay = feste Höhe
     mesh.position.copy(pos);
     g.world.root.add(mesh);
-    this.pickups.push({ quest: q, mesh, pos, taken: false, t: Math.random() * 6 });
+    const pk = { quest: q, mesh, pos, taken: false, t: Math.random() * 6, range: spot.fixed ? 2.0 : 1.3 };
+    this.pickups.push(pk);
+    return pk;
+  }
+
+  /**
+   * Fundstücke, die zerbrechliche Dinge sind (Sepps Schneemänner mit rotem Schal, src/systems/Breakables.js):
+   * nah herangehen zählt; wer einen umhaut, bevor er gezählt ist, hat ihn für diesen Besuch verloren.
+   */
+  _spawnBreakables(q, spots, got) {
+    const br = this.game.breakables, A = BREAKABLES.areas[this.game.world.areaId];
+    if (!br?.world || !A) return;
+    const colors = { ...A.colors, cloth: 0xb03a2e };
+    spots.forEach((s, i) => {
+      if (got.includes(i)) return;
+      const pos = new THREE.Vector3(s.x, 0, s.z);
+      this.game.world.resolveCollision(pos, 0.6);
+      const b = br._place(q.target.breakable, pos.x, pos.z, colors, () => 0.75);   // 0.75: immer mit Schal
+      this.pickups.push({ quest: q, mesh: null, brk: b, pos, taken: false, t: 0, idx: i, near: 2.6 });
+    });
+  }
+
+  /** Fundstück gezählt: Nummer merken (bleibt beim nächsten Besuch weg) */
+  _found(pk) {
+    const e = this.log[pk.quest.id];
+    if (e && pk.idx !== undefined) (e.got ||= []).includes(pk.idx) || e.got.push(pk.idx);
+    this._advance(pk.quest);
   }
 
   /** Beim Gebietswechsel: Liste leeren (die Meshes verschwinden mit der Welt) */
   clearPickups() { this.pickups = []; }
 
   update(dt, player) {
+    const g = this.game;
+    // Retten, solange die Person noch nicht gebaut ist (npcs.js → RESCUE_NPCS): die Stelle erreichen genügt
+    for (const q of this._active()) {
+      if (q.type !== 'rescue' || RESCUE_NPCS.some((r) => r.id === q.target.rescue)) continue;
+      const w = q.where;
+      if (g.world?.areaId === w.area && Math.hypot(player.position.x - w.x, player.position.z - w.z) < 6) this._advance(q);
+    }
     for (const pk of this.pickups) {
       if (pk.taken) continue;
       pk.t += dt;
+      if (pk.brk) {
+        // Schneemann umgehauen, bevor er gezählt war?
+        if (!g.breakables.list.includes(pk.brk)) {
+          pk.taken = true;
+          if (this.st(pk.quest.id) === 'active') g.hud.toast(`💔 Oh nein, ${pk.quest.thing.name} umgefallen! Sepp baut ihn beim nächsten Besuch neu auf.`);
+          continue;
+        }
+        if (pk.pos.distanceTo(player.position) < pk.near && this.st(pk.quest.id) === 'active') {
+          pk.taken = true;
+          g.effects.sparkleUp(pk.pos.clone().setY(1.2), 0xffffff);
+          g.audio.play('pickup');
+          g.effects.number(pk.pos.clone().setY(1.6), `${pk.quest.thing.icon} ${pk.quest.thing.name} gefunden!`, 'info');
+          this._found(pk);
+        }
+        continue;
+      }
       pk.mesh.userData.spin && (pk.mesh.userData.spin.rotation.y += dt * 1.5);
       if (pk.mesh.userData.glow) pk.mesh.userData.glow.material.emissiveIntensity = 1.2 + Math.sin(pk.t * 3) * 0.5;
-      if (pk.pos.distanceTo(player.position) < 1.3 && this.st(pk.quest.id) === 'active') {
+      if (Math.hypot(pk.pos.x - player.position.x, pk.pos.z - player.position.z) < (pk.range || 1.3) && this.st(pk.quest.id) === 'active') {
         pk.taken = true;
         pk.mesh.parent?.remove(pk.mesh);
-        const g = this.game, q = pk.quest;
+        const q = pk.quest;
         g.effects.sparkleUp(pk.pos, 0x8fe8ff);
         g.audio.play('pickup');
         g.effects.number(pk.pos, `+1 ${q.thing.icon} ${q.thing.name}`, 'info');
-        this._advance(q);
+        this._found(pk);
       }
     }
     // Übrige Kräuter verschwinden nicht, zählen aber nicht mehr, wenn der Auftrag fertig ist
@@ -184,7 +251,8 @@ export class Quests {
   /** Wo ist das nächste Ziel dieses Auftrags? { area, x, z } */
   targetOf(q) {
     const st = this.st(q.id);
-    if (st === 'ready') return this.giverPos(q.giver);
+    if (st === 'ready') return q.turnIn ? { area: q.turnIn.area, x: q.turnIn.x, z: q.turnIn.z } : this.giverPos(q.giver);
+    if (q.type === 'deliver' && q.target.needs && this.canDeliver(q)) return this.giverPos(q.target.npc);
     const w = q.where || {};
     if (w.npc) return this.giverPos(w.npc);
     if (w.waypoint) { const wp = waypointById(w.waypoint); return { area: wp.area, x: wp.x, z: wp.z }; }
@@ -240,7 +308,8 @@ export class Quests {
 
   progressText(q) {
     const st = this.st(q.id);
-    if (st === 'ready') return `✅ Zurück zu ${QUEST_GIVERS[q.giver].name}`;
+    if (st === 'ready') return q.turnIn ? `✅ ${q.turnIn.text}` : `✅ Zurück zu ${QUEST_GIVERS[q.giver].name}`;
+    if (q.type === 'deliver' && q.target.needs && this.canDeliver(q)) return `✅ Bring den ${q.thing.name} zu ${QUEST_GIVERS[q.target.npc].name}`;
     if (q.count > 1) return `${q.goal}: <b>${this.n(q.id)}/${q.count}</b>`;
     return q.goal;
   }
@@ -357,6 +426,59 @@ function makeScale() {
   g.add(questRing(0xffb060, 0.95), questBeam(0xffb060));
   addOutline(spin, { color: 0x2b1d36, width: 0.02 });
   g.userData.glow = spin.children[spin.children.length - 1];   // alle Risse teilen das Material und pulsieren zusammen
+  return g;
+}
+
+/** Runenstein (Frostzinnen): sechseckiger, eisblauer Stein mit leuchtender Rune, schwebt über einem Schneehäufchen */
+function makeRunestone() {
+  const g = new THREE.Group(), spin = new THREE.Group();
+  const stone = new ToonMaterial({ color: 0x4c5868 }), snow = new ToonMaterial({ color: 0xeef3f8 });
+  const rune = new ToonMaterial({ color: 0xb8f2ff, emissive: 0x3cc0ff, emissiveIntensity: 1.8 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.5, 6), stone);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.16, 6), stone); cap.position.y = 0.33;
+  const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.03), rune); r1.position.set(0, 0.02, 0.27);
+  const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.03), rune); r2.position.set(0, 0.08, 0.27);
+  const r3 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.03), rune); r3.position.set(0.06, -0.06, 0.27); r3.rotation.z = 0.7;
+  spin.add(body, cap, r1, r2, r3);
+  spin.position.y = 0.85;
+  spin.scale.setScalar(1.4);
+  const pile = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), snow);
+  pile.scale.y = 0.35;
+  g.add(spin, pile, questRing(0x8fe0ff, 0.8), questBeam(0x8fe0ff));
+  addOutline(spin, { color: 0x2b1d36, width: 0.02 });
+  g.userData.spin = spin; g.userData.glow = r1;
+  return g;
+}
+
+/** Vorratskiste des Bergpostens, schräg in einer Schneewehe */
+function makeCrate() {
+  const g = new THREE.Group(), box = new THREE.Group();
+  const wood = new ToonMaterial({ color: 0x9a6e46 }), dark = new ToonMaterial({ color: 0x5e4230 }), snow = new ToonMaterial({ color: 0xf2f6fa });
+  const glint = new ToonMaterial({ color: 0xffe9a8, emissive: 0xffc860, emissiveIntensity: 1.0 });
+  box.add(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.5), wood));
+  for (const y of [-0.18, 0.18]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.07, 0.54), dark); b.position.y = y; box.add(b); }
+  const tag = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.02), glint); tag.position.set(0, 0.02, 0.27); box.add(tag);
+  box.rotation.set(0.15, 0.5, 0.35); box.position.y = 0.2;
+  const drift = new THREE.Mesh(new THREE.SphereGeometry(0.55, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2), snow);
+  drift.scale.set(1.2, 0.45, 0.9); drift.position.set(0.2, 0, -0.1);
+  g.add(box, drift, questRing(0xffd890, 0.85), questBeam(0xffd890));
+  addOutline(box, { color: 0x2b1d36, width: 0.02 });
+  g.userData.glow = tag;
+  return g;
+}
+
+/** Antons Kletterseil: rot-gelb gestreifte Seilrolle */
+function makeRope() {
+  const g = new THREE.Group(), coil = new THREE.Group();
+  const red = new ToonMaterial({ color: 0xb8442e }), yel = new ToonMaterial({ color: 0xe0b040 });
+  for (let i = 0; i < 4; i++) {
+    const t = new THREE.Mesh(new THREE.TorusGeometry(0.28 - i * 0.015, 0.045, 5, 14), i % 2 ? yel : red);
+    t.rotation.x = Math.PI / 2; t.position.y = 0.06 + i * 0.07; coil.add(t);
+  }
+  coil.rotation.z = 0.25;
+  g.add(coil, questRing(0xffc080, 0.7), questBeam(0xffc080));
+  addOutline(coil, { color: 0x2b1d36, width: 0.02 });
+  g.userData.spin = coil;
   return g;
 }
 

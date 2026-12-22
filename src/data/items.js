@@ -165,6 +165,8 @@ export const AFFIXES = [
   { id: 'crit',        text: (v) => `+${v} % Kritische Treffer`, min: 2, max: 5, perLevel: 0.5, slots: ['weapon', 'gloves', 'helm', 'quiver'], suffix: 'des Glücks' },
   { id: 'moveSpeed',   text: (v) => `+${v} % Lauftempo`,        min: 4, max: 9,  perLevel: 0.5, slots: ['boots'],                    suffix: 'des Windes' },
   { id: 'manaRegen',   text: (v) => `+${v} Mana pro Sekunde`,   min: 1, max: 2,  perLevel: 0.3, slots: ['helm', 'body', 'weapon'],   suffix: 'der Quelle' },
+  // Wärme: nur Pelzware vom Bergposten (Händler Gunnar) und Belohnungen der Frostzinnen – nie zufällig (only)
+  { id: 'warmth',      text: (v) => `+${v} % Wärme <small>(weniger Kälte)</small>`, min: 12, max: 20, perLevel: 0, slots: ['helm', 'body', 'gloves', 'boots'], suffix: 'der Wärme', only: true },
   { id: 'armor',       text: (v) => `+${v} Rüstung`,            min: 3, max: 7,  perLevel: 1.5, slots: ['helm', 'body', 'gloves', 'boots', 'shield'], suffix: 'des Schutzes' },
 ];
 

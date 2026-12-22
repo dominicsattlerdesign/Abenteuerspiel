@@ -59,7 +59,7 @@ export function generateItem({ level = 1, rarity = 'common', slot = null, classI
 
   // Bonuswerte würfeln (jeder Typ höchstens einmal)
   const count = randInt(R.affixes[0], R.affixes[1]);
-  const pool = AFFIXES.filter((a) => a.slots.includes(slot));
+  const pool = AFFIXES.filter((a) => a.slots.includes(slot) && !a.only);
   for (let i = 0; i < count && pool.length; i++) {
     const a = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
     const raw = rand(a.min, a.max) + a.perLevel * (level - 1);
@@ -154,6 +154,16 @@ export function randomLoot(level, rarity, classId) {
 }
 
 /** Text-Zeilen eines Gegenstands (für Tooltip) */
+/** Pelzware (Bergposten, Frostzinnen): Rüstungsteil bekommt den Wert „Wärme“ und heißt „Pelz-…“ */
+export function furify(item, value = null) {
+  if (!['helm', 'body', 'gloves', 'boots'].includes(item.slot) || item.affixes.some((a) => a.id === 'warmth')) return item;
+  const A = AFFIXES.find((a) => a.id === 'warmth');
+  item.affixes.unshift({ id: 'warmth', value: value ?? Math.round(A.min + Math.random() * (A.max - A.min)) });
+  if (item.rarity !== 'legendary' && !item.name.startsWith('Pelz')) item.name = `Pelz-${item.name.replace(/^[A-ZÄÖÜ][a-zäöüß]+-(?=[A-ZÄÖÜ])/, '')}`;
+  item.value = Math.round(item.value * 1.2);
+  return item;
+}
+
 export function affixText(a) { return AFFIXES.find((x) => x.id === a.id).text(a.value); }
 export function specialText(item) { return LEGENDARY_EFFECTS.find((e) => e.id === item.special)?.text; }
 

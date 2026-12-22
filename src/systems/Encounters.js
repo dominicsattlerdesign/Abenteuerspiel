@@ -2,14 +2,15 @@ import * as THREE from 'three';
 import { Models } from './Models.js';
 import { Stats } from './Stats.js';
 import { scanMarks } from './VillageBuilder.js';
-import { ENCOUNTERS, MERCHANT_EVENT as ME } from '../data/npcs.js';
+import { ENCOUNTERS, MERCHANT_EVENT as ME, encounterPos } from '../data/npcs.js';
 import { forestPathX, zoneAt } from '../data/forest.js';
 import { glutsandPathX, glutsandZoneAt } from '../data/glutsand.js';
+import { frostPathX, frostZoneAt } from '../data/frostzinnen.js';
 import { generateItem } from './Items.js';
 import { INVENTORY } from '../data/items.js';
 
-const PATH_X = { forest: forestPathX, glutsand: glutsandPathX };
-const ZONE_AT = { forest: zoneAt, glutsand: glutsandZoneAt };
+const PATH_X = { forest: forestPathX, glutsand: glutsandPathX, frostzinnen: frostPathX };
+const ZONE_AT = { forest: zoneAt, glutsand: glutsandZoneAt, frostzinnen: frostZoneAt };
 
 /**
  * Begegnungen in den Gebieten (Teil E2): Wanderer, Schatzsucherin, Späher (Tipps, Tausch, kleine Aufträge)
@@ -28,7 +29,7 @@ export class Encounters {
     const g = this.game;
     for (const e of ENCOUNTERS) {
       if (e.area !== areaId) continue;
-      const x = pathX(e.path) + e.dx, z = e.path;
+      const { x, z } = encounterPos(e, pathX);
       const n = g.spawnAreaNpc(e.look, e.icon, x, z, e.face);
       n.name = e.name; n.id = e.id;
       const it = g.interactables[g.interactables.length - 1];

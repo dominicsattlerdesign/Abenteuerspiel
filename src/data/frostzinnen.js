@@ -66,6 +66,16 @@ export const FROST_WAYPOINTS = [
 
 /** Feste Orte */
 export const MOUNTAIN_POST = { x: px(-158) + 15, z: -158, r: 12, name: 'Bergposten' };
+/**
+ * Leute am Bergposten (Figuren aus npcs.json, Plätze fx_npc_* in frostorte.glb → fz_bergposten).
+ * dx/dz relativ zur Mitte des Bergpostens, face = Blickrichtung (0 = nach Süden zur Kamera).
+ *   hedda   Kommandantin vor dem Wachhaus (Hauptgeschichte, Nebenaufträge, Kopfgeld „Weißfang“)
+ *   gunnar  Händler hinter seinem Fellstand (Pelzware mit Wärme, heißer Kräutertee)
+ */
+export const FROST_POST_NPCS = [
+  { id: 'hedda', icon: '🛡️', dx: -2.6, dz: -0.6, face: 0.35 },
+  { id: 'gunnar', icon: '🧣', dx: 0.8, dz: 5.5, face: 0 },
+];
 export const LAKE = { x: px(-305) - 22.5, z: -305, rx: 21, rz: 17 };      // Eisfläche (Ellipse); der Weg läuft am Ostufer
 export const BROOK = { from: { x: -55, z: -58 }, to: { x: 55, z: -84 } };  // Bergbach mit Eisrändern, Holzsteg am Weg
 export const ICE_GATE = { x: px(-372), z: -372 };                        // zugefrorenes Tempeltor (3 Runensteine)
@@ -164,6 +174,12 @@ export const FROST_SPOTS = {
   wanderer: { x: px(-12) - 7, z: -12 },          // baut Schneemänner
   eisfischer: { x: LAKE.x + LAKE.rx * Math.sqrt(1 - (13 / LAKE.rz) ** 2) - 2.5, z: -292 },  // Eisfischer-Lager am Südostufer (Löcher im Eis)
   weissfang: { x: px(-186) - 14, z: -186 },     // Kopfgeld: riesige Elite-Schneebestie am Pass
+  // Runensteine vor den Eishöhlen (Sockel fx_runestone im Modell fz_eishoehle: Blender (2.6, −4.9) = rechts vor dem Eingang)
+  runen: ICE_CAVES.map((c) => {
+    const lx = 2.6, lz = 4.9, s = Math.sin(c.rot), co = Math.cos(c.rot);
+    return { x: c.x + lx * co + lz * s, z: c.z - lx * s + lz * co, y: 0.62, fixed: true };   // y: auf dem Steinsockel fx_runestone
+  }),
+  seil: { x: px(-216) + 9, z: -216 },          // Antons verlorenes Kletterseil am Gletscher
 };
 
 /**

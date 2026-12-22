@@ -199,8 +199,12 @@ export class Cold {
     // --- Kälte ---
     const warm = !this.fall && this._warmAt(p.x, p.z);
     if (warm) pl.cold = Math.max(0, pl.cold - C.warmRate * dt);
-    else if (storm > 0.05) pl.cold = Math.min(C.max, pl.cold + (C.stormRate * storm + C.calmRate) * dt);
-    else pl.cold = Math.max(0, pl.cold - C.thaw * dt);
+    else if (storm > 0.05) {
+      // Pelzware (Wärme %) und heißer Kräutertee bremsen die Kälte
+      const shield = (1 - (pl.stats?.warmth || 0) / 100) * (pl.teaT > 0 ? C.tea.mult : 1);
+      pl.cold = Math.min(C.max, pl.cold + (C.stormRate * storm + C.calmRate) * dt * shield);
+    } else pl.cold = Math.max(0, pl.cold - C.thaw * dt);
+    if (pl.teaT > 0) pl.teaT = Math.max(0, pl.teaT - dt);
     if ((pl.fireCasts || 0) > this._fireCasts) { pl.cold = Math.max(0, pl.cold - C.fireSkill); }
     this._fireCasts = pl.fireCasts || 0;
     this.warming = warm && pl.cold > 0.5;

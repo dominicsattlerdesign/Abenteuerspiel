@@ -69,6 +69,7 @@ export const MODELS = {
   frostgeist:   { file: 'frostgeist.glb',   scale: 1.2, anims: ENEMY_ANIMS },
   frostbaer:    { file: 'frostbaer.glb',    scale: 1.2, anims: ENEMY_ANIMS },
   splitterling: { file: 'splitterling.glb', scale: 1.2, anims: ENEMY_ANIMS },
+  weissfang:    { file: 'weissfang.glb',    scale: 1.2, anims: ENEMY_ANIMS },   // Kopfgeld (Schneebestie mit Narben, Eiskeule)
 
   // --- Tierfreund der Druidin (blender/build_companions.py, Teile body/head/tail/leg_*, prozedural bewegt) ---
   waldwolf: { file: 'waldwolf.glb', height: 1.15 },

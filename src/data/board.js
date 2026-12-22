@@ -60,6 +60,14 @@ export const BOUNTIES = [
     gold: 220, xp: 1.6, loot: { rarity: 'rare', count: 2 },
     text: 'Im Dünenmeer haust eine uralte Skorpionmutter mit kupferrotem Panzer. Ihre Jungen sind nie weit weg!',
   },
+  {
+    id: 'weissfang', name: 'Weißfang', gebiet: 'frostzinnen', enemy: 'weissfang', icon: '🦣',
+    at: { path: -186, dx: -14 },                 // Windiger Pass, Westseite (FROST_SPOTS.weissfang)
+    level: 21, hpMult: 4.0, scale: 1.35, tint: 0xffffff, tintMix: 0, escorts: 2, escort: 'schneebestie',
+    gold: 340, xp: 1.7, loot: { rarity: 'rare', count: 2 },
+    text: 'Am Windigen Pass haust Weißfang: eine riesige, uralte Schneebestie mit Narben, einem abgebrochenen Horn und einer Keule aus Eis. Sie hat schon drei Vorratsschlitten umgeworfen. Wenn sie die Keule hebt – weg da!',
+    giver: 'hedda',                              // Kommandantin Hedda am Bergposten (auch an der Auftragstafel)
+  },
 ];
 
 export const bountyById = (id) => BOUNTIES.find((b) => b.id === id) || null;

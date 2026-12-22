@@ -5,10 +5,11 @@ import { AREA_LEVELS } from '../data/areas.js';
 import { xpPenalty } from '../data/scaling.js';
 import { forestPathX } from '../data/forest.js';
 import { glutsandPathX } from '../data/glutsand.js';
+import { frostPathX } from '../data/frostzinnen.js';
 import { generateItem } from './Items.js';
 import { Stats } from './Stats.js';
 
-const PATH_X = { forest: forestPathX, glutsand: glutsandPathX };
+const PATH_X = { forest: forestPathX, glutsand: glutsandPathX, frostzinnen: frostPathX };
 const AREA_NAME = { forest: 'Funkelwald', glutsand: 'Glutsand-Weiten' };
 const areaLevel = (id) => { const L = AREA_LEVELS[id]?.enemies || [1, 1]; return Math.round((L[0] + L[1]) / 2); };
 
@@ -149,8 +150,8 @@ export class Board {
     for (const b of BOUNTIES) {
       if (b.gebiet !== areaId || g.quests.st(`kg_${b.id}`) !== 'active') continue;
       const x = PATH_X[areaId](b.at.path) + b.at.dx, z = b.at.path;
-      const grp = { zone: { mix: { [b.enemy]: 1 }, level: [b.level - 1, b.level - 1] }, cfg: { strong: 0.5 },
-        x, z, count: 1 + b.escorts, elite: true, eliteType: b.enemy };
+      const grp = { zone: { mix: { [b.escort || b.enemy]: 1 }, level: [b.level - 1, b.level - 1] }, cfg: { strong: 0.5 },
+        x, z, count: 1 + b.escorts, elite: true, eliteType: b.enemy };   // escort: Begleiter einer anderen Art
       g.enemies._spawnGroup(grp);
       const e = grp.alive[0];
       e.level = b.level;
@@ -190,7 +191,8 @@ export class Board {
       Stats.item('kopfgeld', it.rarity);
       g.loot.dropItem(it, e.position.clone().add(new THREE.Vector3(Math.cos(i * 2.4) * 0.8, 0, Math.sin(i * 2.4) * 0.8)));
     }
-    g.hud.showBanner(`${b.icon} ${b.name} besiegt!`, 'Hol dir das Kopfgeld an der Auftragstafel in Sonnental', 3.2);
+    const who = b.giver === 'hedda' ? 'bei Kommandantin Hedda oder an der Auftragstafel' : 'an der Auftragstafel in Sonnental';
+    g.hud.showBanner(`${b.icon} ${b.name} besiegt!`, `Hol dir das Kopfgeld ${who}`, 3.2);
     g.audio.play('victory');
     g.effects.puff(e.position.clone().setY(1.2), [0xffd84d, 0xffffff]);
   }

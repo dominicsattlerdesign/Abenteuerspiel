@@ -2,7 +2,7 @@
  * Aufträge (Quests) im Funkelwald-Abenteuer.
  *
  * Felder:
- *   id, giver      Auftraggeber (NPC-id: elder, smith, witch, host, paul, konrad · Glutsand: samira, ruben)
+ *   id, giver      Auftraggeber (NPC-id: elder, smith, witch, host, paul, konrad · Glutsand: samira, ruben · Frostzinnen: hedda)
  *   area           Gebiet, zu dem der Auftrag gehört (für Questlog und Weltkarte; fehlt = forest)
  *   main           Hauptgeschichte (steht im Tracker oben, goldener Rahmen)
  *   requires       erst verfügbar, wenn diese Aufträge erledigt sind
@@ -12,6 +12,9 @@
  *                  'find'    Gegenstände finden            (target.spot oder target.spots: [{x, z}] im Gebiet where.area)
  *                  'deliver' etwas zu jemandem bringen     (target.npc)
  *                  'boss'    Gebietsboss besiegen          (target.boss: Gebiet-id, fehlt = forest/Kribbelbein)
+ *                  'rescue'  jemanden befreien             (target.rescue: id aus RESCUE_NPCS, npcs.js)
+ *                  'deliver' mit target.needs: erst abgeben, wenn quest[needs] gesetzt ist (z. B. Herzsplitter aufgesammelt)
+ *   turnIn         statt zurück zum Auftraggeber: Abschluss an einem Ort { area, x, z, label } (das Gebiet ruft Game._questReward)
  *   count          wie viele
  *   thing          Name + Symbol des Sammelguts (für Fortschritt und Meldungen)
  *   where          Hinweis + Markierung auf der Karte: { area, zone } oder { area, x, z } oder { npc }
@@ -30,7 +33,8 @@
  */
 import { FOREST, forestPathX } from './forest.js';
 import { GLUTSAND, glutsandPathX as gpx, TRADING_POST, POST_NPCS, GLUTSAND_SPOTS } from './glutsand.js';
-import { npcDef, ENCOUNTERS } from './npcs.js';
+import { npcDef, ENCOUNTERS, encounterPos } from './npcs.js';
+import { FROST, frostPathX as fpx, MOUNTAIN_POST, FROST_POST_NPCS, FROST_SPOTS, FROST_RESCUE, ICE_GATE, LAKE } from './frostzinnen.js';
 
 const zoneMid = (id) => { const z = FOREST.zones.find((q) => q.id === id); return (z.from + z.to) / 2; };
 const toyZ = -27;
@@ -235,6 +239,108 @@ export const QUESTS = [
     },
     reward: { gold: 120, xp: 700, skillPoint: 1, item: { slots: ['shield', 'helm', 'body'], rarity: 'rare' } },
   },
+  // ---------- Frostzinnen: Hauptgeschichte (Oma Linde → Kommandantin Hedda → Oma Linde) ----------
+  {
+    id: 'fz_ruf', giver: 'elder', area: 'frostzinnen', main: true, requires: ['gs_sandtyrann'], type: 'deliver', count: 1,
+    title: 'Der Ruf der Berge', icon: '🏔️',
+    thing: { name: 'Oma Lindes Nachricht', icon: '📜' },
+    target: { npc: 'hedda' },
+    where: { area: 'frostzinnen', npc: 'hedda', hint: 'Bergposten an der Passstraße in den Frostzinnen (Weltkarte am Dorfplatz)' },
+    goal: 'Reise zum Bergposten und sprich mit Kommandantin Hedda',
+    text: {
+      offer: 'Schon seit Wochen kommt kein Händler mehr aus dem Norden. Die Pässe in den Frostzinnen sind zugefroren, und nachts leuchtet ein seltsames blaues Licht auf dem Gipfel. Das gefällt mir nicht. Am Bergposten hält Kommandantin Hedda Wache – geh zu ihr und frag, was da oben los ist. Und zieh dich warm an, mein Schatz!',
+      active: 'Der Bergposten liegt an der Passstraße, ein gutes Stück hinter der Almwiese. Kommandantin Hedda steht vor dem Wachhaus.',
+      done: 'Linde schickt dich? Dann bist du wohl die Heldin aus dem Süden – oder der Held, je nachdem. Gut, dass du da bist. Hier oben ist etwas Großes erwacht.',
+    },
+    reward: { gold: 100, xp: 1200 },
+  },
+  {
+    id: 'fz_spuren', giver: 'hedda', area: 'frostzinnen', main: true, requires: ['fz_ruf'], type: 'rescue', count: 1,
+    title: 'Spuren im Schnee', icon: '👣',
+    target: { rescue: 'bergfuehrerin' },
+    where: { area: 'frostzinnen', x: FROST_RESCUE.frieda.x, z: FROST_RESCUE.frieda.z, hint: FROST_RESCUE.frieda.where },
+    goal: 'Finde die vermisste Bergführerin Frieda',
+    text: {
+      offer: 'Auf dem Gipfel ist ein uralter Wächter erwacht – ein Golem aus Gletschereis. Seitdem friert alles zu, und die Biester werden wild. Unsere Bergführerin Frieda wollte nachsehen und ist nicht zurückgekommen. Ihre Spuren führen am Rand des Tannenwalds zu einer Felsnische. Bitte finde sie! Ohne sie kennt niemand den Weg zum Tempel.',
+      active: 'Friedas Spuren enden an einer Felsnische am Rand des Tannenwalds, östlich vom Weg. Schneebestien treiben sich dort herum – sei vorsichtig!',
+      done: 'Frieda lebt! Und sie sagt, du hast sie aus der Lawine gegraben. Danke – das vergesse ich dir nicht. Jetzt haben wir eine Chance.',
+    },
+    reward: { gold: 140, xp: 2200, skillPoint: 1 },
+  },
+  {
+    id: 'fz_tor', giver: 'hedda', area: 'frostzinnen', main: true, requires: ['fz_spuren'], type: 'find', count: 3,
+    title: 'Das Tor im Eis', icon: '🔷',
+    thing: { name: 'Runenstein', icon: '🔷' },
+    target: { spots: FROST_SPOTS.runen },
+    where: { area: 'frostzinnen', x: fpx(-238), z: -238, hint: 'die drei Eishöhlen am Gletscher' },
+    turnIn: { area: 'frostzinnen', x: ICE_GATE.x, z: ICE_GATE.z + 3, label: 'Tor im Eis', text: 'Bring die Runensteine zum Tor im Eis' },
+    goal: 'Finde die drei Runensteine in den Eishöhlen',
+    text: {
+      offer: 'Frieda kennt den Weg zum Gletschertempel. Aber das Tempeltor ist mit dickem Eis verschlossen. Nur drei alte Runensteine können es öffnen. Sie liegen vor den drei Eishöhlen am Gletscher. Bring sie zum Tor auf dem Gipfelgrat und setz sie in die Fassungen – dann schmilzt das Eis!',
+      active: 'Die Runensteine liegen vor den Eingängen der Eishöhlen: eine im Westen, eine im Osten und eine an der großen Spalte. Danach bring sie zum Tor im Eis auf dem Gipfelgrat.',
+      done: 'Das Tor ist offen!',
+    },
+    reward: { gold: 160, xp: 3000, skillPoint: 1 },
+  },
+  {
+    id: 'fz_herz', giver: 'hedda', area: 'frostzinnen', main: true, requires: ['fz_tor'], type: 'deliver', count: 1,
+    title: 'Das Herz des Gletschers', icon: '💎',
+    thing: { name: 'Herzsplitter', icon: '💎' },
+    target: { npc: 'elder', needs: 'heartShard' },
+    where: { area: 'frostzinnen', x: fpx(FROST.arena.z), z: FROST.arena.z, hint: 'im Gletschertempel auf dem Gipfel' },
+    goal: 'Besiege den Eiswächter und bring den Kristallsplitter zu Oma Linde',
+    text: {
+      offer: 'Hinter dem Tor liegt der Gletschertempel. Dort wartet der Eiswächter – Gletscherherz. Er ist riesig, aber langsam. Feuer und schwere Schläge setzen ihm zu, Frost macht ihm gar nichts. Wenn seine Faust im Boden stecken bleibt: Schlag auf das leuchtende Herz! Und in seinem Herzen steckt ein Kristall. Linde will ihn sehen, sagt Frieda. Werde stark genug (Level 21 ist gut) und komm heil zurück!',
+      active: 'Gletscherherz wartet im Tempel auf dem Gipfel. Achte auf die Bodenmarkierungen, versteck dich hinter Säulen vor seinem Frostatem und wärm dich an den Feuerschalen. Den Splitter bringst du dann zu Oma Linde.',
+      done: 'Zeig her … Bei allen Sternen. Dieser Splitter ist warm, obwohl er aus Eis ist – und er summt ganz leise. So einen habe ich schon einmal gesehen, vor sehr langer Zeit. Er ist ein Stück von etwas viel Größerem … Ich muss in meinen alten Büchern nachsehen. Gut gemacht, mein Schatz. Die Frostzinnen sind frei!',
+    },
+    reward: { gold: 300, xp: 6000, skillPoint: 1, item: { slot: 'weapon', rarity: 'rare' } },
+  },
+
+  // ---------- Frostzinnen: Nebenaufträge am Bergposten (Kommandantin Hedda) ----------
+  {
+    id: 'fz_felle', giver: 'hedda', area: 'frostzinnen', requires: ['fz_ruf'], type: 'collect', count: 8,
+    title: 'Warme Felle', icon: '🐻‍❄️',
+    thing: { name: 'Frostbärenfell', icon: '🟫' },
+    target: { from: 'frostbaer', chance: 0.75 },
+    where: { area: 'frostzinnen', x: fpx(-240), z: -240, hint: 'Frostbären leben am Pass, auf dem Gletscher und am See' },
+    goal: 'Sammle Frostbärenfelle',
+    text: {
+      offer: 'Meine Wachen frieren sich nachts die Zehen ab. Frostbären haben das dickste Fell weit und breit. Bring mir acht Felle, dann näht Gunnar dir einen Pelzumhang, der dich im Schneesturm warm hält.',
+      active: 'Frostbären findest du am Pass, auf dem Gletscher und am Bergsee. Die meisten lassen ein Fell zurück.',
+      done: 'Acht dicke Felle! Meine Wachen werden dich lieben. Und hier – Gunnar hat ihn schon fertig genäht. Damit wird dir im Sturm nicht so schnell kalt.',
+    },
+    reward: { gold: 150, xp: 2600, item: { slot: 'body', rarity: 'rare', warmth: 25, name: 'Pelzumhang' } },
+  },
+  {
+    id: 'fz_vorraete', giver: 'hedda', area: 'frostzinnen', requires: ['fz_ruf'], type: 'find', count: 4,
+    title: 'Verlorene Vorräte', icon: '📦',
+    thing: { name: 'Vorratskiste', icon: '📦' },
+    target: { spots: FROST_SPOTS.vorraete },
+    where: { area: 'frostzinnen', x: fpx(-118), z: -118, hint: 'in den Schneewehen am Tannenwald und am Windigen Pass' },
+    goal: 'Finde die verlorenen Vorratskisten in den Schneewehen',
+    text: {
+      offer: 'Weißfang hat unseren letzten Vorratsschlitten umgeworfen, und der Sturm hat die Kisten in alle Richtungen geweht. Vier liegen noch irgendwo in den Schneewehen – zwei im Tannenwald, zwei am Pass. Ohne sie wird es ein hungriger Winter.',
+      active: 'Die Kisten stecken in Schneewehen abseits vom Weg: zwei im Tannenwald unterhalb von uns, zwei oben am Windigen Pass.',
+      done: 'Mehl, Dörrobst und – oh! – Gunnars Teevorrat! Er wird vor Freude tanzen. Hier, nimm das.',
+    },
+    reward: { gold: 120, xp: 2000, potions: { health: 2, mana: 1 } },
+  },
+  {
+    id: 'fz_geister', giver: 'hedda', area: 'frostzinnen', requires: ['fz_ruf'], type: 'kill', count: 12,
+    title: 'Die Geister am Pass', icon: '👻',
+    thing: { name: 'Frostgeist', icon: '👻' },
+    target: { enemy: 'frostgeist' },
+    where: { area: 'frostzinnen', x: fpx(-190), z: -190, hint: 'Frostgeister schweben am Windigen Pass und auf dem Gletscher' },
+    goal: 'Besiege Frostgeister',
+    text: {
+      offer: 'Nachts heulen Frostgeister über den Pass und blasen jedem Reisenden Eis ins Gesicht. Feuer vertreibt sie, normale Hiebe treffen sie nur halb. Besiegst du zwölf von ihnen? Dann können die Händler wieder durch.',
+      active: 'Frostgeister schweben am Windigen Pass, auf dem Gletscher und am See. Pass auf ihren Frostatem auf!',
+      done: 'Endlich Ruhe am Pass! Ich habe heute Nacht zum ersten Mal seit Wochen durchgeschlafen. Hier, aus der Waffenkammer.',
+    },
+    reward: { gold: 170, xp: 2800, skillPoint: 1, item: { slots: ['helm', 'gloves', 'boots', 'shield'], rarity: 'rare' } },
+  },
+
   // ---------- Begegnungen unterwegs (typ 'begegnung') ----------
   {
     id: 'kian_geier', giver: 'spaeher', area: 'glutsand', typ: 'begegnung', type: 'kill', count: 6,
@@ -248,6 +354,34 @@ export const QUESTS = [
       done: 'Herrlich still! Jetzt sehe ich alles. Hier, nimm das – und halt die Augen offen nach der Felsnadel!',
     },
     reward: { gold: 70, xp: 420, potions: { health: 2 } },
+  },
+  {
+    id: 'sepp_schneemaenner', giver: 'wanderer_sepp', area: 'frostzinnen', typ: 'begegnung', type: 'find', count: 5,
+    title: 'Sepps Schneemänner', icon: '⛄',
+    thing: { name: 'Schneemann', icon: '⛄' },
+    target: { spots: FROST_SPOTS.schneemaenner, breakable: 'snowman' },
+    where: { area: 'frostzinnen', x: fpx(-60), z: -60, hint: 'entlang des Wegs, vom Almboden bis zum Bergsee' },
+    goal: 'Finde Sepps Schneemänner, ohne sie umzuhauen',
+    text: {
+      offer: 'Grüß dich! Ich bin Sepp und baue Schneemänner – den ganzen Weg hinauf bis zum See, jeder mit einem roten Schal. Gehst du sie besuchen und schaust, ob alle noch stehen? Aber nicht umhauen, ja? Ein umgehauener zählt nicht!',
+      active: 'Meine Schneemänner tragen rote Schals. Geh einfach nah heran. Und bitte – nicht draufhauen!',
+      done: 'Alle fünf stehen noch? Wunderbar! Du hast ein Herz für Schneemänner. Hier, mein Notgroschen – und ein Glücksbringer.',
+    },
+    reward: { gold: 90, xp: 1400, potions: { health: 1 } },
+  },
+  {
+    id: 'anton_seil', giver: 'bergsteiger', area: 'frostzinnen', typ: 'begegnung', type: 'find', count: 1,
+    title: 'Antons Kletterseil', icon: '🪢',
+    thing: { name: 'Kletterseil', icon: '🪢' },
+    target: { spots: [FROST_SPOTS.seil] },
+    where: { area: 'frostzinnen', x: FROST_SPOTS.seil.x, z: FROST_SPOTS.seil.z, hint: 'am Anfang des Gletschers, östlich vom Weg' },
+    goal: 'Finde Antons Kletterseil am Gletscher',
+    text: {
+      offer: 'Ich will auf den Gipfel! Ganz nach oben, zum Tempel! Aber eine Böe hat mir das Kletterseil vom Rucksack gerissen. Es liegt irgendwo am Anfang des Gletschers. Ohne Seil komm ich nicht über die Spalten. Holst du es mir?',
+      active: 'Das Seil ist rot-gelb und liegt am Gletscher, östlich vom Weg. Du kannst es nicht übersehen!',
+      done: 'Mein Seil! Jetzt steht dem Gipfel nichts mehr im Weg – außer dem Eiswächter vielleicht … Den überlasse ich lieber dir. Danke!',
+    },
+    reward: { gold: 80, xp: 1300, potions: { mana: 2 } },
   },
 ];
 
@@ -269,11 +403,14 @@ export const QUEST_GIVERS = {
   board: { name: 'Auftragstafel', icon: '📋' },   // Zettel am Dorfplatz (src/systems/Board.js)
   // Begegnungen unterwegs (src/data/npcs.js → ENCOUNTERS)
   ...Object.fromEntries(ENCOUNTERS.map((e) => [e.id, { name: e.name, icon: e.icon, area: e.area,
-    at: { x: (e.area === 'forest' ? forestPathX : gpx)(e.path) + e.dx, z: e.path } }])),
+    at: encounterPos(e, { forest: forestPathX, glutsand: gpx, frostzinnen: fpx }[e.area]) }])),
   konrad: { name: 'Wache Konrad', icon: '🛡️' },
   // Glutsand-Weiten: stehen am Handelsposten (area + at = Ort im Gebiet)
   ...Object.fromEntries(POST_NPCS.map((n) => [n.id, { name: npcDef(n.id).name, icon: n.icon, area: 'glutsand',
     at: { x: TRADING_POST.x + n.dx, z: TRADING_POST.z + n.dz } }])),
+  // Frostzinnen: stehen am Bergposten
+  ...Object.fromEntries(FROST_POST_NPCS.map((n) => [n.id, { name: npcDef(n.id).name, icon: n.icon, area: 'frostzinnen',
+    at: { x: MOUNTAIN_POST.x + n.dx, z: MOUNTAIN_POST.z + n.dz } }])),
 };
 
 /** Deutsche Felder ergänzen (siehe Kopf der Datei); auch für Aufträge der Auftragstafel */

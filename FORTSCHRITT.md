@@ -18,7 +18,7 @@ Frühere Aufträge: `docs/fortschritt/MEGA_UPDATE.md`, `docs/fortschritt/LEBENDI
 | 4 | Kälte-Mechanik, rutschiges und dünnes Eis | erledigt |
 | 5 | ⏸ Übersichtsbild der 4 Gegnertypen, dann animieren und einbauen | erledigt (Entwurf OK) |
 | 6 | Eisgolem: Kontrollbilder + Turntable, Rig, Animationen, Arena, Intro, Phasen, Besiegt | erledigt |
-| 7 | Bergposten, NPCs, Hauptquest, Nebenquests, Begegnungen, Kopfgeld „Weißfang“ | offen |
+| 7 | Bergposten, NPCs, Hauptquest, Nebenquests, Begegnungen, Kopfgeld „Weißfang“ | erledigt (Schritt 2 der Hauptquest wartet auf Frieda aus Schritt 8) |
 | 8 | Rettbare NPCs + Dienste ⏸ Plan des Bergviertels, dann Gebäude in Blender | offen |
 | 9 | Weltkarte, Auftragstafel, Spielstand-Migration, Doku, Galerie | offen |
 | 10 | Abschluss-Test | offen |
@@ -176,3 +176,45 @@ Entwurf (`docs/gegner/gebiet3_entwurf.png`) abgesegnet, dann eingebaut. Die Lage
   | Zauberin L21 (vor dem Feinschliff, mehr Schaden) | Ohnmacht in Phase 3 |
 
   Keine Fehler in der Konsole.
+
+## 7. Bergposten, Aufträge, Begegnungen, Kopfgeld (erledigt)
+
+- **Neue Figuren** (`npcs.json`, gebaut mit `blender/build_villagers.py`, neue Teile Pelzmütze `fur_cap` und Pelzkragen `fur_collar`):
+  - Kommandantin Hedda und Händler Gunnar am Bergposten (`FROST_POST_NPCS` in `src/data/frostzinnen.js`)
+  - Bergsteiger Anton, Eisfischerin Ylva und Wanderer Sepp als Begegnungen (`ENCOUNTERS` in `src/data/npcs.js`)
+- **Hedda:** Lage am Berg, alle Aufträge der Frostzinnen, Kopfgeld „Weißfang“ (auch an der Auftragstafel).
+- **Gunnar:**
+  - Pelzware: Ware auf Gebietsstufe der Frostzinnen. Rüstung ist immer „Pelz-…“ mit dem neuen Wert **Wärme** (+12–20 %), siehe `furify()` in `src/systems/Items.js`. Neue Ware nach jedem Besuch im Dorf.
+  - Heißer Kräutertee: 30 Gold, Kälte auf 0, danach 2 Minuten nur 40 % Kälte im Sturm.
+  - Tipps zu den Gegnern.
+- **Wärme:** Jeder Prozentpunkt senkt die Kälte im Schneesturm, höchstens 60 % (`Player.stats.warmth`, `src/systems/Cold.js`). Wärme gibt es nur auf Pelzware und auf dem Pelzumhang.
+- **Hauptgeschichte** (`src/data/quests.js`):
+  1. Der Ruf der Berge: Oma Linde schickt dich zu Hedda.
+  2. Spuren im Schnee: Bergführerin Frieda finden. Neuer Auftragstyp `rescue`, er zählt beim Befreien (`Rescue.js` → `quests.onRescue`). Frieda selbst kommt mit Schritt 8; bis dahin bleibt dieser Schritt offen.
+  3. Das Tor im Eis: drei Runensteine auf den Sockeln der Eishöhlen einsammeln und zum Tor bringen.
+     - Die Steine fliegen in die Fassungen, das Eis schmilzt, die Sperre verschwindet (`src/systems/IceGate.js`).
+     - Neues Feld `turnIn`: Abschluss an einem Ort statt beim Auftraggeber.
+     - Ältere Spielstände mit besiegtem Boss haben das Tor offen.
+  4. Das Herz des Gletschers: Gletscherherz besiegen, den Herzsplitter zu Oma Linde bringen.
+     - Neues Feld `target.needs`: abgeben erst mit Splitter; der Pfeil zeigt bis dahin zum Tempel.
+     - Oma Linde deutet ein größeres Geheimnis an.
+- **Nebenaufträge bei Hedda:**
+  - Warme Felle: 8 Frostbärenfelle → Pelzumhang mit 25 % Wärme.
+  - Verlorene Vorräte: 4 Kisten in Schneewehen.
+  - Die Geister am Pass: 12 Frostgeister.
+- **Begegnungen:**
+  - Sepp: 5 Schneemänner mit rotem Schal suchen. Nah herangehen zählt; wer einen umhaut, bevor er gezählt ist, verliert ihn für diesen Besuch.
+  - Anton: 3 Gipfeltipps und sein Kletterseil am Gletscher.
+  - Ylva: Eisfischerin am See mit Tausch (Heiltrank für 40 Gold).
+  - Fahrende Händlerin: hat jetzt auch Plätze in den Frostzinnen.
+- **Fundstücke merken sich, welche schon gefunden sind** (`log.got`), unabhängig von der Reihenfolge. Sie stehen jetzt auf dem Gelände statt auf Höhe 0 (wichtig für die Berge).
+- **Kopfgeld Weißfang** (`BOUNTIES` in `src/data/board.js`):
+  - Eigenes Modell (`build_weissfang` in `blender/build_frost_enemies.py` → `weissfang.glb`): Narben, abgebrochenes Horn, Eiskeule.
+  - Level 21, 4-faches Leben, 2 Schneebestien als Begleiter (neues Feld `escort`).
+  - Namensbalken, sichere seltene Beute. Die Meldung beim Sieg nennt Hedda.
+- **Karte:** Symbole für Tor im Eis (zu/offen) und die drei Eishöhlen.
+- **Test:**
+  - Ganzer Ablauf im Spiel geprüft: Botengang zu Hedda, Rettungsschritt, Runensteine, Tor öffnet sich, Belohnung, „Das Herz des Gletschers“ wird angeboten, Kopfgeld mit Begleitern, Schneemann gezählt, Gunnars Laden und Tee, Speichern der Pelzware.
+  - Regression Wald, Glutsand, Frostzinnen, Dorf: keine Fehler. Galerie: 52 Einträge, keine Fehler.
+  - Bilder: `docs/frost7/` (Figuren, Posten, Gunnar, Tor, Fundstücke, Begegnungen, Weißfang).
+

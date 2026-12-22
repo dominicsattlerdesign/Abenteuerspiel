@@ -40,6 +40,7 @@ SPEC = json.load(open(os.path.join(B.ROOT, 'src', 'data', 'npcs.json'), encoding
 B.COLORS.update({
     'cloth2': 0x5a6e3a, 'linen': 0xf3ead6, 'straw': 0xd8b060, 'steel_dark': 0x6c7480, 'iron': 0x55595f,
     'stripe_red': 0xa94e36, 'stripe_ochre': 0xd09a48, 'felt': 0x8a6a48, 'felt_band': 0x4a3324,
+    'fur': 0xb4a48e, 'fur_dark': 0x6e5a46,
 })
 
 KEEP_ANIMS = ['Idle', 'Walk', 'Wave', 'Cheer']
@@ -720,6 +721,55 @@ def piece_hat_wide(ctx, M, bm):
         bm.faces.new((top_g[-1][j], top_g[-1][k], bot_g[-1][k], bot_g[-1][j])).material_index = fe
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     A.fill(bm, 'Head')
+
+
+def piece_fur_cap(ctx, M, bm):
+    """Pelzmütze (Frostzinnen): runde, dicke Kappe aus Filz, unten ein breiter, wulstiger Pelzrand."""
+    eye_z, eye_y, ctr, bvh, ext = A.head_info(ctx)
+    felt, fur = M('cloth2'), M('fur')
+    A.head_shell(ctx, bm, felt, lats=[40, 52, 64, 76, 90], lons=24,
+                 radius=lambda d, r: r + 0.036 + 0.03 * max(0.0, d.z - 0.6))
+    A.fill(bm, 'Head')
+    A.head_shell(ctx, bm, fur, lats=[24, 31, 38, 45], lons=24,
+                 radius=lambda d, r: r + 0.042 + 0.024 * math.sin(max(0.0, min(1.0, (d.z - 0.38) / 0.33)) * math.pi))
+    A.fill(bm, 'Head')
+
+
+def piece_fur_collar(ctx, M, bm):
+    """Pelzkragen (Frostzinnen): dicker, flauschiger Wulst um Hals und Schultern."""
+    h = heights(ctx)
+    bvh = H.part_bvh(ctx.body, [P + n for n in ('Spine2', 'Neck', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm')], ctx.W)
+    top, base = h['neck'] + 0.01, h['arm'] - 0.01
+    segs, rings, n0 = 32, 5, len(bm.verts)
+    grid = []
+    for k in range(rings + 1):
+        t = k / rings
+        row, last = [], 0.1
+        for j in range(segs):
+            th = 2 * math.pi * j / segs
+            d = Vector((math.sin(th), -math.cos(th), 0))
+            z = top + (base - top) * t
+            o = Vector((0, ctx.cy, z))
+            hit = bvh.ray_cast(o + d * 0.7, -d, 0.7)
+            r = (hit[0] - o).length if hit[0] is not None else last
+            last = r
+            puff = 0.048 + 0.035 * math.sin(t * math.pi) + 0.006 * math.sin(j * 2.3 + k * 1.7)
+            row.append(bm.verts.new(o + d * (r + puff)))
+        grid.append(row)
+    mi = M('fur')
+    for k in range(rings):
+        for j in range(segs):
+            f = bm.faces.new((grid[k][j], grid[k][(j + 1) % segs], grid[k + 1][(j + 1) % segs], grid[k + 1][j]))
+            f.material_index = mi
+            if f.normal.dot(f.calc_center_median() - Vector((0, ctx.cy, f.calc_center_median().z))) < 0:
+                f.normal_flip()
+    for _ in range(2):
+        for k in range(1, rings + 1):
+            row = grid[k]
+            cos = [v.co.copy() for v in row]
+            for j, v in enumerate(row):
+                v.co.xy = (cos[j - 1].xy + cos[j].xy * 2 + cos[(j + 1) % segs].xy) / 4
+    H.add_weights_near(ctx, bm, n0)
 
 
 PIECES = {k[6:]: v for k, v in globals().items() if k.startswith('piece_')}

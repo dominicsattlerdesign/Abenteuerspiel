@@ -5,10 +5,11 @@ import { buildCharacter } from '../entities/PlayerModel.js';
 import { RESCUE_NPCS, npcColors } from '../data/npcs.js';
 import { forestPathX } from '../data/forest.js';
 import { glutsandPathX } from '../data/glutsand.js';
+import { frostPathX } from '../data/frostzinnen.js';
 import { WAYPOINT_LIST } from '../data/waypoints.js';
 import { SERVICES } from '../data/services.js';
 
-const PATH_X = { forest: forestPathX, glutsand: glutsandPathX };
+const PATH_X = { forest: forestPathX, glutsand: glutsandPathX, frostzinnen: frostPathX };
 const _v = new THREE.Vector3();
 
 /** Wo die gefangene Person im Käfig-Modell steht (Blender-Koordinaten: +z = vorne) und ob man sie sieht */
@@ -172,6 +173,7 @@ export class Rescue {
     if (p.gainXp(xp) > 0) g._levelUp();
     g.hud.setPlayer(p);
     g.settlement.markRescued(r.id);
+    g.quests.onRescue?.(r.id);   // Hauptgeschichte Frostzinnen: „Spuren im Schnee“ (Bergführerin Frieda)
     g.quests.onRescue?.(r.id);
     g._refreshLabels();
     g._showMenu({

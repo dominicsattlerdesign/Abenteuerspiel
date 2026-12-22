@@ -109,7 +109,7 @@ export class Player {
   recalcStats() {
     const s = this.def.stats;
     const sum = { damage: 0, attackSpeed: 0, health: 0, mana: 0, crit: 0, moveSpeed: 0, manaRegen: 0, armor: 0, block: 0,
-      arrowChance: 0, dualSpeed: 0, healthRegen: 0, dodgeRecharge: 0 };
+      arrowChance: 0, dualSpeed: 0, healthRegen: 0, dodgeRecharge: 0, warmth: 0 };
     const specials = {};
     // Vertraute Waffen: aus allen gelernten Startknoten (eigene Klasse + erreichte fremde Klassen)
     this.familiar = new Set();
@@ -160,6 +160,7 @@ export class Player {
       damageMult: (weaponAvg / WEAPON.referenceAvg) * (1 + sum.damage / 100),
       attackSpeed: 1 + sum.attackSpeed / 100,
       armor: sum.armor,
+      warmth: Math.min(60, sum.warmth),   // Pelzware: Kälte steigt um so viel Prozent langsamer (src/systems/Cold.js)
       weaponDamage: w ? w.damage : WEAPON.baseDamage,
       // Blocken nur mit Schild (Grundwert des Schilds + Fertigkeitsbaum), höchstens BLOCK.max
       block: L.shield ? Math.min(BLOCK.max, shieldBlock(L.shield) + (sum.block || 0)) : 0,

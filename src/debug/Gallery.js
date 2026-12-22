@@ -38,6 +38,7 @@ const DT = 1 / 30;
 function buildEntries() {
   const list = [];
   for (const [id, def] of Object.entries(ENEMIES)) {
+    if (def.bountyOnly) continue;   // nur als Kopfgeld (Eintrag unten)
     for (const [stufe, tier, stufeName] of STUFEN) list.push({ id, gegner: id, name: def.name, stufe, tier, stufeName, level: 1 });
   }
   for (let ph = 1; ph <= 3; ph++) {

@@ -7,6 +7,7 @@
  * Frisur, Bart, Kleidungsstücke und Werkzeug.
  */
 import SPEC from './npcs.json';
+import { FROST_SPOTS } from './frostzinnen.js';
 
 export const NPC_SPEC = SPEC;
 const ZONES = ['head', 'torso', 'upperarm', 'forearm', 'hand', 'hips', 'thigh', 'shin', 'foot'];
@@ -164,7 +165,20 @@ export const ENCOUNTERS = [
   { id: 'spaeher', look: 'guest1', name: 'Späher Kian', icon: '🔭', area: 'glutsand', path: -208, dx: 7, face: -0.4,
     tipps: ['Vom Tempel her schleichen Schlangen. Ihr Gift brennt – trink rechtzeitig!', 'Auf der Felsnadel in der Schlucht hab ich jemanden winken sehen!'],
     tausch: null },
+  // Frostzinnen (Schritt 7). at = fester Ort im Gebiet statt path/dx
+  { id: 'wanderer_sepp', look: 'sepp', name: 'Wanderer Sepp', icon: '⛄', area: 'frostzinnen', path: -12, dx: -7, face: 0.6,
+    tipps: ['Schneemänner bauen ist die beste Arbeit der Welt! Man muss nur aufpassen, dass niemand sie umhaut …', 'Auf der Almwiese ist der Schnee am besten: schön pappig!'],
+    tausch: null },
+  { id: 'bergsteiger', look: 'anton', name: 'Bergsteiger Anton', icon: '🧗', area: 'frostzinnen', path: -206, dx: 7, face: -0.5,
+    tipps: ['Im Schneesturm wird dir schnell kalt. Wegsteine, Feuer und Gunnars Tee wärmen dich wieder auf.', 'Auf dem Gletscher sind tiefe Spalten. Bleib auf dem Weg oder geh über die Hängebrücken!', 'Der See sieht fest aus – aber die hellen Stellen knacken. Nicht stehen bleiben!'],
+    tausch: null },
+  { id: 'eisfischerin', look: 'ylva', name: 'Eisfischerin Ylva', icon: '🎣', area: 'frostzinnen',
+    at: { x: FROST_SPOTS.eisfischer.x - 1.2, z: FROST_SPOTS.eisfischer.z + 3.4 }, face: 0.3,
+    tipps: ['Frostgeister mögen kein Feuer. Und Fische mögen keinen Lärm – also leise kämpfen!', 'Draußen auf der Scholle sitzt seit Tagen Olaf fest. Die Frostgeister lassen ihn nicht weg …'],
+    tausch: { gibt: { potions: { health: 1 } }, nimmt: { gold: 40 }, text: 'Eine heiße Fischsuppe (Lebenstrank) gegen 40 Gold?' } },
 ];
+/** Ort einer Begegnung im Gebiet (pathX = Weg-Mitte des Gebiets) */
+export const encounterPos = (e, pathX) => (e.at ? { x: e.at.x, z: e.at.z } : { x: pathX(e.path) + e.dx, z: e.path });
 
 /**
  * Zufallsereignis: ein Händlerwagen, umringt von Gegnern. Wer hilft, bekommt eine Belohnung.
@@ -174,7 +188,8 @@ export const MERCHANT_EVENT = {
   chance: 0.5,
   look: 'jakob', name: 'Händler Bertram', icon: '🛒',
   spots: { forest: [{ path: -60, dx: -7 }, { path: -110, dx: 8 }, { path: -150, dx: -8 }],
-           glutsand: [{ path: -40, dx: 9 }, { path: -100, dx: -9 }, { path: -180, dx: 8 }] },
+           glutsand: [{ path: -40, dx: 9 }, { path: -100, dx: -9 }, { path: -180, dx: 8 }],
+           frostzinnen: [{ path: -60, dx: 9 }, { path: -132, dx: -9 }, { path: -276, dx: 8 }] },
   guards: 4,
   reward: { goldBase: 30, goldPerLevel: 4, potions: 1, itemChance: 0.6 },
   text: {

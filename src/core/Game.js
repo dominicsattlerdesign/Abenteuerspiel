@@ -76,13 +76,14 @@ const DOOR_SIGNS = {
 };
 import { Portal } from '../entities/Portal.js';
 import { Chest } from '../entities/Chest.js';
-import { shopStock as makeShopStock } from '../systems/Items.js';
+import { shopStock as makeShopStock, furify } from '../systems/Items.js';
 import { SaveGame } from '../systems/SaveGame.js';
 import { setGate } from '../systems/ForestBuilder.js';
 import { loadArea, loadedArea } from '../systems/AreaLoader.js';
 import { BOSS } from '../data/boss.js';
 import { SANDBOSS } from '../data/sandboss.js';
 import { generateItem } from '../systems/Items.js';
+import { COLD } from '../data/cold.js';
 import { buildCharacter } from '../entities/PlayerModel.js';
 import { npcDef, npcColors, RESCUE_NPCS } from '../data/npcs.js';
 import { FOREST, zoneAt, forestPathX } from '../data/forest.js';
@@ -228,6 +229,7 @@ export class Game {
     this.villageSpots = { paul: VILLAGE.paul, konrad: VILLAGE.konrad, travelStation: VILLAGE.travelStation, board: { x: JOB_BOARD.x, z: JOB_BOARD.z + 1.2 } };
     this.areaNpcs = [];          // Leute in den Gebieten (z. B. am Handelsposten der Glutsand-Weiten)
     this.postStock = [];         // Ware der Händlerin am Handelsposten
+    this.mountStock = [];        // Pelzware von Händler Gunnar am Bergposten (Frostzinnen)
     this.townPortalPos = null;  // wo im Wald das Rückkehr-Portal steht
     this.waypoints = [...START_WAYPOINTS]; // aktivierte Wegsteine (Schnellreise)
     this.areasUnlocked = new Set();        // freigeschaltete Gebiete der Weltkarte (Status 'gesperrt' → offen)
@@ -286,6 +288,7 @@ export class Game {
         this.mapData.revealAll('village');
         this.shopStock = makeShopStock(1, c.classId, SHOP.stockSize);
         this.postStock = [];
+        this.mountStock = [];
         const hadSettlers = this.settlement.rescuedCount();
         this.settlement.reset();
         this.services.restock();
@@ -765,6 +768,7 @@ export class Game {
   _restockShop() {
     this.shopStock = makeShopStock(this.player.level, this.player.classId, SHOP.stockSize, this._shopArea());
     this.postStock = [];   // die Händlerin am Handelsposten packt beim nächsten Besuch neu aus
+    this.mountStock = [];  // Gunnar am Bergposten auch
   }
 
   /** Ware der Händlerin Samira (Handelsposten Glutsand): Gebietsstufe Glutsand, bessere Seltenheit */
@@ -773,6 +777,15 @@ export class Game {
       this.postStock = makeShopStock(this.player.level, this.player.classId, SHOP.stockSize, AREA_LEVELS.glutsand, 'tradingPost');
     }
     return this.postStock;
+  }
+
+  /** Ware von Händler Gunnar (Bergposten Frostzinnen): Gebietsstufe Frostzinnen, Rüstung immer als Pelzware mit Wärme */
+  _mountWares() {
+    if (!this.mountStock.length) {
+      this.mountStock = makeShopStock(this.player.level, this.player.classId, SHOP.stockSize, AREA_LEVELS.frostzinnen, 'mountainPost')
+        .map((it) => furify(it));
+    }
+    return this.mountStock;
   }
 
   /** Bereisbar? (status 'offen', oder 'gesperrt' mit erfüllter Bedingung) */
@@ -1641,7 +1654,10 @@ export class Game {
     if (cfg.text.shard && !this.quest[cfg.shardKey || 'heartShard']) {
       this.loot.dropQuestItem(at.clone().add(new THREE.Vector3(0, 0, 2)), { color: 0x6fd0ff, onPick: () => {
         this.quest[cfg.shardKey || 'heartShard'] = true;
-        this.hud.showBanner(`💎 ${cfg.text.shard}`, 'Quest-Gegenstand erhalten', 3);
+        const q = this.quests.deliveriesFor('elder').find((x) => x.target.needs === (cfg.shardKey || 'heartShard'));
+        this.hud.showBanner(`💎 ${cfg.text.shard}`, q ? `Bring ihn zu Oma Linde nach Sonnental` : 'Quest-Gegenstand erhalten', 3);
+        this.audio.play('questReady');
+        this._refreshLabels();
         this._save(false);
       } });
     }
@@ -1706,7 +1722,7 @@ export class Game {
   }
 
   /** Hat der NPC sonst noch ein Menü (Laden, Tränke …)? Dann führt „Später“ dorthin */
-  _hasOwnMenu(id) { return ['smith', 'witch', 'host', 'elder', 'samira', 'ruben', 'board'].includes(id) || this.services.isSettler(id) || this.encounters.isEncounter(id); }
+  _hasOwnMenu(id) { return ['smith', 'witch', 'host', 'elder', 'samira', 'ruben', 'hedda', 'gunnar', 'board'].includes(id) || this.services.isSettler(id) || this.encounters.isEncounter(id); }
 
   _questDialog(npcId, q, mode) {
     const G = QUEST_GIVERS[npcId];
@@ -1765,7 +1781,7 @@ export class Game {
   _questReady(q) {
     this.audio.play('questReady');
     this.input.rumble(0.4, 200);
-    if (q.type !== 'boss') this.hud.showBanner(`✅ ${q.title}`, `Geschafft! Zurück zu ${QUEST_GIVERS[q.giver].name}`, 2.8);
+    if (q.type !== 'boss') this.hud.showBanner(`✅ ${q.title}`, q.turnIn ? `Geschafft! ${q.turnIn.text}` : `Geschafft! Zurück zu ${QUEST_GIVERS[q.giver].name}`, 2.8);
     this._refreshLabels();
   }
 
@@ -1898,6 +1914,11 @@ export class Game {
     this.state = 'shop';
     this.hud.root.classList.add('hidden-hud');
     this.hud.setPrompt(null);
+    if (mode === 'mountain') {
+      this.shopScreen.open('smith', this.player, this._mountWares(),
+        { title: '🧣 Händler Gunnar', sub: 'Pelzware mit Wärme für die Berge – neue Ware nach jedem Besuch im Dorf!' });
+      return;
+    }
     if (mode === 'trader') {
       this.shopScreen.open('smith', this.player, this._postWares(),
         { title: '🧺 Händlerin Samira', sub: 'Seltene Ware aus der Wüste – neue Kisten nach jedem Besuch im Dorf!' });
@@ -1914,6 +1935,8 @@ export class Game {
     if (this.encounters.talk(id)) return;
     if (id === 'samira') { this._talkSamira(); return; }
     if (id === 'ruben') { this._talkRuben(); return; }
+    if (id === 'hedda') { this._talkHedda(); return; }
+    if (id === 'gunnar') { this._talkGunnar(); return; }
     if (id === 'paul') { this._say('🧒', 'Dorfkind Paul', '„Peng! Zack! Ich bin ein Ritter! … Na gut, ein kleiner Ritter. Aber bald ein großer!“'); return; }
     if (id === 'konrad') { this._say('🛡️', 'Wache Konrad', '„Ich passe auf, dass nichts aus dem Funkelwald ins Dorf krabbelt. Pass du im Wald gut auf dich auf!“'); return; }
     if (id === 'smith') this._openShop('smith');
@@ -1963,6 +1986,51 @@ export class Game {
         ? '„Der Weg nach Norden führt durchs Dünenmeer, dann durch die Geierschlucht bis zum Sonnentempel. Aktiviere unterwegs die Obelisken – dann kannst du zurückreisen, wenn es brenzlig wird.“'
         : '„Na, ein neues Gesicht! Ich bin Ruben, Kundschafter hier im Staubkrug. Weiter nördlich wird es gefährlich – sei vorsichtig.“';
     this._say('🤠', 'Kundschafter Ruben', text);
+  }
+
+  /** Kommandantin Hedda am Bergposten: Lage am Berg, Kopfgeld „Weißfang“ */
+  _talkHedda() {
+    const won = this.quest.frostBossDefeated;
+    const text = won
+      ? '„Seit Gletscherherz zerfallen ist, taut der Pass. Die ersten Händler sind schon unterwegs nach Sonnental. Du hast uns alle gerettet!“'
+      : this.quests.st('fz_ruf') === 'done'
+        ? '„Der Weg zum Gipfel führt über den Windigen Pass, den Gletscher und am Bergsee vorbei. Wärm dich an Feuern und Wegsteinen auf – und kauf bei Gunnar etwas Warmes!“'
+        : '„Halt! Wer da? … Ach, ein Reisender. Ich bin Hedda, Kommandantin vom Bergposten. Oben am Gipfel geht etwas Unheimliches vor. Pass auf dich auf!“';
+    this._showMenu({
+      icon: '🛡️', title: 'Kommandantin Hedda', text,
+      options: [
+        ...this.board.bountyOptions('hedda'),
+        { label: '👋 Bis später!', action: () => this.menu.close() },
+      ] });
+  }
+
+  /** Händler Gunnar am Bergposten: Pelzware mit Wärme, heißer Kräutertee */
+  _talkGunnar() {
+    const T = COLD.tea, p = this.player;
+    const tips = [
+      'Pelz hält warm! Je mehr Teile mit Wärme du trägst, desto langsamer friert es dich im Sturm.',
+      'Frostbären sind zäh, aber langsam. Wenn sie sich aufrichten, kommt ein Prankenhieb!',
+      'Splitterlinge rollen sich zusammen und sausen auf dich zu. Ausweichen – dann sind sie kurz benommen.',
+      'Feuer ist hier oben dein bester Freund. Gegen Frost sind die Biester alle gefeit.',
+    ];
+    this._showMenu({
+      icon: '🧣', title: 'Händler Gunnar',
+      text: '„Na, kalte Nase? Komm näher, am Kessel ist es warm! Felle, Mützen, Handschuhe – alles mit echter Bergwärme. Und mein Kräutertee weckt Tote … na ja, fast.“',
+      options: [
+        { label: '🛒 Pelzware ansehen', action: () => { this._leaveMenu(); this._openShop('mountain'); } },
+        { label: `🍵 Heißer Kräutertee <small>(${T.price} 🪙 · ${Math.round(T.time / 60)} min weniger Kälte)</small>`, action: () => {
+          if (p.inventory.gold < T.price) { this.hud.toast('Nicht genug Gold! 🪙'); this.audio.play('error'); return; }
+          p.inventory.gold -= T.price;
+          p.cold = 0; p.teaT = T.time;
+          this.audio.play('drink');
+          this.effects.sparkleUp?.(p.position, 0xffb070);
+          this.hud.setPlayer(p);
+          this.hud.toast('🍵 Mmmh, heiß! Dir wird warm bis in die Zehen.');
+          this.menu.close();
+        } },
+        { label: '💡 Hast du einen Tipp?', action: () => { this._leaveMenu(); this._say('🧣', 'Händler Gunnar', `„${tips[Math.floor(Math.random() * tips.length)]}“`); } },
+        { label: '👋 Bis später!', action: () => this.menu.close() },
+      ] });
   }
 
   /** Ausweichen: Luftgeräusch, Staubwolke am Absprung (nach hinten weggeschleudert), Nachbilder */
@@ -2585,6 +2653,7 @@ export class Game {
     this.areasUnlocked = new Set(d.areas?.unlocked || []);
     this.areasSeen = new Set(d.areas?.seen || d.areas?.unlocked || []);
     this.postStock = d.postStock || [];
+    this.mountStock = d.mountStock || [];
     this.settlement.fromSave(d.settlement);
     this.services.fromSave(d.services);
     this.board.restore();

@@ -28,6 +28,8 @@ export const COLD = {
     { at: 75,  name: 'Unterkühlt',     speed: 0.85 },
     { at: 100, name: 'Durchgefroren',  speed: 0.75, hurt: 0.03, every: 2 },
   ],
+  /** Heißer Kräutertee von Händler Gunnar (Bergposten): wärmt sofort durch, danach steigt die Kälte langsamer */
+  tea: { price: 30, time: 120, mult: 0.4 },
   minHealth: 0.3,       // Kälte allein lässt nie unter 30 % Leben fallen
   frostScreen: 0.75,    // stärkste Deckkraft des Raureifs am Bildrand (bei voller Kälte)
 

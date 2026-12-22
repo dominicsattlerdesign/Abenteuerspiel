@@ -222,5 +222,10 @@ export const TIERS = {
 /** Gegner weiter weg als das „schlafen“ (sparen Rechenzeit) */
 export const ACTIVE_RANGE = 38;
 
+// Weißfang: Kopfgeld am Bergposten (board.js) – Schneebestie mit eigenem Modell (Narben, abgebrochenes Horn, Eiskeule).
+// Gleiches Verhalten wie die Schneebestie; erscheint nur als Kopfgeld (bountyOnly: nicht in Lagern, nicht in der Galerie-Liste der Arten).
+ENEMIES.weissfang = { ...ENEMIES.schneebestie, name: 'Weißfang', eliteName: 'Weißfang', bountyOnly: true, damage: [13, 18],
+  throw: { ...ENEMIES.schneebestie.throw, chunk: 1.4 }, leap: { ...ENEMIES.schneebestie.leap, radius: 2.3, damage: 1.35 } };
+
 // Jeder Gegner kennt seinen eigenen Schlüssel (z. B. für das passende Blender-Modell in models.js)
 for (const [id, def] of Object.entries(ENEMIES)) def.id = id;

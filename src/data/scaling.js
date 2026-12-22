@@ -49,6 +49,7 @@ export const ITEM_SCALING = {
 export const SHOP_LEVELS = {
   village: { over: 1, spread: [-1, 1], rarity: { common: 45, magic: 40, rare: 13, legendary: 2 } },
   tradingPost: { over: 2, spread: [0, 1], rarity: { common: 20, magic: 50, rare: 25, legendary: 5 } },
+  mountainPost: { over: 2, spread: [0, 1], rarity: { common: 15, magic: 50, rare: 30, legendary: 5 } },   // Gunnar (Frostzinnen)
 };
 
 /** Gegenstandslevel der Ware: areaLevels = AREA_LEVELS[gebiet] (areas.js) */

@@ -490,10 +490,86 @@ def build_splitterling(tier='all', off=Vector(), scale=1.0):
 
 
 # =====================================================================
+# =====================================================================
+#  Weißfang (Kopfgeld am Bergposten): riesige, alte Schneebestie mit Narben,
+#  abgebrochenem rechten Horn und Eiskeule in der rechten Hand. Immer mit Eiskruste und Knochenschmuck.
+# =====================================================================
+K.COLORS.update({'yetiScar': 0x8e9aa8, 'clubWood': 0x5a4636})
+WF = YETI + ('yetiScar', 'clubWood')
+
+
+def wf_head(bm, M, pv):
+    """Kopf der Schneebestie, aber das rechte Horn ist abgebrochen (kurzer Stumpf mit gezackter Bruchkante)
+    und über dem linken Auge laufen drei helle Narben durchs Fell."""
+    F, Fs, S, Dk, H, E, B = M('yetiFur'), M('yetiFurShade'), M('yetiSkin'), M('yetiDark'), M('yetiHorn'), M('glowYetiEye'), M('yetiBone')
+    Sc = M('yetiScar')
+    shard(bm, pv + Vector((0, 0.1, -0.02)), 0.28, F, (1.05, 0.95, 1.0))
+    shard(bm, pv + Vector((0, 0.03, 0.18)), 0.2, S, (1.1, 0.95, 0.6))
+    for sx in (-1, 1):
+        K.box(bm, pv + Vector((sx * 0.075, 0.13, 0.3)), Vector((0.06, 0.022, 0.035)), rot=rot_z(D(sx * 18)), mi=Dk)
+        slit_eye(bm, pv + Vector((sx * 0.075, 0.08, 0.3)), sx, E, r=0.04)
+        K.gem(bm, pv + Vector((sx * 0.07, -0.1, 0.29)), 0.02, 0.09, B, n=3, up=Vector((0, 1, 0.15)).normalized())
+    K.box(bm, pv + Vector((0, -0.07, 0.3)), Vector((0.08, 0.022, 0.03)), mi=Dk)
+    # linkes Horn ganz, rechtes Horn abgebrochen
+    p = pv + Vector((0.17, 0.2, 0.06))
+    tube(bm, [p, p + Vector((0.13, 0.08, -0.02)), p + Vector((0.22, 0.2, -0.12)), p + Vector((0.2, 0.32, -0.28))],
+         [0.06, 0.05, 0.034, 0.01], H, n=6)
+    p = pv + Vector((-0.17, 0.2, 0.06))
+    tube(bm, [p, p + Vector((-0.09, 0.05, -0.01)), p + Vector((-0.14, 0.1, -0.04))], [0.06, 0.054, 0.048], H, n=6)
+    for k in range(3):                                                            # Bruchkante: Zacken
+        a = k * 2.1
+        K.gem(bm, p + Vector((-0.14, 0.1, -0.04)) + Vector((math.cos(a) * 0.025, 0, math.sin(a) * 0.025)), 0.018, 0.05, H, n=3,
+              up=Vector((-0.5, 0.6, 0)).normalized())
+    # drei Narben schräg über dem linken Auge (helle, kahle Streifen)
+    for k in range(3):
+        K.box(bm, pv + Vector((0.07 + k * 0.035, 0.12 + k * 0.012, 0.305)), Vector((0.012, 0.075, 0.012)), rot=rot_z(D(-28)), mi=Sc)
+    for i in range(16):
+        a = -2.3 + i / 15 * 4.6
+        d = Vector((math.sin(a), 0.4, math.cos(a) * 0.6 - 0.3))
+        if abs(a) < 0.7:
+            continue
+        fur(bm, pv + Vector((math.sin(a) * 0.25, 0.18 + math.cos(a) * 0.04, -0.04 + math.cos(a) * 0.12)), d, 0.17, 0.045, F if i % 2 else Fs, droop=1.4)
+
+
+def wf_body(bm, M, pv):
+    """Rumpf wie die Schneebestie, dazu lange helle Narben quer über Brust und Schulter"""
+    yeti_body(bm, M, pv)
+    Sc = M('yetiScar')
+    for k in range(3):
+        K.box(bm, Vector((0.05 + k * 0.07, 1.16 + k * 0.05, 0.47 - k * 0.01)), Vector((0.016, 0.2, 0.02)), rot=rot_z(D(-40)), mi=Sc)
+    for k in range(2):
+        K.box(bm, Vector((-0.38 - k * 0.05, 1.42 + k * 0.05, 0.22)), Vector((0.016, 0.16, 0.02)), rot=rot_z(D(30)), mi=Sc)
+
+
+def wf_arm_club(bm, M, pv):
+    """Rechter Arm der Schneebestie mit einer Eiskeule: Holzgriff, oben ein dicker, zackiger Eisbrocken"""
+    yeti_arm(-1)(bm, M, pv)
+    W, I, G = M('clubWood'), M('yetiIce'), M('glowYetiIce')
+    h = pv + Vector((-0.16, -1.06, 0.18))
+    a, e = h + Vector((0, 0.08, -0.08)), h + Vector((-0.02, -0.12, 0.72))
+    tube(bm, [a, (a + e) / 2, e], [0.045, 0.05, 0.06], W, n=6)
+    c = e + Vector((0, -0.02, 0.2))
+    shard(bm, c, 0.24, I, (1.0, 0.95, 1.5))
+    for k in range(7):
+        t = k / 7 * math.pi * 2
+        d = Vector((math.cos(t), math.sin(t) * 0.8, 0.4)).normalized()
+        K.gem(bm, c + d * 0.17, 0.05, 0.22, I if k % 2 else G, n=4, up=d)
+    K.gem(bm, c + Vector((0, 0, 0.3)), 0.06, 0.25, I, n=4, up=Vector((0, 0, 1)))
+
+
+def build_weissfang(tier='elite', off=Vector(), scale=1.0):
+    part = maker(WF)
+    objs = [part('body', wf_body), part('head', wf_head, Y_NECK),
+            part('arm_l', yeti_arm(1), (0.5, 1.5, 0.08)), part('arm_r', wf_arm_club, (-0.5, 1.5, 0.08)),
+            part('leg_l', yeti_leg(1), (0.24, 0.56, 0.04)), part('leg_r', yeti_leg(-1), (-0.24, 0.56, 0.04)),
+            part('tier2_ice', yeti_tier2), part('elite_bones', yeti_elite)]
+    return finish(objs, off, scale * YETI_SCALE)
+
+
 BUILDERS = {'schneebestie': build_schneebestie, 'frostgeist': build_frostgeist, 'frostbaer': build_frostbaer,
-            'splitterling': build_splitterling}
+            'splitterling': build_splitterling, 'weissfang': build_weissfang}
 # Größe je Stufe wie im Spiel (src/data/enemies.js, TIERS); Abstand der Stufen im Bild
-SPACING = {'schneebestie': 3.3, 'frostgeist': 2.2, 'frostbaer': 3.2, 'splitterling': 1.6}
+SPACING = {'weissfang': 3.6, 'schneebestie': 3.3, 'frostgeist': 2.2, 'frostbaer': 3.2, 'splitterling': 1.6}
 
 
 def hero(off):

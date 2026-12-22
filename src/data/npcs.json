@@ -119,6 +119,12 @@
     },
     "hat_wide": {
       "hides": []
+    },
+    "fur_cap": {
+      "hides": []
+    },
+    "fur_collar": {
+      "hides": []
     }
   },
   "npcs": {
@@ -523,6 +529,95 @@
         "cloth": "#c8643c",
         "cloth2": "#e8d8b0",
         "pants": "#5a4030"
+      }
+    },
+    "hedda": {
+      "name": "Kommandantin Hedda",
+      "body": "frau",
+      "hair": "zopf",
+      "pieces": [
+        "cloak",
+        "fur_collar",
+        "belt",
+        "fur_cap"
+      ],
+      "colors": {
+        "skin": "#e2ac86",
+        "hair": "#b8743e",
+        "cloth": "#56627a",
+        "cloth2": "#7a2f2a",
+        "pants": "#4a4038"
+      }
+    },
+    "gunnar": {
+      "name": "Händler Gunnar",
+      "body": "mann_stark",
+      "hair": null,
+      "beard": "voll",
+      "pieces": [
+        "vest",
+        "fur_collar",
+        "fur_cap",
+        "belt"
+      ],
+      "colors": {
+        "skin": "#d89c72",
+        "hair": "#c9c2b4",
+        "cloth": "#7c5a3e",
+        "cloth2": "#3e5a4c",
+        "pants": "#4f4234"
+      }
+    },
+    "anton": {
+      "name": "Bergsteiger Anton",
+      "body": "mann",
+      "hair": "kurz",
+      "beard": "schnurr",
+      "pieces": [
+        "fur_cap",
+        "shawl",
+        "belt"
+      ],
+      "colors": {
+        "skin": "#e0a47a",
+        "hair": "#6a4a30",
+        "cloth": "#a8502e",
+        "cloth2": "#d6b04a",
+        "pants": "#3e4a5a"
+      }
+    },
+    "ylva": {
+      "name": "Eisfischerin Ylva",
+      "body": "frau",
+      "hair": "lang",
+      "pieces": [
+        "poncho",
+        "fur_cap"
+      ],
+      "colors": {
+        "skin": "#f0c4a0",
+        "hair": "#e2d0a2",
+        "cloth": "#4a6a8a",
+        "cloth2": "#5a7a6a",
+        "pants": "#4a4a52"
+      }
+    },
+    "sepp": {
+      "name": "Wanderer Sepp",
+      "body": "opa",
+      "hair": "kurz",
+      "beard": "lang",
+      "pieces": [
+        "fur_collar",
+        "cloak",
+        "fur_cap"
+      ],
+      "colors": {
+        "skin": "#e8b48e",
+        "hair": "#e8e4dc",
+        "cloth": "#6a7a52",
+        "cloth2": "#8a4a3a",
+        "pants": "#5a4a3a"
       }
     }
   }
