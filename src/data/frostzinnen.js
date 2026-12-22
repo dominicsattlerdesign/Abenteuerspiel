@@ -1,0 +1,162 @@
+/**
+ * Gebiet 3 „Frostzinnen“: verschneite Berge nördlich von Sonnental.
+ * Vom Fuß der Berge (Süden, Ankunft) bis zum Gletschertempel auf dem Gipfel (Norden).
+ * Szene: src/areas/frostzinnen/index.js · Kälte: src/data/cold.js · Boss: src/data/iceboss.js (Schritt 6).
+ *
+ * Zonen (z wird nach Norden kleiner):
+ *   level   Gegnerlevel [von, bis] (Gebietsstufe 16–22, Boss 24: areas.js)
+ *   mix     Gegnerarten der Lager mit Gewicht (Frostgegner aus src/data/enemies.js, Schritt 5)
+ *   storm   true = Schneesturm-Abschnitte liegen in der Zone (STORMS unten)
+ *   bar     Farbe der Zone in der Fortschrittsleiste oben
+ *   eliteType  Art des Elite-Gegners im Wächterlager am Zonenende
+ */
+export const FROST = {
+  width: 110,
+  zMax: 12, zMin: -425,
+  zones: [
+    { id: 'alm', mood: 'bergwiese', bar: '#a8b88099', name: 'Bergwiesen', icon: '🌼', from: 12, to: -62, level: [16, 17], cap: 22,
+      mix: { schneebestie: 2, splitterling: 2, frostgeist: 1 },
+      light: { fog: 0xc4ccd0, hemi: 1.2, sun: 2.6 } },
+    { id: 'tannen', mood: 'schneewald', bar: '#7c947c99', name: 'Verschneiter Tannenwald', icon: '🌲', from: -62, to: -132, level: [17, 18], cap: 22,
+      eliteType: 'schneebestie',
+      mix: { schneebestie: 3, frostgeist: 2, splitterling: 1 },
+      light: { fog: 0xa8b8c4, hemi: 1.1, sun: 2.3 } },
+    { id: 'pass', mood: 'pass', bar: '#9a948c99', name: 'Passstraße', icon: '🪨', from: -132, to: -200, level: [18, 19], cap: 22, storm: true,
+      eliteType: 'frostbaer',
+      mix: { frostbaer: 2, schneebestie: 2, frostgeist: 2 },
+      light: { fog: 0xb4bcc8, hemi: 1.15, sun: 2.4 } },
+    { id: 'gletscher', mood: 'gletscher', bar: '#8cc8e899', name: 'Gletscher & Eishöhlen', icon: '🧊', from: -200, to: -272, level: [19, 20], cap: 22, storm: true,
+      eliteType: 'splitterling',
+      mix: { splitterling: 3, frostgeist: 2, frostbaer: 1 },
+      light: { fog: 0xb0c8dc, hemi: 1.25, sun: 2.5 } },
+    { id: 'see', mood: 'bergsee', bar: '#6a9cc099', name: 'Zugefrorener Bergsee', icon: '🎣', from: -272, to: -335, level: [20, 21], cap: 22,
+      eliteType: 'frostgeist',
+      mix: { frostgeist: 3, frostbaer: 2, splitterling: 1 },
+      light: { fog: 0xa4b8cc, hemi: 1.2, sun: 2.4 } },
+    { id: 'gipfel', mood: 'alpengluehen', bar: '#e0a0a0cc', name: 'Gipfel & Gletschertempel', icon: '🏔️', from: -335, to: -425, level: [21, 22], cap: 22, storm: true,
+      eliteType: 'frostbaer',
+      mix: { frostbaer: 2, schneebestie: 2, splitterling: 2, frostgeist: 1 },
+      light: { fog: 0xd8c0c4, hemi: 1.2, sun: 2.6 } },
+  ],
+  /** Boss-Arena: Plateau im Gletschertempel (Gletscherherz, der Eiswächter) */
+  arena: { z: -395, radius: 15 },
+  /** Gegnerlager pro Zone (zusätzlich ein Wächter mit Elite am Zonenende) */
+  camps: { alm: 3, tannen: 4, pass: 3, gletscher: 4, see: 3, gipfel: 3 },
+  campSize: { alm: [2, 3], tannen: [3, 4], pass: [3, 4], gletscher: [3, 5], see: [3, 4], gipfel: [4, 5] },
+};
+
+/** Hauptweg: schwingt durch die Wiesen, wird am Pass enger und gerader (in den Fels gehauen) */
+export function frostPathX(z) {
+  const pass = z < -132 && z > -200 ? 0.45 : 1;
+  return (Math.sin(z * 0.024) * 14 + Math.sin(z * 0.071 + 2) * 4) * pass + (z < -200 ? Math.sin(z * 0.03) * 3 : 0);
+}
+
+export const frostZoneAt = (z) => FROST.zones.find((zn) => z <= zn.from && z > zn.to) || FROST.zones[z > 0 ? 0 : FROST.zones.length - 1];
+
+const px = frostPathX;
+
+/** Wegpunkte: Steinsäulen mit Runen und schwebendem Eiskristall. Der erste ist der Ankunftsort. */
+export const FROST_WAYPOINTS = [
+  { id: 'fz_alm', name: 'Almwiese', icon: '🌼', x: px(-4) + 4.5, z: -4, style: 'runensaeule' },
+  { id: 'fz_posten', name: 'Bergposten', icon: '🛡️', x: px(-150) + 5, z: -150, style: 'runensaeule' },
+  { id: 'fz_gletscher', name: 'Gletscherzunge', icon: '🧊', x: px(-224) - 5, z: -224, style: 'runensaeule' },
+  { id: 'fz_see', name: 'Seeufer', icon: '🎣', x: px(-286) + 5, z: -286, style: 'runensaeule' },
+  { id: 'fz_tempel', name: 'Tempeltreppe', icon: '🏔️', x: px(-352) - 4.5, z: -352, style: 'runensaeule' },
+];
+
+/** Feste Orte */
+export const MOUNTAIN_POST = { x: px(-158) + 15, z: -158, r: 12, name: 'Bergposten' };
+export const LAKE = { x: px(-305) - 20, z: -305, rx: 21, rz: 17 };      // Eisfläche (Ellipse); der Weg läuft am Ostufer
+export const BROOK = { from: { x: -55, z: -58 }, to: { x: 55, z: -84 } };  // Bergbach mit Eisrändern, Holzsteg am Weg
+export const ICE_GATE = { x: px(-372), z: -372 };                        // zugefrorenes Tempeltor (3 Runensteine)
+
+/** Eishöhlen am Gletscher: je ein Runenstein für das Tempeltor (Hauptquest „Das Tor im Eis“) */
+export const ICE_CAVES = [
+  { id: 'hoehle_west', name: 'Westliche Eishöhle', x: px(-212) - 20, z: -212, rot: 0.6 },
+  { id: 'hoehle_ost', name: 'Östliche Eishöhle', x: px(-238) + 21, z: -238, rot: -0.7 },
+  { id: 'hoehle_spalte', name: 'Höhle an der Spalte', x: px(-262) - 19, z: -262, rot: 0.4 },
+];
+/** Kristallhöhle (Linus im Eisblock) */
+export const CRYSTAL_CAVE = { x: px(-252) + 24, z: -255, rot: -0.9 };
+
+/** Schneesturm-Abschnitte (Kälte-Anzeige füllt sich, cold.js). z von → bis */
+export const STORMS = [
+  { from: -176, to: -200, name: 'Windiger Pass' },
+  { from: -240, to: -268, name: 'Gletscherfeld' },
+  { from: -338, to: -385, name: 'Gipfelgrat' },
+];
+
+/** Rettbare Leute (Ablauf wie bisher, npcs.js / Settlement) */
+export const FROST_RESCUE = {
+  frieda: { x: px(-122) + 17, z: -122, how: 'lawine', guard: 'schneebestie', where: 'Felsnische am Rand des Tannenwalds' },
+  olaf: { x: LAKE.x - 6, z: LAKE.z - 4, how: 'scholle', guard: 'frostgeist', where: 'Eisscholle mitten im Bergsee' },
+  linus: { x: CRYSTAL_CAVE.x, z: CRYSTAL_CAVE.z, how: 'eisblock', guard: 'splitterling', where: 'Kristallhöhle östlich des Gletschers' },
+};
+
+/** Fundorte für Aufträge und Begegnungen (quests.js, Schritt 7) */
+export const FROST_SPOTS = {
+  // Vorratskisten des Bergpostens in Schneewehen
+  vorraete: [
+    { x: px(-96) - 13, z: -96 }, { x: px(-118) + 12, z: -116 }, { x: px(-170) - 11, z: -170 }, { x: px(-190) + 10, z: -191 },
+  ],
+  // Schneemänner des Wanderers (nicht zerstören!)
+  schneemaenner: [
+    { x: px(-20) - 9, z: -20 }, { x: px(-44) + 10, z: -44 }, { x: px(-80) - 8, z: -80 }, { x: px(-108) + 9, z: -108 }, { x: px(-280) - 9, z: -278 },
+  ],
+  bergsteiger: { x: px(-206) + 7, z: -206 },     // will zum Gipfel
+  wanderer: { x: px(-12) - 7, z: -12 },          // baut Schneemänner
+  eisfischer: { x: LAKE.x + LAKE.rx + 4, z: -296 },  // Eisfischer-Lager am Ostufer
+  weissfang: { x: px(-186) - 14, z: -186 },     // Kopfgeld: riesige Elite-Schneebestie am Pass
+};
+
+/**
+ * Stimmungsorte aus frostzinnen.glb (Schritt 3). x/z Mitte, rot Drehung, r Freiraum (keine Deko, keine Lager).
+ */
+export const FROST_LANDMARKS = [
+  { id: 'fz_almhuette', x: px(-30) - 14, z: -30, rot: 0.5, r: 7 },
+  { id: 'fz_heustadel', key: 'stadel_a', x: px(-46) + 13, z: -46, rot: -0.3, r: 5 },
+  { id: 'fz_heustadel', key: 'stadel_b', x: px(-12) + 16, z: -14, rot: 0.8, r: 5 },
+  { id: 'fz_wasserfall', x: -48, z: -104, rot: 0.2, r: 9 },
+  { id: 'fz_bergposten', x: MOUNTAIN_POST.x, z: MOUNTAIN_POST.z, rot: 0, r: MOUNTAIN_POST.r },
+  { id: 'fz_seilbahn', x: px(-140) - 16, z: -140, rot: 0.4, r: 6 },
+  { id: 'fz_haengebruecke', key: 'bruecke_a', x: px(-178), z: -178, rot: 0, r: 0 },
+  { id: 'fz_haengebruecke', key: 'bruecke_b', x: px(-196), z: -196, rot: 0, r: 0 },
+  { id: 'fz_stollen', x: px(-188) - 17, z: -186, rot: 0.9, r: 6 },
+  ...ICE_CAVES.map((c) => ({ id: 'fz_eishoehle', key: c.id, x: c.x, z: c.z, rot: c.rot, r: 7 })),
+  { id: 'fz_kristallhoehle', x: CRYSTAL_CAVE.x, z: CRYSTAL_CAVE.z, rot: CRYSTAL_CAVE.rot, r: 8 },
+  { id: 'fz_eisfischer', x: FROST_SPOTS.eisfischer.x, z: FROST_SPOTS.eisfischer.z, rot: -0.4, r: 5 },
+  { id: 'fz_tor', x: ICE_GATE.x, z: ICE_GATE.z, rot: 0, r: 4 },
+  { id: 'fz_tempel', x: px(FROST.arena.z), z: FROST.arena.z, rot: 0, r: 20 },
+];
+
+/** Nebenwege */
+export const FROST_PATHS = [
+  { a: { x: px(-30), z: -30 }, b: { x: px(-30) - 9, z: -30 }, w: 1.2 },                    // zur Almhütte
+  { a: { x: px(-158), z: -158 }, b: { x: MOUNTAIN_POST.x - 7, z: -157 }, w: 1.6 },          // zum Bergposten
+  ...ICE_CAVES.map((c) => ({ a: { x: px(c.z), z: c.z }, b: { x: c.x + Math.sign(px(c.z) - c.x) * 5, z: c.z }, w: 1.0 })),
+  { a: { x: px(-255), z: -255 }, b: { x: CRYSTAL_CAVE.x - 6, z: CRYSTAL_CAVE.z }, w: 1.0 },  // zur Kristallhöhle
+];
+
+/** Truhen (Gegenstandslevel = Gegnerlevel der Gegend, Goldtruhe +1). frozen: im Eis – mit Feuerschaden auftauen */
+export const FROST_CHESTS = [
+  { id: 'f_alm', type: 'wood', x: px(-30) - 8, z: -35, level: 16, where: 'Hinter der Almhütte' },
+  { id: 'f_wasserfall', type: 'silver', x: -40, z: -100, level: 17, frozen: true, where: 'Am Fuß des zugefrorenen Wasserfalls' },
+  { id: 'f_tannen', type: 'wood', x: px(-90) + 12, z: -90, level: 17, where: 'Unter umgestürzten Tannen' },
+  { id: 'f_seilbahn', type: 'wood', x: px(-140) - 12, z: -135, level: 18, where: 'An der alten Seilbahnstation' },
+  { id: 'f_stollen', type: 'silver', x: px(-188) - 13, z: -181, level: 19, where: 'Vor dem Bergwerksstollen' },
+  { id: 'f_gletscher', type: 'gold', x: px(-246) - 22, z: -246, level: 20, frozen: true, where: 'Im Gletschereis eingefroren' },
+  { id: 'f_see', type: 'silver', x: LAKE.x - LAKE.rx - 3, z: -300, level: 21, frozen: true, where: 'Am Westufer des Bergsees' },
+  { id: 'f_gipfel', type: 'wood', x: px(-345) + 12, z: -345, level: 21, where: 'Bei den Gebetsfahnen' },
+  { id: 'f_tempel', type: 'gold', x: px(-372) + 9, z: -368, level: 22, frozen: true, where: 'Vor dem Tempeltor' },
+];
+
+/** Bodenfarben und Licht (kühl, gedämpft – ART_STYLE.md) */
+export const FROST_LOOK = {
+  ground: { light: 0xeef0f2, mid: 0xdfe4e8, dark: 0xc4ccd4, path: 0x9a8e80, pathDark: 0x6f665c },
+  meadow: 0x8a9a6a,     // letzte grüne Flecken auf den Bergwiesen
+  rock: 0x6c6a70,
+  ice: 0x9cc8e0,
+  grassTints: [0x8a9a6a, 0x7e8c60, 0x9aa478, 0x6e7c58],
+  light: { sky: 0xd8e2ec, ground: 0x6a7480, hemi: 1.2, sun: 0xffe6c8, sunPower: 2.5, fog: 0xc4ccd0,
+    skyTop: 0x7c98b8, fogNear: 30, fogFar: 80 },
+};

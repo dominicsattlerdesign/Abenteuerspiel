@@ -6,6 +6,7 @@ import { TREE_RULES } from '../data/skilltree.js';
 import { AREA_LEVELS } from '../data/areas.js';
 import { SLOTS } from '../data/items.js';
 import { FOREST_CHESTS } from '../data/chests.js';
+import { FROST_CHESTS } from '../data/frostzinnen.js';
 import { GLUTSAND_CHESTS } from '../data/glutsand.js';
 
 const pickRarity = (chances) => {
@@ -142,7 +143,7 @@ export class Services {
   chestSymbols(areaId) {
     const g = this.game;
     if (!g.quest.chestMap) return [];
-    const list = areaId === 'forest' ? FOREST_CHESTS : areaId === 'glutsand' ? GLUTSAND_CHESTS : [];
+    const list = { forest: FOREST_CHESTS, glutsand: GLUTSAND_CHESTS, frostzinnen: FROST_CHESTS }[areaId] || [];
     const opened = new Set(g.quest.openedChests || []);
     return list.filter((c) => !opened.has(c.id) && c.x !== undefined)
       .map((c) => ({ x: c.x, z: c.z, icon: '💰', label: `Truhe: ${c.where}`, ring: 'rgba(240,200,90,.8)' }));

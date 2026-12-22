@@ -118,6 +118,7 @@ export function streamZ(x) {
  *   symbol, landschaft  Symbol und Landschaftsart für die Zeichnung ('wald', 'berge', 'kueste',
  *                       'sumpf', 'wueste', 'insel', 'himmel')
  *   umriss              grober Umriss auf der Karte (Radius in Kartenpunkten)
+ *   boss                { name, key } – Endboss; key = Merker im Spielstand (game.quest[key] = besiegt)
  *
  * Das Dorf Sonnental (WORLD_HOME) ist kein Gebiet zum Bereisen, sondern die Mitte der Karte.
  */
@@ -130,13 +131,15 @@ export const GEBIETE = [
     stufe: { gegner: [1, 6], boss: 8, ziel: [7, 8] },
     szene: () => import('../areas/funkelwald/index.js'),
     vorschaubild: 'funkelwald', symbol: '🌲', landschaft: 'wald', umriss: 120,
+    boss: { name: 'Königin Kribbelbein', key: 'bossDefeated' },
   },
   {
-    id: 'frostgipfel', name: 'Frostgipfel', position: { x: 560, y: 95 },
-    status: 'in Entwicklung', freischaltBedingung: { boss: 'glutsand' },
-    stufe: { gegner: [16, 19], boss: 20, ziel: [18, 19] },
-    szene: () => import('../areas/_vorlage/index.js'),
+    id: 'frostzinnen', name: 'Frostzinnen', position: { x: 560, y: 95 },
+    status: 'gesperrt', freischaltBedingung: { boss: 'glutsand' },
+    stufe: { gegner: [16, 22], boss: 24, ziel: [21, 22] },
+    szene: () => import('../areas/frostzinnen/index.js'),
     vorschaubild: null, symbol: '🏔️', landschaft: 'berge', umriss: 125,
+    boss: { name: 'Gletscherherz, der Eiswächter', key: 'frostBossDefeated' },
   },
   {
     id: 'himmelsfels', name: 'Himmelsfels', position: { x: 850, y: 120 },
@@ -151,6 +154,7 @@ export const GEBIETE = [
     stufe: { gegner: [8, 14], boss: 16, ziel: [14, 15] },
     szene: () => import('../areas/glutsand/index.js'),
     vorschaubild: null, symbol: '🏜️', landschaft: 'wueste', umriss: 120,
+    boss: { name: 'Sandtyrann Glutstachel', key: 'sandBossDefeated' },
   },
   {
     id: 'nebelmoor', name: 'Nebelmoor', position: { x: 520, y: 600 },

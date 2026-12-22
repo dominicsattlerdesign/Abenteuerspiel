@@ -104,7 +104,7 @@ export default function vorlage(gebiet) {
 }
 
 /** Bossarena als Platzhalter: Kreis aus Steinen mit Schild in der Mitte (hier kommt später der Boss hin) */
-function buildArena(world, cx, cz, r) {
+export function buildArena(world, cx, cz, r) {
   const stone = new ToonMaterial({ color: 0x8a7f72, flatShading: true });
   const wood = new ToonMaterial({ color: 0x6a5038, flatShading: true });
   const g = new THREE.Group();

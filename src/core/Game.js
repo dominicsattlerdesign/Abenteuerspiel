@@ -747,7 +747,7 @@ export class Game {
   /** Zustand für die Freischalt-Bedingungen der Weltkarte */
   _areaCtx() {
     return { level: this.player.level, unlocked: this.areasUnlocked,
-      bossDefeated: (id) => (id === 'forest' && !!this.quest.bossDefeated) || (id === 'glutsand' && !!this.quest.sandBossDefeated),
+      bossDefeated: (id) => { const k = gebietById(id)?.boss?.key; return !!(k && this.quest[k]); },
       questDone: (id) => this.quests?.st(id) === 'done' };
   }
 
@@ -1219,8 +1219,8 @@ export class Game {
       preview: g?.vorschaubild ? AREA_PREVIEWS[g.vorschaubild] : null,
       waypoints: [wps.filter((w) => this.waypoints.includes(w.id)).length, wps.length],
       quests,
-      boss: id === 'forest' ? !!this.quest.bossDefeated : id === 'glutsand' ? !!this.quest.sandBossDefeated : null,
-      bossName: id === 'forest' ? 'Königin Kribbelbein' : id === 'glutsand' ? SANDBOSS.name : '',
+      boss: g?.boss ? !!this.quest[g.boss.key] : null,
+      bossName: g?.boss?.name || '',
       unlock: g?.status === 'gesperrt' ? bedingungText(g.freischaltBedingung) : null,
       // noch nicht gerettete Leute: gefundene mit Namen, unentdeckte als „?“
       rescue: RESCUE_NPCS.some((r) => r.herkunft === id) ? RESCUE_NPCS.filter((r) => r.herkunft === id && !this.settlement.rescued(r.id))
