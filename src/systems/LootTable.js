@@ -66,13 +66,13 @@ export class LootRoller {
   }
 
   /** Beute des Endbosses: BOSS_DROP.items Gegenstände, mindestens einer selten oder besser */
-  boss() {
-    const rnd = this.rnd;
-    const out = { gold: between(BOSS_DROP.gold, rnd), potions: BOSS_DROP.potions, items: [] };
-    const n = between(BOSS_DROP.items, rnd);
+  boss(over = null) {
+    const rnd = this.rnd, D = { ...BOSS_DROP, ...over };   // over: Boss-eigene Werte (z. B. ICEBOSS.drop: 2–3 Gegenstände)
+    const out = { gold: between(D.gold, rnd), potions: D.potions, items: [] };
+    const n = between(D.items, rnd);
     for (let i = 0; i < n; i++) out.items.push(this.rarity('boss'));
     const good = out.items.filter((r) => RARITY_ORDER.indexOf(r) >= 2).length;
-    for (let i = 0, k = good; k < BOSS_DROP.minRare && i < out.items.length; i++) {
+    for (let i = 0, k = good; k < D.minRare && i < out.items.length; i++) {
       if (RARITY_ORDER.indexOf(out.items[i]) < 2) { out.items[i] = 'rare'; k++; }
     }
     return out;

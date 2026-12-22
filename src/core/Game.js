@@ -423,7 +423,7 @@ export class Game {
       const taken = p.takeDamage(dmg * Settings.difficulty.enemyDamage, info); // Schwierigkeit (Optionen)
       // Frostatem / Eisring: Kälte steigt (nur wo es Kälte gibt, src/systems/Cold.js), kurz langsamer
       if (info.cold && p.cold !== undefined && !p.fainted) p.cold = Math.min(100, p.cold + info.cold);
-      if (info.slow && taken >= 0) p.applySlow(info.slow);
+      if (info.slow && taken >= 0) p.applySlow(info.slow, info.cold ? 'frost' : 'web');
       // Dornenhaut (Druidin): wer trifft, bekommt Dornen ab
       if (p.buffs.thorns && info.from && !info.from.dead && taken >= 0) {
         const v = p.buffs.thorns.value;
@@ -662,7 +662,7 @@ export class Game {
         this.audio.play('nope');
         this.hud.toast(`${ev.name} – benötigt ${needsText(ev.needs)}`);
       }
-      else if (ev.type === 'sticky') this.effects.number(p.position, '🕸️ Klebrig!', 'info');
+      else if (ev.type === 'sticky') this.effects.number(p.position, ev.kind === 'frost' ? '❄️ Steifgefroren!' : '🕸️ Klebrig!', 'info');
       else if (ev.type === 'held') this.effects.number(p.position, '🦂 Gepackt!', 'info');
       else if (ev.type === 'full') this.hud.toast(ev.kind === 'health' ? 'Leben ist schon voll ❤️' : 'Mana ist schon voll 💧');
     }
@@ -1366,7 +1366,8 @@ export class Game {
       }
       const level = Math.max(cfg.level, p.level);
       // Intro: beim ersten Mal mit Kamerafahrt, bei späteren Versuchen kurz (A überspringt)
-      bf.boss = this.enemies.spawnBoss(center, level, { shortIntro: !!this.quest[introKey], cfg: bf.cfg, power: attackPower(p.stats) });
+      bf.boss = this.enemies.spawnBoss(center, level, { shortIntro: !!this.quest[introKey], cfg: bf.cfg, power: attackPower(p.stats),
+        arena: bf.arena, wall: bf.wall, cold: this.cold });
       this.quest[introKey] = true;
       bf.showBar = false;
       bf.camK = 0;
@@ -1422,8 +1423,9 @@ export class Game {
       bf.camK = k * k * (3 - 2 * k);
       const cam = this.rig.camera;
       const dir = p.position.clone().sub(boss.position).setY(0).normalize();
-      const low = boss.position.clone().addScaledVector(dir, 15).setY(3.2);
-      const look = new THREE.Vector3(boss.position.x, Math.max(0, boss.jumpY) + 1.6, boss.position.z);
+      const IC = bf.cfg?.introCam || { dist: 15, height: 3.2, lookY: 1.6 };   // großer Boss: weiter weg, höher schauen
+      const low = boss.position.clone().addScaledVector(dir, IC.dist).setY(IC.height);
+      const look = new THREE.Vector3(boss.position.x, Math.max(0, boss.jumpY) + IC.lookY, boss.position.z);
       const normalLook = new THREE.Vector3(this.rig.focus.x, this.rig.focus.y + 0.8, this.rig.focus.z);
       cam.position.lerp(low, bf.camK);
       cam.lookAt(normalLook.lerp(look, bf.camK));
@@ -1500,6 +1502,50 @@ export class Game {
         this.audio.play('rumble'); this.rig.shake(0.84); this.input.rumble(1, 600);
         break;
       }
+      // --- Gletscherherz ---
+      case 'golemRoar':
+        this.audio.play('yetiRoar', ev.small ? 0.6 : 1); this.audio.play('rumble', ev.big ? 1 : 0.5);
+        this.rig.shake(ev.big ? 0.6 : 0.3); this.input.rumble(ev.big ? 0.9 : 0.5, 450);
+        break;
+      case 'golemStep': this.audio.play('thump', 0.5); this.rig.shake(0.08); fx.dust(ev.at, 5, { colors: [0xffffff, 0xeef3f7], low: true }); break;
+      case 'wallBreak':
+        this.audio.play('shatter'); this.audio.play('iceCrack'); this.audio.play('crumble');
+        fx.impact.shockwave(ev.at, 6, 0xdff4ff); this.rig.shake(0.8); this.input.rumble(1, 600);
+        break;
+      case 'golemSlam':
+        this.audio.play(ev.small ? 'thump' : 'wumms'); this.audio.play('iceCrack', 0.8);
+        fx.impact.dustCloud(ev.at, ev.radius, 0xe8f2fa);
+        if (!ev.small) fx.impact.shockwave(ev.at, ev.radius * 1.3, 0xdff4ff);
+        this.rig.shake(ev.small ? 0.35 : 0.6); this.input.rumble(0.9, 300);
+        break;
+      case 'golemImpact':
+        this.audio.play(ev.snow ? 'avalanche' : 'shatter', 0.8); this.audio.play('thump');
+        fx.ring(ev.at, ev.radius, 0xffffff);
+        this.rig.shake(0.4); this.input.rumble(0.6, 250);
+        break;
+      case 'golemThrow': this.audio.play('whooshHeavy'); this.audio.play('grunt'); break;
+      case 'golemBreath': this.audio.play('frostBreath'); this.audio.play('gust', 0.8); break;
+      case 'golemStorm':
+        this.hud.toast(bf.cfg.text.storm); this.audio.play('frostWail'); this.audio.play('gust');
+        break;
+      case 'golemAvalanche': this.audio.play('avalanche'); this.rig.shake(0.3); break;
+      case 'golemNova':
+        this.audio.play('iceBurst'); this.audio.play('shatter');
+        fx.impact.shockwave(ev.at || bf.boss.position, bf.cfg.nova.outer, 0x9fe8ff);
+        this.rig.shake(0.7); this.input.rumble(1, 500);
+        break;
+      case 'stuck': this.hud.toast(bf.cfg.text.stuck); this.audio.play('iceCrack'); break;
+      case 'golemFree': this.audio.play('crumble'); this.audio.play('grunt'); this.rig.shake(0.25); break;
+      case 'plates':
+        this.hud.toast(bf.cfg.text.plates); this.audio.play('shatter'); this.audio.play('iceBurst', 0.7);
+        this.rig.shake(0.5);
+        break;
+      case 'regrow': this.hud.toast(bf.cfg.text.regrow); this.audio.play('iceClink'); break;
+      case 'iceSpikeUp': if (Math.random() < 0.5) this.audio.play('iceSpikes', 0.5); this.rig.shake(0.1); break;
+      case 'golemCollapse':
+        this.audio.play('crumble'); this.audio.play('shatter'); this.audio.play('avalanche');
+        this.rig.shake(0.9); this.input.rumble(1, 900);
+        break;
       // --- Besiegt ---
       case 'dying':
         bf.showBar = false;
@@ -1590,7 +1636,15 @@ export class Game {
     this.audio.play('victory');
     this.music.setTrack('victory');
     this.input.rumble(0.6, 500);
-    this.loot.bossDrop(at, boss.level);
+    this.loot.bossDrop(at, boss.level, cfg.drop);
+    // Quest-Gegenstand (z. B. Herzsplitter): leuchtender Kristall zum Aufsammeln
+    if (cfg.text.shard && !this.quest[cfg.shardKey || 'heartShard']) {
+      this.loot.dropQuestItem(at.clone().add(new THREE.Vector3(0, 0, 2)), { color: 0x6fd0ff, onPick: () => {
+        this.quest[cfg.shardKey || 'heartShard'] = true;
+        this.hud.showBanner(`💎 ${cfg.text.shard}`, 'Quest-Gegenstand erhalten', 3);
+        this._save(false);
+      } });
+    }
     const bossXp = enemyXp('boss', cfg.level, p.level);
     this.effects.number(at, `+${bossXp} XP`, 'xp');
     Stats.xp('boss', cfg.name, bossXp);

@@ -35,7 +35,7 @@ export function placeLandmarks(world, list = LANDMARKS, file = 'landmarks') {
     holder.rotation.y = L.rot || 0;
     if (L.s) holder.scale.setScalar(L.s);           // Größe (z. B. Tafelberge in der Schlucht)
     world.root.add(holder);
-    mergeStatic(m.object, /^wheel/, m.mats);
+    mergeStatic(m.object, /^(wheel|eiswand)/, m.mats);   // Eiswand im Tempelportal bricht im Boss-Intro
     holder.updateMatrixWorld(true);
     const marks = scanMarks(world, m.object);
     places[L.key || L.id] = { holder, marks, part };

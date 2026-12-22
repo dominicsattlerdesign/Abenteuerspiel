@@ -82,7 +82,8 @@ function toMatte(m) {
     return new ToonMaterial({ name: m.name, color: 0xffffff, emissive: 0xfff6e8, emissiveIntensity: 0.9 });
   }
   if (/^glow/i.test(base)) {
-    const col = pal ?? PALETTE.glow;
+    // ohne Palettenfarbe: die in Blender gewählte Leuchtfarbe (z. B. eisblaues Herz, grünes Gift), sonst warmes Laternenlicht
+    const col = pal ?? (m.color ? m.color.getHex() : PALETTE.glow);
     return new ToonMaterial({ name: m.name, color: col, emissive: col, emissiveIntensity: 2.4 });
   }
   const out = new ToonMaterial({

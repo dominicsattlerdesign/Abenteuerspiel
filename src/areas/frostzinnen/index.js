@@ -12,6 +12,8 @@ import { FrostDetail } from '../../systems/FrostDetail.js';
 import { FrostLife, stormAt } from '../../systems/FrostLife.js';
 import { Cold } from '../../systems/Cold.js';
 import { FROST_DETAIL } from '../../data/frostDetail.js';
+import { IceArena } from '../../systems/IceArena.js';
+import { ICEBOSS } from '../../data/iceboss.js';
 
 /**
  * Szenen-Modul der Frostzinnen (Gebiet 3): Bergwiesen → Tannenwald → Passstraße → Gletscher → Bergsee → Gipfel.
@@ -200,7 +202,7 @@ export default function frostzinnen(gebiet) {
     scene,
     waypoints,
     camps: CAMPS,
-    prepare: () => Promise.all([Models.load('frostzinnen'), Models.load('runensaeule'), Models.load('frostlife'), Models.load('frostorte')]),
+    prepare: () => Promise.all([Models.load('frostzinnen'), Models.load('runensaeule'), Models.load('frostlife'), Models.load('frostorte'), Models.load('gletscherherz'), Models.load('gletscherarena')]),
 
     build(game, world) {
       // 1. Stimmungsorte: frostzinnen.glb (Almhütte, Heustadel, Wasserfall, Jagdhütte) und frostorte.glb (Rest)
@@ -215,6 +217,13 @@ export default function frostzinnen(gebiet) {
       for (const c of CAMPS) world.reserve(c.x, c.z, 4);
       for (const w of waypoints) world.reserve(w.x, w.z, 3.5);
       world.reserve(ARENA.x, ARENA.z, ARENA.r + 2);
+      // Gletschertempel: Feuerschalen an den vier Markierungen, Eiswand im Portal (bricht im Boss-Intro)
+      const tempel = lm.places.fz_tempel;
+      const v = new THREE.Vector3();
+      world.arenaFires = (tempel?.marks.fx_bowl || []).map((n) => { n.getWorldPosition(v); return { x: v.x, y: v.y, z: v.z }; });
+      const iceWall = tempel?.part.getObjectByName('eiswand') || null;
+      const done = !!game.quest?.frostBossDefeated;
+      if (iceWall && done) iceWall.visible = false;
       const detail = new FrostDetail(world);
       chunkInstances(detail.root, 56);
       world._collectCullables(); world.applyQuality();
@@ -233,6 +242,14 @@ export default function frostzinnen(gebiet) {
       world.tickers.push((dt) => cold.update(dt));
       world.disposers.push(() => { cold.dispose(); if (game.cold === cold) game.cold = null; });
       this.zone = null;
+      // 5. Boss-Kampf im Gletschertempel (src/entities/IceBoss.js): Säulen als Deckung, Feuerschalen wärmen
+      const center = new THREE.Vector3(ARENA.x, 0, ARENA.z);
+      const arena = new IceArena(world, center, game.effects, (n, v) => game.audio.play(n, v));
+      world.tickers.push((dt) => arena.update(dt));
+      world.disposers.push(() => arena.dispose());
+      game.bossFight = { state: done ? 'done' : 'open', boss: null, area: 'frostzinnen', cfg: ICEBOSS, center, radius: ARENA.r,
+        faintWp: 'fz_tempel', introKey: 'frostIntroSeen', doneKey: 'frostBossDefeated', arena, wall: iceWall };
+      this.warned = false;
     },
 
     update(game) {
@@ -248,6 +265,14 @@ export default function frostzinnen(gebiet) {
         }
       }
       game.hud.setProgress(Math.max(0, Math.min(1, (4 - p.z) / (4 - ARENA.z))), PROGRESS);
+      // Vorwarnung auf der Tempeltreppe
+      const bf = game.bossFight;
+      if (bf?.state === 'open' && !this.warned && Math.hypot(p.x - ARENA.x, p.z - ARENA.z) < ARENA.r + 9) {
+        this.warned = true;
+        game.hud.showBanner(`${ICEBOSS.icon} Gletschertempel`, `${ICEBOSS.text.approach} Empfohlen ab Level ${ICEBOSS.recommended}.`, 3.2);
+        game.audio.play('rumble');
+        game.rig.shake(0.2);
+      }
     },
 
     mapSymbols() {

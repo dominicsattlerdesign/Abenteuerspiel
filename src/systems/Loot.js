@@ -125,6 +125,16 @@ export class Loot {
     } else if (kind === 'potion') {
       const color = extra.potion === 'health' ? 0xff4d6d : 0x4d8dff;
       mesh = new THREE.Mesh(POTION_GEO, new ToonMaterial({ color, emissive: color, emissiveIntensity: 0.4 }));
+    } else if (kind === 'quest') {
+      mesh = new THREE.Group();
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0),
+        new ToonMaterial({ color: extra.color, emissive: extra.color, emissiveIntensity: 1.6, flatShading: true }));
+      crystal.scale.set(0.8, 1.5, 0.8);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: extra.color, transparent: true,
+        depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 }));
+      glow.scale.setScalar(1.8);
+      mesh.add(crystal, glow);
+      mesh.userData.shape = crystal;
     } else {
       mesh = this._itemMesh(extra.item);
     }
@@ -146,6 +156,7 @@ export class Loot {
     const G = this.game, at = d.pos.clone().setY(0);
     if (d.kind === 'gold') { if (Math.random() < 0.7) G.audio.play('coinLand', 0.8); return; }
     if (d.kind === 'potion') { G.audio.play('dropLand', 0.6); return; }
+    if (d.kind === 'quest') { G.audio.play('dropRare'); G.effects.sparkleUp?.(at, 0x6fd0ff); G.effects.ring(at, 1.6, 0x9fe8ff); return; }
     const r = d.item.rarity;
     G.effects.impact?.dustRing(at, 0.6, 8);
     G.audio.play('dropLand');
@@ -246,12 +257,20 @@ export class Loot {
   }
 
   /** Beute des Endbosses: 2–3 Gegenstände (mind. 1× selten), viel Gold, Tränke */
-  bossDrop(at, level) {
-    const d = this.roller.boss();
+  bossDrop(at, level, over = null) {
+    const d = this.roller.boss(over);
     for (let i = 0; i < 5; i++) this._spawn('gold', at, { amount: Math.round(d.gold / 5) });
     Stats.gold('boss', d.gold);
     this._items(at, d.items, level, 'boss');   // Gegenstandslevel = Gegnerlevel
     for (let i = 0; i < d.potions; i++) this._spawn('potion', at, { potion: i % 2 ? 'mana' : 'health' });
+  }
+
+  /**
+   * Quest-Gegenstand (z. B. Herzsplitter des Gletscherherz): leuchtender Kristall, schwebt am Boden,
+   * wird beim Darüberlaufen aufgesammelt → onPick()
+   */
+  dropQuestItem(at, { color = 0x6fd0ff, onPick } = {}) {
+    return this._spawn('quest', at, { color, onPick });
   }
 
   /** Gegenstand bewusst fallen lassen (Wegwerfen im Inventar) */
@@ -288,7 +307,7 @@ export class Loot {
         // Herausspringen im Bogen, beim ersten Aufkommen kurz abprallen
         d.vel.y -= LOOT_SHOW.jump.gravity * dt;
         d.pos.addScaledVector(d.vel, dt);
-        if (d.kind === 'item') { const sh = d.mesh.userData.shape; sh.rotation.y += dt * 9; sh.rotation.z = Math.sin(d.age * 12) * 0.4; }
+        if (d.kind === 'item' || d.kind === 'quest') { const sh = d.mesh.userData.shape; sh.rotation.y += dt * 9; sh.rotation.z = Math.sin(d.age * 12) * 0.4; }
         if (d.pos.y <= 0.05) {
           d.pos.y = 0.05;
           if (!d.touched) this._land(d);
@@ -320,6 +339,17 @@ export class Loot {
             this.game.effects.number(p.position, `+${d.amount} 🪙`, 'gold');
             this._remove(d);
           }
+        }
+      } else if (d.kind === 'quest') {
+        const sh = d.mesh.userData.shape;
+        sh.rotation.y += dt * 1.8; sh.rotation.z = 0;
+        sh.position.y = 0.7 + Math.sin(t * 2.2) * 0.12;
+        if (Math.random() < dt * 6) this.game.effects.trail(d.pos.clone().setY(0.7 + Math.random() * 0.6), d.color);
+        if (dist < 1.1 && !p.fainted) {
+          this.game.audio.play('questDone');
+          this.game.effects.sparkleUp?.(d.pos.clone().setY(0), d.color);
+          d.onPick?.();
+          this._remove(d);
         }
       } else if (d.kind === 'potion') {
         d.pos.y = 0.25 + Math.sin(t * 3 + d.age) * 0.08;

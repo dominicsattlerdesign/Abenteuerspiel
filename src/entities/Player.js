@@ -951,9 +951,9 @@ export class Player {
   }
 
   /** Spinnennetz klebt an der Figur: für `time` Sekunden langsamer */
-  applySlow(time) {
+  applySlow(time, kind = 'web') {
     if (this.fainted || this.isDodging) return;
-    if (!(this.slowTimer > 0)) this.events.push({ type: 'sticky' });
+    if (!(this.slowTimer > 0)) this.events.push({ type: 'sticky', kind });
     this.slowTimer = Math.max(this.slowTimer || 0, time);
   }
 

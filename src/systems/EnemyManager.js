@@ -6,8 +6,12 @@ import { ShadowFx } from './ShadowFx.js';
 
 /** Ereignisse, die das Spiel (Sound, Kamera, Licht, Banner) vom Boss bekommt */
 const BOSS_EVENTS = new Set(['phase', 'roar', 'telegraph', 'sweep', 'rain', 'summon', 'land', 'bossLand', 'hiss', 'snap',
-  'lunge', 'leap', 'spit', 'splat', 'steam', 'skitter', 'introName', 'introEnd', 'dying', 'eyeOut', 'dissolve', 'motes', 'sting', 'burrow', 'quake', 'spines']);
+  'lunge', 'leap', 'spit', 'splat', 'steam', 'skitter', 'introName', 'introEnd', 'dying', 'eyeOut', 'dissolve', 'motes', 'sting', 'burrow', 'quake', 'spines',
+  // Gletscherherz (src/entities/IceBoss.js)
+  'golemRoar', 'golemStep', 'wallBreak', 'golemSlam', 'golemThrow', 'golemImpact', 'golemBreath', 'golemStorm', 'golemAvalanche', 'golemNova',
+  'golemFree', 'stuck', 'plates', 'regrow', 'iceSpikeUp', 'golemCollapse']);
 import { ENEMIES, ACTIVE_RANGE } from '../data/enemies.js';
+import { IceBoss } from '../entities/IceBoss.js';
 import { SPAWNS, forestCamps } from '../data/spawns.js';
 import { GROUPS } from '../data/groups.js';
 import { ELEMENTS, ELEMENT_ORDER, ELEMENT_RULES, elementOf } from '../data/elements.js';
@@ -656,7 +660,10 @@ export class EnemyManager {
 
   /** Endboss in der Arena erscheinen lassen */
   spawnBoss(center, level, opts = {}) {
-    const boss = opts.cfg?.id === 'sandtyrann' ? new SandBoss(this.scene, center, level, opts) : new Boss(this.scene, center, level, opts);
+    const id = opts.cfg?.id;
+    const boss = id === 'sandtyrann' ? new SandBoss(this.scene, center, level, opts)
+      : id === 'gletscherherz' ? new IceBoss(this.scene, center, level, { ...opts, fx: this.effects })
+      : new Boss(this.scene, center, level, opts);
     this.enemies.push(boss);
     return boss;
   }

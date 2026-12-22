@@ -139,7 +139,8 @@ export class Boss {
           }
         }
       });
-      this.rig = new BossRig(custom.object, this.mesh);
+      const rig = new BossRig(custom.object, this.mesh);
+      this.rig = rig.ok ? rig : null;   // nur die Spinnen-Königin hat Beinknochen
     } else this._buildPlaceholder();
     this.eyeBase = this.eyeMats.map((m) => m.color.clone());
     addOutline(this.model, { width: 0.05, push: FACE_PUSH, skip: (m) => m.isSkinnedMesh === false && m.userData.noOutline });
@@ -395,8 +396,9 @@ export class Boss {
         const sp = P.speed * creep * (this.slowTimer > 0 ? 0.7 : 1);
         const dir = to.clone().normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x);
         const step = new THREE.Vector3();
-        if (dist > 5.2) step.addScaledVector(dir, sp);
-        else if (dist < 3.2) step.addScaledVector(dir, -sp * 0.5);
+        const [near, far] = this.C.keep || [3.2, 5.2];   // Wunschabstand zur Figur
+        if (dist > far) step.addScaledVector(dir, sp);
+        else if (dist < near) step.addScaledVector(dir, -sp * 0.5);
         step.addScaledVector(side, this.strafe * sp * 0.4);
         this.position.addScaledVector(step, dt);
         moving = step.lengthSq() > 0.01;
@@ -451,7 +453,7 @@ export class Boss {
     // In der Arena bleiben
     const off = this.position.clone().sub(this.center).setY(0);
     const maxR = Math.min(11, this.arenaR - 2);
-    if (off.length() > maxR) this.position.copy(this.center).addScaledVector(off.normalize(), maxR);
+    if (this.state !== 'intro' && off.length() > maxR) this.position.copy(this.center).addScaledVector(off.normalize(), maxR);
 
     this.mesh.position.set(this.position.x, this.jumpY, this.position.z);
     this.mesh.rotation.y = this.facing;

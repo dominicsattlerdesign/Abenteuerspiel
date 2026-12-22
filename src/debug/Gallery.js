@@ -5,6 +5,8 @@ import { enemyHealthMult, enemyDamageMult } from '../data/scaling.js';
 import { BOSS } from '../data/boss.js';
 import { SANDBOSS } from '../data/sandboss.js';
 import { SandBoss } from '../entities/SandBoss.js';
+import { ICEBOSS } from '../data/iceboss.js';
+import { IceBoss } from '../entities/IceBoss.js';
 import { Models } from '../systems/Models.js';
 import { CLASSES, PALETTES } from '../data/classes.js';
 import { CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
@@ -44,6 +46,9 @@ function buildEntries() {
   for (let ph = 1; ph <= 3; ph++) {
     list.push({ id: 'sandtyrann', gegner: 'sandtyrann', name: SANDBOSS.name, stufe: `phase${ph}`, stufeName: `Phase ${ph}`, boss: true, sand: true, phase: ph, level: SANDBOSS.level });
   }
+  for (let ph = 1; ph <= 3; ph++) {
+    list.push({ id: 'gletscherherz', gegner: 'gletscherherz', name: ICEBOSS.name, stufe: `phase${ph}`, stufeName: `Phase ${ph}`, boss: true, ice: true, phase: ph, level: ICEBOSS.level });
+  }
   // Kopfgeld-Gegner der Auftragstafel (benannte, eingefärbte Elite mit mehr Leben)
   for (const b of BOUNTIES) list.push({ id: `kg_${b.id}`, gegner: b.enemy, name: b.name, stufe: 'kopfgeld', tier: 'elite', stufeName: 'Kopfgeld', level: b.level, bounty: b });
   list.push({ id: 'spinnenhelfer', gegner: 'spinnchen', name: 'Spinnen-Helfer', stufe: 'helfer', tier: 'normal', stufeName: 'Helfer (Boss)', level: BOSS.level - 3 });   // wie Boss.js: Boss-Level − 3
@@ -54,7 +59,7 @@ export class Gallery {
   constructor(game) {
     this.game = game;
     this.entries = buildEntries();
-    this.ready = Models.load('sandtyrann');   // Boss-Modell der Glutsand-Weiten lädt sonst erst mit dem Gebiet
+    this.ready = Promise.all(['sandtyrann', 'gletscherherz', 'gletscherarena'].map((m) => Models.load(m)));   // Boss-Modelle laden sonst erst mit dem Gebiet
     this.ids = [...new Set(this.entries.map((e) => e.id))];
     this.index = 0;
     this.view = 'spiel';
@@ -131,7 +136,10 @@ export class Gallery {
     this._clear();
     const scene = this.game.scene;
     if (e.boss) {
-      const b = e.sand ? new SandBoss(scene, new THREE.Vector3(0, 0, 3), SANDBOSS.level) : new Boss(scene, new THREE.Vector3(0, 0, 0), BOSS.level);
+      const b = e.sand ? new SandBoss(scene, new THREE.Vector3(0, 0, 3), SANDBOSS.level)
+        : e.ice ? new IceBoss(scene, new THREE.Vector3(0, 0, 0), ICEBOSS.level, { shortIntro: true, fx: this.game.effects })
+        : new Boss(scene, new THREE.Vector3(0, 0, 0), BOSS.level);
+      if (e.ice) { b.position.set(0, 0, 0); b.mesh.visible = true; b.untargetable = false; }
       b.phase = e.phase; b.state = 'move'; b.invulnerable = 0; b.jumpY = 0;
       if (e.sand) { b.position.set(0, 0, 0); b.mesh.visible = true; b.untargetable = false; b.rig?.plantAll(); }
       b.thread.visible = false;
@@ -149,7 +157,7 @@ export class Gallery {
   /** Größe des Gegners (Höhe, Radius) */
   _size() {
     const c = this.current;
-    if (c.isBoss) return c.C?.id === 'sandtyrann' ? { h: 5.2, r: 4.2 } : { h: 4.2, r: c.radius };
+    if (c.isBoss) return c.C?.id === 'sandtyrann' ? { h: 5.2, r: 4.2 } : c.C?.id === 'gletscherherz' ? { h: 10.5, r: 4.5 } : { h: 4.2, r: c.radius };
     return { h: (c.top || 1) * c.scale, r: c.radius };
   }
 
@@ -212,8 +220,9 @@ export class Gallery {
     p.parts.anim?.play('idle');
     if (c.isBoss) {
       const sand = c.C?.id === 'sandtyrann';
-      const atk = (sand ? ['sweep', 'sting', 'rain'] : ['sweep', 'web', 'rain'])[c.phase - 1];
-      const x = { sweep: sand ? 5.2 : 4.4, web: 7.5, rain: 6.5, sting: 6.5 }[atk];
+      const ice = c.C?.id === 'gletscherherz';
+      const atk = (ice ? ['slam', 'breath', 'double'] : sand ? ['sweep', 'sting', 'rain'] : ['sweep', 'web', 'rain'])[c.phase - 1];
+      const x = { sweep: sand ? 5.2 : 4.4, web: 7.5, rain: 6.5, sting: 6.5, slam: 6, breath: 8, double: 5.5 }[atk];
       this._place(x, -0.5, -Math.PI / 2);
       c.center.set(x * 0.5, 0, 0);
       for (let i = 0; i < 40 && c.attack !== atk; i++) { c.attack = null; c._chooseAttack(p, x); }

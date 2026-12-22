@@ -224,6 +224,12 @@ export class FrostDetail {
       this.world.reserve(x, f.z, 3);
       this.fires.push({ x, y: 1.15, z: f.z, s: 1, warm: true });
     }
+    // Feuerschalen der Boss-Arena (Gletschertempel, Markierungen fx_bowl in frostorte.glb): wärmen im Kampf
+    for (const f of this.world.arenaFires || []) {
+      fires.push(this._matrix(f.x, f.y - 0.04, f.z, 1.15, Math.random() * 6));
+      this._obstacle(f.x, f.z, 0.7);
+      this.fires.push({ x: f.x, y: f.y + 1.3, z: f.z, s: 1.15, warm: true });
+    }
     for (const g of D.signs) {
       const x = frostPathX(g.z) + g.side * 2.8;
       signs.push(this._matrix(x, this.world.heightAt(x, g.z) - 0.04, g.z, 1, g.side > 0 ? Math.PI * 0.8 : -0.3));
