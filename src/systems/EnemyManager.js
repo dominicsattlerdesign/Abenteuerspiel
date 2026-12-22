@@ -215,6 +215,9 @@ export class EnemyManager {
     // Elementtrank von Wilma: eine Weile mehr Schaden mit einem Element
     const pot = owner.buffs?.elemPotion;
     if (pot && pot.el === el) dmg *= 1 + pot.value / 100;
+    // Olafs Pilzpfanne: mehr Schaden mit allen Elementen
+    const meal = owner.buffs?.meal;
+    if (meal?.elem && el !== 'physical') dmg *= 1 + meal.elem / 100;
     const base = dmg;
     dmg = Math.max(1, Math.round(dmg * this._elemFactor(e, el, !def.isElemFx)));
     // Panzerschnecke im Haus: viel weniger Schaden (Blitze zucken trotzdem hindurch)
@@ -508,6 +511,7 @@ export class EnemyManager {
     }
     // Fässer, Kisten, Töpfe … zerbrechen mit (hitArea kommt nur von der Figur und ihren Helfern)
     this.breakables?.hitArea(center, dir, range, arc, def);
+    this.rescue?.hitArea(center, range, def);   // Eisblock mit Gefangenen (Frostzinnen)
     return count;
   }
 

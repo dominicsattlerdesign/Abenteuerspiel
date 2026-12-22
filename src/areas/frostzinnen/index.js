@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AREAS } from '../../data/areas.js';
 import {
-  FROST, frostPathX as pathX, frostZoneAt, FROST_WAYPOINTS, FROST_LANDMARKS, FROST_PATHS, FROST_CHESTS,
+  FROST, frostPathX as pathX, frostZoneAt, FROST_WAYPOINTS, FROST_LANDMARKS, FROST_PATHS, FROST_CHESTS, FROST_RESCUE,
   FROST_LOOK, MOUNTAIN_POST, LAKE, GORGES, gorgeZ, CREVASSES, crevasseAt, lakeE, frostDip, FROST_POST_NPCS, ICE_GATE, ICE_CAVES, FROST_SPOTS,
 } from '../../data/frostzinnen.js';
 import { IceGate } from '../../systems/IceGate.js';
@@ -196,6 +196,7 @@ export default function frostzinnen(gebiet) {
     reserved: [
       ...FROST_LANDMARKS.filter((l) => l.r).map((l) => ({ x: l.x, z: l.z, r: l.r })),
       ...FROST_DETAIL.huts.map((h) => ({ x: h.x, z: h.z, r: 5 })),
+      ...Object.values(FROST_RESCUE).map((r) => ({ x: r.x, z: r.z, r: 6 })),   // Rettungsorte frei (Lawine nicht hinter Tannen)
       { x: LAKE.x, z: LAKE.z, r: Math.max(LAKE.rx, LAKE.rz) + 2 },
       ...CREVASSES.flatMap((c) => [0, 0.25, 0.5, 0.75, 1].map((t) => ({ x: c.a.x + (c.b.x - c.a.x) * t, z: c.a.z + (c.b.z - c.a.z) * t, r: c.w + 1.6 }))),
     ],

@@ -157,7 +157,9 @@ export const STORMS = [
 export const FROST_RESCUE = {
   frieda: { x: px(-122) + 17, z: -122, how: 'lawine', guard: 'schneebestie', where: 'Felsnische am Rand des Tannenwalds' },
   olaf: { x: LAKE.x - 6, z: LAKE.z - 4, how: 'scholle', guard: 'frostgeist', where: 'Eisscholle mitten im Bergsee' },
-  linus: { x: CRYSTAL_CAVE.x, z: CRYSTAL_CAVE.z, how: 'eisblock', guard: 'splitterling', where: 'Kristallhöhle östlich des Gletschers' },
+  // vor dem Eingang der Kristallhöhle (Öffnung zeigt in Richtung rot)
+  linus: { x: CRYSTAL_CAVE.x + Math.sin(CRYSTAL_CAVE.rot) * 7.2, z: CRYSTAL_CAVE.z + Math.cos(CRYSTAL_CAVE.rot) * 7.2, face: CRYSTAL_CAVE.rot,
+    how: 'eisblock', guard: 'splitterling', where: 'Kristallhöhle östlich des Gletschers' },
 };
 
 /** Fundorte für Aufträge und Begegnungen (quests.js, Schritt 7) */

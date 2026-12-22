@@ -619,6 +619,61 @@
         "cloth2": "#8a4a3a",
         "pants": "#5a4a3a"
       }
+    },
+    "bergfuehrerin": {
+      "name": "Bergführerin Frieda",
+      "body": "frau",
+      "hair": "zopf",
+      "tool": "cane",
+      "pieces": [
+        "cloak",
+        "fur_collar",
+        "belt",
+        "hood"
+      ],
+      "colors": {
+        "skin": "#dca07a",
+        "hair": "#5a3a24",
+        "cloth": "#3e5a48",
+        "cloth2": "#a8402e",
+        "pants": "#4a3e34"
+      }
+    },
+    "olaf": {
+      "name": "Eisfischer Olaf",
+      "body": "mann_stark",
+      "hair": "kurz",
+      "beard": "voll",
+      "pieces": [
+        "poncho",
+        "fur_cap",
+        "belt"
+      ],
+      "colors": {
+        "skin": "#e6b08c",
+        "hair": "#c88a4a",
+        "cloth": "#3c5a7a",
+        "cloth2": "#c9b896",
+        "pants": "#3e3a36"
+      }
+    },
+    "linus": {
+      "name": "Kristallschleifer Linus",
+      "body": "mann",
+      "hair": "wuschel",
+      "beard": "schnurr",
+      "pieces": [
+        "apron_leather",
+        "fur_collar",
+        "belt"
+      ],
+      "colors": {
+        "skin": "#f0c8a6",
+        "hair": "#d8d0c4",
+        "cloth": "#6a4e86",
+        "cloth2": "#8a6a4a",
+        "pants": "#3e3a48"
+      }
     }
   }
 }

@@ -198,14 +198,14 @@ export class World {
   }
 
   /** Zufallsposition abseits der Wege und des Startpunkts */
-  _randomSpot(margin = 2, ring = false) {
+  _randomSpot(margin = 2, ring = false, kind = 'tree') {
     for (let i = 0; i < 60; i++) {
       const [x, z] = this._randXZ(ring ? 6 : -margin);
       const d = this._insideDist(x, z);
       if (ring && d > 2) continue;
       // Im Dorf bleibt die Mitte frei (Deko nur am Rand)
       if (this.cfg.edgeOnly && !ring && d > 6) continue;
-      if (!ring && this.area.decorAllowed && !this.area.decorAllowed(x, z)) continue;   // z. B. Dorf: Bauplätze frei
+      if (!ring && this.area.decorAllowed && !this.area.decorAllowed(x, z, kind)) continue;   // z. B. Dorf: Bauplätze frei
       const sp = this.area.spawn;
       if (!this._isOnPath(x, z) && Math.hypot(x - sp.x, z - sp.z) > 6 && !this._nearReserved(x, z)) return { x, z };
     }
@@ -238,9 +238,9 @@ export class World {
     }
     for (let i = 0; i < this.cfg.pines; i++) {
       const inside = i < this.cfg.pines * 0.5;
-      const { x, z } = this._randomSpot(2, !inside);
+      const { x, z } = this._randomSpot(2, !inside, 'pine');
       const s = 0.9 + Math.random() * 0.8;
-      const pc = [0x3a5a40, 0x33503e, 0x46623e][i % 3];
+      const pc = this.area.pineColor?.(x, z, i) ?? [0x3a5a40, 0x33503e, 0x46623e][i % 3];
       T.add('tree_pine', x, this.heightAt(x, z) - 0.05, z, s, Math.random() * 6, pc, inside, 1.3 * s);
       this._addObstacle(x, z, 0.4 * s, inside);
     }
@@ -308,7 +308,7 @@ export class World {
     const trunkMat = lambert(0x54402e);
     for (let i = 0; i < this.cfg.pines; i++) {
       const inside = i < this.cfg.pines * 0.5;
-      const { x, z } = this._randomSpot(2, !inside);
+      const { x, z } = this._randomSpot(2, !inside, 'pine');
       const s = 0.9 + Math.random() * 0.9;
       const g = new THREE.Group();
       const t = new THREE.Mesh(trunkGeo, trunkMat); t.position.y = 0.5; g.add(t);

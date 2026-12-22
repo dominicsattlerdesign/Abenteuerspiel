@@ -10,6 +10,7 @@ import { PALETTE as P } from '../data/palette.js';
 import { DECOR, BUNTING, BUNTING_COLORS, LAUNDRY, VILLAGERS, ANIMALS } from '../data/villageLife.js';
 import { Quality } from './Quality.js';
 import { Settings } from './Settings.js';
+import { BergWeather } from './BergWeather.js';
 
 /**
  * Leben im Dorf: Deko (aus props.glb), Wimpelketten, Wäscheleine, Kaminrauch, Funken an der
@@ -53,6 +54,7 @@ export class VillageLife {
     this._buildVillagers();
     this._buildLights();
     this._startAmbience();
+    this.berg = new BergWeather(game, world, game.settlement?.bergFires || []);   // Bergviertel: Schnee, Atem, Feuerschale
   }
 
   // ---------------------------------------------------------------------------
@@ -391,6 +393,7 @@ export class VillageLife {
   }
 
   dispose() {
+    this.berg?.dispose();
     removeEventListener('resize', this.smoke._onResize);
     for (const v of this.villagers || []) v.parts.group.parent?.remove(v.parts.group);
   }
@@ -401,6 +404,7 @@ export class VillageLife {
   update(dt, t, player) {
     this.time += dt;
     const pp = player.position;
+    this.berg?.update(dt, player);
     this._updateSway(t);
     this._updateEmitters(dt, t, pp);
     this._updateButterflies(dt, t);

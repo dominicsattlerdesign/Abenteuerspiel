@@ -1,13 +1,13 @@
 import { FOREST, forestPathX } from './forest.js';
 import { FOREST_DETAIL } from './forestDetail.js';
 import { PALETTE as P } from './palette.js';
-import { VILLAGE_BOUNDS, villageDecorAllowed, inPlot, desertAmount } from './village.js';
+import { VILLAGE_BOUNDS, villageDecorAllowed, inPlot, desertAmount, snowAmount, BERG_DECOR } from './village.js';
 
 /**
  * Gebiete des Spiels: das sichere Dorf und der Funkelwald.
  * Licht, Größe, Deko-Mengen und wichtige Orte lassen sich hier anpassen.
  */
-let SAND = null;   // wiederverwendete Farbe fürs Einfärben
+let SAND = null, SNOW = null;   // wiederverwendete Farben fürs Einfärben
 export const AREAS = {
   village: {
     name: 'Dorf Sonnental',
@@ -20,13 +20,24 @@ export const AREAS = {
     decor: { trees: 115, pines: 40, bushes: 80, flowers: 1100, grass: 8000, rocks: 26, fireflies: 0 },
     // Bäume/Büsche: im alten Dorf nur am Rand, nie auf Bauplätzen; Kleinzeug nicht auf Bauplätzen, im Wüstenviertel karg
     decorAllowed: villageDecorAllowed,
-    smallDecorAllowed: (x, z, kind) => !inPlot(x, z, kind === 'bush' ? 1.8 : 0.4) && (kind === 'stone' || desertAmount(x, z) < (kind === 'grass' ? 0.75 : 0.35)),
+    smallDecorAllowed: (x, z, kind) => !inPlot(x, z, kind === 'bush' ? 1.8 : 0.4) && (kind === 'stone' || desertAmount(x, z) < (kind === 'grass' ? 0.75 : 0.35))
+      && (kind === 'stone' || snowAmount(x, z) < (kind === 'grass' ? 0.22 : 0.12))
+      && Math.hypot(x - BERG_DECOR.pond.x, z - BERG_DECOR.pond.z) > BERG_DECOR.pond.r + 0.8,
+    // Bergviertel: verschneite Tannen
+    pineColor: (x, z, i) => snowAmount(x, z) > 0.3 ? [0x4f6e62, 0x5a7a70, 0x46645a][i % 3] : undefined,
     // Wüstenviertel: sandiger Boden mit weichem Übergang
-    groundTint: (x, z, c, fbm, smooth) => {
+    groundTint: (x, z, c, fbm, smooth, path = 0) => {
       const k = desertAmount(x, z);
-      if (k <= 0) return;
-      const n = fbm(x * 0.3, z * 0.3);
-      c.lerp((SAND ||= c.clone()).setHex(n > 0.5 ? 0xe0bf86 : 0xd2a970), k * (0.75 + n * 0.25));
+      if (k > 0) {
+        const n = fbm(x * 0.3, z * 0.3);
+        c.lerp((SAND ||= c.clone()).setHex(n > 0.5 ? 0xe0bf86 : 0xd2a970), k * (0.75 + n * 0.25));
+      }
+      // Bergviertel: Schneedecke mit Flecken (Gras schaut am Rand durch)
+      const w = snowAmount(x, z);
+      if (w > 0) {
+        const n = fbm(x * 0.45 + 30, z * 0.45);
+        c.lerp((SNOW ||= c.clone()).setHex(n > 0.55 ? 0xe4eaf0 : 0xd2dbe4), Math.min(1, w * (0.55 + n * 0.6)) * (1 - Math.max(0, path) * 0.55));   // Wege: festgetretener Schnee
+      }
     },
   },
   forest: {

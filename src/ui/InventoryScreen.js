@@ -1,3 +1,4 @@
+import { CRYSTALS } from '../data/crystals.js';
 import { iconHtml } from './Icons.js';
 import { UiScale } from '../systems/UiScale.js';
 import { TOUCH } from '../data/touch.js';
@@ -337,7 +338,7 @@ export function itemTooltipHtml(item, compare, p, extra = '') {
   return `<div class="tt-col"><div class="tt-head r-${item.rarity}">${iconHtml(item, 104, 'tt-icon')}<div>
     <div class="tt-name" style="color:${r.ink}">${item.name}</div>
     <div class="tt-type">${item.type} · Level ${item.level} · <span style="color:${r.ink}">${r.name}</span></div></div></div>
-    ${reqLine(item, p)}${lines.join('')}
+    ${reqLine(item, p)}${lines.join('')}${item.crystal ? `<div class="tt-main">${CRYSTALS[item.crystal.el].icon} ${CRYSTALS[item.crystal.el].name}: <b>+${item.crystal.add} %</b> Zusatzschaden</div>` : ''}
     ${extra || `<div class="tt-value">Wert: ${item.value} 🪙</div>`}</div>${cmp}`;
 }
 

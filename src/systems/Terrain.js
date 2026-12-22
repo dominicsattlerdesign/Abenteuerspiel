@@ -236,7 +236,7 @@ export class Terrain {
         c.lerp(gDark, (1 - smooth(R.top - 0.2, R.top + 1.2, d)) * 0.5);
       }
       // Gebiete können den Boden zusätzlich einfärben (area.groundTint, z. B. Sandrippeln)
-      w.area.groundTint?.(x, z, c, fbm, smooth);
+      w.area.groundTint?.(x, z, c, fbm, smooth, p);
       // Rand des Spielfelds etwas dunkler/kühler (Hügel im Abendlicht)
       const out = -w._insideDist(x, z);
       c.lerp(gDark, smooth(0, 14, out) * 0.45);

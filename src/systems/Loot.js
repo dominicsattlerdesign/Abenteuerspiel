@@ -12,6 +12,7 @@ import { Stats } from './Stats.js';
 import { CHEST_RULES, CHEST_COUNT } from '../data/chests.js';
 import { LOOT_SHOW } from '../data/loot.js';
 import { glowTexture } from './World.js';
+import { CRYSTALS, CRYSTAL_RULES, randomCrystal } from '../data/crystals.js';
 
 const COIN_GEO = new THREE.CylinderGeometry(0.16, 0.16, 0.05, 10);
 const COIN_MAT = new ToonMaterial({ color: 0xffd23a, emissive: 0x7a5200, emissiveIntensity: 0.4 });
@@ -125,7 +126,8 @@ export class Loot {
     } else if (kind === 'potion') {
       const color = extra.potion === 'health' ? 0xff4d6d : 0x4d8dff;
       mesh = new THREE.Mesh(POTION_GEO, new ToonMaterial({ color, emissive: color, emissiveIntensity: 0.4 }));
-    } else if (kind === 'quest') {
+    } else if (kind === 'quest' || kind === 'crystal') {
+      if (kind === 'crystal') extra.color = CRYSTALS[extra.el].color;
       mesh = new THREE.Group();
       const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0),
         new ToonMaterial({ color: extra.color, emissive: extra.color, emissiveIntensity: 1.6, flatShading: true }));
@@ -157,6 +159,7 @@ export class Loot {
     if (d.kind === 'gold') { if (Math.random() < 0.7) G.audio.play('coinLand', 0.8); return; }
     if (d.kind === 'potion') { G.audio.play('dropLand', 0.6); return; }
     if (d.kind === 'quest') { G.audio.play('dropRare'); G.effects.sparkleUp?.(at, 0x6fd0ff); G.effects.ring(at, 1.6, 0x9fe8ff); return; }
+    if (d.kind === 'crystal') { G.audio.play('dropMagic'); G.effects.sparkleUp?.(at, d.color); return; }
     const r = d.item.rarity;
     G.effects.impact?.dustRing(at, 0.6, 8);
     G.audio.play('dropLand');
@@ -254,6 +257,14 @@ export class Loot {
     if (d.gold) { Stats.gold('gegner', d.gold); this._spawn('gold', at, { amount: d.gold }); }
     if (d.potions) this._spawn('potion', at, { potion: Math.random() < 0.6 ? 'health' : 'mana' });
     if (!noItems) this._items(at, d.items, level, `gegner ${tierId}`);
+    this.maybeCrystal(at, CRYSTAL_RULES.drop[tierId] ?? CRYSTAL_RULES.drop.normal);
+  }
+
+  /** Seltener Element-Kristall (Chance in %) */
+  maybeCrystal(at, chance) {
+    if (Math.random() * 100 >= chance) return null;
+    Stats.item?.('kristall', 'magic');
+    return this._spawn('crystal', at, { el: randomCrystal() });
   }
 
   /** Beute des Endbosses: 2–3 Gegenstände (mind. 1× selten), viel Gold, Tränke */
@@ -263,6 +274,7 @@ export class Loot {
     Stats.gold('boss', d.gold);
     this._items(at, d.items, level, 'boss');   // Gegenstandslevel = Gegnerlevel
     for (let i = 0; i < d.potions; i++) this._spawn('potion', at, { potion: i % 2 ? 'mana' : 'health' });
+    this.maybeCrystal(at, CRYSTAL_RULES.drop.boss);
   }
 
   /**
@@ -291,6 +303,7 @@ export class Loot {
     this._spawn('gold', chest.position, { amount: loot.gold });
     this._items(chest.position, loot.items, level + (chest.type === 'gold' ? 1 : 0), `truhe ${chest.type}`);
     if (loot.potions) this._spawn('potion', chest.position, { potion: 'health' });
+    this.maybeCrystal(chest.position, chest.type === 'gold' ? CRYSTAL_RULES.drop.goldChest : CRYSTAL_RULES.drop.chest);
     this.game.input.rumble(0.5, 200);
     return CHEST_TYPES[chest.type].name;
   }
@@ -349,6 +362,23 @@ export class Loot {
           this.game.audio.play('questDone');
           this.game.effects.sparkleUp?.(d.pos.clone().setY(0), d.color);
           d.onPick?.();
+          this._remove(d);
+        }
+      } else if (d.kind === 'crystal') {
+        // Element-Kristall (src/data/crystals.js): schwebt, wird beim Darüberlaufen eingesammelt
+        d.mesh.userData.shape.rotation.y += dt * 2;
+        d.pos.y = 0.35 + Math.sin(t * 2.5 + d.age) * 0.08;
+        // in der Nähe fliegt er zur Figur (wie Gold)
+        if (dist < 2.6 && !p.fainted) {
+          const k = Math.min(1, dt * 7);
+          d.pos.x += (p.position.x - d.pos.x) * k; d.pos.z += (p.position.z - d.pos.z) * k;
+        }
+        if (dist < 1.0 && !p.fainted) {
+          const C = CRYSTALS[d.el];
+          p.crystals[d.el] = (p.crystals[d.el] || 0) + 1;
+          this.game.effects.number(p.position, `+1 ${C.name}`, `el-${d.el}`);
+          this.game.hud.toast(`${C.icon} ${C.name} gefunden! Kristallschleifer Linus kann ihn in eine Waffe setzen.`);
+          this.game.audio.play('pickup');
           this._remove(d);
         }
       } else if (d.kind === 'potion') {

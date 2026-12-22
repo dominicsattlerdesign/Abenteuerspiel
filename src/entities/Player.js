@@ -70,6 +70,7 @@ export class Player {
     this.inventory.equipment.weapon = starterWeapon(classId);
     Object.assign(this.inventory.equipment, starterGear(classId));
     this.potions = { ...PLAYER.potions };
+    this.crystals = { fire: 0, frost: 0, lightning: 0, nature: 0 };   // Element-Kristalle (src/data/crystals.js)
     this.recalcStats();
     this.health = this.stats.maxHealth;
     this.mana = this.stats.maxMana;
@@ -135,6 +136,8 @@ export class Player {
     }
     const eq = this.inventory.equipment;
     const w = eq.weapon;
+    // Element-Kristalle in den Waffen (Linus, src/data/crystals.js): Zusatzschaden wie die Baum-Knoten
+    for (const it of [w, eq.offhand]) if (it?.crystal) sum[`${it.crystal.el}Add`] = (sum[`${it.crystal.el}Add`] || 0) + it.crystal.add;
     const L = loadout(eq);
     this.loadout = L;
     const avg = (it) => (it?.damage ? (it.damage[0] + it.damage[1]) / 2 : WEAPON.referenceAvg);
@@ -427,6 +430,7 @@ export class Player {
       level: this.level, xp: this.xp, skillPoints: this.skillPoints,
       treeVersion: TREE_VERSION, allocated: [...this.allocated], skillSlots: this.skillSlots,
       potions: this.potions,
+      crystals: this.crystals,
       inventory: { bag: this.inventory.bag, equipment: this.inventory.equipment, gold: this.inventory.gold },
     };
   }
@@ -449,6 +453,7 @@ export class Player {
     }
     this._syncUnlocked();
     this.potions = { ...d.potions };
+    this.crystals = { fire: 0, frost: 0, lightning: 0, nature: 0, ...(d.crystals || {}) };
     const inv = this.inventory;
     inv.bag = d.inventory.bag.slice(0, inv.size);
     while (inv.bag.length < inv.size) inv.bag.push(null);
@@ -492,7 +497,8 @@ export class Player {
     // Schutz im Sprungangriff: wie unverwundbar, aber ohne Treffer-Blinken (sonst verschwindet die Figur in der Luft)
     this.safeT = Math.max(0, (this.safeT || 0) - dt);
     this.mana = Math.min(st.maxMana, this.mana + st.manaRegen * dt);
-    const regen = st.healthRegen + (this.buffs.regen ? this.buffs.regen.value : 0);
+    // Olafs Fischsuppe (src/data/meals.js): Prozent des Höchstlebens pro Sekunde
+    const regen = st.healthRegen + (this.buffs.regen ? this.buffs.regen.value : 0) + (this.buffs.meal?.regen ? st.maxHealth * this.buffs.meal.regen / 100 : 0);
     this.health = Math.min(st.maxHealth, this.health + regen * dt);
     for (const id in this.cooldownById) this.cooldownById[id] = Math.max(0, this.cooldownById[id] - dt);
     // Außerhalb des Kampfes: Schwert an den Gürtel, Schild/Bogen/Stab auf den Rücken

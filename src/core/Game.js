@@ -73,6 +73,7 @@ const DOOR_SIGNS = {
   smithy: '⚒️ Schmiede', witch: '🧪 Hexenhütte', tavern: '🍄 Taverne',
   elder: '👵 Oma Linde', barn: '📦 Lagerhaus',
   forester: '🏹 Försterhaus', herbal: '🍄 Kräuterhütte', bazaar: '🐪 Basar', observatory: '🔭 Sternwarte', desertforge: '⚒️ Wüstenschmiede',
+  berghuette: '🧭 Berghütte', kristall: '💎 Kristallwerkstatt', fischer: '🎣 Fischerhütte',
 };
 import { Portal } from '../entities/Portal.js';
 import { Chest } from '../entities/Chest.js';
@@ -220,6 +221,7 @@ export class Game {
     this.quests = new Quests(this);
     this.settlement = new Settlement(this);   // gerettete Bewohner, Bauplätze, Baustufen (Teil E)
     this.rescue = new Rescue(this);           // Gefangene in den Gebieten befreien
+    this.enemies.rescue = this.rescue;        // Eisblöcke zerschlagen (Rescue.hitArea)
     this.services = new Services(this);       // Dienste der neuen Bewohner (Läden, Tränke, Schmiede …)
     this.board = new Board(this);             // Auftragstafel + Kopfgelder
     this.encounters = new Encounters(this);   // Wanderer, Späher … und der Händlerwagen in Not
@@ -1306,7 +1308,7 @@ export class Game {
       const a = FOREST.arena;
       out.push({ x: forestPathX(a.z), z: a.z, icon: '🕷️', label: 'Kribbelbeins Reich' });
     } else if (areaId !== 'village') out.push(...(loadedArea(areaId)?.mapSymbols?.(mini) || []));
-    if (areaId !== 'village') out.push(...this.rescue.mapSymbols(areaId, mini), ...this.services.chestSymbols(areaId), ...this.encounters.mapSymbols(areaId));
+    if (areaId !== 'village') out.push(...this.rescue.mapSymbols(areaId, mini), ...this.services.chestSymbols(areaId), ...this.services.mapSymbols(areaId), ...this.encounters.mapSymbols(areaId));
     out.push(...this._questSymbols(areaId, mini));
     // Minikarte: Gegner in der Nähe als rote Punkte
     if (mini && areaId === this.world.areaId) {

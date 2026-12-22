@@ -7,7 +7,7 @@
  * Frisur, Bart, Kleidungsstücke und Werkzeug.
  */
 import SPEC from './npcs.json';
-import { FROST_SPOTS } from './frostzinnen.js';
+import { FROST_SPOTS, FROST_RESCUE } from './frostzinnen.js';
 
 export const NPC_SPEC = SPEC;
 const ZONES = ['head', 'torso', 'upperarm', 'forearm', 'hand', 'hips', 'thigh', 'shin', 'foot'];
@@ -144,6 +144,52 @@ export const RESCUE_NPCS = [
       geruest: 'Die Lehmwände trocknen noch in der Sonne. Nach deinem nächsten Ausflug brennt meine Esse!',
       fertig: 'Meine Wüstenschmiede ist fertig! Gib mir einen Gegenstand und etwas Gold, dann mache ich ihn ein bisschen stärker.',
       tipps: ['Geier stoßen von oben herab. Wenn ihr Schatten wächst – ausweichen!', 'Gute Ausrüstung wird mit jedem Hammerschlag besser.'],
+    },
+  },
+  // --- Frostzinnen (Schritt 8): ort.at = fester Ort statt path/dx ---
+  {
+    id: 'bergfuehrerin', name: 'Bergführerin Frieda', icon: '🧭', herkunft: 'frostzinnen',
+    aussehen: 'grüner Wollumhang mit Kapuze, Fellkragen, Ledergürtel, Wanderstock – Bergkleidung',
+    ort: { art: 'lawine', at: FROST_RESCUE.frieda },
+    wachen: { mix: { schneebestie: 1 }, anzahl: 3, level: [18, 19] },
+    befreien: { text: 'Schnee wegschaufeln', dauer: 2.8 },
+    gebaeude: 'bp_frieda', dienste: ['karten'],
+    dialoge: {
+      gefunden: 'Hallo?! Hier drin! Eine Lawine hat mich in der Felsnische eingeschlossen – und draußen schnüffeln Schneebestien herum!',
+      dank: 'Endlich Luft! Danke dir! Ich bin Frieda, Bergführerin. Ich kenne jeden Pfad hier oben … aber die Berge sind zu wild geworden. In Sonnental baue ich mir eine Berghütte – dort zeichne ich Karten für dich!',
+      geruest: 'Der Steinsockel steht, die ersten Balken liegen! Nach deinem nächsten Ausflug kommen die Schindeln aufs Dach.',
+      fertig: 'Willkommen in meiner Berghütte! Ich zeichne Karten: Darauf siehst du Wegsteine, die du noch nicht gefunden hast, und versteckte Orte.',
+      tipps: ['Wer oben am Grat steht, sieht weit. Wer unten bleibt, lebt länger!', 'Schneebestien sind stark, aber langsam. Ausweichen, dann zuschlagen!', 'Ein Wegstein wärmt dich – merk dir, wo sie stehen.'],
+    },
+  },
+  {
+    id: 'olaf', name: 'Eisfischer Olaf', icon: '🎣', herkunft: 'frostzinnen',
+    aussehen: 'blauer Wollponcho, Pelzmütze, Vollbart, Ledergürtel – Fischerkleidung',
+    ort: { art: 'scholle', at: FROST_RESCUE.olaf },
+    wachen: { mix: { frostgeist: 1 }, anzahl: 4, level: [20, 21] },
+    befreien: { text: 'Brett zur Scholle legen', dauer: 2.4 },
+    gebaeude: 'bp_olaf', dienste: ['mahlzeiten'],
+    dialoge: {
+      gefunden: 'Ahoi! Hier draußen! Meine Scholle ist abgebrochen und die Frostgeister kreisen um mich herum. Jag sie weg, dann leg mir ein Brett rüber!',
+      dank: 'Festes Eis unter den Stiefeln – herrlich! Ich bin Olaf. Fischen kann ich, kochen noch besser! In Sonnental baue ich mir eine Fischerhütte mit Räucherofen.',
+      geruest: 'Das Netz hängt schon, nur das Dach fehlt noch. Komm nach deinem nächsten Ausflug zum Essen!',
+      fertig: 'Hunger? In meiner Fischerhütte koche ich dir etwas Warmes. Jedes Gericht hilft dir eine Weile – aber immer nur eins auf einmal!',
+      tipps: ['Frostgeister mögen kein Feuer. Fische übrigens auch nicht.', 'Eine Fischsuppe vor dem Kampf, und du bist schneller wieder fit.', 'Die hellen Stellen im Eis knacken. Nicht stehen bleiben!'],
+    },
+  },
+  {
+    id: 'linus', name: 'Kristallschleifer Linus', icon: '💎', herkunft: 'frostzinnen',
+    aussehen: 'violette Jacke, Lederschürze, Fellkragen, weißes Wuschelhaar – Werkstattkleidung',
+    ort: { art: 'eisblock', at: FROST_RESCUE.linus, face: FROST_RESCUE.linus.face },
+    wachen: { mix: { splitterling: 1 }, anzahl: 4, level: [20, 21] },
+    befreien: { text: 'Eisblock zerschlagen', dauer: 0 },
+    gebaeude: 'bp_linus', dienste: ['kristalle'],
+    dialoge: {
+      gefunden: 'Mmmf … mmmf! (Jemand ist in dem Eisblock eingefroren! Schlag das Eis kaputt – mit Feuer geht es schneller.)',
+      dank: 'Brrr … aaah, Wärme! Danke! Ich bin Linus und schleife Kristalle. Die Splitterlinge mochten das gar nicht. In Sonnental baue ich mir eine Werkstatt mit Glasdach!',
+      geruest: 'Die Glasscheiben sind bestellt, das Schleifrad steht schon! Nach deinem nächsten Ausflug geht es los.',
+      fertig: 'Meine Kristallwerkstatt ist fertig! Bring mir Element-Kristalle, dann setze ich sie in deine Waffe – das gibt Elementschaden obendrauf.',
+      tipps: ['Element-Kristalle findest du überall – aber selten. Gegner und Truhen haben manchmal einen.', 'Ein Feuerkristall in der Waffe, und Frostgegner schmelzen nur so!', 'Ein Kristall pro Waffe. Ein neuer ersetzt den alten.'],
     },
   },
 ];

@@ -96,6 +96,11 @@ export const MODELS = {
   house_observatory: { file: 'house_observatory.glb', scale: 1 },
   house_desertforge: { file: 'house_desertforge.glb', scale: 1 },
   settlement:        { file: 'settlement.glb', scale: 1 },
+  // Bergviertel (blender/build_bergviertel.py, Frostzinnen Schritt 8): Häuser, Gerüste, Käfige, Deko
+  house_berghuette:  { file: 'house_berghuette.glb', scale: 1 },
+  house_kristall:    { file: 'house_kristall.glb', scale: 1 },
+  house_fischer:     { file: 'house_fischer.glb', scale: 1 },
+  bergviertel:       { file: 'bergviertel.glb', scale: 1 },
   fountain:     { file: 'fountain.glb',     scale: 1 },
   // Requisiten + Bäume in einer Datei (blender/build_props.py); einzelne Teile per Models.part('props', name)
   props:        { file: 'props.glb',        scale: 1 },
@@ -113,6 +118,9 @@ export const MODELS = {
   interior_bazaar:      { file: 'interior_bazaar.glb', scale: 1, lazy: true },
   interior_observatory: { file: 'interior_observatory.glb', scale: 1, lazy: true },
   interior_desertforge: { file: 'interior_desertforge.glb', scale: 1, lazy: true },
+  interior_berghuette:  { file: 'interior_berghuette.glb', scale: 1, lazy: true },
+  interior_kristall:    { file: 'interior_kristall.glb', scale: 1, lazy: true },
+  interior_fischer:     { file: 'interior_fischer.glb', scale: 1, lazy: true },
 
   // Stimmungsorte im Funkelwald (blender/build_landmarks.py): Hütte, Mühle, Turm, Ruine, Steinkreis
   landmarks:    { file: 'landmarks.glb', scale: 1, lazy: true },

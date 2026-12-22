@@ -8,6 +8,19 @@ import { SLOTS } from '../data/items.js';
 import { FOREST_CHESTS } from '../data/chests.js';
 import { FROST_CHESTS } from '../data/frostzinnen.js';
 import { GLUTSAND_CHESTS } from '../data/glutsand.js';
+import { GEBIETE } from '../data/areas.js';
+import { WAYPOINT_LIST } from '../data/waypoints.js';
+import { ENCOUNTERS, encounterPos } from '../data/npcs.js';
+import { forestPathX } from '../data/forest.js';
+import { glutsandPathX } from '../data/glutsand.js';
+import { frostPathX } from '../data/frostzinnen.js';
+import { MEALS, MEAL_ORDER, mealPrice } from '../data/meals.js';
+import { CRYSTALS, CRYSTAL_ORDER, crystalAdd, crystalCost } from '../data/crystals.js';
+import { cagePos } from './Rescue.js';
+
+const PATH_X = { forest: forestPathX, glutsand: glutsandPathX, frostzinnen: frostPathX };
+/** Friedas Karten: Preis je Gebiet (Gebietsstufe der Gegner) */
+const MAP_PRICE = { base: 40, perLevel: 6 };
 
 const pickRarity = (chances) => {
   let r = Math.random() * 100;
@@ -61,6 +74,9 @@ export class Services {
           disabled: !!g.quest.chestMap, action: () => this._chestMap(back) },
       ];
       case 'ayla': return [{ label: '⚒️ Ausrüstung verbessern', action: () => { g._leaveMenu(); this._upgrade(); } }];
+      case 'bergfuehrerin': return [{ label: '🗺️ Gebietskarten ansehen', action: () => { g._leaveMenu(); this._maps(); } }];
+      case 'olaf': return [{ label: '🍲 Etwas zu essen bestellen', action: () => { g._leaveMenu(); this._meals(); } }];
+      case 'linus': return [{ label: '💎 Kristall in eine Waffe setzen', action: () => { g._leaveMenu(); this._crystals(); } }];
       default: return [];
     }
   }
@@ -188,5 +204,134 @@ export class Services {
     g._equipmentChanged();
     g.hud.toast(`⚒️ ${it.name} ist jetzt stärker!`);
     this._upgrade(focus);
+  }
+
+  // ---------------------------------------------------------------- Frieda (Bergführerin)
+  mapPrice(areaId) {
+    const G = GEBIETE.find((x) => x.id === areaId);
+    return MAP_PRICE.base + MAP_PRICE.perLevel * (G?.stufe?.gegner?.[0] || 1);
+  }
+
+  _maps(focus = 0) {
+    const g = this.game, p = g.player, maps = (g.quest.maps ||= {});
+    const list = GEBIETE.filter((G) => PATH_X[G.id] && (G.status === 'offen' || g.areasUnlocked?.has(G.id)));
+    g._showMenu({
+      icon: '🧭', title: 'Friedas Gebietskarten', focus,
+      text: 'Auf meinen Karten stehen alle <b>Wegsteine</b>, die du noch nicht gefunden hast, und die <b>versteckten Orte</b> – '
+        + `wer dort wartet oder gefangen ist.<br>Du hast <b>${p.inventory.gold} 🪙</b>.`,
+      onBack: () => this.talk('bergfuehrerin'),
+      options: [
+        ...list.map((G, i) => {
+          const has = !!maps[G.id], price = this.mapPrice(G.id);
+          return { label: has ? `✅ ${G.name} <small>(hast du schon)</small>` : `🗺️ ${G.name} <small>(${price} 🪙)</small>`,
+            disabled: has, action: () => this._buyMap(G, price, i) };
+        }),
+        { label: '↩️ Zurück', action: () => this.talk('bergfuehrerin') },
+      ],
+    });
+  }
+
+  _buyMap(G, price, focus) {
+    const g = this.game, p = g.player;
+    if (p.inventory.gold < price) { g.hud.toast('Nicht genug Gold! 🪙'); g.audio.play('error'); return; }
+    p.inventory.gold -= price;
+    (g.quest.maps ||= {})[G.id] = true;
+    g.audio.play('paper');
+    g.hud.toast(`🗺️ Karte der ${G.name}: Wegsteine und versteckte Orte sind jetzt eingezeichnet!`);
+    g.hud.setPlayer(p);
+    this._maps(focus);
+  }
+
+  /** Friedas Karte auf der Gebietskarte: unentdeckte Wegsteine (leuchtend) + versteckte Orte */
+  mapSymbols(areaId) {
+    const g = this.game;
+    if (!g.quest.maps?.[areaId]) return [];
+    const out = [], pathX = PATH_X[areaId];
+    for (const w of WAYPOINT_LIST) {
+      if (w.area === areaId && !g.waypoints.includes(w.id)) out.push({ x: w.x, z: w.z, icon: '🗿', wpId: w.id, ring: 'rgba(140,210,255,.95)', label: `${w.name} (noch nicht gefunden)` });
+    }
+    for (const e of ENCOUNTERS) {
+      if (e.area !== areaId || !pathX) continue;
+      const { x, z } = encounterPos(e, pathX);
+      out.push({ x, z, icon: e.icon, label: e.name, ring: 'rgba(200,230,170,.85)' });
+    }
+    for (const r of RESCUE_NPCS) {
+      if (r.herkunft !== areaId || !pathX || g.settlement.rescued(r.id) || g.settlement.npc[r.id]?.found) continue;
+      const { x, z } = cagePos(r, pathX);
+      out.push({ x, z, icon: r.icon, label: `Gefangen: ${r.name}`, ring: 'rgba(255,214,90,.95)' });
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- Olaf (Eisfischer)
+  _meals() {
+    const g = this.game, p = g.player, cur = p.buffs.meal;
+    g._showMenu({
+      icon: '🎣', title: 'Olafs Fischerküche',
+      text: 'Frisch aus dem Bergsee! Eine Mahlzeit wirkt eine Weile – <b>immer nur eine</b>, eine neue ersetzt die alte.'
+        + (cur ? `<br><small>Gerade im Bauch: ${MEALS[cur.id].icon} ${MEALS[cur.id].name} (${Math.ceil(cur.time)} s)</small>` : '')
+        + `<br>Du hast <b>${p.inventory.gold} 🪙</b>.`,
+      onBack: () => this.talk('olaf'),
+      options: [
+        ...MEAL_ORDER.map((id) => {
+          const M = MEALS[id], price = mealPrice(id, p.level);
+          return { label: `${M.icon} ${M.name} <small>(${M.text}, ${M.time} s, ${price} 🪙)</small>`, action: () => this._eat(id, price) };
+        }),
+        { label: '↩️ Zurück', action: () => this.talk('olaf') },
+      ],
+    });
+  }
+
+  _eat(id, price) {
+    const g = this.game, p = g.player, M = MEALS[id];
+    if (p.inventory.gold < price) { g.hud.toast('Nicht genug Gold! 🪙'); g.audio.play('error'); return; }
+    p.inventory.gold -= price;
+    p.buffs.meal = { id, time: M.time, value: 1, regen: M.regen || 0, elem: M.elem || 0, warm: M.warm || 0, color: null };
+    g.audio.play('drink');
+    g.effects.sparkleUp(p.position, M.color);
+    g.hud.toast(`${M.icon} ${M.name}: ${M.text} (${M.time} s). Mmmh!`);
+    g.hud.setPlayer(p);
+    g.menu.close();
+  }
+
+  // ---------------------------------------------------------------- Linus (Kristallschleifer)
+  _crystals(focus = 0) {
+    const g = this.game, p = g.player, eq = p.inventory.equipment;
+    const weapons = ['weapon', 'offhand'].map((s) => [s, eq[s]]).filter(([, it]) => it?.damage);
+    const have = CRYSTAL_ORDER.map((el) => `${CRYSTALS[el].icon} ${p.crystals[el] || 0}`).join(' · ');
+    if (!weapons.length) { g._say('💎', 'Kristallschleifer Linus', '„Ohne Waffe kann ich nichts fassen. Leg erst eine an!“'); return; }
+    const opts = [];
+    for (const [slot, it] of weapons) {
+      const cur = it.crystal ? ` – hat ${CRYSTALS[it.crystal.el].icon} +${it.crystal.add} %` : '';
+      for (const el of CRYSTAL_ORDER) {
+        const n = p.crystals[el] || 0, cost = crystalCost(it.level), add = crystalAdd(it.level), idx = opts.length;
+        opts.push({ label: `${CRYSTALS[el].icon} → ${it.name}${cur} <small>(+${add} % ${ELEMENTS[el].name}, ${cost} 🪙)</small>`,
+          disabled: n <= 0, action: () => this._socket(slot, el, idx) });
+      }
+    }
+    opts.push({ label: '↩️ Zurück', action: () => this.talk('linus') });
+    g._showMenu({
+      icon: '💎', title: 'Kristalle einsetzen', focus,
+      text: 'Ich schleife dir einen Kristall in die Waffe: Jeder Treffer macht dann <b>zusätzlich Elementschaden</b>.<br>'
+        + `Ein neuer Kristall ersetzt den alten.<br>Deine Kristalle: <b>${have}</b> · <b>${p.inventory.gold} 🪙</b>`
+        + '<br><small>Kristalle findest du selten bei Gegnern und in Truhen – in allen Gebieten.</small>',
+      onBack: () => this.talk('linus'),
+      options: opts,
+    });
+  }
+
+  _socket(slot, el, focus) {
+    const g = this.game, p = g.player, it = p.inventory.equipment[slot];
+    if (!it || !(p.crystals[el] > 0)) return;
+    const cost = crystalCost(it.level);
+    if (p.inventory.gold < cost) { g.hud.toast('Nicht genug Gold! 🪙'); g.audio.play('error'); return; }
+    p.inventory.gold -= cost;
+    p.crystals[el]--;
+    it.crystal = { el, add: crystalAdd(it.level) };
+    g.audio.play('clank');
+    g.effects.sparkleUp(p.position, CRYSTALS[el].color);
+    g._equipmentChanged();
+    g.hud.toast(`💎 ${CRYSTALS[el].name} sitzt in ${it.name}: +${it.crystal.add} % ${ELEMENTS[el].name}schaden!`);
+    this._crystals(focus);
   }
 }

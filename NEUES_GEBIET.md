@@ -150,6 +150,22 @@ game._addPortal(scene.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
   - Dienst: in `src/systems/Services.js` → `options(id)` ergänzen, Zahlen in `src/data/services.js`.
   - Ablauf: finden → Wachen besiegen → A/F gedrückt halten → Dank → Lichtstrahl am Wegstein →
     nächste Rückkehr: Gerüst → übernächste: fertiges Haus mit Einweihung und Dienst.
+  - Eigene Käfige und Häuser gehen auch in einer eigenen Datei (Beispiel Frostzinnen: `blender/build_bergviertel.py`
+    → `bergviertel.glb` mit `cage_lawine`, `cage_scholle`, `cage_eisblock`, `scaffold_*`, `bv_*`). In `src/systems/Rescue.js`
+    → `HOLD` stehen pro `art`: Modelldatei (`model`), Platz der Person (`at`), was beim Befreien verschwindet (`free`),
+    Wasser-Hindernis (`block`), durchsichtiges Eis (`glass`) und „zerschlagen statt halten“ (`smash: { hp, fire }`).
+    Feste Orte statt Weg: `ort: { art, at: {x, z}, face }`.
+  - **Viertel im Dorf**: `QUARTERS` in `src/data/village.js` (`rect`, `gebiet`), Deko wie `BERG_DECOR` (Platz, Teich, Mauern).
+    Das Bergviertel hat Schnee am Boden (`snowAmount`, `groundTint` in `areas.js`) und eigenes Wetter
+    (`src/systems/BergWeather.js`: Schneefall, Atemwolken, Feuerschale).
+- **Dienste aus Frostzinnen** (Beispiele für neue Dienste):
+  - 🧭 Bergführerin Frieda: Gebietskarten (`Services._maps`, gespeichert in `quest.maps`) zeigen unentdeckte Wegsteine,
+    Begegnungen und Gefangene auf der Karte (`Services.mapSymbols`).
+  - 🎣 Eisfischer Olaf: Mahlzeiten aus `src/data/meals.js` (`regen`, `elem`, `warm`, `time`) → `player.buffs.meal`,
+    immer nur eine gleichzeitig.
+  - 💎 Kristallschleifer Linus: Element-Kristalle aus `src/data/crystals.js`. Seltene Beute in allen Gebieten
+    (`CRYSTAL_RULES.drop`, `Loot.maybeCrystal`), gesammelt in `player.crystals`; eingesetzt als `item.crystal = { el, add }`
+    → zählt wie Zusatzschaden aus dem Fertigkeitsbaum (`stats.elem[el].add`).
 - **Begegnungen** (Tipps, Tausch, kleine Aufträge): `ENCOUNTERS` in `src/data/npcs.js` mit `area`, `path`, `dx`;
   ein Auftrag dazu in `QUESTS` mit `giver: '<id>'`, `typ: 'begegnung'` (Auftraggeber werden automatisch angelegt).
 - **Händlerwagen in Not**: `MERCHANT_EVENT.spots['<gebiet>']` in `src/data/npcs.js` (Chance pro Besuch: `chance`).

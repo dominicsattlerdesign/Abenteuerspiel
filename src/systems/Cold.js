@@ -201,7 +201,7 @@ export class Cold {
     if (warm) pl.cold = Math.max(0, pl.cold - C.warmRate * dt);
     else if (storm > 0.05) {
       // Pelzware (Wärme %) und heißer Kräutertee bremsen die Kälte
-      const shield = (1 - (pl.stats?.warmth || 0) / 100) * (pl.teaT > 0 ? C.tea.mult : 1);
+      const shield = (1 - (pl.stats?.warmth || 0) / 100) * (pl.teaT > 0 ? C.tea.mult : 1) * (1 - (pl.buffs?.meal?.warm || 0) / 100);   // Olafs Räucherforelle
       pl.cold = Math.min(C.max, pl.cold + (C.stormRate * storm + C.calmRate) * dt * shield);
     } else pl.cold = Math.max(0, pl.cold - C.thaw * dt);
     if (pl.teaT > 0) pl.teaT = Math.max(0, pl.teaT - dt);

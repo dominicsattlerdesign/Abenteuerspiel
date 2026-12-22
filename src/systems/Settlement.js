@@ -4,7 +4,7 @@ import { addOutline, toon } from './Materials.js';
 import { placeModel, scanMarks } from './VillageBuilder.js';
 import { buildCharacter } from '../entities/PlayerModel.js';
 import { RESCUE_NPCS, rescueById, npcColors } from '../data/npcs.js';
-import { PLOTS, plotOfNpc, plotBuildingDef, JOB_BOARD, QUARTERS } from '../data/village.js';
+import { PLOTS, plotOfNpc, plotBuildingDef, JOB_BOARD, QUARTERS, BERG_DECOR } from '../data/village.js';
 import { PALETTE as P } from '../data/palette.js';
 
 const ROT = { s: 0, e: Math.PI / 2, w: -Math.PI / 2 };
@@ -95,8 +95,10 @@ export class Settlement {
 
   /** Teil aus settlement.glb aufstellen (in die Sammelgruppe → wird zusammengefügt) */
   _part(world, group, name, x, z, rot, collide = false) {
-    if (!Models.has('settlement')) return null;
-    const obj = Models.part('settlement', name);
+    // Teile aus settlement.glb, Bergviertel-Teile aus bergviertel.glb (blender/build_bergviertel.py)
+    const file = /^(bv_|scaffold_(berghuette|kristall|fischer))/.test(name) ? 'bergviertel' : 'settlement';
+    if (!Models.has(file)) return null;
+    const obj = Models.part(file, name);
     if (!obj) return null;
     const holder = new THREE.Group();
     holder.add(obj);
@@ -196,6 +198,19 @@ export class Settlement {
       this._part(world, group, 'clay_wall', x, z0 + 0.6, 0, true);
     }
     for (const [x, z] of [[33.5, 5], [35.5, 8], [33.5, 10.5], [37.6, 4], [62.5, 6], [63, 9]]) this._part(world, group, 'cactus_pot', x, z, x * 1.3, true);
+    // Bergviertel: Platz mit Feuerschale, Brennholz, Teich mit Steg, Schild, Trockenmauern
+    this.bergFires = [];
+    for (const d of BERG_DECOR.parts) {
+      const h = this._part(world, group, d.part, d.x, d.z, d.rot, true);
+      if (h && d.part === 'bv_feuerschale') {
+        const f = h.getObjectByName('fx_fire');
+        if (f) this.bergFires.push(f.getWorldPosition(new THREE.Vector3()));
+      }
+    }
+    for (const [x, z] of BERG_DECOR.walls) this._part(world, group, 'bv_mauer', x, z, Math.atan2(z - BERG_DECOR.plaza.z, x - BERG_DECOR.plaza.x) + Math.PI / 2, true);
+    // Teich: ein großes rundes Hindernis (der Steg ragt nur bis an den Rand)
+    const pd = BERG_DECOR.pond;
+    world.obstacles.push({ x: pd.x, z: pd.z, r: pd.r - 0.4 });
   }
 
   _fallbackBoard(world, group) {

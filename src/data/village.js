@@ -13,19 +13,20 @@ import { PALETTE as P } from './palette.js';
 export const BUILD_STAGES = ['leer', 'geruest', 'fertig'];
 
 /** Dorfgrenze mit allen Vierteln (das alte Dorf war x −28…28, z −26…27) */
-export const VILLAGE_BOUNDS = { minX: -64, maxX: 66, minZ: -48, maxZ: 46 };
+export const VILLAGE_BOUNDS = { minX: -64, maxX: 66, minZ: -58, maxZ: 46 };
 /** Altes Dorf: dort steht nur Deko am Rand (wie bisher) */
 export const VILLAGE_CORE = { minX: -28, maxX: 28, minZ: -26, maxZ: 27 };
 
 /**
  * Viertel: Fläche (Rechteck), Bodenart und Name auf der Karte.
- * ground: 'wald' (moosig, Farn) | 'wueste' (Sandboden, Lehmmauer, Kakteen) | 'frei' (Wiese)
+ * ground: 'wald' (moosig, Farn) | 'wueste' (Sandboden, Lehmmauer, Kakteen) | 'berg' (immer etwas Schnee) | 'frei' (Wiese)
  * gebiet: zu welchem Gebiet das Viertel gehört (null = für spätere Gebiete)
  */
 export const QUARTERS = [
   { id: 'waldviertel', name: 'Waldviertel', ground: 'wald', gebiet: 'forest', rect: [-62, -24, -30, 14] },
   { id: 'wuestenviertel', name: 'Wüstenviertel', ground: 'wueste', gebiet: 'glutsand', rect: [30, -22, 66, 15] },
-  { id: 'nordviertel', name: 'Freie Bauplätze (Norden)', ground: 'frei', gebiet: null, rect: [-14, -46, 28, -30] },
+  // Bergviertel (Frostzinnen, Plan: docs/bilder/bergviertel_plan.png): eigene kleine Wetterzone mit Schnee
+  { id: 'bergviertel', name: 'Bergviertel', ground: 'berg', gebiet: 'frostzinnen', rect: [-18, -56, 36, -30] },
   { id: 'suedviertel', name: 'Freie Bauplätze (Süden)', ground: 'frei', gebiet: null, rect: [14, 30, 48, 45] },
   { id: 'westviertel', name: 'Freie Bauplätze (Westen)', ground: 'frei', gebiet: null, rect: [-62, 20, -30, 45] },
 ];
@@ -55,8 +56,15 @@ export const PLOTS = [
   { id: 'bp_ayla', quarter: 'wuestenviertel', x: 50, z: 10, w: 13, d: 8.5, npc: 'ayla', route: [[41,9.8],[41,2],[24,2.2],[14,1.8],[9.0,2.0]],
     house: { id: 'desertforge', model: 'house_desertforge', kind: 'desertforge', name: 'Wüstenschmiede', door: 'w', w: 6.5, d: 5.5, doorU: 0.8, wall: 'plaster', roof: 'roofRed' },
     stand: { dx: -5.0, dz: -2.6 } },
-  { id: 'bp_nord_1', quarter: 'nordviertel', x: -2, z: -38, w: 12, d: 9, npc: null },
-  { id: 'bp_nord_2', quarter: 'nordviertel', x: 16, z: -38, w: 12, d: 9, npc: null },
+  { id: 'bp_frieda', quarter: 'bergviertel', x: -6, z: -41, w: 12, d: 10, npc: 'bergfuehrerin', route: [[-6,-35.4],[2,-33.5],[-5,-26],[-3.5,-12],[-3.2,-9.5]],
+    house: { id: 'berghuette', model: 'house_berghuette', kind: 'berghuette', name: 'Berghütte', door: 's', w: 7.2, d: 5.6, doorU: 0.9, wall: 'wood', roof: 'roofRed' },
+    stand: { dx: 3.4, dz: 4.0 } },
+  { id: 'bp_linus', quarter: 'bergviertel', x: 10, z: -48.5, w: 12, d: 10, npc: 'linus', route: [[8.6,-42.6],[8,-37],[2,-33.5],[-5,-26],[-3.5,-12],[-2.6,-9.8]],
+    house: { id: 'kristall', model: 'house_kristall', kind: 'kristall', name: 'Kristallwerkstatt', door: 's', w: 7, d: 5.4, doorU: -1.35, wall: 'wood', roof: 'roofPurple' },
+    stand: { dx: -3.4, dz: 4.0 } },
+  { id: 'bp_olaf', quarter: 'bergviertel', x: 22, z: -40, w: 12, d: 9, npc: 'olaf', route: [[20.8,-35.2],[8,-37],[2,-33.5],[-5,-26],[-3.5,-12],[-4,-9.6]],
+    house: { id: 'fischer', model: 'house_fischer', kind: 'fischer', name: 'Fischerhütte', door: 's', w: 6, d: 4.8, doorU: -1.2, wall: 'wood', roof: 'roofBlue' },
+    stand: { dx: 0.2, dz: 4.1 } },
   { id: 'bp_sued_1', quarter: 'suedviertel', x: 24, z: 38, w: 12, d: 9, npc: null },
   { id: 'bp_sued_2', quarter: 'suedviertel', x: 38, z: 38, w: 10, d: 9, npc: null },
   { id: 'bp_west_1', quarter: 'westviertel', x: -50, z: 32, w: 12, d: 10, npc: null },
@@ -76,10 +84,37 @@ export const VILLAGE_PATHS = [
   { pts: [[56, -4], [56, 2]], w: 1.0 },                             // zur Sternwarte
   { pts: [[41, 2], [41, 9.8], [43.3, 9.8]], w: 1.0 },                // zur Wüstenschmiede (Tür im Westen)
   // Nach Norden an der Taverne vorbei, nach Süden über die Brücke zu den freien Plätzen
-  { pts: [[-3.5, -12], [-5, -26], [2, -33.5]], w: 1.2 },
+  { pts: [[-3.5, -12], [-5, -26], [2, -33.5], [8, -37]], w: 1.2 },
+  // Bergviertel: vom Platz mit der Feuerschale zu den drei Häusern und zum Teich
+  { pts: [[8, -37], [-1, -35.4], [-5.1, -35.4]], w: 1.1 },
+  { pts: [[8, -37], [8.6, -42.6]], w: 1.0 },
+  { pts: [[8, -37], [16, -35.2], [20.8, -35.2]], w: 1.1 },
+  { pts: [[16, -35.2], [26, -36], [29.6, -44.6]], w: 0.9 },
   { pts: [[1, 26], [14, 28], [24, 33.5]], w: 1.1 },
   { pts: [[0, 26], [-20, 28.5], [-40, 31], [-46, 31]], w: 1.1 },
 ];
+
+/** Deko im Bergviertel (Teile aus bergviertel.glb): Platz, Brennholz, Teich mit Steg, Schild, Mauerstücke */
+export const BERG_DECOR = {
+  plaza: { x: 8, z: -37 },
+  pond: { x: 31, z: -50, r: 4 },
+  parts: [
+    { part: 'bv_feuerschale', x: 8, z: -37.2, rot: 0.3 },
+    { part: 'bv_brennholz', x: 1.6, z: -39.6, rot: 0.25 },
+    { part: 'bv_brennholz', x: 15.0, z: -32.4, rot: -0.2 + Math.PI },
+    { part: 'bv_teich', x: 31, z: -50, rot: 0 },
+    { part: 'bv_steg', x: 29.6, z: -46.6, rot: 0.4 },
+    { part: 'bv_wegweiser', x: 1.4, z: -32.6, rot: -0.35 },
+  ],
+  walls: [[-17, -54], [-13.6, -55.2], [-17, -48], [34.6, -40], [35, -34]],
+};
+
+/** Wie „bergig“ (verschneit) der Boden an der Stelle ist (0…1, weicher Rand) */
+export function snowAmount(x, z) {
+  const r = QUARTERS.find((q) => q.id === 'bergviertel').rect;
+  const d = Math.min(x - r[0], r[2] - x, z - r[1], r[3] - z);
+  return Math.max(0, Math.min(1, (d + 3) / 7));
+}
 
 /** Auftragstafel am Dorfplatz (rot = Drehung, Vorderseite zur Kamera) */
 export const JOB_BOARD = { x: -6.4, z: 7.4, rot: 0.55 };
@@ -111,13 +146,15 @@ export function desertAmount(x, z) {
 }
 
 /** Darf hier Deko (Bäume, Büsche) stehen? Im alten Dorf nur am Rand, nie auf Bauplätzen */
-export function villageDecorAllowed(x, z) {
+export function villageDecorAllowed(x, z, kind = 'tree') {
   const c = VILLAGE_CORE;
   const core = Math.min(x - c.minX, c.maxX - x, z - c.minZ, c.maxZ - z);
   if (core > 6) return false;
   if (inPlot(x, z, 2.5)) return false;
   if (Math.hypot(x - JOB_BOARD.x, z - JOB_BOARD.z) < 2.5) return false;
   if (desertAmount(x, z) > 0.2) return false;   // keine Laubbäume im Wüstenviertel
+  if (kind !== 'pine' && snowAmount(x, z) > 0.15) return false;    // im Bergviertel nur Tannen
+  if (Math.hypot(x - BERG_DECOR.pond.x, z - BERG_DECOR.pond.z) < BERG_DECOR.pond.r + 2) return false;
   return true;
 }
 
