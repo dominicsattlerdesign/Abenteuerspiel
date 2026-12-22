@@ -32,6 +32,8 @@ export { TREE_VERSION };
  * Die eigentliche Wirkung von Angriffen/Fähigkeiten passiert in
  * src/systems/Skills.js – die Figur meldet nur "jetzt wirken!" über pendingCasts.
  */
+const _want = new THREE.Vector3();
+
 export class Player {
   constructor(scene) {
     this.scene = scene;
@@ -219,6 +221,7 @@ export class Player {
       if (this.mana < cost) { this.events.push({ type: 'noMana' }); return; }
       this.mana -= cost;
       this.cooldownById[id] = def.cooldown;
+      if (def.element === 'fire' || def.fireCracks) this.fireCasts = (this.fireCasts || 0) + 1;   // wärmt in der Kälte (Cold.js)
     }
     // Angriffstempo macht den Standardangriff schneller
     const duration = slot < 0 ? def.duration / this.stats.attackSpeed : def.duration;
@@ -558,6 +561,9 @@ export class Player {
       this.dodgeTimer -= dt;
       const t1 = 1 - Math.max(0, this.dodgeTimer) / D.time, ease = (t) => 1 - (1 - t) ** 2;
       this.position.addScaledVector(this.dodgeDir, d * (ease(t1) - ease(t0)));
+      if (this.dodgeTimer <= 0 && world.slipAt?.(this.position.x, this.position.z)) {
+        (this.slideVel ||= new THREE.Vector3()).copy(this.dodgeDir).multiplyScalar(world.slipCarry || 6);   // auf Eis: weiterrutschen
+      }
       if (this.dodgeTimer <= 0 && this.specials.sparkStep) this.addBuff({ speed: 1.6, time: 2 }, 0xfff27a);
       if (this.dodgeTimer <= 0 && this.teleporting) {
         this.teleporting = false; this.mesh.visible = true;
@@ -574,8 +580,16 @@ export class Player {
       const mob = this.action?.basic ? this._combo().c.mobile : 0;
       const actMove = !this.action ? 1 : this.action.def.anim === 'stomp' ? 0 : this.action.def.anim === 'whirl' ? WHIRL.moveSpeed
         : mob ? mob : this.action.striking ? 0.15 : 0.45;
-      const speed = st.moveSpeed * speedBuff * sticky * actMove * (this.dodgeRecover > 0 ? 0.5 : 1);
-      this.position.addScaledVector(mv, speed * dt);
+      const speed = st.moveSpeed * speedBuff * sticky * actMove * (this.dodgeRecover > 0 ? 0.5 : 1) * (this.coldMul ?? 1);
+      // Rutscheis (Cold.js → world.slipAt): Schwung baut sich langsam auf und ab, die Figur gleitet nach
+      const slide = this.slideVel ||= new THREE.Vector3();
+      const slip = world.slipAt?.(this.position.x, this.position.z) || 0;
+      const want = _want.copy(mv).multiplyScalar(speed);
+      if (slip > 0) {
+        const acc = world.slipAccel || [30, 2.4];
+        slide.lerp(want, Math.min(1, dt * (acc[0] + (acc[1] - acc[0]) * slip)));
+      } else slide.copy(want);
+      this.position.addScaledVector(slide, dt);
       if (this.action?.leap) targetAngle = this.action.leap.angle;
       if (targetAngle !== null) this.facing = lerpAngle(this.facing, targetAngle, Math.min(1, PLAYER.turnSpeed * dt));
       if (moving) this.walkTime += dt * 10 * mv.length() * speedBuff;
@@ -957,7 +971,7 @@ export class Player {
     this.health = this.maxHealth;
     this.mana = this.maxMana;
     this.position.copy(this.spawn);
-    this.action = null; this.dodgeTimer = 0; this.dodgeRecover = 0; this.dodgeSafe = 0; this.dash = null; this.buffs = {}; this.slowTimer = 0; this.holdTimer = 0;
+    this.action = null; this.dodgeTimer = 0; this.dodgeRecover = 0; this.dodgeSafe = 0; this.dash = null; this.buffs = {}; this.slowTimer = 0; this.holdTimer = 0; this.slideVel?.set(0, 0, 0);
     this.invulnerable = 1.5;
     this.mesh.rotation.z = 0;
   }

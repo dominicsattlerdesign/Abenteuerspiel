@@ -57,6 +57,7 @@ export class Hud {
     this.root = root;
     root.innerHTML = `
       <div class="vignette"></div>
+      <div class="frost-screen"></div>
       <div class="world-labels"></div>
       <div class="hud-device"></div>
       <div class="hud-fps"></div>
@@ -75,6 +76,7 @@ export class Hud {
       <div class="xp-bar"><div class="xp-fill"></div><div class="xp-text"></div></div>
       <div class="hud-bottom">
         <div class="bar bar-health">
+          <div class="cold-meter" title="Kälte"><span class="cm-icon">❄️</span><div class="cm-track"><div class="cm-fill"></div></div><span class="cm-name"></span></div>
           <div class="bar-icon">❤️</div>
           <div class="bar-track"><div class="bar-lag"></div><div class="bar-fill"></div><div class="bar-text"></div></div>
         </div>
@@ -273,6 +275,28 @@ export class Hud {
   }
 
   /** Roter Rand-Blitz, wenn die Figur getroffen wird */
+  /**
+   * Kälteanzeige der Frostzinnen (Cold.js): v 0–1, warming = an einer Wärmequelle, name = Kältestufe.
+   * v = null blendet sie aus (andere Gebiete).
+   */
+  setCold(v, warming = false, name = '') {
+    const el = this._cold ||= {
+      box: this.root.querySelector('.cold-meter'), fill: this.root.querySelector('.cm-fill'),
+      name: this.root.querySelector('.cm-name'), icon: this.root.querySelector('.cm-icon'),
+      screen: this.root.querySelector('.frost-screen'),
+    };
+    const show = v != null && (v > 0.005 || warming);
+    el.box.classList.toggle('show', show);
+    el.box.classList.toggle('warm', !!warming && v > 0.005);
+    el.box.classList.toggle('full', v >= 0.999);
+    el.screen.style.opacity = v == null ? 0 : (v * v * 0.75).toFixed(3);
+    if (!show) return;
+    el.fill.style.width = `${(v * 100).toFixed(1)}%`;
+    const icon = warming && v > 0.005 ? '🔥' : '❄️';
+    if (el.icon.textContent !== icon) el.icon.textContent = icon;
+    if (el.name.textContent !== name) el.name.textContent = name;
+  }
+
   hurtFlash() {
     this.root.classList.remove('hurt'); void this.root.offsetWidth; this.root.classList.add('hurt');
   }

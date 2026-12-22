@@ -10,6 +10,7 @@ import { placeLandmarks } from '../../systems/Landmarks.js';
 import { chunkInstances } from '../../systems/Chunks.js';
 import { FrostDetail } from '../../systems/FrostDetail.js';
 import { FrostLife, stormAt } from '../../systems/FrostLife.js';
+import { Cold } from '../../systems/Cold.js';
 import { FROST_DETAIL } from '../../data/frostDetail.js';
 
 /**
@@ -17,6 +18,7 @@ import { FROST_DETAIL } from '../../data/frostDetail.js';
  * Zahlen und Orte: src/data/frostzinnen.js. Aufbau in Schritten (FORTSCHRITT.md):
  *   Schritt 1  spielbarer Rohbau (Gelände, Weg, Wegpunkte, Lager, Truhen, Platzhalter-Arena)
  *   Schritt 3  Landschaft aus Blender (frostzinnen.glb), Schnee, Licht, Tiere (FrostDetail, FrostLife, Snow)
+ *   Schritt 4  Kälte, Rutscheis, dünnes Seeeis (Cold.js, Werte: src/data/cold.js)
  *   Schritt 5  eigene Gegner (bis dahin stehen Platzhalter-Gegner in den Lagern)
  */
 
@@ -236,6 +238,10 @@ export default function frostzinnen(gebiet) {
       const life = game.frostLife = new FrostLife(game, world, detail, lm.places);
       world.tickers.push((dt) => life.update(dt));
       world.disposers.push(() => { life.dispose(); if (game.frostLife === life) game.frostLife = null; });
+      // 4. Kälte, Rutscheis, dünnes Seeeis (src/data/cold.js)
+      const cold = game.cold = new Cold(game, world, life);
+      world.tickers.push((dt) => cold.update(dt));
+      world.disposers.push(() => { cold.dispose(); if (game.cold === cold) game.cold = null; });
       this.zone = null;
     },
 

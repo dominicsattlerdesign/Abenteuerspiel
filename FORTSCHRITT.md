@@ -15,7 +15,7 @@ Frühere Aufträge: `docs/fortschritt/MEGA_UPDATE.md`, `docs/fortschritt/LEBENDI
 | 1 | Freischaltung, `areas.js`, Ordner aus der Vorlage, Level-Einordnung | erledigt |
 | 2 | ⏸ Übersichtskarte des Gebiets | erledigt (OK) |
 | 3 | Landschaft: Testbereich ⏸ Screenshots + Video, dann ganzes Gebiet | erledigt (Testbereich OK, ganzes Gebiet gebaut) |
-| 4 | Kälte-Mechanik, rutschiges und dünnes Eis | offen |
+| 4 | Kälte-Mechanik, rutschiges und dünnes Eis | erledigt |
 | 5 | ⏸ Übersichtsbild der 4 Gegnertypen, dann animieren und einbauen | offen |
 | 6 | Eisgolem: Kontrollbilder + Turntable, Rig, Animationen, Arena, Intro, Phasen, Besiegt | offen |
 | 7 | Bergposten, NPCs, Hauptquest, Nebenquests, Begegnungen, Kopfgeld „Weißfang“ | offen |
@@ -110,3 +110,25 @@ Frostzinnen, Dorf).
   fallen herunter), dazu Fässer und Kisten.
 - **Musik**: eigenes ruhiges Bergstück (`mountain` in `music.js`): langsame Flöte, Glocken wie fernes Geläut,
   Klangteppich. Kampftrommeln blenden wie gewohnt ein.
+
+## 4. Kälte, Rutscheis, dünnes Seeeis
+
+Werte: `src/data/cold.js`, System: `src/systems/Cold.js`. Bilder: `docs/bilder/frostzinnen_kaelte_*.jpg`.
+
+- **Kälteanzeige** (0–100): schmale blaue Leiste über dem Leben, mit Raureif am Bildrand.
+  - Füllt sich nur im Schneesturm (voller Sturm: etwa 30 s bis ganz kalt); außerhalb taut sie langsam ab.
+  - Stufen: Fröstelnd ab 45 (7 % langsamer), Unterkühlt ab 75 (15 % langsamer), Durchgefroren bei 100
+    (25 % langsamer und alle 2 s 3 % Leben). Kälte allein senkt das Leben nie unter 30 %.
+- **Aufwärmen** (Leiste wird orange, warmer Schimmer um die Figur):
+  - an Feuern und Feuerschalen, Wegsteinen (Runensäulen), im ganzen Hof des Bergpostens und an Hütten
+  - Feuer-Fähigkeiten (z. B. Feuerball) wärmen ein Stück
+- **Rutscheis**: der Bergsee und 9 gefrorene Pfützen am Weg (Pass, Gletscher, Gipfel).
+  - Die Figur nimmt langsam Schwung auf und gleitet nach dem Loslassen weiter.
+  - Wer auf Eis ausweicht, rutscht weiter.
+- **Dünnes Seeeis**: 4 dunkle, klare Stellen im Bergsee.
+  - Bleibt man darauf stehen, knackt es immer schneller und Risse wachsen (Laufen: halb so schnell, Ausweichen:
+    gar nicht).
+  - Dann bricht es: Platschen, die Figur sinkt ein, kommt am nächsten Ufer wieder heraus und ist danach
+    stark durchgefroren (+55). Kein Schaden.
+  - Das Loch friert nach 25 s wieder zu.
+
