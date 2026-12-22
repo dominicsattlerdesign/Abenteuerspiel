@@ -26,14 +26,19 @@ export const FROST_DETAIL = {
     wehe:    { parts: ['fz_wehe'], scale: [0.6, 1.15] },
     gras:    { parts: ['fz_gras'], scale: [0.8, 1.5] },
     eis:     { parts: ['fz_eisbrocken'], scale: [0.6, 1.2], r: 0.5 },
+    // aus frostorte.glb (blender/build_frostorte.py)
+    steinmann: { parts: ['fz_steinmann'], file: 'frostorte', scale: [0.7, 1.3], r: 0.4 },
+    eiszacke:  { parts: ['fz_eiszacke'], file: 'frostorte', scale: [0.7, 1.4], r: 0.9 },
+    kristall:  { parts: ['fz_kristall'], file: 'frostorte', scale: [0.7, 1.3], r: 0.5, glow: true },
+    eisblock:  { parts: ['fz_eisblock'], file: 'frostorte', scale: [0.7, 1.15], r: 1.0 },
   },
   cover: {
     alm:       { tanne: 2.2, jung: 1.6, fels: 0.9, busch: 1.8, stumpf: 0.5, wehe: 1.4, gras: 26, stamm: 0.15 },
     tannen:    { tanne: 13, jung: 4, tot: 0.9, fels: 1.1, busch: 2.2, stumpf: 1.0, wehe: 2.4, gras: 8, stamm: 0.55 },
-    pass:      { tanne: 1.4, jung: 0.8, tot: 0.6, fels: 3.2, busch: 1.2, wehe: 3.0, gras: 6 },
-    gletscher: { fels: 2.0, eis: 2.6, wehe: 2.8, gras: 2 },
-    see:       { tanne: 2.2, jung: 1.2, tot: 0.4, fels: 1.6, busch: 1.4, wehe: 2.2, gras: 7, stamm: 0.2 },
-    gipfel:    { fels: 2.6, eis: 1.0, wehe: 3.2, gras: 2, tot: 0.3 },
+    pass:      { tanne: 1.4, jung: 0.8, tot: 0.6, fels: 3.2, busch: 1.2, wehe: 3.0, gras: 6, steinmann: 0.5 },
+    gletscher: { fels: 1.6, eis: 2.6, wehe: 2.8, gras: 1.2, eiszacke: 2.0, kristall: 0.7, eisblock: 0.7, steinmann: 0.25 },
+    see:       { tanne: 2.2, jung: 1.2, tot: 0.4, fels: 1.6, busch: 1.4, wehe: 2.2, gras: 7, stamm: 0.2, steinmann: 0.2 },
+    gipfel:    { fels: 2.6, eis: 1.0, wehe: 3.2, gras: 1.5, tot: 0.3, steinmann: 1.0, eiszacke: 0.6 },
   },
   /** Zäune auf den Bergwiesen (Felder entlang x, 3 m je Feld) und Wegkreuze am Weg */
   fences: [
@@ -41,6 +46,18 @@ export const FROST_DETAIL = {
     { x: 30, z: -40, n: 3, rot: 1.2 },
   ],
   crosses: [{ z: -20, side: 1 }, { z: -96, side: -1 }, { z: -146, side: 1 }, { z: -330, side: -1 }],
+  /** Trockenmauern am Wegrand (Pass und Gipfelgrat): je 3-m-Stück mit Wahrscheinlichkeit chance, offset m neben der Wegmitte */
+  walls: [{ from: -134, to: -200, offset: 3.4, chance: 0.55 }, { from: -338, to: -376, offset: 3.6, chance: 0.4 }],
+  /** Gebetsfahnen quer über den Weg (Gipfel) und am Rand */
+  flags: [{ z: -342, across: true }, { z: -351, side: 1 }, { z: -358, across: true }, { z: -367, side: -1 }, { z: -376, across: true },
+    { z: -222, side: 1 }, { z: -286, side: -1 }],
+  /** Laternen am Weg (side: links −1 / rechts 1, offset 2,6 m) – leuchten warm */
+  lanterns: [{ z: -150, side: 1 }, { z: -162, side: 1 }, { z: -171, side: -1 }, { z: -201, side: 1 }, { z: -305, side: 1 }, { z: -383, side: -1 }, { z: -383, side: 1 }],
+  /** Feuerschalen zum Aufwärmen (cold.js), offset m neben dem Weg */
+  fires: [{ z: -36, side: 1, offset: 5 }, { z: -124, side: -1, offset: 5 }, { z: -214, side: 1, offset: 5 }, { z: -262, side: 1, offset: 5 },
+    { z: -326, side: 1, offset: 5 }, { z: -362, side: -1, offset: 5 }],
+  /** Wegweiser an Abzweigungen */
+  signs: [{ z: -2, side: 1 }, { z: -154, side: -1 }, { z: -250, side: 1 }, { z: -330, side: -1 }],
   /** Kleine Jagdhütte im Tannenwald (Fenster leuchten warm, Kamin raucht) */
   huts: [{ id: 'fz_jagdhuette', x: 26, z: -116, rot: -0.6 }],
 

@@ -31,8 +31,11 @@ export class FrostDetail {
     if (!Models.has('frostzinnen')) return;
     this._iceLook();
     if (this.T.ravine) this._brook();
+    this.fires = [];   // { x, y, z, s } Flammen (FrostLife) und Wärmequellen (cold.js)
     this._fences();
     this._crosses();
+    this._walls();
+    this._pathProps();
     this.flora = this._flora();
     this._small();
   }
@@ -40,13 +43,16 @@ export class FrostDetail {
   _matrix(x, y, z, s, ry = Math.random() * 6.28, sy = s) {
     return this._m.compose(this._p.set(x, y, z), this._q.setFromEuler(this._e.set(0, ry, 0)), this._s.set(s, sy, s)).clone();
   }
-  _instanced(part, mats, opts = {}) { return instancePart(this.root, 'frostzinnen', part, mats, { prefix: 'fz', ...opts }); }
+  _instanced(part, mats, opts = {}) { return instancePart(this.root, opts.file || 'frostzinnen', part, mats, { prefix: 'fz', ...opts }); }
+  _orte(part, mats, opts = {}) { return this._instanced(part, mats, { file: 'frostorte', shadow: true, ...opts }); }
+  /** Drehung, bei der die lokale x-Achse eines Teils entlang des Wegs zeigt */
+  _along(z) { return Math.atan2(1, frostPathX(z - 0.5) - frostPathX(z + 0.5)); }
   _obstacle(x, z, r) { if (this.world._insideDist(x, z) > 0.5) this.world.obstacles.push({ x, z, r }); }
 
   /** Eis (Wasserfall, Eisränder, Runen-Kristalle …): auf höheren Stufen leuchtet es kühl von innen */
   _iceLook() {
     const full = Quality.g.ice === 'full';
-    for (const m of Models.materials?.('frostzinnen') || []) {
+    for (const m of [...(Models.materials?.('frostzinnen') || []), ...(Models.materials?.('frostorte') || [])]) {
       if (!/^ice/i.test(m.name) || !m.emissive) continue;
       m.emissive.setHex(P.iceDeep);
       m.emissiveIntensity = full ? 0.38 : 0.18;
@@ -94,6 +100,7 @@ export class FrostDetail {
           } else {
             const sy = kind === 'wehe' ? s * rand(0.7, 1.1) : s;
             (this.small[v] ||= []).push(this._matrix(p.x, p.y - (kind === 'wehe' ? 0.12 : 0.04), p.z, s, ry, sy));
+            if (F.file) (this.smallFile ||= {})[v] = F.file;
           }
           if (F.r && inside) this._obstacle(p.x, p.z, F.r * s);
         }
@@ -107,7 +114,7 @@ export class FrostDetail {
   _small() {
     for (const [part, mats] of Object.entries(this.small)) {
       const thin = part === 'fz_gras';
-      this._instanced(part, mats, { shadow: !thin && part !== 'fz_wehe', thin, sway: thin ? 0.05 : 0 });
+      this._instanced(part, mats, { shadow: !thin && part !== 'fz_wehe', thin, sway: thin ? 0.05 : 0, file: this.smallFile?.[part] });
     }
   }
 
@@ -174,6 +181,58 @@ export class FrostDetail {
       this.world.reserve(x, c.z, 1.5);
     }
     this._instanced('fz_wegkreuz', mats, { shadow: true });
+  }
+
+  // --- Trockenmauern am Pass und Gipfelgrat ------------------------------------------------
+  _walls() {
+    const mats = [];
+    for (const W of this.D.walls) {
+      for (let z = W.from; z > W.to; z -= 3.1) {
+        for (const side of [-1, 1]) {
+          if (Math.random() > W.chance) continue;
+          const zz = z + rand(-0.3, 0.3), x = frostPathX(zz) + side * (W.offset + rand(0, 0.5));
+          if (this.world._nearReserved(x, zz)) continue;
+          const ry = this._along(zz) + rand(-0.08, 0.08);
+          mats.push(this._matrix(x, this.world.heightAt(x, zz) - 0.06, zz, 1, ry, rand(0.85, 1.15)));
+          for (let k = -1; k <= 1; k++) this._obstacle(x + Math.cos(ry) * k * 1.05, zz - Math.sin(ry) * k * 1.05, 0.45);
+          this.world.reserve(x, zz, 1.8);
+        }
+      }
+    }
+    this._orte('fz_mauer', mats);
+  }
+
+  // --- Gebetsfahnen, Laternen, Feuerschalen, Wegweiser -----------------------------------
+  _pathProps() {
+    const D = this.D, flags = [], lanterns = [], fires = [], signs = [];
+    for (const f of D.flags) {
+      const x = frostPathX(f.z) + (f.across ? 0 : f.side * 5.5), ry = this._along(f.z) + (f.across ? Math.PI / 2 : 0);
+      flags.push(this._matrix(x, this.world.heightAt(x, f.z) - 0.05, f.z, 1, ry));
+      for (const s of [-1, 1]) this._obstacle(x + Math.cos(ry) * s * 3, f.z - Math.sin(ry) * s * 3, 0.3);
+    }
+    for (const l of D.lanterns) {
+      const x = frostPathX(l.z) + l.side * 2.6, ry = l.side > 0 ? Math.PI : 0;   // Lampe hängt zum Weg hin
+      lanterns.push(this._matrix(x, this.world.heightAt(x, l.z) - 0.04, l.z, 1, ry));
+      this._obstacle(x, l.z, 0.25);
+      this.fires.push({ x: x - l.side * 0.42, y: 1.55, z: l.z, s: 0.45, lantern: true });
+    }
+    for (const f of D.fires) {
+      const x = frostPathX(f.z) + f.side * f.offset;
+      if (this.world._nearReserved(x, f.z)) continue;
+      fires.push(this._matrix(x, this.world.heightAt(x, f.z) - 0.04, f.z, 1, Math.random() * 6));
+      this._obstacle(x, f.z, 0.6);
+      this.world.reserve(x, f.z, 3);
+      this.fires.push({ x, y: 1.15, z: f.z, s: 1, warm: true });
+    }
+    for (const g of D.signs) {
+      const x = frostPathX(g.z) + g.side * 2.8;
+      signs.push(this._matrix(x, this.world.heightAt(x, g.z) - 0.04, g.z, 1, g.side > 0 ? Math.PI * 0.8 : -0.3));
+      this._obstacle(x, g.z, 0.25);
+    }
+    this._orte('fz_gebetsfahnen', flags);
+    this._orte('fz_laterne', lanterns);
+    this._orte('fz_feuerschale', fires);
+    this._orte('fz_wegweiser', signs);
   }
 
   /** Weichheit des Bodens für Spuren: 1 = tiefer Schnee, 0 = Eis/Wasser/fester Weg */

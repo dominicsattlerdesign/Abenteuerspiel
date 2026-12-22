@@ -66,9 +66,66 @@ export const FROST_WAYPOINTS = [
 
 /** Feste Orte */
 export const MOUNTAIN_POST = { x: px(-158) + 15, z: -158, r: 12, name: 'Bergposten' };
-export const LAKE = { x: px(-305) - 20, z: -305, rx: 21, rz: 17 };      // Eisfläche (Ellipse); der Weg läuft am Ostufer
+export const LAKE = { x: px(-305) - 22.5, z: -305, rx: 21, rz: 17 };      // Eisfläche (Ellipse); der Weg läuft am Ostufer
 export const BROOK = { from: { x: -55, z: -58 }, to: { x: 55, z: -84 } };  // Bergbach mit Eisrändern, Holzsteg am Weg
 export const ICE_GATE = { x: px(-372), z: -372 };                        // zugefrorenes Tempeltor (3 Runensteine)
+
+/**
+ * Schluchten am Pass: queren das ganze Feld, der Weg führt über eine Hängebrücke (fz_haengebruecke, 10 m).
+ * z Mitte, top halbe Breite oben, floor halbe Breite unten, depth Tiefe (m). Die Linie schwingt etwas, an der Brücke gerade.
+ */
+export const GORGES = [
+  { key: 'bruecke_a', z: -176, top: 3.7, floor: 1.4, depth: 5.5, wave: 1.6, seed: 1 },
+  { key: 'bruecke_b', z: -196, top: 3.7, floor: 1.4, depth: 6.5, wave: 1.3, seed: 4 },
+];
+export const gorgeZ = (g, x) => g.z + Math.sin(x * 0.11 + g.seed) * g.wave * Math.min(1, Math.abs(x - px(g.z)) / 9);
+
+/** Gletscherspalten (abseits des Wegs): Strecke a→b, halbe Breite w, Tiefe depth */
+export const CREVASSES = [
+  { a: { x: px(-210) - 9, z: -206 }, b: { x: px(-210) - 26, z: -214 }, w: 1.1, depth: 3.5 },
+  { a: { x: px(-228) + 9, z: -226 }, b: { x: px(-228) + 30, z: -231 }, w: 1.3, depth: 4 },
+  { a: { x: px(-248) - 8, z: -250 }, b: { x: px(-248) - 15, z: -262 }, w: 1.0, depth: 3 },
+  { a: { x: px(-264) + 8, z: -262 }, b: { x: px(-264) + 22, z: -268 }, w: 1.2, depth: 3.5 },
+];
+function segDist(x, z, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz;
+  const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2));
+  return { d: Math.hypot(x - a.x - dx * t, z - a.z - dz * t), t };
+}
+/** Abstand zur Spalten-Mitte und wie weit die Spalte dort offen ist (0 an den Enden, 1 in der Mitte) */
+export function crevasseAt(x, z) {
+  let best = { d: 99, open: 0, c: null };
+  for (const c of CREVASSES) {
+    const { d, t } = segDist(x, z, c.a, c.b);
+    const open = Math.min(1, Math.min(t, 1 - t) * 5);
+    if (d - c.w * open < best.d - (best.c ? best.c.w * best.open : 0)) best = { d, open, c };
+  }
+  return best;
+}
+/** Lage auf dem See: < 1 innen (Ellipse) */
+export const lakeE = (x, z) => ((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2;
+
+/**
+ * Zusätzliche Bodenhöhe der Frostzinnen (Terrain → area.heightAdd): Schluchten, Spalten, Seemulde (unter dem Eis).
+ * smooth(a, b, x) aus Terrain.
+ */
+export function frostDip(x, z, smooth) {
+  let h = 0;
+  for (const g of GORGES) {
+    const d = Math.abs(z - gorgeZ(g, x));
+    if (d < g.top) h -= g.depth * (1 - smooth(g.floor, g.top, d)) ** 0.7;
+  }
+  if (z < -195 && z > -280) {
+    const c = crevasseAt(x, z);
+    if (c.c && c.open > 0) {
+      const w = c.c.w * c.open;
+      if (c.d < w + 0.3) h -= c.c.depth * (1 - smooth(w * 0.3, w + 0.3, c.d)) * c.open;
+    }
+  }
+  const e = lakeE(x, z);
+  if (e < 1) h -= 1.4 * (1 - smooth(0.55, 1.0, e));
+  return h;
+}
 
 /** Eishöhlen am Gletscher: je ein Runenstein für das Tempeltor (Hauptquest „Das Tor im Eis“) */
 export const ICE_CAVES = [
@@ -97,7 +154,7 @@ export const FROST_RESCUE = {
 export const FROST_SPOTS = {
   // Vorratskisten des Bergpostens in Schneewehen
   vorraete: [
-    { x: px(-96) - 13, z: -96 }, { x: px(-118) + 12, z: -116 }, { x: px(-170) - 11, z: -170 }, { x: px(-190) + 10, z: -191 },
+    { x: px(-96) - 13, z: -96 }, { x: px(-118) + 12, z: -116 }, { x: px(-170) - 11, z: -170 }, { x: px(-187) + 10, z: -187 },
   ],
   // Schneemänner des Wanderers (nicht zerstören!)
   schneemaenner: [
@@ -105,7 +162,7 @@ export const FROST_SPOTS = {
   ],
   bergsteiger: { x: px(-206) + 7, z: -206 },     // will zum Gipfel
   wanderer: { x: px(-12) - 7, z: -12 },          // baut Schneemänner
-  eisfischer: { x: LAKE.x + LAKE.rx + 4, z: -296 },  // Eisfischer-Lager am Ostufer
+  eisfischer: { x: LAKE.x + LAKE.rx * Math.sqrt(1 - (13 / LAKE.rz) ** 2) - 2.5, z: -292 },  // Eisfischer-Lager am Südostufer (Löcher im Eis)
   weissfang: { x: px(-186) - 14, z: -186 },     // Kopfgeld: riesige Elite-Schneebestie am Pass
 };
 
@@ -117,16 +174,16 @@ export const FROST_LANDMARKS = [
   { id: 'fz_heustadel', key: 'stadel_a', x: px(-46) + 13, z: -46, rot: -0.3, r: 5 },
   { id: 'fz_heustadel', key: 'stadel_b', x: px(-12) + 16, z: -14, rot: 0.8, r: 5 },
   { id: 'fz_wasserfall', x: -48, z: -104, rot: 0.2, r: 9 },
-  { id: 'fz_bergposten', x: MOUNTAIN_POST.x, z: MOUNTAIN_POST.z, rot: 0, r: MOUNTAIN_POST.r },
-  { id: 'fz_seilbahn', x: px(-140) - 16, z: -140, rot: 0.4, r: 6 },
-  { id: 'fz_haengebruecke', key: 'bruecke_a', x: px(-178), z: -178, rot: 0, r: 0 },
-  { id: 'fz_haengebruecke', key: 'bruecke_b', x: px(-196), z: -196, rot: 0, r: 0 },
-  { id: 'fz_stollen', x: px(-188) - 17, z: -186, rot: 0.9, r: 6 },
-  ...ICE_CAVES.map((c) => ({ id: 'fz_eishoehle', key: c.id, x: c.x, z: c.z, rot: c.rot, r: 7 })),
-  { id: 'fz_kristallhoehle', x: CRYSTAL_CAVE.x, z: CRYSTAL_CAVE.z, rot: CRYSTAL_CAVE.rot, r: 8 },
-  { id: 'fz_eisfischer', x: FROST_SPOTS.eisfischer.x, z: FROST_SPOTS.eisfischer.z, rot: -0.4, r: 5 },
-  { id: 'fz_tor', x: ICE_GATE.x, z: ICE_GATE.z, rot: 0, r: 4 },
-  { id: 'fz_tempel', x: px(FROST.arena.z), z: FROST.arena.z, rot: 0, r: 20 },
+  // ab hier aus frostorte.glb (blender/build_frostorte.py)
+  { id: 'fz_bergposten', file: 'frostorte', x: MOUNTAIN_POST.x, z: MOUNTAIN_POST.z, rot: 0, r: MOUNTAIN_POST.r },
+  { id: 'fz_seilbahn', file: 'frostorte', x: px(-140) - 16, z: -140, rot: 0.4, r: 6 },
+  ...GORGES.map((g) => ({ id: 'fz_haengebruecke', file: 'frostorte', key: g.key, x: px(g.z), z: g.z, rot: 0, r: 0 })),
+  { id: 'fz_stollen', file: 'frostorte', x: px(-188) - 17, z: -186, rot: 0.9, r: 6 },
+  ...ICE_CAVES.map((c) => ({ id: 'fz_eishoehle', file: 'frostorte', key: c.id, x: c.x, z: c.z, rot: c.rot, r: 7 })),
+  { id: 'fz_kristallhoehle', file: 'frostorte', x: CRYSTAL_CAVE.x, z: CRYSTAL_CAVE.z, rot: CRYSTAL_CAVE.rot, r: 8 },
+  { id: 'fz_eisfischer', file: 'frostorte', x: FROST_SPOTS.eisfischer.x, z: FROST_SPOTS.eisfischer.z, rot: -0.35, r: 5 },
+  { id: 'fz_tor', file: 'frostorte', x: ICE_GATE.x, z: ICE_GATE.z, rot: 0, r: 4 },
+  { id: 'fz_tempel', file: 'frostorte', x: px(FROST.arena.z), z: FROST.arena.z, rot: 0, r: 20 },
 ];
 
 /** Nebenwege */

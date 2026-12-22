@@ -6,6 +6,7 @@ import { AREA_LEVELS } from '../data/areas.js';
 import { forestCamps } from '../data/spawns.js';
 import { forestPathX } from '../data/forest.js';
 import { glutsandPathX } from '../data/glutsand.js';
+import { frostPathX } from '../data/frostzinnen.js';
 import { fxLevel } from './SpellFx.js';
 
 /**
@@ -121,6 +122,47 @@ const BUILD = {
   },
 };
 
+// --- Frostzinnen: Schneemann, Eisblock, Felsüberhang mit Eiszapfen ---
+Object.assign(BUILD, {
+  snowman(g, C, r) {
+    const ball = (rad, y) => g.add(piece(new THREE.IcosahedronGeometry(rad, 1), C.snow, (r() - 0.5) * 0.04, y, (r() - 0.5) * 0.04));
+    ball(0.42, 0.36); ball(0.31, 0.92); ball(0.22, 1.34);
+    g.add(piece(new THREE.ConeGeometry(0.05, 0.22, 5), C.carrot, 0, 1.34, 0.28, Math.PI / 2));
+    for (const sx of [-0.08, 0.08]) g.add(piece(new THREE.SphereGeometry(0.035, 5, 4), C.coal, sx, 1.42, 0.19));
+    for (let i = 0; i < 3; i++) g.add(piece(new THREE.SphereGeometry(0.04, 5, 4), C.coal, 0, 0.78 + i * 0.13, 0.3 - Math.abs(i - 1) * 0.02));
+    // Arme aus Zweigen, Mütze oder Schal
+    for (const s of [-1, 1]) g.add(piece(new THREE.CylinderGeometry(0.02, 0.025, 0.6, 4), C.woodDark, s * 0.45, 1.0, 0, 0, 0, s * 1.0));
+    if (r() < 0.5) g.add(piece(new THREE.CylinderGeometry(0.17, 0.2, 0.18, 8), C.cloth, 0, 1.56, 0));
+    else g.add(piece(new THREE.TorusGeometry(0.22, 0.05, 4, 10), C.cloth, 0, 1.14, 0, Math.PI / 2));
+    g.rotation.y = r() * 1.2 - 0.6;   // schaut ungefähr zur Kamera
+  },
+  iceblock(g, C, r) {
+    // Eisblock aus mehreren Scherben (zerspringt in Splitter)
+    const n = 6;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      g.add(piece(new THREE.DodecahedronGeometry(0.32 + r() * 0.1, 0), i % 2 ? C.ice : C.iceLight,
+        Math.cos(a) * 0.25, 0.3 + (i % 3) * 0.18, Math.sin(a) * 0.25, r() * 3, r() * 3, 0));
+    }
+    g.add(piece(new THREE.DodecahedronGeometry(0.3, 0), C.iceDeep, 0, 0.55, 0));
+    g.add(piece(new THREE.BoxGeometry(0.7, 0.08, 0.6), C.snow, 0, 0.95, 0, 0, r(), 0));
+    g.scale.setScalar(0.95 + r() * 0.3);
+  },
+  icicles(g, C, r) {
+    // Felsüberhang auf zwei Steinen, darunter hängen Eiszapfen – ein Treffer lässt sie herunterfallen
+    g.add(piece(new THREE.DodecahedronGeometry(0.3, 0), C.stone, -0.5, 0.3, 0));
+    g.add(piece(new THREE.DodecahedronGeometry(0.3, 0), C.stone, 0.5, 0.3, 0));
+    g.add(piece(new THREE.BoxGeometry(1.5, 0.22, 0.6), C.stone, 0, 0.72, 0, 0, 0, (r() - 0.5) * 0.1));
+    g.add(piece(new THREE.BoxGeometry(1.45, 0.1, 0.58), C.snow, 0, 0.88, 0));
+    for (let i = 0; i < 6; i++) {
+      const l = 0.22 + r() * 0.3;
+      const m = piece(new THREE.ConeGeometry(0.05, l, 5), i % 2 ? C.ice : C.iceLight, -0.55 + i * 0.22, 0.6 - l / 2, (r() - 0.5) * 0.3, Math.PI);
+      g.add(m);
+    }
+    g.rotation.y = r() * 6;
+  },
+});
+
 const wholeMats = {};
 /** Gemeinsames Material für alle verbundenen Dinge (Vertex-Farben); Töpfe zweiseitig */
 function wholeMat(double) {
@@ -150,11 +192,11 @@ export class Breakables {
     this.world = world;
     const A = B.areas[areaId];
     if (!A) return;
-    const r = rng(areaId === 'forest' ? 9187 : 5521);
+    const r = rng({ forest: 9187, glutsand: 5521, frostzinnen: 7717 }[areaId] || 4242);
     const lv = AREA_LEVELS[areaId]?.enemies;
     this.level = Array.isArray(lv) ? lv[0] : lv || 1;
     const camps = areaId === 'forest' ? forestCamps() : world.camps || [];
-    const pathX = areaId === 'forest' ? forestPathX : glutsandPathX;
+    const pathX = { forest: forestPathX, glutsand: glutsandPathX, frostzinnen: frostPathX }[areaId] || (() => 0);
     const spots = [];
     // 1) am Rand der Lager-Lichtungen
     for (const c of camps) {
@@ -188,6 +230,7 @@ export class Breakables {
       if (world.obstacles.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < o.r + rad + 0.25)) continue;
       if (avoid.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < o.r)) continue;
       if (!s.camp && world._nearReserved?.(s.x, s.z)) continue;   // Schlucht, Orte, Wegsteine …
+      if ((world.heightAt?.(s.x, s.z) ?? 0) < -0.2) continue;       // nicht in Mulden (Bergsee, Spalten)
       if (this.list.some((b) => Math.hypot(b.x - s.x, b.z - s.z) < b.rad + rad + 0.15)) continue;
       this._place(type, s.x, s.z, A.colors, r);
     }
@@ -237,7 +280,7 @@ export class Breakables {
     b.hp -= def?.feel === 'heavy' || def?.explode ? 2 : 1;
     if (b.hp > 0) {
       b.wobble = B.wobble;
-      G.audio?.play(b.type === 'statue' ? 'matChitin' : 'matWood', 0.8);
+      G.audio?.play(b.type === 'statue' ? 'matChitin' : b.def.hitSound || 'matWood', 0.8);
       G.effects?.impact?.chunks(new THREE.Vector3(b.x, 0, b.z), 4, 0.8);
       return;
     }
@@ -277,13 +320,14 @@ export class Breakables {
     }
     parent.remove(b.group);
     // Staub, Splitter, Geräusch, Kamera
-    const stone = b.type === 'statue', clay = b.type === 'pot';
-    const dust = stone ? 0xb8b2a4 : clay ? 0xc89a74 : 0xb59a76;
+    const stone = b.type === 'statue', clay = b.type === 'pot', cold = b.def.dust != null;
+    const dust = cold ? b.def.dust : stone ? 0xb8b2a4 : clay ? 0xc89a74 : 0xb59a76;
+    if (cold) G.frostLife?.puffs?.powder(b.x, 0.3, b.z, 10, 1.6);   // Pulverschnee stiebt
     fx?.impact?.dustRing(at, stone ? 1.3 : 0.9, Math.round(12 * fxLevel().particles), dust);
     fx?.impact?.chunks(at, stone ? 10 : 6, 1.2);
     if (fx?._emit) for (let i = 0; i < 10; i++) {
       fx._emit(b.x, 0.5, b.z, { life: 0.5, vx: (Math.random() - 0.5) * 5 + dir.x * 2, vy: 1.5 + Math.random() * 3, vz: (Math.random() - 0.5) * 5 + dir.z * 2,
-        size: 0.18, color: clay ? 0xd9a07a : stone ? 0xd8d2c4 : 0xd8b88a, drag: 2, grav: -9 });
+        size: 0.18, color: cold ? b.def.dust : clay ? 0xd9a07a : stone ? 0xd8d2c4 : 0xd8b88a, drag: 2, grav: -9 });
     }
     G.audio?.play(b.def.sound);
     G.rig?.shake(stone ? 0.18 : 0.1);

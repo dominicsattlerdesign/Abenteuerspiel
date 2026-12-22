@@ -55,6 +55,16 @@ export const MUSIC = {
         arp: '01210121',
       },
     },
+    // Frostzinnen: ruhige Bergmusik – langsame Flöte, Glocken-Arpeggio wie fernes Geläut, weiter Klangteppich
+    mountain: {
+      bpm: 70, key: 55, scale: 'pentatonic', chords: [0, 3, 5, 4],
+      melody: { inst: 'flute', seed: 47, density: 0.32, octave: 1 },
+      bass: 'R.......', arp: '0...2...', pad: true,
+      combat: {
+        drums: { kick: 'x...x.x.', snare: '....x...', hat: '..x...x.' },
+        arp: '0.1.2.1.',
+      },
+    },
     boss: {
       bpm: 136, key: 50, scale: 'minor', chords: [0, 5, 6, 0, 0, 3, 6, 4],
       melody: { inst: 'lead', seed: 8, density: 0.7, octave: 2 },

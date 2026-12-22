@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { AREAS } from '../../data/areas.js';
 import {
   FROST, frostPathX as pathX, frostZoneAt, FROST_WAYPOINTS, FROST_LANDMARKS, FROST_PATHS, FROST_CHESTS,
-  FROST_LOOK, MOUNTAIN_POST, LAKE,
+  FROST_LOOK, MOUNTAIN_POST, LAKE, GORGES, gorgeZ, CREVASSES, crevasseAt, lakeE, frostDip,
 } from '../../data/frostzinnen.js';
 import { buildArena } from '../_vorlage/index.js';
 import { Models } from '../../systems/Models.js';
@@ -51,7 +51,9 @@ export function makeFrostCamps() {
     { x: pathX(4), z: 4, r: 16 },
   ];
   const onLake = (x, z) => ((x - LAKE.x) / (LAKE.rx + 3)) ** 2 + ((z - LAKE.z) / (LAKE.rz + 3)) ** 2 < 1;
-  const free = (x, z) => busy.every((b) => Math.hypot(b.x - x, b.z - z) > b.r) && !onLake(x, z)
+  const inGorge = (x, z) => GORGES.some((g) => Math.abs(z - gorgeZ(g, x)) < g.top + 4)
+    || (z < -195 && z > -280 && crevasseAt(x, z).d < 5);
+  const free = (x, z) => busy.every((b) => Math.hypot(b.x - x, b.z - z) > b.r) && !onLake(x, z) && !inGorge(x, z)
     && camps.every((c) => Math.hypot(c.x - x, c.z - z) > 12) && x > B.minX + 5 && x < B.maxX - 5;
   for (const zn of FROST.zones) {
     const n = FROST.camps[zn.id], [lo, hi] = FROST.campSize[zn.id];
@@ -88,14 +90,20 @@ function standInCamps(camps) {
 function outerHeight(x, z, out, fbm, smooth) {
   if (out < -2) return 0;
   const k = smooth(-2, 16, out);
-  const up = smooth(0, -420, z);                       // Richtung Gipfel höhere Wände
+  const up = smooth(0, -330, z);                       // Richtung Gipfel höhere Wände
   const pass = 1 - smooth(10, 40, Math.abs(z + 166));  // Pass: enge Felswände
   const h = 4 + fbm(x * 0.05, z * 0.05) * 7 + up * 10 + pass * 6 + Math.abs(fbm(x * 0.12 + 3, z * 0.12)) * 3;
-  return k * k * h;
+  // Gipfel: hinter einem Felsrand fällt der Berg steil ab – unten liegt das Wolkenmeer (FrostLife: Wolken)
+  const summit = smooth(-332, -352, z);
+  if (summit <= 0) return k * k * h;
+  const rim = smooth(-2, 3, out) * (1 - smooth(3, 9, out)) * (1.2 + fbm(x * 0.2, z * 0.2) * 1.5);
+  const drop = -smooth(4, 16, out) * 26;
+  return k * k * h * (1 - summit) + (rim + drop) * summit;
 }
 
 const _snow = new THREE.Color(0xf2f4f6), _blue = new THREE.Color(0xc8d6e4), _meadow = new THREE.Color(FROST_LOOK.meadow),
-  _rock = new THREE.Color(FROST_LOOK.rock), _ice = new THREE.Color(FROST_LOOK.ice);
+  _rock = new THREE.Color(FROST_LOOK.rock), _ice = new THREE.Color(FROST_LOOK.ice),
+  _rockDark = new THREE.Color(0x4a4a54), _deep = new THREE.Color(0x355a7a);
 
 /** Schnee mit blauen Mulden, grüne Flecken auf den Bergwiesen, Fels am Pass, Eis am Gletscher und See */
 function groundTint(x, z, c, fbm, smooth) {
@@ -107,8 +115,51 @@ function groundTint(x, z, c, fbm, smooth) {
   if (pass > 0) c.lerp(_rock, pass * smooth(0.45, 0.8, fbm(x * 0.15, z * 0.15)) * 0.6);
   const glacier = 1 - smooth(20, 45, Math.abs(z + 236));
   if (glacier > 0) c.lerp(_ice, glacier * smooth(0.5, 0.85, fbm(x * 0.05 + 4, z * 0.05)) * 0.55);
-  const lake = ((x - LAKE.x) / LAKE.rx) ** 2 + ((z - LAKE.z) / LAKE.rz) ** 2;
+  const lake = lakeE(x, z);
   if (lake < 1.2) c.lerp(_ice, (1 - smooth(0.85, 1.2, lake)) * 0.8);
+  if (lake < 0.95) c.lerp(_deep, 1 - smooth(0.4, 0.95, lake));            // Seegrund unter dem Eis: dunkel
+  for (const g of GORGES) {                                                // Schluchtwände: dunkler Fels, unten Eis
+    const d = Math.abs(z - gorgeZ(g, x));
+    if (d < g.top + 0.6) c.lerp(_rockDark, (1 - smooth(g.top - 0.6, g.top + 0.6, d)) * 0.85);
+    if (d < g.floor + 0.4) c.lerp(_deep, 0.6);
+  }
+  if (z < -195 && z > -280) {                                              // Gletscherspalten: tiefes Blau
+    const cv = crevasseAt(x, z);
+    if (cv.c && cv.open > 0) c.lerp(_deep, (1 - smooth(cv.c.w * cv.open * 0.4, cv.c.w * cv.open + 0.5, cv.d)) * 0.9);
+  }
+}
+
+/**
+ * Schluchten (Hängebrücken), Gletscherspalten und Seeeis begehbar bzw. gesperrt machen:
+ * Ränder als Hindernisse, Brücken und Eisfläche als Laufflächen (world.walkways), kein Bewuchs darin.
+ */
+function gorgesAndIce(world) {
+  const b = world.bounds, ob = world.obstacles;
+  for (const g of GORGES) {
+    const bx = pathX(g.z), L = 10, sag = 0.35;
+    for (let x = b.minX - 3; x <= b.maxX + 3; x += 0.8) {
+      const zc = gorgeZ(g, x);
+      world.reserve(x, zc, g.top + 1.2);
+      if (Math.abs(x - bx) < 1.5) continue;
+      for (const s of [-1, 1]) ob.push({ x, z: zc + s * (g.top - 0.4), r: 0.55 });
+    }
+    for (let z = g.z - g.top - 0.4; z <= g.z + g.top + 0.4; z += 0.6) {
+      for (const s of [-1, 1]) ob.push({ x: bx + s * 1.2, z, r: 0.35 });   // Geländer
+    }
+    world.floors.push((x, z) => {
+      const lx = x - bx, lz = z - g.z;
+      if (Math.abs(lx) > 0.95 || Math.abs(lz) > L / 2) return -Infinity;
+      return -sag * (1 - (2 * lz / L) ** 2) + 0.02;
+    });
+  }
+  for (const c of CREVASSES) {
+    const len = Math.hypot(c.b.x - c.a.x, c.b.z - c.a.z);
+    for (let d = 0; d <= len; d += 0.7) {
+      const t = d / len, open = Math.min(1, Math.min(t, 1 - t) * 5);
+      ob.push({ x: c.a.x + (c.b.x - c.a.x) * t, z: c.a.z + (c.b.z - c.a.z) * t, r: c.w * open + 0.35 });
+    }
+  }
+  // Seeeis: die Figur steht wie überall auf Höhe 0 (die Mulde darunter ist der dunkle Seegrund, FrostLife: Eisfläche)
 }
 
 export default function frostzinnen(gebiet) {
@@ -122,7 +173,7 @@ export default function frostzinnen(gebiet) {
     light: FROST_LOOK.light,
     ground: { ...FROST_LOOK.ground, mud: 0x4c5260 },   // mud: Bachbett (dunkler, nasser Fels)
     grassTints: FROST_LOOK.grassTints,
-    music: 'forest',
+    music: 'mountain',              // ruhige Bergmusik (music.js)
     moods: true,                    // Lichtstimmungen je Zone (lighting.js: bergwiese … alpengluehen, schneesturm)
     moodAt: (x, z) => (stormAt(z) > 0.45 ? 'schneesturm' : null),
     backlight: 'winter',
@@ -138,6 +189,7 @@ export default function frostzinnen(gebiet) {
     outerHeight,
     groundNoise: 0,
     groundTint,
+    heightAdd: (x, z, smooth) => frostDip(x, z, smooth),   // Schluchten am Pass, Gletscherspalten, Seemulde
     clearings: () => [
       ...waypoints.map((w) => ({ x: w.x, z: w.z, r: 3 })),
       ...CAMPS.map((c) => ({ x: c.x, z: c.z, r: 3.5 })),
@@ -148,6 +200,7 @@ export default function frostzinnen(gebiet) {
       ...FROST_LANDMARKS.filter((l) => l.r).map((l) => ({ x: l.x, z: l.z, r: l.r })),
       ...FROST_DETAIL.huts.map((h) => ({ x: h.x, z: h.z, r: 5 })),
       { x: LAKE.x, z: LAKE.z, r: Math.max(LAKE.rx, LAKE.rz) + 2 },
+      ...CREVASSES.flatMap((c) => [0, 0.25, 0.5, 0.75, 1].map((t) => ({ x: c.a.x + (c.b.x - c.a.x) * t, z: c.a.z + (c.b.z - c.a.z) * t, r: c.w + 1.6 }))),
     ],
   };
 
@@ -155,12 +208,16 @@ export default function frostzinnen(gebiet) {
     scene,
     waypoints,
     camps: CAMPS,
-    prepare: () => Promise.all([Models.load('frostzinnen'), Models.load('runensaeule'), Models.load('frostlife')]),
+    prepare: () => Promise.all([Models.load('frostzinnen'), Models.load('runensaeule'), Models.load('frostlife'), Models.load('frostorte')]),
 
     build(game, world) {
-      // 1. Stimmungsorte aus frostzinnen.glb (Almhütte, Heustadel, Wasserfall, Jagdhütte; weitere folgen)
-      const lm = placeLandmarks(world, [...FROST_LANDMARKS, ...FROST_DETAIL.huts.map((h) => ({ ...h, r: 5 }))], 'frostzinnen');
+      // 1. Stimmungsorte: frostzinnen.glb (Almhütte, Heustadel, Wasserfall, Jagdhütte) und frostorte.glb (Rest)
+      const lmA = placeLandmarks(world, [...FROST_LANDMARKS.filter((l) => !l.file), ...FROST_DETAIL.huts.map((h) => ({ ...h, r: 5 }))], 'frostzinnen');
+      const lmB = placeLandmarks(world, FROST_LANDMARKS.filter((l) => l.file === 'frostorte')
+        .map((l) => (l.id === 'fz_haengebruecke' ? { ...l, y: 0 } : l)), 'frostorte');
+      const lm = { places: { ...lmA.places, ...lmB.places } };
       this.places = lm.places;
+      gorgesAndIce(world);
       // 2. Freiraum für Truhen, Lager, Wegpunkte; dann Tannen, Felsen, Bach, Zäune
       for (const c of FROST_CHESTS) world.reserve(c.x, c.z, 2.2);
       for (const c of CAMPS) world.reserve(c.x, c.z, 4);
@@ -174,7 +231,7 @@ export default function frostzinnen(gebiet) {
       world.camps = CAMPS;
       game._addPortal(scene.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
         () => game.travel('village', AREAS.village.arrive));
-      buildArena(world, ARENA.x, ARENA.z, ARENA.r);
+      if (!lm.places.fz_tempel) buildArena(world, ARENA.x, ARENA.z, ARENA.r);   // Platzhalter, falls frostorte.glb fehlt
       // 3. Wetter, Spuren, Tiere, Geräusche
       const life = game.frostLife = new FrostLife(game, world, detail, lm.places);
       world.tickers.push((dt) => life.update(dt));

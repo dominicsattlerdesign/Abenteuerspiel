@@ -173,6 +173,8 @@ export class Terrain {
       const d = this.ravineDist(x, z), R = this.ravine;
       if (d < R.top) h -= R.depth * (1 - smooth(R.floor, R.top, d)) ** 0.8;
     }
+    // Gebiete können Mulden und Spalten eingraben (area.heightAdd, z. B. Schluchten und Seemulde der Frostzinnen)
+    if (this.world.area.heightAdd) h += this.world.area.heightAdd(x, z, smooth);
     if (this.village) {
       // Bachbett: Ufer fallen zum Wasser hin ab
       const sd = this.streamDist(x, z), hw = VILLAGE.stream.width / 2;

@@ -49,6 +49,7 @@ export class World {
     this.root = new THREE.Group();
     scene.add(this.root);
     this.obstacles = []; // { x, z, r }
+    this.floors = [];    // (x, z) => Höhe oder -Infinity: ersetzt die Grundhöhe 0 (Hängebrücken)
     this.walkways = [];  // (x, z) => Höhe oder -Infinity: begehbare Flächen über dem Boden (Turmtreppe)
     this.tickers = [];   // (dt, t) => …: kleine Animationen (Mühlrad, Leuchten)
     this.disposers = []; // () => …: Aufräumen beim Verlassen (Geräusche, gemeinsame Werte)
@@ -348,6 +349,8 @@ export class World {
   /** Höhe, auf der eine Figur an (x, z) steht: Boden = 0, auf Treppen und Absätzen darüber */
   standHeight(x, z) {
     let h = 0;
+    // Böden, die die Grundhöhe ersetzen (auch tiefer als 0, z. B. durchhängende Hängebrücke)
+    for (const f of this.floors) { const v = f(x, z); if (v > -Infinity) { h = v; break; } }
     for (const w of this.walkways) h = Math.max(h, w(x, z));
     return h;
   }

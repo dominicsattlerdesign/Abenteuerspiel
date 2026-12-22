@@ -119,6 +119,7 @@ export const MODELS = {
   frostzinnen:  { file: 'frostzinnen.glb', scale: 1, lazy: true },
   runensaeule:  { file: 'runensaeule.glb', scale: 1, lazy: true },
   frostlife:    { file: 'frostlife.glb', scale: 1, lazy: true },
+  frostorte:    { file: 'frostorte.glb', scale: 1, lazy: true },   // Bergposten, Seilbahn, Brücken, Höhlen, Tor, Tempel, Kleinzeug
 
   // --- Truhen (eigene Datei pro Sorte, sonst die gemeinsame „truhe.glb“) ---
   // Wegstein (blender/build_waypoint.py)

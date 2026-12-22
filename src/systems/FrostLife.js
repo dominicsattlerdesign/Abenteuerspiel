@@ -3,6 +3,7 @@ import { Models } from './Models.js';
 import { Quality } from './Quality.js';
 import { WindGusts, updatePushers, resetWind } from './Wind.js';
 import { Snowfall, Trails, Puffs, Glitter } from './Snow.js';
+import { Flames, LakeIce, CloudSea, Aurora, ridgeSpots } from './FrostFx.js';
 import { glowTexture } from './World.js';
 import { FROST_DETAIL } from '../data/frostDetail.js';
 import { FROST, STORMS, frostZoneAt } from '../data/frostzinnen.js';
@@ -51,6 +52,21 @@ export class FrostLife {
     this.stormLoop = game.audio?.loopNoise({ type: 'highpass', freq: 900, q: 0.3, gain: 0 }) || null;
     this.branchT = rand(...this.D.branchSnow.every);
     this._huts(places);
+    // Feuer (Feuerschalen, Laternen, Feuer in den Orten), Bergsee, Wolkenmeer, Polarlicht
+    const fires = [...detail.fires];
+    const v = new THREE.Vector3();
+    for (const pl of Object.values(places)) {
+      for (const n of pl.marks?.fx_fire || []) { n.getWorldPosition(v); fires.push({ x: v.x, y: v.y, z: v.z, s: 0.9, ground: true, warm: true }); }
+      for (const n of pl.marks?.fx_lamp || []) { n.getWorldPosition(v); fires.push({ x: v.x, y: v.y, z: v.z, s: 0.45, ground: true, lantern: true }); }
+    }
+    this.flames = new Flames(this.root, fires, h);
+    this.lake = new LakeIce(this.root, h);
+    this.clouds = new CloudSea(this.root);
+    this.aurora = Quality.g.aurora ? new Aurora(this.root) : null;
+    // Schneefahnen: Grate am Rand und Dachfirste
+    this.ridges = ridgeSpots(world);
+    for (const pl of Object.values(places)) for (const n of pl.marks?.fx_smoke || []) { n.getWorldPosition(v); this.ridges.push({ x: v.x, y: v.y - 0.6, z: v.z, roof: true }); }
+    this.driftT = 0;
     this.animals = [];
     if (Models.has('frostlife')) this._spawnAnimals();
   }
@@ -142,7 +158,7 @@ export class FrostLife {
       const zone = frostZoneAt(z);
       if (a.kind === 'marmot' && !['alm', 'pass', 'see'].includes(zone.id)) continue;
       if (a.kind !== 'ibex') {
-        if (this.world._insideDist(x, z) < 1 || this.T.isWet(x, z, 0.3)) continue;
+        if (this.world._insideDist(x, z) < 1 || this.T.isWet(x, z, 0.3) || this.world.heightAt(x, z) < -0.25) continue;
         if (this.world.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.5)) continue;
       }
       if (this.T.pathDist(x, z) < 2) continue;
@@ -161,7 +177,7 @@ export class FrostLife {
   _move(a, speed, dt, r = 0.15) {
     const ox = a.pos.x, oz = a.pos.z;
     a.pos.x += Math.sin(a.yaw) * speed * dt; a.pos.z += Math.cos(a.yaw) * speed * dt;
-    if (this.world._insideDist(a.pos.x, a.pos.z) < 0.5 || this.T.isWet(a.pos.x, a.pos.z, 0.2)) { a.pos.x = ox; a.pos.z = oz; a.yaw += Math.PI * 0.7; return false; }
+    if (this.world._insideDist(a.pos.x, a.pos.z) < 0.5 || this.T.isWet(a.pos.x, a.pos.z, 0.2) || this.world.heightAt(a.pos.x, a.pos.z) < -0.25) { a.pos.x = ox; a.pos.z = oz; a.yaw += Math.PI * 0.7; return false; }
     this.world.resolveCollision(a.pos, r);
     a.pos.y = this.world.heightAt(a.pos.x, a.pos.z);
     return true;
@@ -406,6 +422,59 @@ export class FrostLife {
     this._sound('flump', this._vol({ x, z }, 16) * this.D.sounds.flump * 2);
   }
 
+  /**
+   * Schnee auf den Schultern: wächst bei Schneefall langsam an (im Sturm schneller), fällt beim Ausweichen,
+   * bei Treffern und am Feuer wieder ab. Zwei flache Hauben folgen den Schulterknochen der Figur.
+   */
+  _shoulders(dt, amount) {
+    const pl = this.game.player, mesh = pl?.mesh;
+    if (!mesh) return;
+    if (this._shMesh !== mesh) {
+      this._shMesh = mesh;
+      const find = (re) => { let f = null; mesh.traverse((o) => { if (!f && re.test(o.name)) f = o; }); return f; };
+      this._sh = [[find(/LeftShoulder$/), find(/LeftArm$/)], [find(/RightShoulder$/), find(/RightArm$/)]].filter(([a, b]) => a && b);
+      if (!this.shCaps) {
+        const geo = new THREE.IcosahedronGeometry(0.13, 1); geo.scale(1.15, 0.42, 1.0);
+        const mat = new THREE.MeshLambertMaterial({ color: 0xf2f5f8 });
+        this.shCaps = [0, 1].map(() => { const m = new THREE.Mesh(geo, mat); m.castShadow = false; this.root.add(m); return m; });
+        this.shMat = mat;
+      }
+      this.shSnow = 0;
+    }
+    if (!this._sh.length) { for (const c of this.shCaps) c.visible = false; return; }
+    const hpNow = pl.health ?? 0, hit = this._shHp != null && hpNow < this._shHp;
+    this._shHp = hpNow;
+    const warm = this.flames.nearest(pl.position.x, pl.position.z)?.d < 4;
+    if (pl.dodgeTimer > 0 || hit || warm) {
+      if (this.shSnow > 0.25 && (pl.dodgeTimer > 0 || hit)) {
+        for (const c of this.shCaps) this.puffs.powder(c.position.x, c.position.y - 0.05, c.position.z, 3, 0.6);
+      }
+      this.shSnow = warm ? Math.max(0, this.shSnow - dt * 0.4) : 0;
+    } else if (amount > 0.2) this.shSnow = Math.min(1, this.shSnow + dt * amount / 45);
+    const v = this._v1 ||= new THREE.Vector3(), w = this._v2 ||= new THREE.Vector3();
+    this._sh.forEach(([a, b], i) => {
+      const c = this.shCaps[i];
+      c.visible = this.shSnow > 0.08 && mesh.visible !== false;
+      if (!c.visible) return;
+      a.getWorldPosition(v); b.getWorldPosition(w);
+      c.position.copy(v).lerp(w, 0.55); c.position.y += 0.07;
+      c.rotation.y = pl.facing ?? 0;
+      c.scale.setScalar(0.35 + this.shSnow * 0.75);
+    });
+  }
+
+  /** Schnee weht von Graten und Dächern: bei Böen und im Sturm, nur in der Nähe der Figur */
+  _drift(dt, p) {
+    if ((this.driftT -= dt) > 0) return;
+    const gust = Math.max(0, this.wind.v - 1.25) + this.storm;
+    this.driftT = gust > 0.05 ? rand(0.08, 0.2) : rand(0.6, 1.2);
+    if (gust <= 0.05 || !Quality.particle?.()) return;
+    const near = this.ridges.filter((r) => Math.abs(r.z - p.z) < 26 && Math.abs(r.x - p.x) < 38);
+    if (!near.length) return;
+    const r = near[Math.floor(Math.random() * near.length)], k = 2.5 + gust * 3;
+    this.puffs.drift(r.x, r.y, r.z, WIND_DIR.x * k, WIND_DIR.y * k, r.roof ? 3 : 4);
+  }
+
   _smoke(dt) {
     for (const c of this.chimneys) {
       c.t -= dt;
@@ -441,6 +510,12 @@ export class FrostLife {
     if (this.glitter && cam) this.glitter.update(dt, cam, p);
     this._branchSnow(dt, p);
     this._smoke(dt);
+    this._drift(dt, p);
+    this._shoulders(dt, amount);
+    this.flames.update(dt, this.t, p, WIND_DIR.x * wind * 0.2);
+    this.lake.update(dt, this.t, p);
+    this.clouds.update(dt, this.t, p);
+    this.aurora?.update(dt, this.t, p);
     const fight = this.game._enemiesNearby?.() ? p : null;
     for (const a of this.animals) this._updateAnimal(a, dt, p, fight);
     // Geräusche
@@ -460,6 +535,9 @@ export class FrostLife {
     this.windLoop?.stop(); this.windLoop = null;
     this.stormLoop?.stop(); this.stormLoop = null;
     this.snow.dispose(); this.trails.dispose(); this.puffs.dispose(); this.glitter?.dispose();
+    for (const c of this.shCaps || []) c.removeFromParent();
+    this.shMat?.dispose();
+    this.flames.dispose(); this.lake.dispose(); this.clouds.dispose(); this.aurora?.dispose();
     resetWind();
   }
 }

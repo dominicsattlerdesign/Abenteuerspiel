@@ -268,7 +268,7 @@ export class Trails {
 //  Atemwolken und Pulverschnee
 // -----------------------------------------------------------------------------------------
 export class Puffs {
-  constructor(root, n = 96) {
+  constructor(root, n = 160) {
     this.n = n;
     const geo = new THREE.BufferGeometry();
     this.pos = new Float32Array(n * 3); this.alpha = new Float32Array(n); this.size = new Float32Array(n);
@@ -303,6 +303,14 @@ export class Puffs {
       const sp = rand(0.35, 0.6);
       this._emit(x + fx * 0.12, y, z + fz * 0.12, fx * sp + rand(-0.08, 0.08), rand(0.12, 0.25), fz * sp + rand(-0.08, 0.08),
         rand(1.1, 1.6), size * 0.25, size * rand(0.8, 1.1), 0.32);
+    }
+  }
+
+  /** Schneefahne: Schnee weht von Graten und Dachfirsten (vx, vz = Wind) */
+  drift(x, y, z, vx, vz, n = 3) {
+    for (let j = 0; j < n; j++) {
+      this._emit(x + rand(-0.8, 0.8), y + rand(0, 0.4), z + rand(-0.8, 0.8), vx * rand(0.7, 1.3), rand(0.3, 0.8), vz * rand(0.7, 1.3),
+        rand(1.4, 2.4), 0.35, rand(1.0, 1.7), 0.32);
     }
   }
 

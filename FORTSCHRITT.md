@@ -14,7 +14,7 @@ Frühere Aufträge: `docs/fortschritt/MEGA_UPDATE.md`, `docs/fortschritt/LEBENDI
 |---|---|---|
 | 1 | Freischaltung, `areas.js`, Ordner aus der Vorlage, Level-Einordnung | erledigt |
 | 2 | ⏸ Übersichtskarte des Gebiets | erledigt (OK) |
-| 3 | Landschaft: Testbereich ⏸ Screenshots + Video, dann ganzes Gebiet | Testbereich gezeigt, wartet auf OK |
+| 3 | Landschaft: Testbereich ⏸ Screenshots + Video, dann ganzes Gebiet | erledigt (Testbereich OK, ganzes Gebiet gebaut) |
 | 4 | Kälte-Mechanik, rutschiges und dünnes Eis | offen |
 | 5 | ⏸ Übersichtsbild der 4 Gegnertypen, dann animieren und einbauen | offen |
 | 6 | Eisgolem: Kontrollbilder + Turntable, Rig, Animationen, Arena, Intro, Phasen, Besiegt | offen |
@@ -41,7 +41,7 @@ Frühere Aufträge: `docs/fortschritt/MEGA_UPDATE.md`, `docs/fortschritt/LEBENDI
   stehen Platzhalter-Gegner in den Lagern; die echten Arten sind schon eingetragen.
 - Getestet: vor dem Sieg gesperrt, danach offen; Reise hin, alle Abschnitte erreichbar, keine Fehler.
 
-## 2. Übersichtskarte (gezeigt, wartet auf OK)
+## 2. Übersichtskarte (erledigt, OK)
 
 `docs/bilder/frostzinnen_uebersicht.png`: Draufsicht auf den Rohbau mit den 6 Abschnitten (Level und Gegnerarten),
 Hauptweg und Nebenwegen, 5 Wegpunkten, Bergposten, 3 Eishöhlen mit Runensteinen, Kristallhöhle, Bergsee mit
@@ -80,7 +80,33 @@ Gezeigt: `docs/bilder/frostzinnen_testbereich_*.jpg` und ein kurzes Video (Steg 
   Adlerschrei, Murmeltier-Pfiff, Schneehühner, Schnee von Ästen.
 - Grafikstufen (`graphics.js`): `snow` (Flocken), `trails` ('decal' | 'map'), `trailRes`, `ice`, `aurora`.
 
-Noch offen für das ganze Gebiet: Passstraße (Hängebrücken, Mauern, Bergposten, Seilbahn, Stollen), Gletscher und
-Eishöhlen, Bergsee mit Eis und Fischen, Gipfel mit Tempel, Gebetsfahnen, Polarlicht und Alpenglühen, Steinmänner,
-Schneemänner, zerstörbare Eisblöcke und Eiszapfen, Schnee auf den Schultern, Musik.
+### Ganzes Gebiet (nach OK zum Testbereich)
 
+Bilder: `docs/bilder/frostzinnen_gebiet_*.jpg`. Alle vier Gebiete laden ohne Fehler (Regressionstest Wald, Glutsand,
+Frostzinnen, Dorf).
+
+- **Blender `frostorte.glb`** (`blender/build_frostorte.py`):
+  - Orte: Bergposten mit Ringmauer, Wachhaus, Turm, Feuerschale und Platz für Hedda und Gunnar; Seilbahnstation,
+    Hängebrücke, Stollen mit Lore, Eishöhle, Kristallhöhle, Eisfischer-Zelt, Eistor mit drei Runen-Sockeln,
+    Gletschertempel (Ring, Säulenstümpfe, Eiswand, Portal, 4 Feuerschalen-Sockel für den Boss).
+  - Kleinteile: Mauerstück, Steinmann, Gebetsfahnen, Eiszacken, Kristalle, Eisblock, Laterne, Feuerschale, Lore,
+    Wegweiser.
+- **Gelände** (`area.heightAdd` → `frostDip`):
+  - Zwei Schluchten an der Passstraße mit begehbaren Hängebrücken. Diese sind über `world.floors` begehbar, und die
+    Figur folgt dem Durchhang.
+  - Gletscherspalten (blau, mit Hindernissen am Rand) und eine flache Mulde für den Bergsee.
+  - Am Gipfel ein Grat, hinter dem es steil ins Wolkenmeer abfällt.
+- **Bergsee**: durchscheinendes Eis mit Rissen, Luftblasen und Schneerand; darunter dunkles Wasser mit
+  schwimmenden Fischen. Tiere meiden das Eis.
+- **Wegdeko je Zone**: Trockenmauern, Gebetsfahnen quer und am Rand, Laternen, Feuerschalen mit echten Flammen,
+  Funken und Licht, Wegweiser, Steinmänner, Eiszacken und Kristalle (Gletscher).
+- **Himmel**:
+  - Wolkenmeer unter dem Gipfel.
+  - Polarlicht: Da die Kamera fast senkrecht nach unten schaut, zeigt es sich als wandernder grün-violetter
+    Widerschein auf dem Schnee. Es blendet am Gipfel ein (ab Grafikstufe Mittel).
+- **Schnee**: Bei Böen und im Sturm weht Schnee von Graten und Dächern. Schnee auf den Schultern wächst bei
+  Schneefall an und fällt beim Ausweichen, bei Treffern und am Feuer ab.
+- **Zerstörbare Dinge**: Schneemann (zerstiebt), Eisblock (zerspringt in Splitter), Felsüberhang mit Eiszapfen (die
+  fallen herunter), dazu Fässer und Kisten.
+- **Musik**: eigenes ruhiges Bergstück (`mountain` in `music.js`): langsame Flöte, Glocken wie fernes Geläut,
+  Klangteppich. Kampftrommeln blenden wie gewohnt ein.

@@ -31,7 +31,7 @@ export function placeLandmarks(world, list = LANDMARKS, file = 'landmarks') {
     const holder = new THREE.Group();
     holder.name = L.id;
     holder.add(m.object);
-    holder.position.set(L.x, world.heightAt(L.x, L.z) - 0.03, L.z);
+    holder.position.set(L.x, L.y ?? world.heightAt(L.x, L.z) - 0.03, L.z);   // y: feste Höhe (z. B. Hängebrücke über der Schlucht)
     holder.rotation.y = L.rot || 0;
     if (L.s) holder.scale.setScalar(L.s);           // Größe (z. B. Tafelberge in der Schlucht)
     world.root.add(holder);

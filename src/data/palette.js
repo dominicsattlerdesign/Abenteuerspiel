@@ -131,6 +131,11 @@ export const PALETTE = {
   ibex:        0x8c806e, // Steinbock
   marmot:      0x8a6e52, // Murmeltier
   runeFrost:   0x8fd0f0, // Runen der Frostzinnen-Wegpunkte (kühl leuchtend)
+  templeStone: 0x4c5060, // dunkler Stein des Gletschertempels (blaugrau)
+  templeDark:  0x33363f,
+  crystalIce:  0x9fd8ff, // Eiskristalle in Höhlen (Material glowCrystalIce leuchtet)
+  crystalDeep: 0x7a8ae0, // violett-blaue Kristalle der Kristallhöhle
+  holeWater:   0x1c3044, // offenes Wasser in Eislöchern und Spalten
 };
 
 /** Kontur-Farbe und -Breite (Meter) für Figuren und wichtige Objekte */
