@@ -10,6 +10,10 @@ import {
   GLUTSAND_CHESTS, GLUTSAND_LOOK, FLORA, OASIS, TRADING_POST, POST_NPCS,
 } from '../../data/glutsand.js';
 import { DesertFx } from './fx.js';
+import { DesertDetail, planDesertLife } from '../../systems/DesertDetail.js';
+import { DesertLife } from '../../systems/DesertLife.js';
+import { chunkInstances } from '../../systems/Chunks.js';
+import { DESERT_DETAIL, riverbedZ } from '../../data/desertDetail.js';
 import { SANDBOSS } from '../../data/sandboss.js';
 
 /**
@@ -87,7 +91,7 @@ function outerHeight(x, z, out, fbm, smooth) {
 }
 
 const _t = new THREE.Color(), _red = new THREE.Color(P.mesaRed), _dark = new THREE.Color(P.sandDark),
-  _light = new THREE.Color(0xf0dcae), _green = new THREE.Color(0x9a9a5a);
+  _light = new THREE.Color(0xf0dcae), _green = new THREE.Color(0x8f9a52), _mud = new THREE.Color(P.mudCrack);
 
 /** Sandrippeln, rötlicher Boden in der Schlucht, etwas Grün an der Oase */
 function groundTint(x, z, c, fbm, smooth) {
@@ -104,7 +108,13 @@ function groundTint(x, z, c, fbm, smooth) {
   const canyon = 1 - smooth(10, 32, Math.abs(z + 185));
   if (canyon > 0) c.lerp(_t.copy(_red).lerp(_dark, fbm(x * 0.2, z * 0.2)), canyon * (0.25 + n * 0.25));
   const od = Math.hypot(x - OASIS.x, z - OASIS.z);
-  if (od < 16) c.lerp(_green, (1 - smooth(6, 16, od)) * 0.45);
+  if (od < 18) c.lerp(_green, (1 - smooth(6, 18, od)) * 0.55);   // üppiges Grün rund um die Oase
+  // ausgetrocknetes Flussbett: dunklerer, lehmiger Boden
+  const R = DESERT_DETAIL.riverbed;
+  if (x > R.fromX - 2 && x < R.toX + 2) {
+    const rb = Math.abs(z - riverbedZ(x));
+    if (rb < R.half + 1.5) c.lerp(_mud, (1 - smooth(R.half - 0.5, R.half + 1.5, rb)) * 0.5);
+  }
 }
 
 export default function glutsand(gebiet) {
@@ -120,6 +130,8 @@ export default function glutsand(gebiet) {
     grassTints: GLUTSAND_LOOK.grassTints,
     music: 'desert',
     heatHaze: 1,
+    moods: true,                    // Lichtstimmungen je Zone (lighting.js: wuestenmittag, duenen, canyon, wuestengold)
+    foreground: false,              // keine überhängenden Äste
     cloudShadows: 0,                // Wüste: wolkenloser Himmel
     decor: 'density',
     decorDensity: { trees: 0, pines: 0, bushes: 0, flowers: 3, grass: 55, rocks: 2.5, fireflies: 0, mushrooms: 0 },
@@ -148,7 +160,7 @@ export default function glutsand(gebiet) {
     scene,
     waypoints,
     camps: CAMPS,
-    prepare: () => Promise.all([Models.load('glutsand'), Models.load('obelisk'), Models.load('sandtyrann')]),
+    prepare: () => Promise.all([Models.load('glutsand'), Models.load('obelisk'), Models.load('sandtyrann'), Models.load('desertlife')]),
 
     build(game, world) {
       // 1. Stimmungsorte (Handelsposten, Oase, Tempel, Ruinen, Tafelberge, Felsbogen)
@@ -160,7 +172,12 @@ export default function glutsand(gebiet) {
       for (const c of CAMPS) world.reserve(c.x, c.z, 4);
       for (const w of waypoints) world.reserve(w.x, w.z, 3.5);
       world.reserve(ARENA.x, ARENA.z, ARENA.r + 2);
+      const plan = planDesertLife(world);   // Weide, Zeltlager, Feuerstellen, Zaun, Präriehunde: Plätze freihalten
       flora = world.flora = buildFlora(world);
+      // Lebendige Wüste: Pflanzen, Gras, Riffel, Wagenspuren, Canyon, Flussbett, Oase, Spuren von Leben
+      const detail = new DesertDetail(world, plan);
+      chunkInstances(detail.root, 56);
+      world._collectCullables(); world.applyQuality();
       // 3. Truhen, Gegner, Portal zurück ins Dorf
       game.loot.placeForestChests(world, GLUTSAND_CHESTS);
       game.enemies.spawnCamps(world, CAMPS);
@@ -170,7 +187,12 @@ export default function glutsand(gebiet) {
       // Leute am Handelsposten „Staubkrug“: Händlerin Samira (Laden) und Kundschafter Ruben (Aufträge)
       for (const n of POST_NPCS) game.spawnAreaNpc(n.id, n.icon, TRADING_POST.x + n.dx, TRADING_POST.z + n.dz, n.face);
       // 4. Wind: Staubteufel und Steppenroller
-      fx = new DesertFx(world, { devils: 3, weeds: 5 });
+      const M = DESERT_DETAIL.motion;
+      fx = new DesertFx(world, { devils: M.devils, weeds: M.weeds });
+      // Tiere, Wind mit Böen, Sandschleier, Sand von den Kämmen, Zeltplanen, Windrad, Geräusche
+      const life = game.desertLife = new DesertLife(game, world, detail);
+      world.tickers.push((dt) => life.update(dt));
+      world.disposers.push(() => { life.dispose(); if (game.desertLife === life) game.desertLife = null; });
       this.zone = null;
       // 5. Boss im Tempelhof: betritt man den Hof, bricht der Sandtyrann aus dem Sand (Game._updateBossFight)
       game.bossFight = { state: 'open', boss: null, area: 'glutsand', cfg: SANDBOSS,

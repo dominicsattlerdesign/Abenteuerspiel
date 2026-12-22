@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Models } from './Models.js';
 import { Quality } from './Quality.js';
-import { GUST, PUSHERS } from './Vegetation.js';
+import { WindGusts, updatePushers, resetWind } from './Wind.js';
 import { FOREST_DETAIL } from '../data/forestDetail.js';
 
 /**
@@ -25,7 +25,7 @@ export class ForestLife {
     this.root = new THREE.Group(); this.root.name = 'forestLife';
     world.root.add(this.root);
     this.t = 0;
-    this.gust = { v: 1, target: 1, next: rand(...this.D.wind.gustEvery), left: 0 };
+    this.wind = new WindGusts(this.D.wind);
     this.birdT = rand(1, 3);
     this.twigCd = 0; this.rustleCd = 0; this.lastPos = new THREE.Vector3();
     this.animals = [];
@@ -181,7 +181,7 @@ export class ForestLife {
   }
 
   _updateLeaves(dt, focus) {
-    const g = this.gust.v, m = this._m;
+    const g = this.wind.v, m = this._m;
     for (let i = 0; i < this.leaves.length; i++) {
       const L = this.leaves[i];
       if (!this.leavesInit) this._respawnLeaf(L, focus, true);
@@ -202,19 +202,6 @@ export class ForestLife {
     }
     this.leavesInit = true;
     this.leafMesh.instanceMatrix.needsUpdate = true;
-  }
-
-  _updateGust(dt) {
-    const G = this.gust, W = this.D.wind;
-    G.next -= dt;
-    if (G.next <= 0) {
-      G.left = rand(...W.gustLength); G.next = G.left + rand(...W.gustEvery);
-      G.target = rand(W.gustStrength * 0.7, W.gustStrength);
-      this._sound('gust', this.D.sounds.gust);
-    }
-    if (G.left > 0) { G.left -= dt; if (G.left <= 0) G.target = 1; }
-    G.v += (G.target - G.v) * Math.min(1, dt * 0.8);
-    GUST.value = G.v;
   }
 
   // ---------------------------------------------------------------------------------
@@ -260,8 +247,8 @@ export class ForestLife {
     const p = this.game.player.position;
     const moving = this.lastPos.distanceToSquared(p) > (0.5 * dt) ** 2 * 4;
     this.lastPos.copy(p);
-    this._updateGust(dt);
-    this._updatePushers(p);
+    if (this.wind.update(dt)) this._sound('gust', this.D.sounds.gust);
+    updatePushers(this.game, this.D.push);
     if (this.leafMesh.count) this._updateLeaves(dt, p);
     const fight = this.game._enemiesNearby?.() ? p : null;
     for (const a of this.animals) {
@@ -272,18 +259,6 @@ export class ForestLife {
       this._updateAnimal(a, dt, p, fight);
     }
     this._updateSounds(dt, p, moving);
-  }
-
-  _updatePushers(p) {
-    const P = this.D.push, list = [[p.x, p.z]];
-    for (const e of this.game.enemies?.enemies || []) {
-      if (e.dead || list.length >= P.max) continue;
-      if (Math.abs(e.position.x - p.x) < 20 && Math.abs(e.position.z - p.z) < 20) list.push([e.position.x, e.position.z]);
-    }
-    PUSHERS.value.forEach((v, i) => {
-      const q = list[i];
-      if (q) v.set(q[0], q[1], P.radius * (i ? 1.2 : 1), P.strength); else v.set(0, 0, 0, 0);
-    });
   }
 
   /** Muss das Tier fliehen? → Richtung weg (oder null) */
@@ -506,7 +481,6 @@ export class ForestLife {
 
   dispose() {
     this.stream?.stop(); this.stream = null;
-    GUST.value = 1;
-    for (const v of PUSHERS.value) v.set(0, 0, 0, 0);
+    resetWind();
   }
 }

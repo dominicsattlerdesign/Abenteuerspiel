@@ -17,13 +17,59 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 4 | Grafikstufen + Leistungs-Grundlage (C5, A7) | ✅ erledigt |
 | 5 | Licht und Atmosphäre im Funkelwald (A2) ⏸ vorher/nachher neben Referenzbild | ✅ erledigt (OK) |
 | 6 | Testbereich Funkelwald komplett nach Teil A ⏸ Screenshots + Video, dann ganzer Wald | ✅ erledigt (OK) |
-| 7 | Glutsand-Weiten nach A6, Screenshots | offen |
+| 7 | Glutsand-Weiten nach A6, Screenshots | ✅ erledigt (Screenshots gezeigt) |
 | 8 | Kampfanimationen (B1) + Betäubungsleiste (B2) | offen |
 | 9 | Effekte in Schichten (B3) + Treffergefühl (B4) ⏸ Video aller Klassen + Bosskampf | offen |
 | 10 | Zerstörbare Objekte, Beute-Auftritt (B5), Gegnergruppen (B6) | offen |
 | 11 | Abschluss-Test (alle Eingabearten, Geräte-Emulation, FPS je Grafikstufe) | offen |
 
 **Offen vom Auftrag:** Das Referenzbild `/referenzen/umgebung_referenz.webp` fehlt im Projekt. Es wird spätestens für Schritt 5 gebraucht.
+
+## 7. Lebendige Glutsand-Weiten (erledigt)
+Alle Werte stehen in `src/data/desertDetail.js`. Die Lichtstimmungen sind in `src/data/lighting.js`.
+- **Licht** (Zonen-Stimmungen wie im Funkelwald, ohne Vordergrund-Zweige):
+  - Steppe „Wüstenmittag“: harte Schatten, wenig Dunst
+  - Dünenmeer „Dünen“
+  - Geierschlucht „Canyon“: wärmer, mehr Gegenlicht
+  - Tempelruinen „Wüstengold“: goldenes Abendlicht zur Boss-Arena hin
+  - Neuer Wert `grade.glow` regelt die Stärke des Gegenlicht-Scheins je Stimmung. Hitzeflimmern und Staub im Gegenlicht kommen aus dem Atmosphäre-System.
+- **Neue Modelle** (`blender/build_desertlife.py` → `desertlife.glb`, wird erst beim Betreten der Wüste geladen):
+  - Pflanzen: Salbei, Dornstrauch, Cholla, Ocotillo, Agave, Igelkaktus, blühende Wüstenpflanzen (gedämpfte Farben), toter Baum, trockenes Gestrüpp
+  - Gelände: geschichtete Canyonwand (Ocker, Rot, Beige), Sandverwehung, Lehmscholle, Kiesel
+  - Oase: Rohrkolben, üppiger Blattbusch
+  - Spuren von Leben: Weidezaun, Tränke, Windrad (drehbares Rad), Feuerstelle, Zelt (flatternde Plane), Wagenrad
+  - Tiere: Eidechse, Präriehase, Falke, Präriehund mit Bau, Käfer
+- **DesertDetail.js**:
+  - Pflanzen je Zone; alles wiegt im Wind (`swayMaterial` in Vegetation.js)
+  - rund 14 000 trockene Grasbüschel, davon ein Teil hohes Gras
+  - Windriffel im Dünenmeer
+  - Wagenspuren entlang des Hauptwegs
+  - geschichtete Canyonwände links und rechts der Geierschlucht (zusammen mit Tafelbergen und Felsbogen)
+  - ausgetrocknetes Flussbett mit rissigen Lehmschollen quer durch die Wüste
+  - üppige Oase mit Rohrkolben, Blattbüschen und grünem Gras
+  - Weide beim Handelsposten mit Zaun, Tränke und Windrad; Zeltlager mit Feuerstelle; verstreute Feuerstellen, Wagenräder, ein Weidezaun quer durch die Steppe
+  - Sandverwehungen an Ruinen, Zäunen und Zelten
+  - Plätze werden vor den Kakteen reserviert (`planDesertLife`), damit nichts darauf wächst
+- **DesertLife.js**:
+  - Tiere (nicht angreifbar), die vor der Figur und vor Kämpfen fliehen und mit der Figur mitwandern:
+    - Eidechsen sonnen sich an Felsen und huschen im Zickzack davon
+    - Präriehasen springen in weiten Sätzen weg
+    - Falken kreisen und gleiten
+    - Präriehunde pfeifen und verschwinden im Bau
+    - Käfer krabbeln
+  - Wind mit Böen (neues gemeinsames Modul `Wind.js`, auch vom Funkelwald genutzt)
+  - wehende Sandschleier; Sand weht von Kämmen, Verwehungen und Felsen
+  - Zeltplanen flattern; das Windrad dreht sich (schneller bei Böen)
+  - mehr Steppenläufer und Staubteufel
+  - Geräusche: Wüstenwind, Böen, Falkenschrei, knarrendes Windrad, Eidechse, Präriehund-Pfiff, Stoff
+- **Gemessen (Test-Browser ohne Grafikkarte, daher ohne Bildrate):**
+
+  | Stufe | vorher | nachher |
+  |---|---|---|
+  | „Hoch“ | 322 Draw Calls, 255 000 Dreiecke | 464 Draw Calls, 855 000 Dreiecke |
+  | „Niedrig“ | – | 343 Draw Calls, 572 000 Dreiecke |
+
+- Gebietswechsel Wald → Wüste → Wald → Dorf: ohne Fehler; der Wind wird zurückgesetzt.
 
 ## 6. Lebendiger Funkelwald (erledigt, OK)
 Der Testbereich (Start bis hinter die Schlucht) wurde abgenommen. Danach ging der Ausbau auf den ganzen Wald, bis vor das Tor der Boss-Arena (z 14 bis −184):

@@ -17,7 +17,28 @@ export const PUSHERS = { value: Array.from({ length: 8 }, () => new THREE.Vector
  */
 export function windMaterial(params, strength = 0.12) {
   const m = new ToonMaterial(params);
-  m.onBeforeCompile = (sh) => {
+  m.onBeforeCompile = windShader(strength);
+  m.customProgramCacheKey = () => `wind_${strength}`;
+  return m;
+}
+
+/**
+ * Vorhandenes Material (z. B. aus Blender) im gemeinsamen Wind wiegen lassen: Kopie mit Wind-Shader.
+ * Je weiter oben (Modell-y), desto stärker; Figuren drücken die Pflanze zur Seite. Kopien werden je Material gemerkt.
+ */
+const _sway = new Map();
+export function swayMaterial(material, strength = 0.08) {
+  const key = material.uuid + '|' + strength;
+  if (_sway.has(key)) return _sway.get(key);
+  const m = material.clone();
+  m.onBeforeCompile = windShader(strength);
+  m.customProgramCacheKey = () => `wind_${strength}`;
+  _sway.set(key, m);
+  return m;
+}
+
+function windShader(strength) {
+  return (sh) => {
     sh.uniforms.uWind = WIND; sh.uniforms.uGust = GUST; sh.uniforms.uPush = PUSHERS;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uWind, uGust;\nuniform vec4 uPush[8];')
@@ -49,8 +70,6 @@ export function windMaterial(params, strength = 0.12) {
           }
         #endif`);
   };
-  m.customProgramCacheKey = () => `wind_${strength}`;
-  return m;
 }
 
 /** Vertex-Farben: unten dunkel, oben hell (Grashalme wirken plastischer) */

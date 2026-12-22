@@ -22,7 +22,7 @@ export const MOOD_GRADE = {
 
 const COLOR_KEYS = ['sky', 'ground', 'sun', 'fog', 'skyTop', 'rim', 'mist', 'rays', 'motes'];
 const NUM_KEYS = ['hemi', 'sunPower', 'fogNear', 'fogFar', 'rimPower', 'cookies', 'mistPower', 'mistHeight', 'rayPower', 'rayCount', 'moteCount'];
-const GRADE_KEYS = ['saturation', 'warmth', 'vignette', 'bloom'];
+const GRADE_KEYS = ['saturation', 'warmth', 'vignette', 'bloom', 'glow'];   // glow: Stärke des Gegenlicht-Scheins (1 = normal)
 
 /** Atmosphäre im Material ausschalten (Dorf, Wüste, Innenräume, Baum-Tafeln backen) */
 export function clearAtmosphere() {
@@ -47,7 +47,7 @@ export class Atmosphere {
   }
 
   _copy(m) {
-    const s = { grade: { ...m.grade } };
+    const s = { grade: { glow: 1, ...m.grade } };
     for (const k of COLOR_KEYS) s[k] = new THREE.Color(m[k]);
     for (const k of NUM_KEYS) s[k] = m[k];
     return s;
@@ -245,7 +245,7 @@ export class Atmosphere {
     const c = this._c ||= new THREE.Color();
     for (const key of COLOR_KEYS) s[key].lerp(c.setHex(T[key]), k);
     for (const key of NUM_KEYS) s[key] += (T[key] - s[key]) * k;
-    for (const key of GRADE_KEYS) s.grade[key] += (T.grade[key] - s.grade[key]) * k;
+    for (const key of GRADE_KEYS) s.grade[key] += ((T.grade[key] ?? 1) - s.grade[key]) * k;
     this.apply(false, camera);
     if (camera) {
       this._updateRays(dt, camera);
@@ -278,10 +278,10 @@ export class Atmosphere {
     this.motes.visible = motes > 0;
     this.moteMat.uniforms.uColor.value.copy(s.motes).multiplyScalar(0.9);
     this.moteMat.uniforms.uPx.value = Math.min(2, devicePixelRatio) * innerHeight / 720;
-    this.foreground.visible = !!G.foreground;
+    this.foreground.visible = !!G.foreground && this.world.area.foreground !== false;   // Wüste: keine Äste
     this.rays.visible = !!G.godRays;
     // Farbkorrektur + warmer Gegenlicht-Schein oben in der Bildmitte (nur mit Nachbearbeitung)
-    Object.assign(MOOD_GRADE, s.grade, { active: true, glow: G.godRays ? 0.32 : 0.24 });
+    Object.assign(MOOD_GRADE, s.grade, { active: true, glow: (G.godRays ? 0.32 : 0.24) * s.grade.glow });
     MOOD_GRADE.glowColor.copy(s.rays);
     void force;
   }

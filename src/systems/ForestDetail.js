@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Models } from './Models.js';
 import { Trees } from './Trees.js';
-import { tuftGeometry, windMaterial } from './Vegetation.js';
+import { tuftGeometry, windMaterial, swayMaterial } from './Vegetation.js';
 import { FOREST_DETAIL } from '../data/forestDetail.js';
 import { PALETTE as P } from '../data/palette.js';
 import { smooth } from './Terrain.js';
@@ -15,6 +15,34 @@ import { smooth } from './Terrain.js';
  *  - Wegränder ohne harte Kante: Gras und Klee wachsen in den Weg, Steine am Rand, Wurzeln quer über den Weg
  *  - Schlucht: Felswände, Steine und Schilf am Bach, Trittsteine, umgestürzter Baum als Brücke
  */
+/**
+ * Ein Blender-Teil (Modell-Datei `key`) vielfach als InstancedMesh, je Material eins.
+ * opts: thin (je Grafikstufe ausdünnen), cull ('grass' | 'view'), shadow, receive, tier (Bodendecker-Stufe),
+ *       sway (Stärke im Wind wiegen, 0 = steif), prefix (Name), dynamic
+ */
+export function instancePart(root, key, part, mats, opts = {}) {
+  if (!mats.length) return [];
+  const parts = Models.partGeometries(key, part);
+  if (!parts) return [];
+  const out = [];
+  for (const { material, geos } of parts) {
+    const geo = mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g))) || geos[0];
+    const mesh = new THREE.InstancedMesh(geo, opts.sway ? swayMaterial(material, opts.sway) : material, mats.length);
+    mats.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.castShadow = !!opts.shadow;
+    mesh.receiveShadow = opts.receive ?? true;
+    mesh.name = `${opts.prefix || key}_${part}`;
+    if (opts.thin) mesh.userData.thin = true;
+    if (opts.tier) mesh.userData.tier = opts.tier;   // ab welcher Bodendecker-Stufe sichtbar (graphics.js → detailTier)
+    if (opts.dynamic) mesh.userData.dynamic = true;
+    mesh.userData.cull = opts.cull || (opts.thin ? 'grass' : 'view');
+    mesh.computeBoundingSphere();
+    root.add(mesh);
+    out.push(mesh);
+  }
+  return out;
+}
+
 export class ForestDetail {
   constructor(world) {
     this.world = world;
@@ -58,27 +86,9 @@ export class ForestDetail {
     return this._m.compose(this._p.set(x, y, z), this._q.setFromEuler(this._e.set(rx, ry, rz)), this._s.set(s, sy, s)).clone();
   }
 
-  /** Ein Blender-Teil vielfach als InstancedMesh (je Material eins). opts: thin, cull, shadow, receive */
+  /** Ein Blender-Teil vielfach als InstancedMesh (siehe instancePart) */
   _instanced(part, mats, opts = {}) {
-    if (!mats.length) return [];
-    const parts = Models.partGeometries('forestlife', part);
-    if (!parts) return [];
-    const out = [];
-    for (const { material, geos } of parts) {
-      const geo = mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g))) || geos[0];
-      const mesh = new THREE.InstancedMesh(geo, material, mats.length);
-      mats.forEach((m, i) => mesh.setMatrixAt(i, m));
-      mesh.castShadow = !!opts.shadow;
-      mesh.receiveShadow = opts.receive ?? true;
-      mesh.name = `fl_${part}`;
-      if (opts.thin) mesh.userData.thin = true;
-      if (opts.tier) mesh.userData.tier = opts.tier;   // ab welcher Bodendecker-Stufe sichtbar (graphics.js → detailTier)
-      mesh.userData.cull = opts.cull || (opts.thin ? 'grass' : 'view');
-      mesh.computeBoundingSphere();
-      this.root.add(mesh);
-      out.push(mesh);
-    }
-    return out;
+    return instancePart(this.root, 'forestlife', part, mats, { prefix: 'fl', ...opts });
   }
 
   _obstacle(x, z, r) { if (this.world._insideDist(x, z) > 0.5) this.world.obstacles.push({ x, z, r }); }
@@ -105,7 +115,7 @@ export class ForestDetail {
           if (part === 'twigs') this.twigSpots.push(p);
         }
       }
-      this._instanced(part, mats, { thin: true, tier: tier[part] }   // flache Bodendecker: kein eigener Schatten (spart Draw Calls)
+      this._instanced(part, mats, { thin: true, tier: tier[part], sway: part === 'fern' ? 0.06 : 0 }   // flache Bodendecker: kein eigener Schatten (spart Draw Calls)
 );
     }
     // Unterholz: blockiert den Weg teilweise → Hindernisse, nicht ausgedünnt
@@ -121,7 +131,7 @@ export class ForestDetail {
           for (let k = -2; k <= 2; k++) this._obstacle(p.x + Math.cos(ry) * k * 0.85 * s, p.z - Math.sin(ry) * k * 0.85 * s, 0.45 * s);
         } else this._obstacle(p.x, p.z, r * s);
       }
-      this._instanced(part, mats, { shadow: true });
+      this._instanced(part, mats, { shadow: true, sway: part === 'berry_shrub' ? 0.04 : 0 });
     }
   }
 
@@ -250,8 +260,8 @@ export class ForestDetail {
     }
     this._instanced('cliff', cliffs, { shadow: true });
     this._instanced('rock_moss', edgeRocks, { shadow: true });
-    this._instanced('berry_shrub', edgeShrubs, { shadow: true });
-    this._instanced('fern', edgeFerns, { thin: true });
+    this._instanced('berry_shrub', edgeShrubs, { shadow: true, sway: 0.04 });
+    this._instanced('fern', edgeFerns, { thin: true, sway: 0.06 });
     // Am Bach: Steine (umspült), Schilf, Farne auf dem Grund, Trittsteine
     const yW = -R.depth + 0.32;
     const rocks = [], reeds = [], ferns = [], steps = [];
@@ -265,7 +275,7 @@ export class ForestDetail {
       if (Math.random() < 0.18 && !near) for (let k = -1; k <= 1; k++) steps.push(this._matrix(x + k * 0.25 + this._rand(-0.1, 0.1), yW - 0.02, zc + k * 0.75, this._rand(0.8, 1.0)));
     }
     this._instanced('rock_moss', rocks, { shadow: true });
-    this._instanced('reed', reeds, { thin: false });
+    this._instanced('reed', reeds, { thin: false, sway: 0.1 });
     this._instanced('fern', ferns, {});
     this._instanced('stepping_stone', steps, {});
     // Baumstamm-Brücke (der Weg führt drüber) und ein zweiter umgestürzter Stamm weiter weg

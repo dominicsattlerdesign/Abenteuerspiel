@@ -90,6 +90,23 @@ export const PALETTE = {
   oasis:       0x4ea4ae, // Wasser der Oase
   turquoise:   0x46b4a8, // Einlagen im Sonnentempel
   sunDisc:     0xf0c060, // leuchtende Sonnenscheibe (Material glowSunDisc)
+  // --- Lebendige Glutsand-Weiten (blender/build_desertlife.py): gedämpft, sonnengebleicht ---
+  sage:        0x8e9878, // Salbeibusch, silbrig-grün
+  sageDark:    0x6a7558,
+  agave:       0x7c9478, // Agave, blaugrün
+  bloomYellow: 0xc9a85c, // Wüstenblüten (gedämpftes Gelb)
+  bloomViolet: 0x9a7d98, // Wüstenblüten (gedämpftes Violett)
+  bloomCoral:  0xc07c62, // Ocotillo-Spitzen, Blüten
+  deadWood:    0xb8a68e, // gebleichtes Totholz
+  mudCrack:    0xb48a64, // ausgetrocknetes Flussbett
+  canyonOchre: 0xc8884e, // Canyon-Schichten
+  canyonBeige: 0xdcb88c,
+  canyonRed:   0x9e5440,
+  charcoal:    0x3a3430, // verkohltes Holz
+  canvas:      0xd6c8a8, // Zeltstoff
+  lizard:      0x9c8a5c,
+  hawk:        0x7a5a40,
+  oasisGreen:  0x5f8f4a, // üppiges Grün an der Oase
 };
 
 /** Kontur-Farbe und -Breite (Meter) für Figuren und wichtige Objekte */

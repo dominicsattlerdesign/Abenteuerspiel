@@ -174,6 +174,22 @@ export class Audio {
         this._noiseSweep(t, 0.18, 1600, 500, 0.12);
         this._tone(520, t + 0.02, 0.1, { vol: 0.05, slide: 1.6 });
         break;
+      case 'hawk': // Falkenschrei hoch oben: langgezogenes, absinkendes „kiii-ah“
+        this._tone(2600, t, 0.5, { vol: 0.04, slide: 0.62 });
+        this._tone(2900, t + 0.02, 0.45, { vol: 0.02, slide: 0.6 });
+        this._noiseSweep(t, 0.4, 3200, 1800, 0.015);
+        break;
+      case 'creak': // Windrad knarrt
+        this._tone(140, t, 0.35, { type: 'sawtooth', vol: 0.025, slide: 1.3 });
+        this._tone(190, t + 0.3, 0.25, { type: 'sawtooth', vol: 0.018, slide: 0.8 });
+        break;
+      case 'scurry': // Eidechse huscht davon: schnelles, leises Kratzen
+        for (let i = 0; i < 4; i++) this._noiseSweep(t + i * 0.04, 0.03, 5200, 3000, 0.07);
+        break;
+      case 'squeak': // Präriehund: kurzer Warnpfiff
+        this._tone(1800, t, 0.08, { vol: 0.05, slide: 1.3 });
+        this._tone(2100, t + 0.1, 0.07, { vol: 0.04, slide: 0.9 });
+        break;
       case 'hop': // Hase hoppelt / Reh springt davon: weiches Klopfen
         this._tone(110, t, 0.06, { type: 'triangle', vol: 0.12 });
         this._tone(90, t + 0.12, 0.06, { type: 'triangle', vol: 0.08 });
