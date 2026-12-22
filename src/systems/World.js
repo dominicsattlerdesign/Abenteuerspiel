@@ -127,7 +127,7 @@ export class World {
       const s = o.boundingSphere;
       const d = Math.max(0, Math.hypot(s.center.x - focus.x, s.center.z - focus.z) - s.radius);
       const limit = o.userData.cull === 'grass' ? G.grassDistance : G.viewDistance;
-      const show = o.userData.shown ? d <= limit + LOD_BUFFER : d <= limit;
+      const show = (o.userData.tier || 0) <= (G.detailTier ?? 3) && (o.userData.shown ? d <= limit + LOD_BUFFER : d <= limit);
       if (show !== o.userData.shown) { o.userData.shown = show; o.visible = show; }
     }
     for (const T of this.treeSets) T.updateLod(focus, G.impostorDistance);

@@ -77,9 +77,9 @@ def clover():
     for i in range(6):
         x, y = rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.3)
         h = rnd.uniform(0.06, 0.12)
-        for k in range(3):
+        for k in range(3):   # drei flache Blättchen (Kästchen statt Kugeln: viel weniger Dreiecke)
             a = k / 3 * math.tau + i
-            b.ico('grassLight' if i % 3 else 'grass', 0.055, x + math.cos(a) * 0.05, y + math.sin(a) * 0.05, h, sz=0.35, sub=1)
+            b.box('grassLight' if i % 3 else 'grass', 0.09, 0.08, 0.012, x + math.cos(a) * 0.05, y + math.sin(a) * 0.05, h, rz=a, bev=0)
     return b
 
 

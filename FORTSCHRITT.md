@@ -16,7 +16,7 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 | 3 | Touch-Menüs (C4) + Mobile-Besonderheiten (C6) | ✅ erledigt |
 | 4 | Grafikstufen + Leistungs-Grundlage (C5, A7) | ✅ erledigt |
 | 5 | Licht und Atmosphäre im Funkelwald (A2) ⏸ vorher/nachher neben Referenzbild | ✅ erledigt (OK) |
-| 6 | Testbereich Funkelwald komplett nach Teil A ⏸ Screenshots + Video, dann ganzer Wald | ⏸ Testbereich fertig, wartet auf OK |
+| 6 | Testbereich Funkelwald komplett nach Teil A ⏸ Screenshots + Video, dann ganzer Wald | ✅ erledigt (OK) |
 | 7 | Glutsand-Weiten nach A6, Screenshots | offen |
 | 8 | Kampfanimationen (B1) + Betäubungsleiste (B2) | offen |
 | 9 | Effekte in Schichten (B3) + Treffergefühl (B4) ⏸ Video aller Klassen + Bosskampf | offen |
@@ -25,8 +25,20 @@ Der vorige Auftrag (Mega-Update, Schritte 1–11) steht in `docs/fortschritt/MEG
 
 **Offen vom Auftrag:** Das Referenzbild `/referenzen/umgebung_referenz.webp` fehlt im Projekt. Es wird spätestens für Schritt 5 gebraucht.
 
-## 6. Testbereich Funkelwald (⏸ wartet auf OK)
-Testbereich: Südteil des Funkelwalds von z = 14 bis z = −42 (Start bis hinter die Schlucht). Danach soll der ganze Wald so werden.
+## 6. Lebendiger Funkelwald (erledigt, OK)
+Der Testbereich (Start bis hinter die Schlucht) wurde abgenommen. Danach ging der Ausbau auf den ganzen Wald, bis vor das Tor der Boss-Arena (z 14 bis −184):
+- **Tiere:** Sie wandern mit der Figur mit. Bleiben sie weit zurück, tauchen sie außer Sicht in der Nähe wieder auf, sodass überall gleich viele Tiere zu sehen sind.
+- **Vögel:** Der Flügelschlag ist ruhiger, mit Gleitphasen (`animals.flap`, `animals.glide`).
+- **Bodendecker-Stufe** je Grafikstufe (`graphics.js` → `detailTier`):
+  - „Sehr niedrig“ und „Niedrig“: nur Farne, Gras und Unterholz
+  - „Mittel“: dazu Klee, Moos und hohes Gras
+  - „Hoch“ und „Ultra“: dazu Laub und Zweige
+  - Flache Bodendecker werfen keinen eigenen Schatten.
+- **Fehler behoben (Chunks.js):** Nach dem Aufteilen in Abschnitte zeichnete jeder Abschnitt die Gesamtzahl der Pflanzen. Das waren rund zehnmal zu viele Dreiecke.
+- **Gemessen (Test-Browser ohne Grafikkarte, daher ohne Bildrate):**
+  - „Hoch“: 0,65–1,1 Mio. Dreiecke
+  - „Niedrig“: rund 0,6 Mio. Dreiecke
+- Auf echten Handys noch prüfen.
 Alle Werte stehen in `src/data/forestDetail.js`.
 - **Neue Modelle** (`blender/build_forestlife.py` → `forestlife.glb`, wird erst beim Betreten des Walds geladen):
   - Bodendecker: Farn, Moos, Klee, Laub, Zweige

@@ -41,6 +41,7 @@ export function chunkInstances(root, tile = 40, minCount = 250) {
       c.renderOrder = m.renderOrder;
       c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.scale.copy(m.scale);
       c.userData = { ...m.userData, chunk: true };
+      delete c.userData.full; delete c.userData.shown;   // eigene Anzahl je Abschnitt (sonst zeichnet jeder Abschnitt die Gesamtzahl)
       c.computeBoundingSphere();
       m.parent.add(c);
     }

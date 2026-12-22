@@ -47,8 +47,15 @@ export class ForestLife {
     return { o, parts };
   }
 
+  /** Bereich, in dem Tiere leben: rund um die Figur (innerhalb des lebendigen Walds) */
+  get _win() {
+    const p = this.game.player?.position, B = this.box;
+    if (!p) return B;
+    return { minX: B.minX, maxX: B.maxX, maxZ: Math.min(B.maxZ, p.z + 24), minZ: Math.max(B.minZ, p.z - 32) };
+  }
+
   _freeSpot(pad = 1.5, onPath = false) {
-    const B = this.box;
+    const B = this._win;
     for (let i = 0; i < 30; i++) {
       const x = rand(B.minX + 2, B.maxX - 2), z = rand(B.minZ + 1, B.maxZ - 1);
       if (!onPath && this.T.pathDist(x, z) < pad) continue;
@@ -83,13 +90,16 @@ export class ForestLife {
   /** (Neu) hinsetzen: abseits der Figur und nicht im Bild, wenn es ein Neustart ist */
   _place(a, away) {
     const R = this.T.ravine, p = this.game.player?.position;
+    let ok = false;
     for (let i = 0; i < 20; i++) {
       let s;
       if (a.kind === 'dragonfly' || a.kind === 'fish') {
         const x = rand(this.box.minX - 4, this.box.maxX + 4), zc = this.T.ravineZ(x);
         s = { x, z: zc + rand(-R.water, R.water) * (a.kind === 'fish' ? 0.6 : 1.4) };
       } else if (a.kind === 'squirrel' && this.detail.treeSpots.length) {
-        const t = this.detail.treeSpots[Math.floor(Math.random() * this.detail.treeSpots.length)];
+        const W = this._win, near = this.detail.treeSpots.filter((t) => t.z > W.minZ && t.z < W.maxZ);
+        const list = near.length ? near : this.detail.treeSpots;
+        const t = list[Math.floor(Math.random() * list.length)];
         const ang = Math.random() * 6.28;
         s = { x: t.x + Math.cos(ang) * 1.2, z: t.z + Math.sin(ang) * 1.2, tree: t };
       } else s = this._freeSpot(a.kind === 'deer' ? 3 : 1.5);
@@ -97,8 +107,11 @@ export class ForestLife {
       if (away && p && Math.hypot(s.x - p.x, s.z - p.z) < 22) continue;
       a.pos.set(s.x, 0, s.z);
       a.tree = s.tree || null;
+      ok = true;
       break;
     }
+    // kein freier Platz außer Sicht → kurz warten und neu versuchen
+    if (!ok && away) { a.o.visible = false; a.state = 'away'; a.timer = rand(1, 3); return; }
     const R2 = this.T.ravine;
     if (a.kind === 'fish') a.pos.y = -R2.depth + 0.22;
     else if (a.kind === 'dragonfly') a.pos.y = -R2.depth + rand(0.9, 1.6);
@@ -251,7 +264,13 @@ export class ForestLife {
     this._updatePushers(p);
     if (this.leafMesh.count) this._updateLeaves(dt, p);
     const fight = this.game._enemiesNearby?.() ? p : null;
-    for (const a of this.animals) this._updateAnimal(a, dt, p, fight);
+    for (const a of this.animals) {
+      // weit hinter/vor der Figur zurückgeblieben → außer Sicht in ihrer Nähe neu hinsetzen (gleich viele Tiere, egal wo)
+      if (a.kind !== 'flock' && a.kind !== 'butterfly' && a.kind !== 'fish' && a.kind !== 'dragonfly' && a.state !== 'flee' && a.state !== 'climb'
+        && Math.abs(a.pos.z - p.z) > 40) { this._place(a, true); continue; }
+      if (a.kind === 'flock' && a.state === 'ground' && Math.abs(a.home.z - p.z) > 40) { a.state = 'away'; a.timer = rand(3, 8); for (const b of a.birds) b.o.visible = false; continue; }
+      this._updateAnimal(a, dt, p, fight);
+    }
     this._updateSounds(dt, p, moving);
   }
 
@@ -410,8 +429,10 @@ export class ForestLife {
         b.vel.y -= dt * 0.6;
         b.o.position.addScaledVector(b.vel, dt);
         b.o.rotation.set(-0.3, Math.atan2(b.vel.x, b.vel.z), 0);
-        b.phase += dt * 28;
-        const flap = Math.sin(b.phase) * 1.1;
+        // ruhiger Flügelschlag mit Gleitphasen (nicht flirren)
+        const A = this.D.animals, gl = Math.sin(f.timer * 1.7 + b.off.x * 3) > 1 - A.glide * 2 && f.timer > 0.8;
+        b.phase += dt * A.flap * (gl ? 0.15 : 1) * (f.timer < 0.8 ? 1.4 : 1);
+        const flap = gl ? 0.25 + Math.sin(b.phase) * 0.08 : Math.sin(b.phase) * 0.9;
         if (b.parts.wing_l) { b.parts.wing_l.rotation.z = flap; b.parts.wing_r.rotation.z = -flap; }
       }
       if (f.timer > 5) { f.state = 'away'; f.timer = rand(...this.D.animals.respawn); for (const b of f.birds) b.o.visible = false; }

@@ -6,8 +6,8 @@
  * Alle Mengen gelten für Grafikstufe „Hoch“; Kleinzeug wird je Stufe ausgedünnt (graphics.js → grass, animals, particles).
  */
 export const FOREST_DETAIL = {
-  /** Wo es schon fertig ist (z-Bereich, Norden = kleiner). Schritt 6: Sonnenlichtung; danach der ganze Wald */
-  region: { zFrom: 14, zTo: -42 },
+  /** Bereich mit dem lebendigen Wald (z, Norden = kleiner): ganzer Funkelwald bis vor das Tor der Boss-Arena */
+  region: { zFrom: 14, zTo: -184 },
 
   /** Bodendecker und Unterholz: Anzahl je 100 m² (abseits des Wegs) */
   cover: {
@@ -32,10 +32,11 @@ export const FOREST_DETAIL = {
    */
   ravine: { z: -25, amp: 2.0, freq: 0.09, water: 1.0, floor: 1.7, top: 3.3, depth: 2.3, bridge: { half: 0.62, height: 0.52 } },
 
-  /** Tiere (nicht angreifbar): Anzahl im Testbereich; flee = Abstand (m), ab dem sie fliehen; fight = Kampf in der Nähe */
+  /** Tiere (nicht angreifbar): Anzahl rund um die Figur (wandern mit ihr mit, außer Sicht); flee = Abstand (m), ab dem sie fliehen; fight = Kampf in der Nähe */
   animals: {
     deer: 3, rabbit: 6, squirrel: 4, birdFlocks: 3, birdsPerFlock: [4, 7], butterflies: 10, dragonflies: 5, fish: 6,
     flee: { deer: 10, rabbit: 5, squirrel: 4.5, bird: 6.5 }, fight: 15, respawn: [25, 45],
+    flap: 11, glide: 0.35,   // Vögel: Flügelschläge je Sekunde (×2π), Anteil Gleiten
   },
 
   /** Wind mit Böen: gemeinsam für Gras, Blätter, Moos und Partikel */

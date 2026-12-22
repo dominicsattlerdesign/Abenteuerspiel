@@ -72,6 +72,7 @@ export class ForestDetail {
       mesh.receiveShadow = opts.receive ?? true;
       mesh.name = `fl_${part}`;
       if (opts.thin) mesh.userData.thin = true;
+      if (opts.tier) mesh.userData.tier = opts.tier;   // ab welcher Bodendecker-Stufe sichtbar (graphics.js → detailTier)
       mesh.userData.cull = opts.cull || (opts.thin ? 'grass' : 'view');
       mesh.computeBoundingSphere();
       this.root.add(mesh);
@@ -88,6 +89,7 @@ export class ForestDetail {
     const small = { fern: [0.8, 1.5], moss_pad: [0.7, 1.4], clover: [0.8, 1.3], leaf_litter: [0.8, 1.6], twigs: [0.8, 1.2] };
     // in natürlichen Gruppen (Farnflecken, Moosinseln, Laubhaufen), nicht gleichmäßig verstreut
     const groupSize = { fern: 6, moss_pad: 3, clover: 5, leaf_litter: 4, twigs: 1 };
+    const tier = { fern: 1, moss_pad: 2, clover: 2, leaf_litter: 3, twigs: 3 };
     for (const [part, [s0, s1]] of Object.entries(small)) {
       const mats = [], pad = part === 'fern' ? 0.5 : 0.1, total = n(part);
       while (mats.length < total) {
@@ -103,7 +105,8 @@ export class ForestDetail {
           if (part === 'twigs') this.twigSpots.push(p);
         }
       }
-      this._instanced(part, mats, { thin: true, shadow: part === 'fern' });
+      this._instanced(part, mats, { thin: true, tier: tier[part] }   // flache Bodendecker: kein eigener Schatten (spart Draw Calls)
+);
     }
     // Unterholz: blockiert den Weg teilweise → Hindernisse, nicht ausgedünnt
     const big = { berry_shrub: [0.9, 1.4, 0.55], stump: [0.8, 1.3, 0.45], log_moss: [0.8, 1.1, 0], rock_moss: [0.6, 1.3, 0.9] };
@@ -164,6 +167,7 @@ export class ForestDetail {
       mesh.receiveShadow = true;
       mesh.userData.thin = true; mesh.userData.cull = 'grass';
       mesh.name = tall ? 'fl_tallgrass' : 'fl_grass';
+      if (tall) mesh.userData.tier = 2;
       mesh.computeBoundingSphere();
       this.root.add(mesh);
       return mesh;
@@ -207,7 +211,7 @@ export class ForestDetail {
       for (let i = 0; i < count; i++) { const p = band(lo, hi); if (p) mats.push(this._matrix(p.x, p.y - 0.02, p.z, this._rand(s0, s1))); }
       return mats;
     };
-    this._instanced('clover', list(Math.round(E.clover * len / 10 * 2), -0.5, 0.6, 0.7, 1.2), { thin: true });
+    this._instanced('clover', list(Math.round(E.clover * len / 10 * 2), -0.5, 0.6, 0.7, 1.2), { thin: true, tier: 2 });
     this._instanced('path_stone', list(Math.round(E.stones * len / 10 * 2), -0.25, 0.5, 0.5, 1.1), { shadow: true });
     // Wurzeln quer über den Hauptweg
     const px = this.world.area.pathX, mats = [];
@@ -247,7 +251,7 @@ export class ForestDetail {
     this._instanced('cliff', cliffs, { shadow: true });
     this._instanced('rock_moss', edgeRocks, { shadow: true });
     this._instanced('berry_shrub', edgeShrubs, { shadow: true });
-    this._instanced('fern', edgeFerns, { shadow: true, thin: true });
+    this._instanced('fern', edgeFerns, { thin: true });
     // Am Bach: Steine (umspült), Schilf, Farne auf dem Grund, Trittsteine
     const yW = -R.depth + 0.32;
     const rocks = [], reeds = [], ferns = [], steps = [];

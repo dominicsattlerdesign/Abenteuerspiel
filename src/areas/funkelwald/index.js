@@ -23,7 +23,7 @@ export default function funkelwald() {
       game.forest = buildForest(world);
       // Lebendiger Wald: Pflanzen, Wegränder, Schlucht mit Brücke (ForestDetail), Tiere, Wind, Geräusche (ForestLife)
       const detail = new ForestDetail(world);
-      chunkInstances(detail.root);
+      chunkInstances(detail.root, 56);   // größere Abschnitte: weniger Draw Calls bei vielen kleinen Pflanzen
       world._collectCullables(); world.applyQuality();
       const life = game.forestLife = new ForestLife(game, world, detail);
       world.tickers.push((dt) => life.update(dt));
