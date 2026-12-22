@@ -64,6 +64,11 @@ export const MODELS = {
   skorpion:     { file: 'skorpion.glb',     height: 1.0,  anims: ENEMY_ANIMS },
   schlange:     { file: 'schlange.glb',     height: 1.0,  anims: ENEMY_ANIMS },
   geier:        { file: 'geier.glb',        height: 1.15, anims: ENEMY_ANIMS },
+  // Frostzinnen (blender/build_frost_enemies.py) – Maßstab wie die Spielfigur (1,2)
+  schneebestie: { file: 'schneebestie.glb', scale: 1.2, anims: ENEMY_ANIMS },
+  frostgeist:   { file: 'frostgeist.glb',   scale: 1.2, anims: ENEMY_ANIMS },
+  frostbaer:    { file: 'frostbaer.glb',    scale: 1.2, anims: ENEMY_ANIMS },
+  splitterling: { file: 'splitterling.glb', scale: 1.2, anims: ENEMY_ANIMS },
 
   // --- Tierfreund der Druidin (blender/build_companions.py, Teile body/head/tail/leg_*, prozedural bewegt) ---
   waldwolf: { file: 'waldwolf.glb', height: 1.15 },

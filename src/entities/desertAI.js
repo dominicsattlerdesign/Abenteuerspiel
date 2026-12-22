@@ -544,3 +544,6 @@ function vultureFree(e) {
 }
 
 export const DESERT_AI = { cactus, burrow, snake, vulture };
+
+// Gemeinsame Bausteine (auch für die Frostgegner, src/entities/frostAI.js)
+export { windup, engage, lost, wander, flatDist, showRing, fadeRing, frontWarn };

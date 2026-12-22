@@ -19,11 +19,8 @@ import { FROST_DETAIL } from '../../data/frostDetail.js';
  *   Schritt 1  spielbarer Rohbau (Gelände, Weg, Wegpunkte, Lager, Truhen, Platzhalter-Arena)
  *   Schritt 3  Landschaft aus Blender (frostzinnen.glb), Schnee, Licht, Tiere (FrostDetail, FrostLife, Snow)
  *   Schritt 4  Kälte, Rutscheis, dünnes Seeeis (Cold.js, Werte: src/data/cold.js)
- *   Schritt 5  eigene Gegner (bis dahin stehen Platzhalter-Gegner in den Lagern)
+ *   Schritt 5  eigene Gegner: Schneebestie, Frostgeist, Frostbär, Splitterling (src/entities/frostAI.js)
  */
-
-/** Platzhalter-Gegner bis Schritt 5 (die Lager kennen schon ihre echten Arten, FROST.zones[].mix) */
-const STAND_IN = { schneebestie: 'schattenwolf', frostgeist: 'pusteblume', frostbaer: 'skorpion', splitterling: 'grummelpilz' };
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -80,13 +77,6 @@ export function makeFrostCamps() {
   return camps;
 }
 const CAMPS = makeFrostCamps();
-
-/** Lager mit Platzhalter-Gegnern (bis Schritt 5) */
-function standInCamps(camps) {
-  const sub = (id) => STAND_IN[id] || id;
-  return camps.map((c) => ({ ...c, eliteType: c.eliteType && sub(c.eliteType),
-    zone: { ...c.zone, mix: Object.fromEntries(Object.entries(c.zone.mix).map(([k, v]) => [sub(k), v])) } }));
-}
 
 /** Berghänge außerhalb des Spielfelds: steil und felsig, Richtung Gipfel höher */
 function outerHeight(x, z, out, fbm, smooth) {
@@ -229,7 +219,7 @@ export default function frostzinnen(gebiet) {
       chunkInstances(detail.root, 56);
       world._collectCullables(); world.applyQuality();
       game.loot.placeForestChests(world, FROST_CHESTS);
-      game.enemies.spawnCamps(world, standInCamps(CAMPS));
+      game.enemies.spawnCamps(world, CAMPS);
       world.camps = CAMPS;
       game._addPortal(scene.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
         () => game.travel('village', AREAS.village.arrive));

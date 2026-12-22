@@ -251,7 +251,143 @@ function vulture(custom) {
   };
 }
 
-const RIGS = { mushroom, spider, dandelion: plant, snail, wolf, cactus, scorpion, snake, vulture };
+// ============================================================================ Frost (blender/build_frost_enemies.py)
+// Drehungen: x negativ = nach vorn/oben heben (Arme hängen nach unten), z = seitlich abspreizen
+
+// ---------------------------------------------------------------------------- Schneebestie
+function yeti(custom) {
+  const P = base(custom, ['body', 'head', 'arm_l', 'arm_r', 'leg_l', 'leg_r', 'tier2_ice', 'elite_bones']);
+  let crouch = 0;
+  return {
+    update(dt, e, { walking, windupK }) {
+      const t = e.time, st = e.state, m = e.mode;
+      const w = walking ? Math.sin(t * 7) : 0;
+      let al = -w * 0.45, ar = w * 0.45, zl = 0.08, zr = -0.08, hx = Math.sin(t * 1.5) * 0.05, hy = 0;
+      // Brüllen + Brusttrommeln (abwechselnd vor die Brust schlagen, Kopf in den Nacken)
+      if (st === 'emerge') {
+        const drum = Math.sin(t * 22);
+        al = -1.3 - Math.max(0, drum) * 0.4; ar = -1.3 - Math.max(0, -drum) * 0.4;
+        zl = -0.55; zr = 0.55; hx = -0.45;
+      } else if (st === 'windup' && m === 'throw') {
+        al = ar = -2.7 * windupK; zl = -0.15 * windupK; zr = 0.15 * windupK; hx = -0.2 * windupK;
+      } else if (st === 'recover' && m === 'throw' && e.stateTimer > e.def.recover * 0.8 - 0.25) {
+        al = ar = -0.9;
+      } else if (st === 'windup' && m === 'swipe') {
+        ar = -2.0 * windupK; zr = -0.5 * windupK; al = 0.3 * windupK;
+      } else if (st === 'recover' && m === 'swipe' && e.stateTimer > e.def.recover - 0.25) {
+        ar = -0.7; zr = 0.6; al = 0;
+      } else if (st === 'windup' && m === 'leap') {
+        al = ar = 0.7 * windupK;
+      } else if (st === 'action') {
+        al = ar = -2.6;
+      } else if (st === 'windup' && m === 'call') {
+        al = ar = -2.2; zl = 0.6; zr = -0.6; hx = -0.6; hy = Math.sin(t * 9) * 0.15;
+      }
+      rot(P.arm_l, al, 0, zl); rot(P.arm_r, ar, 0, zr);
+      const air = st === 'action';
+      rot(P.leg_l, air ? -0.5 : w * 0.5); rot(P.leg_r, air ? 0.3 : -w * 0.5);
+      rot(P.head, hx, hy + (st === 'idle' ? Math.sin(t * 0.7) * 0.3 : 0));
+      // in die Hocke vor dem Sprung, schweres Wiegen beim Gehen
+      crouch = lerp(crouch, st === 'windup' && m === 'leap' ? windupK : 0, Math.min(1, dt * 10));
+      const o = custom.object;
+      o.position.y = (o.userData.y0 ??= o.position.y) - crouch * 0.3;
+      o.rotation.z = walking ? Math.sin(t * 3.5) * 0.05 : 0;
+      o.rotation.x = crouch * 0.25 + (st === 'emerge' ? -0.12 : 0);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------- Frostgeist
+function wraith(custom) {
+  const P = base(custom, ['head', 'arm_l', 'arm_r', 'tier2_wisps', 'elite_crown', 'elite_shards']);
+  return {
+    update(dt, e, { windupK }) {
+      const t = e.time, st = e.state, m = e.mode;
+      // Arme treiben langsam wie Nebel; Krallen vor dem Hieb weit ausgebreitet
+      let al = -0.15 + Math.sin(t * 1.3) * 0.15, ar = -0.15 + Math.sin(t * 1.3 + 1.4) * 0.15, zl = 0.25, zr = -0.25, hx = Math.sin(t * 1.1) * 0.06;
+      if (st === 'windup' && m === 'claw') { al = ar = -1.8 * windupK; zl = 0.9 * windupK; zr = -0.9 * windupK; }
+      else if (st === 'recover' && m === 'claw' && e.stateTimer > e.def.recover - 0.25) { al = ar = -1.2; zl = -0.4; zr = 0.4; }
+      else if (m === 'breath' && (st === 'windup' || st === 'action')) {
+        const k = st === 'action' ? 1 : windupK;
+        hx = -0.35 * k + (st === 'action' ? 0.3 : 0); al = ar = -0.6 * k; zl = 0.7 * k; zr = -0.7 * k;
+      } else if (st === 'windup' && m === 'storm') { al = ar = -2.6 * windupK; zl = 0.4; zr = -0.4; hx = -0.4 * windupK; }
+      rot(P.arm_l, al, 0, zl); rot(P.arm_r, ar, 0, zr);
+      for (const h of [P.head, P.elite_crown]) rot(h, hx, Math.sin(t * 0.6) * 0.25);
+      if (P.tier2_wisps) P.tier2_wisps.rotation.y += dt * 0.9;
+      if (P.elite_shards) P.elite_shards.rotation.y -= dt * (e.stormT > 0 ? 4 : 1.4);
+      // Verschwinden: zu Nebel zusammenschrumpfen; leicht nach vorn geneigt gleiten
+      const v = 1 - (e.vanish || 0);
+      const f = custom.fit || 1;
+      custom.object.scale.set(f * (0.4 + v * 0.6), f * Math.max(0.02, v), f * (0.4 + v * 0.6));
+      custom.object.rotation.x = e.state === 'chase' ? 0.12 : 0;
+      custom.object.rotation.z = Math.sin(t * 1.7) * 0.05;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------- Frostbär
+function bear(custom) {
+  const P = base(custom, ['body', 'head', 'tail', 'leg_fl', 'leg_fr', 'leg_bl', 'leg_br', 'tier2_plates', 'elite_armor']);
+  const legs = [P.leg_fl, P.leg_fr, P.leg_bl, P.leg_br];
+  let rear = 0, armor = true;
+  return {
+    update(dt, e, { walking, windupK }) {
+      const t = e.time, st = e.state, m = e.mode;
+      const charge = st === 'action';
+      const run = walking || charge ? Math.sin(t * (charge ? 16 : 8)) : 0;
+      // Aufrichten vor dem Bodenschlag, dann mit Wucht nach vorn fallen
+      const slamUp = st === 'windup' && m === 'slam' ? Math.min(1, windupK * 1.4) : 0;
+      const slamDown = st === 'recover' && m === 'slam' && e.stateTimer > e.def.recover + 0.15;
+      rear = lerp(rear, slamUp ? slamUp : slamDown ? -0.15 : 0, Math.min(1, dt * (slamDown ? 25 : 8)));
+      legs.forEach((l, i) => {
+        const ph = (i === 0 || i === 3) ? 1 : -1;
+        let x = run * 0.6 * ph;
+        if (i < 2 && rear > 0.05) x = -1.3 * rear + Math.sin(t * 10) * 0.15 * rear;   // Vorderpranken heben
+        if (i < 2 && st === 'windup' && m === 'swipe' && i === 0) x = -1.4 * windupK;
+        if (i === 0 && st === 'recover' && m === 'swipe' && e.stateTimer > e.def.recover - 0.25) x = 0.6;
+        rot(l, x);
+      });
+      const roarHead = st === 'emerge' || (st === 'windup' && m === 'charge');
+      rot(P.head, roarHead ? -0.35 : rear * 0.4 + Math.sin(t * 1.2) * 0.05, Math.sin(t * 0.7) * 0.15 * (walking ? 0.3 : 1));
+      rot(P.tail, 0, Math.sin(t * 3) * 0.2);
+      // um die Hinterbeine aufrichten (x negativ = Kopf hoch)
+      const o = custom.object, hc = 0.6;
+      o.userData.y0 ??= o.position.y; o.userData.z0 ??= o.position.z;
+      o.rotation.x = -rear * 0.9 + (st === 'windup' && m === 'charge' ? 0.08 * windupK : 0);
+      o.position.y = o.userData.y0 + Math.max(0, rear) * 0.35;
+      o.position.z = o.userData.z0 - Math.max(0, rear) * hc * 0.5;
+      // Eispanzer gebrochen?
+      if (armor && P.elite_armor && e.tierId === 'elite' && e.shellUp === false) { armor = false; P.elite_armor.visible = false; }
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------- Splitterling
+function shard(custom) {
+  const P = base(custom, ['body', 'arm_l', 'arm_r', 'foot_l', 'foot_r', 'tier2_crystals', 'elite_spikes']);
+  let spin = 0;
+  return {
+    update(dt, e, { walking, windupK }) {
+      const t = e.time, st = e.state, m = e.mode, curl = e.curl || 0;
+      const w = walking ? Math.sin(t * 11) : 0;
+      let al = -w * 0.5, ar = w * 0.5;
+      if (st === 'windup' && m === 'punch') ar = -1.6 * windupK;
+      else if (st === 'recover' && m === 'punch' && e.stateTimer > e.def.recover - 0.22) ar = -1.3;
+      // zur Kugel rollen: Arme und Füße eng an den Körper
+      rot(P.arm_l, al * (1 - curl) - curl * 1.2, 0, curl * -0.9);
+      rot(P.arm_r, ar * (1 - curl) - curl * 1.2, 0, curl * 0.9);
+      rot(P.foot_l, w * 0.6 * (1 - curl) + curl * 1.2); rot(P.foot_r, -w * 0.6 * (1 - curl) + curl * 1.2);
+      for (const f of [P.foot_l, P.foot_r]) if (f) f.position.y = f.userData.p0.y + curl * 0.18;
+      if (st === 'action') spin += dt * 15; else spin *= Math.exp(-dt * 12);
+      spinAboutCenter(custom, spin + curl * 0.3, 0.5);
+      custom.object.rotation.z = walking && !curl ? Math.sin(t * 5.5) * 0.08 : 0;
+      // Kern pulsiert vor dem Rollen
+      for (const mat of e.glowMats || []) mat.emissiveIntensity = mat.userData.glow0 * 0.75 * (1 + (st === 'windup' ? windupK * 0.8 : 0) + Math.sin(t * 3) * 0.1);
+    },
+  };
+}
+
+const RIGS = { mushroom, spider, dandelion: plant, snail, wolf, cactus, scorpion, snake, vulture, yeti, wraith, bear, shard };
 
 /** Bewegungs-Steuerung für ein Blender-Modell (oder null, wenn es keine passende gibt) */
 export function makeRig(model, custom) {

@@ -7,7 +7,7 @@
  */
 export const GROUPS = {
   /** Wer mitmacht (KI-Art aus enemies.js). Schattenwölfe (Rudel-Kreis), Schlange und Geier haben eigene Taktik. */
-  kinds: { melee: ['melee', 'leap', 'burrow'], ranged: ['ranged', 'cactus'] },
+  kinds: { melee: ['melee', 'leap', 'burrow', 'yeti', 'bear', 'shard'], ranged: ['ranged', 'cactus'] },
   /** Umzingeln: Nahkämpfer laufen nicht alle direkt auf die Figur zu, sondern auf freie Plätze rundherum */
   surround: {
     /** nur in dieser Entfernung zur Figur (Meter) – weiter weg wird einfach herangelaufen */

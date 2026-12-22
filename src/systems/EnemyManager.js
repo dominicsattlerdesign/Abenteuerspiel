@@ -26,12 +26,25 @@ const SPINE_GEO = new THREE.ConeGeometry(0.28, 1.6, 4).rotateX(Math.PI / 2);
 const SPINE_MAT = new THREE.MeshBasicMaterial({ color: 0xf2e6c2 });
 const VENOM_MAT = new THREE.MeshBasicMaterial({ color: 0x9aff5a });
 const PUDDLE_GEO = new THREE.CircleGeometry(1, 24);
+/** Frostzinnen: Schneebrocken der Schneebestie, Eisklumpen (stark/Elite) */
+const SNOW_MAT = new THREE.MeshLambertMaterial({ color: 0xf4f7fa, flatShading: true });
+const ICECHUNK_GEO = new THREE.IcosahedronGeometry(1, 0);
+const ICECHUNK_MAT = new THREE.MeshStandardMaterial({ color: 0xbfe4f2, emissive: 0x2e5a70, roughness: 0.2, flatShading: true });
 const SHOT_LOOK = {
+  snowball: { geo: SHOT_GEO, mat: SNOW_MAT, size: 0.42, trail: 0xffffff, puff: [0xffffff, 0xdfe8f0, 0xc8d6e2], spin: true, snow: true },
+  iceChunk: { geo: ICECHUNK_GEO, mat: ICECHUNK_MAT, size: 0.5, trail: 0xbfe4f2, puff: [0xd8f0fa, 0x9cc8e0, 0xffffff], spin: true, snow: true },
   spine: { geo: SPINE_GEO, mat: SPINE_MAT, size: 0.32, trail: 0xe8dcb4, puff: [0xe8dcb4, 0xc8a878], spin: false },
   venom: { geo: SHOT_GEO, mat: VENOM_MAT, size: 0.26, trail: 0x8aff4a, puff: [0x9aff5a, 0x4a8a2a], spin: true },
   web: { geo: SHOT_GEO, mat: WEB_MAT, size: 0.42, trail: 0xffffff, puff: [0xffffff, 0xfdfcf0], spin: true },
   puff: { geo: SHOT_GEO, mat: SHOT_MAT, size: 0.3, trail: 0xffffff, puff: [0xffffff, 0xfdfcf0], spin: true },
 };
+/** Eisspitzen (Bodenschlag des Frostbären) */
+const SPIKE_GEO = new THREE.ConeGeometry(0.22, 1.1, 5).translate(0, 0.55, 0);
+const SPIKE_MAT = new THREE.MeshStandardMaterial({ color: 0xc8ecf8, emissive: 0x3a7a96, emissiveIntensity: 0.5, roughness: 0.15, flatShading: true });
+/** Schnee- und Eisfarben für Staub, Wolken und Splitter */
+const SNOW_COLS = [0xffffff, 0xe6eef5, 0xcfdde8];
+const ICE_COLS = [0xd8f0fa, 0xa8d4ea, 0x7fb4d4];
+
 /** Eisblock um eingefrorene Gegner (Frostpfeile) */
 const ICE_GEO = new THREE.IcosahedronGeometry(1, 0);
 const ICE_MAT = new THREE.MeshStandardMaterial({ color: 0xbfe6f2, emissive: 0x3a6a80, roughness: 0.15,
@@ -81,6 +94,8 @@ export class EnemyManager {
     this.hitCrit = false;
     this.shadowFx = new ShadowFx(scene);   // Schattenrauch der Schattenwölfe
     this.dissolving = [];                  // besiegte Schattenwölfe, die sich gerade auflösen
+    this.spikes = [];                      // Eisspitzen-Ringe (Frostbär)
+    this.blasts = [];                      // Eisringe zerspringender Elite-Splitterlinge
   }
 
   /** Alle Gegnergruppen des Funkelwalds erzeugen (beim Betreten) – Lager & Mengen aus spawns.js */
@@ -120,6 +135,10 @@ export class EnemyManager {
     this.shots = [];
     for (const p of this.puddles) { this.scene.remove(p.mesh); p.mesh.material.dispose(); }
     this.puddles = [];
+    for (const sp of this.spikes) this.scene.remove(sp.g);
+    this.spikes = [];
+    for (const b of this.blasts) { this.scene.remove(b.mesh); b.mesh.material.dispose(); b.fill.material.dispose(); }
+    this.blasts = [];
     this.enemies = [];
     this.groups = [];
     if (world) this.world = world;
@@ -203,14 +222,29 @@ export class EnemyManager {
     // Schlagstärke (src/data/attacks.js → FEEL): bestimmt Rückstoß, Taumeln, Funken, Hit Stop
     const feelId = def.feel || (def.type === 'projectile' || def.arrow ? 'ranged' : 'skill');
     const feel = FEEL[feelId] || FEEL.skill;
+    const now = performance.now() / 1000;
+    // Elite-Frostbär im Eispanzer: wenig Schaden, bis die Betäubungsleiste voll ist (dann bricht der Panzer)
+    if (e.shellUp) {
+      dmg = Math.max(1, Math.round(dmg * (1 - e.def.iceShell.guard)));
+      if (now - (e.shellHintAt || -9) > ELEMENT_RULES.hintGap) { e.shellHintAt = now; this.effects.number(e.position, '🧊 Eispanzer!', 'resist'); }
+    }
+    // Splitterling: schwere Treffer (Wucht) zerschlagen ihn schneller
+    const brittle = e.def?.brittle && e.def.brittle.feels.includes(feelId);
+    if (brittle) {
+      dmg = Math.round(dmg * e.def.brittle.damage);
+      if (now - (e.hintAt || -9) > ELEMENT_RULES.hintGap) { e.hintAt = now; this.effects.number(e.position, '🔨 Wucht!', 'weak'); }
+    }
     // Schwer betäubt: nimmt mehr Schaden (src/data/combat.js → STUN_BAR.vulnerable)
     if (e.isBroken) dmg = Math.round(dmg * (STUN_BAR.vulnerable[e.heavy ? 'boss' : e.tierId] ?? 1.3));
     e.takeDamage(dmg, fromPos, feel, feelId);
     // Betäubungsleiste: starke Treffer, schwere Waffen, Finisher und Bodenstampfen füllen sie besonders
     if (!def.isElemFx && e.addStun) {
       const fam = owner.loadout?.family, heavyW = fam === 'axe' || fam === 'mace';
-      const fill = (STUN_BAR.fill[feelId] ?? STUN_BAR.fill.skill) * (heavyW && def.type !== 'projectile' ? STUN_BAR.heavyWeapon : 1);
+      let fill = (STUN_BAR.fill[feelId] ?? STUN_BAR.fill.skill) * (heavyW && def.type !== 'projectile' ? STUN_BAR.heavyWeapon : 1);
+      if (e.shellUp) fill *= e.def.iceShell.stunFill;
+      if (brittle || (heavyW && e.def?.brittle)) fill *= e.def.brittle.stun;
       if (!e.dead && e.addStun(fill)) {
+        if (e.shellUp) this._breakShell(e);
         const top = (e.top || 1) * (e.scale || 1);
         this.effects.stunBurst({ x: e.position.x, y: top, z: e.position.z }, e.radius);
         this.effects.number(e.position, e.heavy ? '💫 Am Boden!' : '💫 Betäubt!', 'info');
@@ -261,6 +295,16 @@ export class EnemyManager {
     if (q?.kind && !def.isArrowFx && Math.random() * 100 < q.chance) {
       this.applyElement(e, ELEMENT_RULES.arrowKinds[q.kind], dmg, owner, q.power, q.kind === 'spark' ? q.jumps : null);
     }
+  }
+
+  /** Eispanzer des Elite-Frostbären zerbricht: Splitter, Klirren, ab jetzt voller Schaden */
+  _breakShell(e) {
+    e.shellUp = false;
+    const top = (e.top || 1) * e.scale;
+    this.effects.shatter?.({ x: e.position.x, y: top * 0.75, z: e.position.z }, 30, ICE_COLS, 1.2 * e.scale);
+    this.effects.ring(e.position, 2.6, 0xbfe8ff);
+    this.effects.number(e.position, '💥 Panzer gebrochen!', 'weak');
+    this.sound?.('shatter', 1);
   }
 
   /**
@@ -486,7 +530,10 @@ export class EnemyManager {
       const dmg = e.update(dt, player, this.world, camera);
       for (const ev of e.events) if (ev.type === 'shot') ev.tier = e.blockTier || e.tierId;
       if (e.burn || e.frozenT > 0 || e.poison || e.sparkT > 0 || e.frostT > 0 || e.vineT > 0) this._updateStatus(e, dt);
-      if (dmg > 0) onPlayerHit(dmg, { tier: e.blockTier || e.tierId, unblockable: !!e.hitUnblockable, from: e });
+      if (dmg > 0) {
+        onPlayerHit(dmg, { tier: e.blockTier || e.tierId, unblockable: !!e.hitUnblockable, from: e, cold: e.hitCold, slow: e.hitSlow });
+        e.hitCold = e.hitSlow = 0;   // Frostatem: Kälte + Verlangsamung nur einmal
+      }
       // Wer kämpft, ruft nahe Gruppenmitglieder zu Hilfe
       if (e.state !== 'idle' && e.group) {
         for (const o of e.group.alive) if (o.state === 'idle' && o.position.distanceTo(e.position) < SPAWNS.helpRange) o.alert();
@@ -522,13 +569,16 @@ export class EnemyManager {
       const e = this.enemies[i];
       if (!e.dead) continue;
       if (e.def.dissolve && e.custom) {
-        this.shadowFx.smoke(e.position, 14, { size: 1.2 * e.scale, spread: 0.6 * e.scale, up: 0.8, life: 1.2 });
-        this.effects.puff(e.position, [0x8a6bd8, 0xc9a8ff]);
+        const dc = e.def.dissolveColors;
+        this.shadowFx.smoke(e.position, 14, { size: 1.2 * e.scale, spread: 0.6 * e.scale, up: 0.8, life: 1.2, color: dc?.[0] });
+        this.effects.puff(e.position, dc || [0x8a6bd8, 0xc9a8ff]);
+        if (dc) this.sound?.('frostWail', 0.5);
         e.startDissolve();
         this.dissolving.push(e);
       } else if (!e.heavy && e.startDeath) {
         // Fällt mit Wucht in Schlagrichtung und löst sich dann von außen nach innen auf (Enemy.startDeath)
         if (e.tierId !== 'normal') this.effects.puff(e.position, [0xffffff, e.tierId === 'elite' ? 0xffd23a : 0x5ea8ff]);
+        this._frostDeath(e);
         e.startDeath();
         e.deathMode = 'fall';
         this.dissolving.push(e);
@@ -553,6 +603,8 @@ export class EnemyManager {
       const done = e.deathMode === 'fall' ? e.updateDeath(dt, this.world, this.effects, this.shadowFx) : e.updateDissolve(dt, this.shadowFx);
       if (done) { e.dispose(); this.dissolving.splice(i, 1); }
     }
+    if (this.spikes.length) this._updateSpikes(dt);
+    if (this.blasts.length) this._updateBlasts(dt, player, onPlayerHit);
     this.shadowFx.update(dt);
     // Hinweis: Besiegte Gegner kommen erst beim nächsten Betreten des Walds wieder.
   }
@@ -636,6 +688,14 @@ export class EnemyManager {
     } else if (ev.type === 'dust') {
       // Sand: aufgewirbelt beim Eingraben, Wellenlinie der Schlange, Sandhügel des Skorpions
       this.effects.dust(ev.at, ev.n || 4, { low: ev.low });
+    } else if (ev.type === 'land' && ev.snow) {
+      // Schneebestie landet: Schneewolke, Ring, Kamerawackeln
+      this.effects.ring(ev.at, ev.radius, 0xdff2ff);
+      this.effects.puff(ev.at, SNOW_COLS);
+      this.effects.dust(ev.at, 26, { colors: SNOW_COLS });
+      this.sound?.('thump', 0.9); this.sound?.('flump', 0.8);
+      if (ev.big) this.effects.ring(ev.at, ev.radius * 1.4, 0xffffff);
+      this.landed = ev.big ? 'big' : true;
     } else if (ev.type === 'land') {
       this.effects.ring(ev.at, ev.radius, ev.sand ? 0xffd08a : 0xd8c8ff);
       this.effects.puff(ev.at, ev.sand ? [0xd8bc88, 0xc8a070, 0xf0e0b8] : [0xd9c8a0, 0xffffff, 0xb8a888]);
@@ -656,6 +716,66 @@ export class EnemyManager {
       const d = p ? Math.hypot(p.x - ev.at.x, p.z - ev.at.z) : 0;
       const now = performance.now();
       if (now - (this.howlAt || 0) > 900) { this.howlAt = now; this.sound?.('howl', Math.max(0.25, 1 - d / 30)); }
+    } else if (ev.type === 'frostCry') {
+      // Rufe und Geräusche der Frostgegner (leiser, je weiter weg)
+      const p = this.player?.position;
+      const d = p ? Math.hypot(p.x - ev.at.x, p.z - ev.at.z) : 0;
+      const vol = Math.max(0.2, 1 - d / 28);
+      const name = { yeti: 'yetiRoar', throw: 'grunt', jump: 'grunt', wail: 'frostWail', vanish: 'mistWhoosh', breath: 'frostBreath',
+        storm: 'frostWail', growl: 'bearGrowl', clink: 'iceClink', roll: 'iceRoll' }[ev.kind];
+      if (name) this.sound?.(name, vol * (ev.big ? 1 : 0.85));
+      if (ev.kind === 'yeti') this.effects.dust(ev.at, 10, { colors: SNOW_COLS, low: true });
+      if (ev.kind === 'storm') this.effects.ring(ev.at, 3, 0xdff2ff);
+    } else if (ev.type === 'frostCall') {
+      // Elite-Schneebestie ruft: alle Schneebestien in der Nähe kommen, dazu bis zu max neue aus dem Schnee
+      const from = ev.from;
+      this.sound?.('yetiRoar', 1);
+      this.effects.ring(from.position, 4, 0xdff2ff);
+      let near = 0;
+      for (const o of this.enemies) {
+        if (o === from || o.dead || o.def.id !== ev.kind || o.position.distanceTo(from.position) > ev.radius) continue;
+        near++;
+        if (o.state === 'idle') o.alert();
+      }
+      const add = Math.max(0, Math.min(ev.max - (from.called || 0), 3 - near));
+      for (let i = 0; i < add; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const at = { x: from.position.x + Math.cos(a) * 4.5, z: from.position.z + Math.sin(a) * 4.5 };
+        const e = new Enemy(this.scene, ENEMIES[ev.kind], at.x, at.z, { level: from.level, tier: 'normal' });
+        this.world.resolveCollision(e.position, e.radius);
+        e.group = from.group; e.minion = true;   // gerufen: wenig XP, keine Gegenstände
+        e.group?.alive.push(e);
+        e.roared = true;
+        e.alert();
+        this.enemies.push(e);
+        this.effects.puff(e.position, SNOW_COLS);
+        this.effects.dust(e.position, 18, { colors: SNOW_COLS });
+        from.called = (from.called || 0) + 1;
+      }
+    } else if (ev.type === 'snowBurst') {
+      // Schnee/Nebel aufgewirbelt: Frostgeist taucht auf oder verschwindet, Ansturm und Rollen
+      const cols = ev.mist ? [0xe4f2fa, 0xb8d8ec, 0xffffff] : ev.ice ? ICE_COLS : SNOW_COLS;
+      this.effects.dust(ev.at, ev.n || 4, { low: ev.low, colors: cols });
+      if (ev.mist) this.shadowFx.smoke({ x: ev.at.x, y: 0.8, z: ev.at.z }, 8, { size: 1.1, spread: 0.5, up: 0.9, life: 0.9, alpha: 0.55, color: 0xdff0fa });
+    } else if (ev.type === 'frostBreath') {
+      // eisblauer Atemstrom nach vorn
+      for (let i = 0; i < 3; i++) {
+        const s = 4.5 + Math.random() * 2.5, side = (Math.random() - 0.5) * 0.9;
+        const dx = ev.dir.x + -ev.dir.z * side, dz = ev.dir.z + ev.dir.x * side;
+        this.effects._emit(ev.at.x + ev.dir.x * 0.4, ev.at.y, ev.at.z + ev.dir.z * 0.4, {
+          life: ev.range / s, vx: dx * s, vy: -0.9 - Math.random(), vz: dz * s, size: 0.45 + Math.random() * 0.4,
+          color: i % 2 ? 0xd8f0ff : 0x9fd4f2, drag: 0.6 });
+      }
+    } else if (ev.type === 'blizzard') {
+      // kleiner Schneesturm um den Elite-Frostgeist: Flocken wirbeln im Kreis
+      for (let i = 0; i < 3; i++) {
+        const a = Math.random() * Math.PI * 2, r = Math.random() * ev.r;
+        const x = ev.at.x + Math.cos(a) * r, z = ev.at.z + Math.sin(a) * r;
+        this.effects._emit(x, 0.5 + Math.random() * 2.5, z, { life: 0.9, vx: -Math.sin(a) * 6, vy: -0.6, vz: Math.cos(a) * 6,
+          size: 0.12 + Math.random() * 0.12, color: 0xffffff, drag: 0.3 });
+      }
+    } else if (ev.type === 'iceSpikes') {
+      this._addSpikes(ev.at, ev.radius, ev.big);
     } else if (ev.type === 'summon') {
       const boss = this.enemies.find((e) => e.isBoss);
       for (const at of ev.at) {
@@ -671,6 +791,86 @@ export class EnemyManager {
       }
     }
     if (this.onBossEvent && BOSS_EVENTS.has(ev.type)) this.onBossEvent(ev);
+  }
+
+  /** Frostgegner besiegt: Schnee, Eissplitter (Splitterling zerspringt), Elite-Splitterling hinterlässt einen Eisring */
+  _frostDeath(e) {
+    const id = e.def.id, top = (e.top || 1) * e.scale;
+    if (id === 'schneebestie' || id === 'frostbaer') {
+      this.effects.dust(e.position, 16, { colors: SNOW_COLS });
+      if (id === 'frostbaer' && e.tierId !== 'normal') this.effects.shatter?.({ x: e.position.x, y: top * 0.7, z: e.position.z }, 14, ICE_COLS, 0.8);
+      this.sound?.('flump', 0.8);
+    } else if (id === 'splitterling') {
+      this.effects.shatter?.({ x: e.position.x, y: top * 0.5, z: e.position.z }, 26, [...ICE_COLS, 0x4a4e58, 0x6a6e78], 0.9 * e.scale);
+      this.sound?.('shatter', 0.8);
+      const B = e.def.burst;
+      if (e.tierId === 'elite' && B) this._addBlast(e.position, B.radius * e.scale / 1.4 + 0.6, B.delay, Math.round(e._rollDamage() * B.damage), e.tierId);
+    }
+  }
+
+  /** Eisspitzen brechen im Ring aus dem Boden (wachsen schnell, bleiben kurz, sinken zurück) */
+  _addSpikes(at, radius, big) {
+    const g = new THREE.Group();
+    g.position.set(at.x, 0, at.z);
+    const rings = [[radius * 0.45, 6], [radius * 0.8, 11], ...(big ? [[radius * 1.05, 14]] : [])];
+    for (const [r, n] of rings) {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + Math.random() * 0.3;
+        const m = new THREE.Mesh(SPIKE_GEO, SPIKE_MAT);
+        m.position.set(Math.cos(a) * r, -0.05, Math.sin(a) * r);
+        m.rotation.set(Math.sin(a) * 0.35, Math.random(), -Math.cos(a) * 0.35);
+        m.userData.h = 0.7 + Math.random() * 0.7;
+        m.scale.set(1, 0.01, 1);
+        g.add(m);
+      }
+    }
+    this.scene.add(g);
+    this.spikes.push({ g, t: 0 });
+    this.effects.ring(at, radius, 0xbfe8ff);
+    this.effects.dust(at, 20, { colors: ICE_COLS });
+    this.sound?.('iceSpikes', 1);
+    this.landed = big ? 'big' : true;
+  }
+
+  _updateSpikes(dt) {
+    for (let i = this.spikes.length - 1; i >= 0; i--) {
+      const sp = this.spikes[i];
+      sp.t += dt;
+      const k = sp.t < 0.12 ? sp.t / 0.12 : sp.t < 0.7 ? 1 : Math.max(0, 1 - (sp.t - 0.7) / 0.35);
+      for (const m of sp.g.children) m.scale.set(0.6 + k * 0.4, Math.max(0.01, k * m.userData.h), 0.6 + k * 0.4);
+      if (sp.t > 1.05) { this.scene.remove(sp.g); this.spikes.splice(i, 1); }
+    }
+  }
+
+  /** Eisring eines zerspringenden Elite-Splitterlings: Warnring füllt sich, dann Schaden */
+  _addBlast(at, r, delay, damage, tier) {
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 36), new THREE.MeshBasicMaterial({ color: ENEMY_FX.rim, transparent: true, opacity: 0.7, depthWrite: false }));
+    mesh.rotation.x = -Math.PI / 2; mesh.position.set(at.x, 0.08, at.z); mesh.scale.setScalar(r);
+    const fill = new THREE.Mesh(PUDDLE_GEO, new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.2, depthWrite: false }));
+    fill.position.z = -0.005; fill.scale.setScalar(0.1);
+    mesh.add(fill);
+    this.scene.add(mesh);
+    this.blasts.push({ mesh, fill, at: at.clone(), r, t: delay, max: delay, damage, tier });
+  }
+
+  _updateBlasts(dt, player, onPlayerHit) {
+    for (let i = this.blasts.length - 1; i >= 0; i--) {
+      const b = this.blasts[i];
+      b.t -= dt;
+      const k = 1 - Math.max(0, b.t) / b.max;
+      b.fill.scale.setScalar(Math.max(0.05, k));
+      b.mesh.material.opacity = 0.5 + Math.sin(k * 30) * 0.2;
+      if (b.t > 0) continue;
+      const p = player.position;
+      if (!player.fainted && !player.isDodging && Math.hypot(p.x - b.at.x, p.z - b.at.z) < b.r + 0.3) {
+        onPlayerHit(b.damage, { tier: b.tier, unblockable: false, shot: true, cold: 10 });
+      }
+      this._addSpikes(b.at, b.r, false);
+      this.effects.shatter?.({ x: b.at.x, y: 0.6, z: b.at.z }, 24, ICE_COLS, 1.4);
+      this.sound?.('iceBurst', 1);
+      this.scene.remove(b.mesh); b.mesh.material.dispose(); b.fill.material.dispose(); b.mesh.geometry.dispose();
+      this.blasts.splice(i, 1);
+    }
   }
 
   /** Pusteball-Geschosse: fliegen langsam geradeaus, man kann gut ausweichen */
@@ -693,6 +893,7 @@ export class EnemyManager {
       }
       if (hit || s.travelled > s.range) {
         this.effects.puff(s.mesh.position, s.look.puff);
+        if (s.look.snow) { this.effects.dust(s.mesh.position, 10, { colors: s.look.puff }); this.sound?.(s.look === SHOT_LOOK.iceChunk ? 'iceCrack' : 'flump', 0.6); }
         if (s.puddle) this._addPuddle(s.mesh.position, s.puddle, s.tier);
         this.scene.remove(s.mesh);
         if (s.halo) { this.scene.remove(s.halo); s.halo.material.dispose(); }

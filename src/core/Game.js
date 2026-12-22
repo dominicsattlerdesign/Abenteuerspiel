@@ -421,6 +421,9 @@ export class Game {
     this.skillObjects.update(wdt, this.time);
     this.enemies.update(wdt, p, this.rig.camera, (dmg, info = {}) => {
       const taken = p.takeDamage(dmg * Settings.difficulty.enemyDamage, info); // Schwierigkeit (Optionen)
+      // Frostatem / Eisring: Kälte steigt (nur wo es Kälte gibt, src/systems/Cold.js), kurz langsamer
+      if (info.cold && p.cold !== undefined && !p.fainted) p.cold = Math.min(100, p.cold + info.cold);
+      if (info.slow && taken >= 0) p.applySlow(info.slow);
       // Dornenhaut (Druidin): wer trifft, bekommt Dornen ab
       if (p.buffs.thorns && info.from && !info.from.dead && taken >= 0) {
         const v = p.buffs.thorns.value;

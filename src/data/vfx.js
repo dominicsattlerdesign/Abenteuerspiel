@@ -98,11 +98,12 @@ export const DAMAGE_NUMBERS = { window: 0.5, near: 1.2, lane: 0.38, side: 0.35, 
 export const HIT_MATERIAL = {
   grummelpilz: 'wood', schnecke: 'shell', pusteblume: 'plant', schattenwolf: 'fur', spinnchen: 'chitin',
   kaktus: 'plant', skorpion: 'chitin', schlange: 'scale', geier: 'fur',
+  schneebestie: 'fur', frostgeist: 'mist', frostbaer: 'fur', splitterling: 'ice',
   boss: 'chitin',
 };
 /** Geräusch je Material und Element (Namen in src/systems/Audio.js), Lautstärke */
 export const HIT_LAYERS = {
-  material: { wood: 'matWood', shell: 'matShell', chitin: 'matChitin', fur: 'matFur', plant: 'matPlant', scale: 'matScale' },
+  material: { wood: 'matWood', shell: 'matShell', chitin: 'matChitin', fur: 'matFur', plant: 'matPlant', scale: 'matScale', ice: 'matIce', mist: 'matMist' },
   metal: 'matMetal',      // Klinge/Axt auf Panzer: helles Klirren obendrauf (shell, chitin)
   element: { fire: 'elFire', frost: 'elFrost', lightning: 'elLightning', nature: 'elNature' },
   vol: { material: 0.75, metal: 0.5, element: 0.7 },

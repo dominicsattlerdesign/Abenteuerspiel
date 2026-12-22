@@ -124,5 +124,6 @@ export const REACTIONS = {
   dissolveFx: {
     grummelpilz: 'leaves', schnecke: 'dust', pusteblume: 'leaves', schattenwolf: 'shadow', spinnchen: 'shadow',
     kaktus: 'sand', skorpion: 'sand', schlange: 'sand', geier: 'dust',
+    schneebestie: 'snow', frostbaer: 'snow', splitterling: 'ice',   // Frostgeist: eigenes Auflösen in Eisnebel
   },
 };

@@ -192,7 +192,9 @@ export class Cold {
   update(dt) {
     const G = this.game, pl = G.player, C = this.C, p = pl.position;
     if (pl.fainted) { pl.cold = 0; this.fall = null; }
-    const storm = this.life?.storm || 0;
+    // Schneesturm: Wetter (FrostLife) oder ein Elite-Frostgeist in der Nähe (player.localStorm, src/entities/frostAI.js)
+    const storm = Math.max(this.life?.storm || 0, pl.localStorm || 0);
+    pl.localStorm = Math.max(0, (pl.localStorm || 0) - dt * 0.8);
 
     // --- Kälte ---
     const warm = !this.fall && this._warmAt(p.x, p.z);

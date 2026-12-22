@@ -210,6 +210,66 @@ export class Audio {
         this._noiseSweep(t + 0.4, 2.6, 260, 90, 0.07);
         this._tone(48, t + 0.2, 2.4, { type: 'triangle', vol: 0.07, slide: 0.85 });
         break;
+      // --- Frostgegner (Gebiet 3) ---
+      case 'yetiRoar': { // Schneebestie brüllt und trommelt auf die Brust: tiefes, raues „Hrooaa“ + dumpfe Schläge
+        this._tone(150, t, 0.75, { type: 'sawtooth', vol: 0.13, slide: 0.6 });
+        this._tone(112, t + 0.04, 0.7, { type: 'square', vol: 0.05, slide: 0.65 });
+        this._noiseSweep(t, 0.6, 900, 300, 0.08);
+        for (let i = 0; i < 4; i++) this._tone(70, t + 0.55 + i * 0.11, 0.1, { type: 'sine', vol: 0.3, slide: 0.6 });
+        break;
+      }
+      case 'grunt': // Schneebestie wirft/springt: kurzes „Hmpf“
+        this._tone(170 + Math.random() * 30, t, 0.16, { type: 'sawtooth', vol: 0.09, slide: 0.65 });
+        this._noiseSweep(t, 0.12, 700, 250, 0.06);
+        break;
+      case 'frostWail': // Frostgeist: hohes, hauchiges Säuseln (eher geheimnisvoll als gruselig)
+        this._tone(880, t, 0.9, { type: 'sine', vol: 0.05, slide: 0.75 });
+        this._tone(1320, t + 0.1, 0.7, { type: 'sine', vol: 0.03, slide: 0.7 });
+        this._noiseSweep(t, 1.0, 3200, 1400, 0.05);
+        break;
+      case 'mistWhoosh': // verschwindet im Nebel: weiches Wusch nach oben
+        this._noiseSweep(t, 0.45, 600, 3800, 0.08);
+        this._tone(520, t, 0.35, { type: 'sine', vol: 0.04, slide: 1.8 });
+        break;
+      case 'frostBreath': // Frostatem: kaltes Fauchen mit glasigem Klirren
+        this._noiseSweep(t, 0.75, 5200, 2000, 0.12);
+        for (let i = 0; i < 4; i++) this._tone(1800 + Math.random() * 900, t + 0.1 + i * 0.12, 0.12, { type: 'sine', vol: 0.025 });
+        break;
+      case 'bearGrowl': // Frostbär: tiefes Brummen mit Schnauben
+        this._tone(85, t, 0.7, { type: 'sawtooth', vol: 0.12, slide: 0.8 });
+        this._tone(128, t + 0.05, 0.55, { type: 'triangle', vol: 0.08, slide: 0.75 });
+        this._noiseSweep(t + 0.45, 0.25, 1400, 400, 0.08);
+        break;
+      case 'iceClink': // Splitterling wacht auf: helles Eisklimpern
+        for (let i = 0; i < 3; i++) this._tone(1500 + Math.random() * 1200, t + i * 0.06, 0.15, { type: 'sine', vol: 0.05 });
+        break;
+      case 'iceRoll': // Splitterling rollt los: knirschendes Rollen
+        for (let i = 0; i < 6; i++) this._noiseSweep(t + i * 0.08, 0.07, 2600, 900, 0.05);
+        this._tone(140, t, 0.5, { type: 'triangle', vol: 0.06, slide: 0.8 });
+        break;
+      case 'iceSpikes': // Eisspitzen brechen aus dem Boden: Krachen + klirrendes Splittern
+        this._tone(70, t, 0.4, { type: 'sine', vol: 0.4, slide: 0.5 });
+        this._noiseSweep(t, 0.25, 6000, 1800, 0.14);
+        for (let i = 0; i < 5; i++) this._tone(1200 + Math.random() * 1600, t + 0.03 + i * 0.04, 0.2, { type: 'sine', vol: 0.035, slide: 0.7 });
+        break;
+      case 'shatter': // Eis zerspringt: helles Klirren in vielen Scherben
+        this._noiseSweep(t, 0.2, 7000, 2500, 0.12);
+        for (let i = 0; i < 7; i++) this._tone(1400 + Math.random() * 2200, t + Math.random() * 0.18, 0.18, { type: 'sine', vol: 0.035, slide: 0.8 });
+        break;
+      case 'iceBurst': // Eisring explodiert: dumpfer Schlag + Splittern
+        this._tone(60, t, 0.5, { type: 'sine', vol: 0.45, slide: 0.45 });
+        this._noiseSweep(t, 0.4, 5000, 900, 0.14);
+        for (let i = 0; i < 6; i++) this._tone(1000 + Math.random() * 2000, t + 0.05 + Math.random() * 0.2, 0.2, { type: 'sine', vol: 0.035 });
+        break;
+      case 'matIce': { // Treffer auf Eis/Stein: glasiges „Klink“
+        const f = 1600 + Math.random() * 700;
+        this._tone(f, t, 0.12, { type: 'sine', vol: 0.06, slide: 0.85 });
+        this._noiseSweep(t, 0.06, 5000, 2000, 0.08);
+        break;
+      }
+      case 'matMist': // Treffer in Nebel: weiches, luftiges „Fff“
+        this._noiseSweep(t, 0.16, 2400, 800, 0.07);
+        break;
       case 'flump': // Schnee fällt von einem Ast: weiches „Pfff-flump“
         this._noiseSweep(t, 0.35, 2600, 700, 0.06);
         this._noiseSweep(t + 0.22, 0.14, 500, 180, 0.1);

@@ -95,12 +95,12 @@ export class Effects {
 
   /** Aufgewirbelter Sand (Wüstengegner graben sich ein, Schlangen-Wellenlinie). low = flach am Boden */
   dust(at, n = 4, o = {}) {
-    const cols = [0xd8bc88, 0xc8a070, 0xe8d4a8];
+    const cols = o.colors || [0xd8bc88, 0xc8a070, 0xe8d4a8];   // colors: z. B. Schnee in den Frostzinnen
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, s = (o.low ? 0.6 : 1.5) + Math.random() * (o.low ? 0.8 : 2.5);
       this._emit(at.x + Math.cos(a) * 0.3, 0.15, at.z + Math.sin(a) * 0.3, {
         life: 0.5 + Math.random() * 0.4, vx: Math.cos(a) * s, vy: (o.low ? 0.6 : 2) + Math.random() * (o.low ? 0.6 : 2.5), vz: Math.sin(a) * s,
-        size: 0.3 + Math.random() * 0.35, color: cols[i % 3], drag: 3, grav: -5 });
+        size: 0.3 + Math.random() * 0.35, color: cols[i % cols.length], drag: 3, grav: -5 });
     }
   }
 
@@ -109,7 +109,8 @@ export class Effects {
    * dust = heller Staub, sand = Sandkörner, leaves = Blätter (trudeln langsam), shadow macht ShadowFx.
    */
   motes(at, kind = 'dust', n = 3, r = 0.5) {
-    const C = { dust: [0xd8d0c0, 0xbfb6a6, 0xeae4d6], sand: [0xd8bc88, 0xc8a070, 0xe8d4a8], leaves: [0x6f8f3a, 0x8aa04a, 0xa8823a, 0x5d7a30] }[kind] || [0xd8d0c0];
+    const C = { dust: [0xd8d0c0, 0xbfb6a6, 0xeae4d6], sand: [0xd8bc88, 0xc8a070, 0xe8d4a8], leaves: [0x6f8f3a, 0x8aa04a, 0xa8823a, 0x5d7a30],
+      snow: [0xffffff, 0xe6eef5, 0xcfdde8], ice: [0xd8f0fa, 0xa8d4ea, 0x7fb4d4, 0x5a5e68] }[kind] || [0xd8d0c0];
     const leaf = kind === 'leaves';
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, d = r * (0.6 + Math.random() * 0.5);
@@ -117,6 +118,16 @@ export class Effects {
         life: leaf ? 1.1 + Math.random() * 0.6 : 0.6 + Math.random() * 0.5,
         vx: Math.cos(a) * (leaf ? 0.9 : 1.4), vy: leaf ? 0.8 + Math.random() : 1 + Math.random() * 1.5, vz: Math.sin(a) * (leaf ? 0.9 : 1.4),
         size: leaf ? 0.32 + Math.random() * 0.2 : 0.25 + Math.random() * 0.3, color: C[i % C.length], drag: leaf ? 2.5 : 3, grav: leaf ? -1.2 : -2.5 });
+    }
+  }
+
+  /** Eissplitter fliegen auseinander und fallen herunter (Splitterling zerspringt, Eispanzer bricht) */
+  shatter(at, n = 20, colors = [0xd8f0fa, 0xa8d4ea], power = 1) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = (2 + Math.random() * 4) * power;
+      this._emit(at.x, at.y ?? 0.6, at.z, {
+        life: 0.6 + Math.random() * 0.5, vx: Math.cos(a) * s, vy: 2.5 + Math.random() * 4 * power, vz: Math.sin(a) * s,
+        size: 0.14 + Math.random() * 0.2, color: colors[i % colors.length], drag: 1.2, grav: -14 });
     }
   }
 

@@ -9,6 +9,7 @@ import { Models, mergePrimitiveGroups } from '../systems/Models.js';
 import { Settings } from '../systems/Settings.js';
 import { makeRig } from './EnemyRig.js';
 import { DESERT_AI } from './desertAI.js';
+import { FROST_AI } from './frostAI.js';
 import { glowTexture } from '../systems/World.js';
 import { STUN_BAR, REACTIONS } from '../data/combat.js';
 import { makeDissolvable } from '../systems/Dissolve.js';
@@ -114,8 +115,8 @@ export class Enemy {
     this.mesh.position.copy(this.position);
     this.mesh.scale.setScalar(T.scale);
     scene.add(this.mesh);
-    // Wüstengegner: eigenes Verhalten (src/entities/desertAI.js)
-    this.ai = DESERT_AI[def.ai] || null;
+    // Wüsten- und Frostgegner: eigenes Verhalten (src/entities/desertAI.js, frostAI.js)
+    this.ai = DESERT_AI[def.ai] || FROST_AI[def.ai] || null;
     this.ai?.init(this);
   }
 
@@ -165,7 +166,7 @@ export class Enemy {
       const fine = !!this.rig;
       addOutline(custom.object, { color: this.tier.outline ?? OUTLINE.color, push: FACE_PUSH,
         width: this.tier.outline ? (fine ? 0.032 : 0.06) : OUTLINE.width,
-        skip: (m) => /^glow/i.test(m.material?.name || '') });
+        skip: (m) => /^(glow|mist)/i.test(m.material?.name || '') });   // Nebel (Frostgeist) ohne Rand
       this.custom = custom;
       this.anim = custom.anim;
       this.top = custom.height;
@@ -1106,7 +1107,7 @@ export class Enemy {
   }
 
   // =====================================================================
-  //  Besiegt: Schattenwolf löst sich in Rauch auf, die Augen erlöschen zuletzt
+  //  Besiegt: Schattenwolf löst sich in Rauch auf (Frostgeist in Eisnebel, def.dissolveColors), die Augen erlöschen zuletzt
   // =====================================================================
 
   startDissolve() {
@@ -1152,7 +1153,7 @@ export class Enemy {
     if (fx && t < 0.95) {
       const s = this.scale;
       fx.smoke({ x: this.position.x + (Math.random() - 0.5) * 0.8 * s, y: 0.3 + Math.random() * 0.8 * s, z: this.position.z + (Math.random() - 0.5) * 0.8 * s },
-        2, { size: 1.0 * s, up: 1.2, life: 1.1, alpha: 0.75, color: Math.random() < 0.3 ? 0x4a3f5e : 0x1e1924 });
+        2, { size: 1.0 * s, up: 1.2, life: 1.1, alpha: 0.75, color: this.def.dissolveColors?.[Math.random() < 0.3 ? 1 : 0] ?? (Math.random() < 0.3 ? 0x4a3f5e : 0x1e1924) });
     }
     return t > 1.5;
   }

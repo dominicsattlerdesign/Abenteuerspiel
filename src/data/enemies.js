@@ -17,6 +17,17 @@
  *   'burrow'  Skorpion: zwickt; gräbt sich ein, Sandhügel + Zielkreis, bricht heraus; Elite packt zu
  *   'snake'   Schlange: Wellenlinie unter dem Sand, taucht auf, spuckt Gift; Elite: Giftpfützen
  *   'vulture' Geier: kreist, Schatten + Zielkreis kündigen den Sturzflug an, danach kurz am Boden
+ *
+ * Frostgegner (Gebiet 3, Verhalten in src/entities/frostAI.js):
+ *   'yeti'    Schneebestie: brüllt und trommelt, Prankenhieb, wirft Schneebrocken/Eisklumpen,
+ *             Sprung mit Bodenstampfen (Zielkreis); Elite ruft andere Schneebestien
+ *   'wraith'  Frostgeist: liegt in einer Schneeverwehung, gleitet lautlos, verschwindet und
+ *             taucht hinter der Figur auf; Frostatem (Kegel) verlangsamt und füllt die Kälte;
+ *             Elite ruft einen kleinen Schneesturm
+ *   'bear'    Frostbär: Prankenhieb, Ansturm (Warnstreifen), richtet sich auf und schlägt auf den
+ *             Boden (Eisspitzen im Ring); Elite trägt einen Eispanzer (erst Betäubungsleiste füllen)
+ *   'shard'   Splitterling: kommt in Gruppen, rollt sich zur Eiskugel und rollt los (Warnstreifen);
+ *             Elite zerspringt beim Besiegen in einen Eisring
  */
 export const ENEMIES = {
   grummelpilz: {
@@ -127,6 +138,71 @@ export const ENEMIES = {
     ring: true,
     colors: { feather: 0x3c2c28 },
     puff: [0x3c2c28, 0xd8c8b0, 0xffe14d],
+  },
+
+  // ------------------------------------------------------------------ Frostzinnen (Gebiet 3)
+  schneebestie: {
+    name: 'Schneebestie', model: 'yeti', ai: 'yeti',
+    weak: 'fire', resist: 'frost',
+    eliteName: 'Weißfang-Sippenältester',
+    health: 62, speed: 2.9, radius: 0.75, damage: [11, 15],
+    aggroRange: 12, attackRange: 1.8, windup: 0.7, recover: 0.9,
+    roar: 0.95,                                                // Brüllen + Brusttrommeln beim Bemerken
+    // Wurf: Schneebrocken (stark/Elite: Eisklumpen, mehr Schaden), ab minDist Abstand
+    throw: { minDist: 4.5, maxDist: 11, windup: 0.8, speed: 10, range: 13, radius: 0.42, damage: 0.8, chunk: 1.15, cooldown: [3.5, 6] },
+    // Sprung mit Bodenstampfen (Zielkreis)
+    leap: { minDist: 3.2, maxDist: 8, windup: 0.85, time: 0.6, radius: 1.9, height: 2.4, damage: 1.2, cooldown: [5, 8] },
+    // Elite: ruft andere Schneebestien (weckt alle in radius; holt bis zu max neue dazu)
+    call: { every: [9, 13], radius: 22, max: 2, windup: 1.1 },
+    ring: true,
+    colors: { fur: 0xe6ddc8 },
+    puff: [0xf4f6fa, 0xdfe8f0, 0xc8d6e2],
+  },
+  frostgeist: {
+    name: 'Frostgeist', model: 'wraith', ai: 'wraith',
+    weak: 'fire', resist: 'physical',                          // normaler Schaden nur halb
+    eliteName: 'Eiskrone der Verwehung',
+    health: 40, speed: 3.6, radius: 0.55, damage: [10, 14],
+    aggroRange: 11, attackRange: 4.2, keepDistance: 3.8, windup: 0.85, recover: 1.0,
+    // Frostatem: Kegel vor dem Geist (range m, arc = halber Winkel); verlangsamt und füllt die Kälte
+    breath: { range: 4.6, arc: 0.55, time: 0.7, slow: 1.6, cold: 18, eliteCold: 26, damage: 0.7, cooldown: [2.5, 4] },
+    // Verschwinden und hinter der Figur auftauchen, dann Klauenhieb
+    blink: { fade: 0.45, behind: 2.2, claw: 0.55, reach: 1.7, cooldown: [5, 8] },
+    // Elite: kleiner Schneesturm um den Geist (Kälte steigt, Sicht schlechter)
+    storm: { every: [10, 14], time: 6, radius: 9 },
+    colors: { mist: 0xc6e2f2 },
+    puff: [0xdbeef8, 0xa8cce4, 0xffffff],
+    dissolve: true, dissolveColors: [0xe4f2fa, 0xa8cce4],     // löst sich in Eisnebel auf, die Augen erlöschen zuletzt
+  },
+  frostbaer: {
+    name: 'Frostbär', model: 'bear', ai: 'bear',
+    weak: 'lightning', resist: 'frost',
+    eliteName: 'Gletscherpranke',
+    health: 78, speed: 3.2, radius: 0.85, damage: [13, 18],
+    aggroRange: 12, attackRange: 2.0, windup: 0.65, recover: 1.0,
+    // Ansturm mit Warnstreifen (heißt „roll“, damit Enemy.js den Streifen anlegt)
+    roll: { minDist: 4.5, maxDist: 11, windup: 0.85, speed: 11, time: 0.75, damage: 1.1, cooldown: [5, 8] },
+    // Aufrichten und Bodenschlag: Eisspitzen brechen im Ring hervor
+    slam: { windup: 1.05, radius: 2.8, damage: 1.3, cooldown: [6, 9] },
+    // Elite: Eispanzer – nimmt nur guard-Anteil Schaden, bis die Betäubungsleiste voll ist; dann bricht er
+    iceShell: { guard: 0.75, stunFill: 1.5 },
+    ring: true,
+    colors: { fur: 0x6e7078 },
+    puff: [0xe8eef4, 0xa9c8dc, 0x8a8e96],
+  },
+  splitterling: {
+    name: 'Splitterling', model: 'shard', ai: 'shard',
+    weak: 'fire', resist: 'frost',
+    eliteName: 'Splitterkönig',
+    health: 30, speed: 3.0, radius: 0.45, damage: [8, 11],
+    aggroRange: 10, attackRange: 1.2, windup: 0.55, recover: 0.8,
+    // Wucht: schwere Treffer (Axt, Kolben, Finisher, Stampfen) zerschlagen ihn schneller
+    brittle: { feels: ['heavy', 'finisher', 'slam'], damage: 1.5, stun: 1.6 },
+    roll: { minDist: 3.5, maxDist: 10, windup: 0.75, speed: 9.5, time: 0.8, damage: 1.0, cooldown: [3.5, 6] },
+    // Elite: zerspringt beim Besiegen in einen Eisring (Warnring, dann Schaden)
+    burst: { radius: 2.4, delay: 0.75, damage: 1.0 },
+    colors: { ice: 0xbfe0ee },
+    puff: [0xd8f0fa, 0x9cc8e0, 0x4a4e58],
   },
 };
 

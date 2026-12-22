@@ -16,7 +16,7 @@ Frühere Aufträge: `docs/fortschritt/MEGA_UPDATE.md`, `docs/fortschritt/LEBENDI
 | 2 | ⏸ Übersichtskarte des Gebiets | erledigt (OK) |
 | 3 | Landschaft: Testbereich ⏸ Screenshots + Video, dann ganzes Gebiet | erledigt (Testbereich OK, ganzes Gebiet gebaut) |
 | 4 | Kälte-Mechanik, rutschiges und dünnes Eis | erledigt |
-| 5 | ⏸ Übersichtsbild der 4 Gegnertypen, dann animieren und einbauen | Übersicht gezeigt (`docs/gegner/gebiet3_entwurf.png`), wartet auf OK |
+| 5 | ⏸ Übersichtsbild der 4 Gegnertypen, dann animieren und einbauen | erledigt (Entwurf OK) |
 | 6 | Eisgolem: Kontrollbilder + Turntable, Rig, Animationen, Arena, Intro, Phasen, Besiegt | offen |
 | 7 | Bergposten, NPCs, Hauptquest, Nebenquests, Begegnungen, Kopfgeld „Weißfang“ | offen |
 | 8 | Rettbare NPCs + Dienste ⏸ Plan des Bergviertels, dann Gebäude in Blender | offen |
@@ -131,4 +131,26 @@ Werte: `src/data/cold.js`, System: `src/systems/Cold.js`. Bilder: `docs/bilder/f
   - Dann bricht es: Platschen, die Figur sinkt ein, kommt am nächsten Ufer wieder heraus und ist danach
     stark durchgefroren (+55). Kein Schaden.
   - Das Loch friert nach 25 s wieder zu.
+
+## 5. Frostgegner (erledigt)
+
+Entwurf (`docs/gegner/gebiet3_entwurf.png`) abgesegnet, dann eingebaut. Die Lager der Frostzinnen haben jetzt ihre echten Gegner (die Platzhalter aus Schritt 1 sind weg).
+
+- **Modelle:** `blender/build_frost_enemies.py` → `assets/models/{schneebestie,frostgeist,frostbaer,splitterling}.glb` (Maßstab wie die Spielfigur, Stufen-Teile `tier2_*`/`elite_*`). Leuchtfarben kräftiges Eisblau, damit sie im warmen Licht nicht gelblich wirken.
+- **Werte:** `src/data/enemies.js` (Leben, Schaden, Angriffe, Abklingzeiten, Schwächen).
+- **Verhalten:** `src/entities/frostAI.js` (gleiche Schnittstelle wie `desertAI.js`).
+  - Schneebestie: brüllen und trommeln, Prankenhieb, Schneebrocken bzw. Eisklumpen, Sprung mit Stampfen. Die Elite ruft andere Schneebestien.
+  - Frostgeist: steigt aus einer Verwehung und schwebt. Sein Frostatem kommt mit rotem Kegel, verlangsamt und füllt die Kälte. Er verschwindet und taucht hinter der Figur wieder auf, dann folgt ein Klauenhieb. Der Elite-Geist ruft einen Schneesturm; `player.localStorm` lässt die Kälte steigen.
+  - Frostbär: Prankenhieb, Ansturm mit Warnstreifen, Aufrichten und Bodenschlag mit Eisspitzen-Ring. Die Elite trägt einen Eispanzer: Er nimmt nur 25 % Schaden, bis die Betäubungsleiste voll ist; dann zerspringt der Panzer.
+  - Splitterling: Faustschlag, rollt als Eiskugel los. Wucht (schwere Treffer) richtet ×1,5 Schaden an und füllt die Betäubungsleiste 1,6× schneller. Die Elite zerspringt in einen Eisring.
+- **Bewegung:** `src/entities/EnemyRig.js` (`yeti`, `wraith`, `bear`, `shard`).
+- **Effekte:** `src/systems/EnemyManager.js`
+  - Schneebrocken und Eisklumpen, Eisspitzen, Eisring, Schnee- und Nebelwolken, Frostatem, Schneesturm-Flocken
+  - Zerfall in Schnee bzw. Eissplitter; der Frostgeist löst sich in Eisnebel auf
+- **Geräusche:** `src/systems/Audio.js`: `yetiRoar`, `grunt`, `frostWail`, `mistWhoosh`, `frostBreath`, `bearGrowl`, `iceClink`, `iceRoll`, `iceSpikes`, `shatter`, `iceBurst`, Treffer-Materialien `matIce` und `matMist`.
+- **Doku:**
+  - Galerie (`?galerie`) zeigt alle 4 Gegner in 3 Stufen, Bilder unter `screenshots/gegner/`
+  - Übersicht: `docs/gegner/gebiet3_uebersicht.png`
+  - `GEGNER.md` ergänzt
+- **Test:** Alle Gegner und Stufen wurden einzeln gegen die Figur getestet: Ankündigungen, Treffer, Kälte durch Frostatem, Rufen, Panzerbruch, Wucht, Eisring und Auflösen. Ein Durchlauf durch Wald, Glutsand, Frostzinnen und Dorf lief ohne Fehler.
 

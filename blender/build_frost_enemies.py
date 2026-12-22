@@ -33,16 +33,16 @@ UP = Vector((0, 1, 0))
 K.COLORS.update({
     # Schneebestie
     'yetiFur': 0xd6dce2, 'yetiFurShade': 0xa2adb9, 'yetiSkin': 0x4c5a6a, 'yetiDark': 0x262d38, 'yetiHorn': 0xb8aa8c,
-    'yetiIce': 0xb2d8ee, 'yetiBone': 0xe0d6bc, 'glowYetiEye': 0x8fe4ff, 'glowYetiIce': 0x8fd4ff,
+    'yetiIce': 0xb2d8ee, 'yetiBone': 0xe0d6bc, 'glowYetiEye': 0x38c8ff, 'glowYetiIce': 0x4cc0f8,
     # Frostgeist
     'mistBody': 0x9fcbe8, 'mistDeep': 0x6f9cc4, 'ghostCloak': 0xe6eef4, 'ghostCloakShade': 0xa8bccc,
-    'ghostFace': 0x1c2c40, 'ghostClaw': 0x5e7c98, 'glowGhostEye': 0x7ad8ff, 'glowGhostCore': 0xaee8ff,
+    'ghostFace': 0x1c2c40, 'ghostClaw': 0x5e7c98, 'glowGhostEye': 0x30c4ff, 'glowGhostCore': 0x6cd2ff,
     # Frostbär
     'bearFur': 0x8c96a2, 'bearFurDark': 0x58626e, 'bearFurLight': 0xc2cad2, 'bearIce': 0xa6d2ea,
-    'bearIceDeep': 0x6898c0, 'bearClaw': 0x262a30, 'bearNose': 0x1a1e24, 'glowBearEye': 0x8fe8ff, 'glowBearCrack': 0x7fd4ff,
+    'bearIceDeep': 0x6898c0, 'bearClaw': 0x262a30, 'bearNose': 0x1a1e24, 'glowBearEye': 0x38ccff, 'glowBearCrack': 0x3cbcf4,
     # Splitterling
     'shardIce': 0xa4d2ec, 'shardIceDeep': 0x6a9ec8, 'shardRock': 0x3c414c, 'shardRockLight': 0x5a626e,
-    'shardSnow': 0xedf2f6, 'glowShardCore': 0x8fe6ff, 'glowShardRune': 0x74d0ff,
+    'shardSnow': 0xedf2f6, 'glowShardCore': 0x22a4f0, 'glowShardRune': 0x2ab4f4,
 })
 
 _mat0 = K.mat
