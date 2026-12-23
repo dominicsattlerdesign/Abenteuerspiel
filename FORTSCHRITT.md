@@ -11,7 +11,7 @@ Frühere Aufträge: `docs/fortschritt/FROSTZINNEN.md`, `docs/fortschritt/MEGA_UP
 |---|---|---|
 | 1 | Neuer Name, Logo, Titelbildschirm, Manifest, Doku, Übernahme alter Spielstände ⏸ | erledigt (OK) |
 | 2 | Wimpelkette weg, Porträt-Kamera in der Charaktererstellung, Durchsicht-Effekt | erledigt |
-| 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | Bestandsaufnahme fertig, Stilentwurf als Nächstes |
+| 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | Stilentwurf ⏸ wartet auf OK |
 | 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | offen |
 | 5 | NPCs: Oma Linde + Schmied, dann alle | offen |
 | 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | offen |
@@ -88,4 +88,10 @@ Regionen von Kaladronien.
 - Häufigste: Münze (51), gekreuzte Schwerter (26), Funkeln (23), Karte (23), Haken (21), Schriftrolle (19).
 - Keine Icon-Bibliothek eingebunden – alle Symbole sind Schriftzeichen.
 - `python3 tools/icon_inventory.py --check` dient im Abschlusstest als Nachweis „keine Emojis mehr“ (Ziel: 0).
+
+**Stilentwurf ⏸** (`tools/build_icons.mjs` → `public/icons/ui/icons.svg`, Stilregeln in `ICONS.md → Stil`)
+- 59 Muster-Icons aus allen Bereichen: HUD, Menüs, Quests & Karte, Elemente & Zustände, Klassen & Fertigkeiten,
+  Tasten (Xbox, PlayStation, Tastatur, Maus, Touch).
+- Vektor-Atlas (66 KB, eine Datei): Tintenumriss, gemalte Verläufe, Lichtkante, Pinselkante + Körnung, weicher Schatten.
+- Geprüft von 16 bis 128 px und auf Leder wie auf Pergament. Noch nicht im Spiel eingebaut.
 

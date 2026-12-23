@@ -1,0 +1,238 @@
+{
+ "heart": {
+  "group": "HUD",
+  "name": "Leben"
+ },
+ "mana": {
+  "group": "HUD",
+  "name": "Mana"
+ },
+ "coin": {
+  "group": "HUD",
+  "name": "Gold"
+ },
+ "xp": {
+  "group": "HUD",
+  "name": "Erfahrung"
+ },
+ "skillpoint": {
+  "group": "HUD",
+  "name": "Fertigkeitspunkt"
+ },
+ "potion_life": {
+  "group": "HUD",
+  "name": "Heiltrank"
+ },
+ "potion_mana": {
+  "group": "HUD",
+  "name": "Manatrank"
+ },
+ "lock": {
+  "group": "HUD",
+  "name": "Gesperrt"
+ },
+ "defeated": {
+  "group": "HUD",
+  "name": "Besiegt"
+ },
+ "backpack": {
+  "group": "Menüs",
+  "name": "Rucksack"
+ },
+ "map": {
+  "group": "Menüs",
+  "name": "Karte"
+ },
+ "quest": {
+  "group": "Menüs",
+  "name": "Aufgaben"
+ },
+ "settings": {
+  "group": "Menüs",
+  "name": "Einstellungen"
+ },
+ "save": {
+  "group": "Menüs",
+  "name": "Speichern"
+ },
+ "close": {
+  "group": "Menüs",
+  "name": "Schließen"
+ },
+ "back": {
+  "group": "Menüs",
+  "name": "Zurück"
+ },
+ "confirm": {
+  "group": "Menüs",
+  "name": "Bestätigen"
+ },
+ "quest_new": {
+  "group": "Quests & Karte",
+  "name": "Neue Aufgabe"
+ },
+ "quest_done": {
+  "group": "Quests & Karte",
+  "name": "Abgeben"
+ },
+ "pin": {
+  "group": "Quests & Karte",
+  "name": "Markierung"
+ },
+ "home": {
+  "group": "Quests & Karte",
+  "name": "Dorf"
+ },
+ "waypoint": {
+  "group": "Quests & Karte",
+  "name": "Wegpunkt"
+ },
+ "chest": {
+  "group": "Quests & Karte",
+  "name": "Truhe"
+ },
+ "boss": {
+  "group": "Quests & Karte",
+  "name": "Boss"
+ },
+ "smith": {
+  "group": "Quests & Karte",
+  "name": "Schmied"
+ },
+ "tavern": {
+  "group": "Quests & Karte",
+  "name": "Taverne"
+ },
+ "merchant": {
+  "group": "Quests & Karte",
+  "name": "Händler"
+ },
+ "el_nature": {
+  "group": "Elemente & Zustände",
+  "name": "Natur"
+ },
+ "el_fire": {
+  "group": "Elemente & Zustände",
+  "name": "Feuer"
+ },
+ "el_frost": {
+  "group": "Elemente & Zustände",
+  "name": "Frost"
+ },
+ "st_poison": {
+  "group": "Elemente & Zustände",
+  "name": "Gift"
+ },
+ "st_burn": {
+  "group": "Elemente & Zustände",
+  "name": "Brennt"
+ },
+ "st_frozen": {
+  "group": "Elemente & Zustände",
+  "name": "Gefroren"
+ },
+ "st_stun": {
+  "group": "Elemente & Zustände",
+  "name": "Betäubt"
+ },
+ "st_cold": {
+  "group": "Elemente & Zustände",
+  "name": "Kälte"
+ },
+ "cls_knight": {
+  "group": "Klassen & Fertigkeiten",
+  "name": "Ritter"
+ },
+ "cls_mage": {
+  "group": "Klassen & Fertigkeiten",
+  "name": "Zauberer"
+ },
+ "cls_ranger": {
+  "group": "Klassen & Fertigkeiten",
+  "name": "Waldläufer"
+ },
+ "cls_druid": {
+  "group": "Klassen & Fertigkeiten",
+  "name": "Druide"
+ },
+ "sk_sword": {
+  "group": "Klassen & Fertigkeiten",
+  "name": "Schwertangriff"
+ },
+ "sk_whirl": {
+  "group": "Klassen & Fertigkeiten",
+  "name": "Wirbelschlag"
+ },
+ "sk_dodge": {
+  "group": "Klassen & Fertigkeiten",
+  "name": "Ausweichen"
+ },
+ "sk_stomp": {
+  "group": "Klassen & Fertigkeiten",
+  "name": "Bodenstampfen"
+ },
+ "sk_shield": {
+  "group": "Klassen & Fertigkeiten",
+  "name": "Schildblock"
+ },
+ "pad_a": {
+  "group": "Tasten",
+  "name": "Xbox A"
+ },
+ "pad_b": {
+  "group": "Tasten",
+  "name": "Xbox B"
+ },
+ "pad_x": {
+  "group": "Tasten",
+  "name": "Xbox X"
+ },
+ "pad_y": {
+  "group": "Tasten",
+  "name": "Xbox Y"
+ },
+ "pad_lb": {
+  "group": "Tasten",
+  "name": "LB"
+ },
+ "pad_rt": {
+  "group": "Tasten",
+  "name": "RT"
+ },
+ "ps_cross": {
+  "group": "Tasten",
+  "name": "PS Kreuz"
+ },
+ "ps_circle": {
+  "group": "Tasten",
+  "name": "PS Kreis"
+ },
+ "ps_square": {
+  "group": "Tasten",
+  "name": "PS Quadrat"
+ },
+ "ps_triangle": {
+  "group": "Tasten",
+  "name": "PS Dreieck"
+ },
+ "ps_r2": {
+  "group": "Tasten",
+  "name": "R2"
+ },
+ "key": {
+  "group": "Tasten",
+  "name": "Taste (Beschriftung per Text)"
+ },
+ "mouse_l": {
+  "group": "Tasten",
+  "name": "Linke Maustaste"
+ },
+ "touch_stick": {
+  "group": "Tasten",
+  "name": "Touch-Stick"
+ },
+ "touch_tap": {
+  "group": "Tasten",
+  "name": "Tippen"
+ }
+}

@@ -7,6 +7,21 @@ Automatisch erzeugt mit `python3 tools/icon_inventory.py` (neu erzeugen nach Än
 
 Ersatz: einheitlicher, handgemalt wirkender Icon-Satz in einem Atlas (`public/icons/ui/`), eingebunden über `src/ui/Icons.js` (`icon(id)`); Tasten-Glyphen je Eingabegerät (Tastatur, Xbox, PlayStation, Touch).
 
+## Stil
+
+- **Ein Satz für alles:** HUD, Menüs, Karte, Quests, Elemente/Zustände, Fertigkeiten, Tasten (Tastatur, Xbox, PlayStation, Touch).
+- **Vektor-Atlas** `public/icons/ui/icons.svg` (ein `<symbol id="i-…">` je Icon), erzeugt von `node tools/build_icons.mjs` –
+  dadurch auf jedem Bildschirm scharf (16 px im HUD bis 128 px in Menüs), eine einzige Datei für alle Icons.
+- **Raster** 64 × 64, ca. 4 px Rand. **Umriss** dunkle Tinte `#2e1d14`, runde Ecken und Enden.
+- **Gemalt:** jede Fläche mit Verlauf hell (Licht oben links) → Grundfarbe → dunkel (unten rechts);
+  cremefarbene Lichtkante oben links; leicht unregelmäßige Pinselkante und feine Farbkörnung (SVG-Filter `paint`).
+- **Weicher Schlagschatten** nach unten rechts: lesbar auf dunklem Leder und auf Pergament.
+- **Farben** nur aus gedämpften Rampen (Rot, Blau, Gold, Eisen, Holz, Leder, Grün, Feuer, Frost, Lila, Pergament …),
+  passend zu `ART_STYLE.md` – keine Neon- oder Signalfarben.
+- **Tasten** zeichnen ihre Beschriftung selbst (Buchstaben als Striche, keine Schriftart nötig);
+  die neutrale Taste (`key`) bekommt ihre Beschriftung als Text darüber.
+- **Neue Icons:** Eintrag in `tools/build_icons.mjs` → `ICONS` ergänzen und das Skript laufen lassen.
+
 ## Übersicht (häufigste zuerst)
 
 | Symbol | Name | Stellen |
