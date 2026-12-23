@@ -18,10 +18,10 @@ Frühere Aufträge: `docs/fortschritt/MEGA_UPDATE.md`, `docs/fortschritt/LEBENDI
 | 4 | Kälte-Mechanik, rutschiges und dünnes Eis | erledigt |
 | 5 | ⏸ Übersichtsbild der 4 Gegnertypen, dann animieren und einbauen | erledigt (Entwurf OK) |
 | 6 | Eisgolem: Kontrollbilder + Turntable, Rig, Animationen, Arena, Intro, Phasen, Besiegt | erledigt |
-| 7 | Bergposten, NPCs, Hauptquest, Nebenquests, Begegnungen, Kopfgeld „Weißfang“ | erledigt (Schritt 2 der Hauptquest wartet auf Frieda aus Schritt 8) |
-| 8 | Rettbare NPCs + Dienste ⏸ Plan des Bergviertels, dann Gebäude in Blender | offen |
-| 9 | Weltkarte, Auftragstafel, Spielstand-Migration, Doku, Galerie | offen |
-| 10 | Abschluss-Test | offen |
+| 7 | Bergposten, NPCs, Hauptquest, Nebenquests, Begegnungen, Kopfgeld „Weißfang“ | erledigt |
+| 8 | Rettbare NPCs + Dienste ⏸ Plan des Bergviertels, dann Gebäude in Blender | erledigt (Plan OK) |
+| 9 | Weltkarte, Auftragstafel, Spielstand-Migration, Doku, Galerie | erledigt |
+| 10 | Abschluss-Test | erledigt |
 
 ## 1. Freischaltung und Level-Einordnung (erledigt)
 
@@ -218,3 +218,77 @@ Entwurf (`docs/gegner/gebiet3_entwurf.png`) abgesegnet, dann eingebaut. Die Lage
   - Regression Wald, Glutsand, Frostzinnen, Dorf: keine Fehler. Galerie: 52 Einträge, keine Fehler.
   - Bilder: `docs/frost7/` (Figuren, Posten, Gunnar, Tor, Fundstücke, Begegnungen, Weißfang).
 
+## 8. Bergviertel: Frieda, Olaf, Linus (erledigt)
+
+- Bergviertel im Dorf mit Schneeboden, eigenem Wetter (`src/systems/BergWeather.js`), Feuerplatz und Teich.
+- Gebäude aus `blender/build_bergviertel.py`: Berghütte, Kristallwerkstatt, Fischerhütte (Gerüst, fertig, Innenraum).
+- Rettung in den Frostzinnen: Frieda unter einer Lawine, Olaf auf einer Eisscholle, Linus im Eisblock (zerschlagen, Feuer taut schneller).
+- Dienste:
+  - Frieda verkauft Gebietskarten. Sie zeigen Begegnungen und Truhen.
+  - Olaf kocht Mahlzeiten (`src/data/meals.js`): Lebensregeneration, Element-Bonus, Wärme.
+  - Linus setzt Element-Kristalle in Waffen (`src/data/crystals.js`). Die Kristalle sind seltene Beute.
+
+## 9. Weltkarte, Auftragstafel, Spielstand (erledigt)
+
+- Eingefrorene Truhen (`frozen: true`): Eisblock, auftauen mit Schlägen (−1) oder Feuer (−3), gespeichert in `quest.thawedChests`.
+- Neue Zettel an der Tafel: 10 Schneebestien, 8 Frostgeister, 2 Truhen auftauen (neuer Auftragstyp `thaw`), 2 Truhen öffnen.
+- Weltkarte: Vorschaubild, Wegsteine fertiger Gebiete werden auch vor dem ersten Besuch gezählt.
+- Spielstand Version 3 mit `migrate()` für alte Spielstände. Die Doku steht in `NEUES_GEBIET.md`.
+
+## 10. Abschluss-Test (erledigt)
+
+### Durchlauf mit Bot (`fz10.cjs`, Ritter)
+
+Ausgangslage wie nach Glutsand: Level 16, magische Ausrüstung L15, Gebiete 1 und 2 erledigt.
+
+- **Angenommen:** alle Aufträge der Frostzinnen, die Tafelzettel „Zottelalarm“ und „Eiskalte Schätze“ sowie das Kopfgeld Weißfang.
+- **Räumen:** Der Bot räumt das Gebiet von Süden nach Norden.
+
+  | Was | Ergebnis |
+  |---|---|
+  | Gegner | 103 besiegt, Weißfang dabei |
+  | Truhen | 9 geöffnet, davon 4 eingefroren. Je 7 Schläge ohne Feuer zum Auftauen, im Spielstand gemerkt |
+  | Gerettet | Frieda, Linus, Olaf |
+  | Sammelsachen | Felle, Vorräte, Sepps 5 Schneemänner, Antons Seil |
+  | Level | 16 → 23 nur durch Gegner (nach 3 Spielminuten Kampf), mit den Aufträgen 24 |
+  | Beute | 21–23 Gegenstände, 2–4 selten, Element-Kristalle von Gegnern und Truhen |
+
+- **Hauptgeschichte:**
+  - Alle 4 Schritte funktionieren.
+  - Die drei Runensteine öffnen das Tor im Eis.
+  - Nach dem Boss liegt der Herzsplitter am Boden. Oma Linde nimmt ihn an, „Das Herz des Gletschers“ ist erledigt.
+- **Gletscherherz:**
+  - Der Bot (Level 24) gewinnt nach 2:20–3:00 Kampf, ohne Trank und ohne Ohnmacht.
+  - Er bekommt dabei 260–290 Schaden.
+  - Wer alles mitnimmt, kommt also stark an. Mit dem empfohlenen Level 21 bleibt der Kampf knapp (Schritt 6).
+- **Dorf:**
+  - Erster Besuch: Berghütte, Kristallwerkstatt und Fischerhütte stehen als Gerüst.
+  - Zweiter Besuch: alle drei sind fertig.
+  - Die Tafel bietet neue Frost-Zettel an.
+- **Spielstand:**
+  - Version 3 speichert die aufgetauten Truhen, die Kristalle und den besiegten Boss.
+  - Keine Fehler in der Konsole.
+
+### Gefunden und behoben
+
+- Eine eingefrorene Truhe ließ sich direkt mit `openChest` öffnen. Im Spiel war das nicht möglich, weil `interact()` schon vorher sperrt. Jetzt sperrt auch `openChest`.
+- Die Sperre gegen Doppeltreffer beim Auftauen zählte echte Zeit statt Spielzeit. Bei Zeitlupe oder Ruckeln gingen so Treffer verloren.
+- Brachte eine Quest-Belohnung ein Level und schloss man das Belohnungsfenster mit Esc/B statt „Super!“, blieb oben links das alte Level stehen. Die Zählung und die Gebiets-Freischaltung fehlten dann ebenfalls. Jetzt passiert das sofort, nur Banner und Effekt kommen mit „Super!“.
+
+### Leistung (1280 × 720, Software-Grafik im Test, Zeit pro Bild in ms ohne Grafikkarte)
+
+| Ort | Sehr niedrig | Niedrig | Mittel | Hoch | Ultra |
+|---|---|---|---|---|---|
+| Dorfplatz (alle 8 Häuser fertig) | 311 Aufrufe / 4,3 | 552 / 6,6 | 595 / 6,9 | 645 / 10,5 | 646 / 10,2 |
+| Bergviertel | 194 / 4,2 | 340 / 5,4 | 363 / 5,1 | 405 / 8,0 | 401 / 8,7 |
+| Frostzinnen Alm | 231 / 4,6 | 466 / 5,4 | 482 / 6,2 | 551 / 11,6 | 591 / 10,8 |
+| Tannenwald | 315 / 4,7 | 641 / 5,8 | 701 / 6,3 | 760 / 11,8 | 788 / 11,7 |
+| Bergposten | 239 / 4,2 | 473 / 5,4 | 522 / 5,7 | 588 / 10,6 | 604 / 10,6 |
+| Gletscher | 271 / 4,3 | 518 / 6,0 | 544 / 5,9 | 606 / 11,1 | 626 / 10,6 |
+| Bergsee | 196 / 3,8 | 422 / 5,2 | 494 / 5,3 | 528 / 10,2 | 509 / 10,5 |
+| Gletschertempel | 193 / 3,8 | 421 / 5,1 | 461 / 5,3 | 503 / 10,5 | 528 / 10,5 |
+
+- Spiellogik allein: 1,2–1,8 ms pro Bild in den Frostzinnen, 0,8–1,2 ms im Dorf.
+- Dreiecke: 430 000–915 000.
+- Die Frostzinnen liegen damit auf Höhe von Funkelwald und Glutsand. Der Tannenwald ist die teuerste Stelle, bleibt aber unter dem Wald-Spitzenwert aus der letzten Messung (1081–1162 Aufrufe).
+- Im Bosskampf rechnet die Spiellogik etwa 18-mal schneller als Echtzeit (179 s Kampf in 9 s).

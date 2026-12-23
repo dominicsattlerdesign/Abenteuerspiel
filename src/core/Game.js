@@ -542,16 +542,20 @@ export class Game {
     if (ups > 0) this._levelUp();
   }
 
-  _levelUp() {
+  /** Level-Up: zählen, Anzeige, Gebiete prüfen. show = false: nur das Unsichtbare (Banner/Effekt kommen später) */
+  _levelUp(show = true) {
     const p = this.player;
-    Stats.levelUp(p.level);
+    if (show !== 'only') {
+      Stats.levelUp(p.level);
+      this.hud.setPlayer(p);
+      setTimeout(() => this._checkAreaUnlocks(), 3400);
+    }
+    if (!show) return;
     this.effects.levelUp(p.position);
     this.audio.play('levelUp');
     this.input.rumble(0.6, 400);
     this.hud.showBanner(`⭐ Level ${p.level}! ⭐`,
       `+1 Skillpunkt – drücke ${this.hud.btn('inventory')} für den Skilltree`, 3.2);
-    this.hud.setPlayer(p);
-    setTimeout(() => this._checkAreaUnlocks(), 3400);
   }
 
   _updateInteraction(dt = 0) {
@@ -1802,6 +1806,7 @@ export class Game {
     for (const it of r.items) { Stats.item('quest', it.rarity); if (!p.inventory.add(it)) this.loot.dropItem(it, p.position); }
     if (r.xp) Stats.xp('quest', q.id, r.xp);
     const ups = r.xp ? p.gainXp(r.xp) : 0;
+    if (ups > 0) this._levelUp(false);   // Anzeige gleich richtig, auch wenn das Fenster mit Esc/B zugeht
     this.audio.play('questDone');
     this.effects.levelUp(p.position);
     this.input.rumble(0.6, 350);
@@ -1816,7 +1821,7 @@ export class Game {
     this._showMenu({
       icon: '🏆', title: `Auftrag erfüllt: ${q.title}`,
       text: `<div class="rw-list">${lines.join('') || '<div class="rw-line">💛 Ein dickes Dankeschön!</div>'}</div>`,
-      options: [{ label: '🎉 Super!', action: () => { this.menu.close(); if (ups > 0) this._levelUp(); } }],
+      options: [{ label: '🎉 Super!', action: () => { this.menu.close(); if (ups > 0) this._levelUp('only'); } }],
     });
     this._refreshLabels();
     this._save(false);

@@ -119,7 +119,7 @@ export class Loot {
   thawHit(chest, def) {
     if (!chest?.ice || chest.opened) return;
     const g = this.game, fire = (def && elementOf(def) === 'fire') || def?.quiverArrow?.kind === 'fire';
-    const now = performance.now() / 1000;
+    const now = g.time ?? performance.now() / 1000;   // Spielzeit (Zeitlupe/Hit Stop zählen mit)
     if (now - (chest.thawHitAt || 0) < 0.15) return;   // ein Schlag zählt einmal (Combo-Treffer kommen dicht hintereinander)
     chest.thawHitAt = now;
     chest.iceHp -= fire ? 3 : 1;
@@ -347,6 +347,7 @@ export class Loot {
   dropItem(item, at) { this._spawn('item', at, { item }); }
 
   openChest(chest) {
+    if (chest.ice) return 'Eingefrorene Truhe';   // erst auftauen (interact() zeigt den Hinweis)
     chest.opened = true;
     // im Spielstand merken: bleibt offen, auch nach dem Neuladen des Gebiets
     if (chest.id) { const q = this.game.quest; (q.openedChests ||= []).includes(chest.id) || q.openedChests.push(chest.id); }
