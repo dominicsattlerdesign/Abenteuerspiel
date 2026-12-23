@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Models } from './Models.js';
+import { animalPart, driveAnimal } from './Animals.js';
 import { Quality } from './Quality.js';
 import { WindGusts, updatePushers, resetWind } from './Wind.js';
 import { Snowfall, Trails, Puffs, Glitter } from './Snow.js';
@@ -94,6 +95,10 @@ export class FrostLife {
   //  Tiere
   // ---------------------------------------------------------------------------------
   _model(name, scale = 1) {
+    // organische Tiere mit Skelett (src/data/animals.js; Maßstab steht dort), sonst die alten Teile aus frostlife.glb
+    const sp = { fz_hase: 'schneehase', fz_fuchs: 'fuchs', fz_murmeltier: 'murmeltier', fz_steinbock: 'steinbock', fz_schneehuhn: 'schneehuhn', fz_adler: 'adler' }[name];
+    const m = sp && animalPart(this.root, sp);
+    if (m) return m;
     const o = Models.part('frostlife', name);
     if (!o) return null;
     o.scale.setScalar(scale);
@@ -135,6 +140,7 @@ export class FrostLife {
   _addEagle(i) {
     const m = this._model('fz_adler', 1.5);
     if (!m) return;
+    if (m.anim) m.o.scale.setScalar(this.D.animals.eagleScale);
     this.animals.push({ kind: 'eagle', ...m, ang: i * Math.PI, h: rand(...this.D.animals.eagleHeight), r: rand(...this.D.animals.eagleRadius),
       speed: rand(0.14, 0.22) * (i % 2 ? 1 : -1), center: new THREE.Vector3(), flap: 0, flapT: rand(3, 8) });
   }
@@ -233,6 +239,12 @@ export class FrostLife {
       this._move(a, 1.8, dt); hop = 0.5;
       if (a.timer <= 0) { a.state = 'idle'; a.timer = rand(2, 6); }
     } else if (a.timer <= 0) { a.state = 'hop'; a.timer = rand(0.5, 1.2); a.yaw += rand(-1.5, 1.5); }
+    if (a.anim) {   // Skelett: hoppeln, Haken schlagen, Männchen
+      driveAnimal(a, dt, null, hop === 1 ? 8.5 : hop ? 1.8 : 0);
+      a.o.position.copy(a.pos); a.o.rotation.y = a.yaw;
+      if (hop && Math.random() < dt * 5) { this._paw(a, 0.5, 0.2, 0.07); if (hop > 0.6) this.puffs.powder(a.pos.x, a.pos.y, a.pos.z, 1, 0.6); }
+      return;
+    }
     a.phase += dt * (hop > 0.6 ? 9 : 10) * (hop ? 1 : 0);
     const air = hop ? Math.abs(Math.sin(a.phase)) : 0;
     a.o.position.set(a.pos.x, a.pos.y + air * (hop > 0.6 ? 0.5 : 0.16), a.pos.z);
@@ -261,6 +273,12 @@ export class FrostLife {
       if (a.timer <= 0) { a.state = 'sniff'; a.timer = rand(1, 2); this.puffs.powder(a.pos.x + Math.sin(a.yaw) * 0.4, a.pos.y, a.pos.z + Math.cos(a.yaw) * 0.4, 6, 1); this.trails.stamp(a.pos.x + Math.sin(a.yaw) * 0.4, a.pos.z + Math.cos(a.yaw) * 0.4, a.yaw, 0.6, 0.35, 1); }
     } else if (a.timer <= 0) { a.state = 'trot'; a.timer = rand(3, 7); a.yaw += rand(-1.2, 1.2); }
     if (speed) { this._move(a, speed, dt); this._paw(a, speed > 3 ? 0.7 : 0.45, 0.14, 0.06); }
+    if (a.anim) {   // Skelett: schnüren, schnuppern, Mäusesprung, Galopp
+      const st = a.state === 'pounce' ? 'pounce' : a.state === 'sniff' ? 'graze' : a.state === 'trot' ? 'walk' : null;
+      driveAnimal(a, dt, st, a.state === 'pounce' ? 0 : speed, a.state === 'pounce');
+      a.o.position.copy(a.pos); a.o.rotation.y = a.yaw;
+      return;
+    }
     a.phase += dt * (speed > 3 ? 14 : speed ? 8 : 0);
     const arc = pounce > 0.15 && pounce < 0.75 ? Math.sin((pounce - 0.15) / 0.6 * Math.PI) : 0;
     a.o.position.set(a.pos.x, a.pos.y + arc * 0.7, a.pos.z);
@@ -294,6 +312,7 @@ export class FrostLife {
       b.o.position.set(a.pos.x + b.dx, gy + b.h, a.pos.z + b.dz);
       b.yaw = fly ? a.yaw : b.yaw + Math.sin(this.t * 1.3 + b.ph) * dt * 0.8;
       b.o.rotation.y = b.yaw;
+      if (b.anim) { driveAnimal(b, dt, fly ? (b.h < 1.5 ? 'takeoff' : 'fly') : walk ? 'walk' : null, walk ? 0.35 : 0); continue; }
       const w = fly ? Math.sin(this.t * 26 + b.ph) * 0.9 : 0;
       if (b.parts.wing_l) { b.parts.wing_l.rotation.z = -w; b.parts.wing_r.rotation.z = w; }
       if (!fly) b.o.position.y += Math.abs(Math.sin(this.t * 6 + b.ph)) * (walk ? 0.03 : 0);
@@ -310,7 +329,8 @@ export class FrostLife {
     if (a.state !== 'hide' && a.timer <= 0) { a.timer = rand(1.5, 4); a.look = rand(-1.4, 1.4); }
     a.up += ((a.state === 'hide' ? 0 : 1) - a.up) * Math.min(1, dt * (a.state === 'hide' ? 8 : 1.5));
     a.o.visible = a.up > 0.05;
-    a.o.position.set(a.pos.x, a.pos.y - 0.5 * (1 - a.up), a.pos.z);
+    if (a.anim) driveAnimal(a, dt, a.state === 'hide' ? 'alert' : null, 0, a.state === 'hide');
+    a.o.position.set(a.pos.x, a.pos.y - (a.anim ? this.D.animals.marmotSink : 0.5) * (1 - a.up), a.pos.z);
     a.o.rotation.y = turn(a.o.rotation.y, (a.look || 0) + Math.atan2(p.x - a.pos.x, p.z - a.pos.z) * 0.5, dt * 3);
   }
 
@@ -325,6 +345,11 @@ export class FrostLife {
       a.pos.y = this.world.heightAt(a.pos.x, a.pos.z);
       if (a.timer <= 0) { a.o.visible = false; a.state = 'away'; a.timer = rand(8, 16); }
     } else if (a.timer <= 0) { a.timer = rand(2, 6); a.state = a.state === 'graze' ? 'idle' : 'graze'; a.yaw = turn(a.yaw, Math.atan2(p.x - a.pos.x, p.z - a.pos.z), 0.3); }
+    if (a.anim) {   // Skelett: äsen, umschauen, in Sätzen davon
+      driveAnimal(a, dt, a.state === 'leap' ? 'run' : a.state === 'graze' ? 'graze' : null, a.state === 'leap' ? 4 : 0);
+      a.o.position.copy(a.pos); a.o.rotation.y = a.yaw;
+      return;
+    }
     const air = a.state === 'leap' ? Math.abs(Math.sin(a.phase)) * 0.8 : 0;
     a.o.position.set(a.pos.x, a.pos.y + air, a.pos.z);
     a.o.rotation.y = a.yaw;
@@ -344,6 +369,7 @@ export class FrostLife {
     a.flapT -= dt;
     if (a.flapT <= 0) { a.flap = 1.0; a.flapT = rand(4, 9); }
     a.flap = Math.max(0, a.flap - dt);
+    if (a.anim) { driveAnimal(a, dt, a.flap > 0 ? 'fly' : 'glide'); return; }
     const w = a.flap > 0 ? Math.sin(this.t * 5) * 0.5 : 0.06 + Math.sin(this.t * 0.6) * 0.03;
     if (a.parts.wing_l) { a.parts.wing_l.rotation.y = -w; a.parts.wing_r.rotation.y = w; }
   }

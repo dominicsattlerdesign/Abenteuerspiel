@@ -81,6 +81,7 @@ export const FROST_DETAIL = {
     hare: 3, fox: 1, ptarmigan: 2, eagle: 2, ibex: 2, marmot: 3, fish: 6,
     flee: { hare: 7, fox: 9, ptarmigan: 6, marmot: 10, ibex: 12 },
     eagleHeight: [16, 22], eagleRadius: [14, 24], respawn: [5, 12], fight: 12,
+    eagleScale: 1.2, marmotSink: 0.45,   // Adler (Skelett-Modell) im Himmel etwas größer; so tief duckt sich das Murmeltier (m)
   },
   sounds: {
     wind: 0.05, windStorm: 0.22, gust: 0.35, crunch: 0.28, crack: 0.35, avalanche: 0.25, eagle: 0.35, whistle: 0.4,

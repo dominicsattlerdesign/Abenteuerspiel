@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Models } from './Models.js';
 import { DEER } from '../data/animals.js';
-import { createAnimal } from './Animals.js';
+import { animalPart, driveAnimal } from './Animals.js';
 import { Quality } from './Quality.js';
 import { WindGusts, updatePushers, resetWind } from './Wind.js';
 import { FOREST_DETAIL } from '../data/forestDetail.js';
@@ -16,6 +16,8 @@ import { FOREST_DETAIL } from '../data/forestDetail.js';
  */
 const rand = (a, b) => a + Math.random() * (b - a);
 const angTo = (dx, dz) => Math.atan2(dx, dz);   // Modelle schauen nach +z
+/** Organische Tiere mit Skelett (src/data/animals.js) statt der alten Teile aus forestlife.glb */
+const SPECIES = { rabbit: 'kaninchen', squirrel: 'eichhoernchen', bird: 'vogel', fox: 'fuchs', owl: 'eule' };
 function turn(cur, want, k) { let d = want - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return cur + d * Math.min(1, k); }
 
 export class ForestLife {
@@ -42,12 +44,12 @@ export class ForestLife {
   _model(name) {
     // Rehe und Hirsche: organische Modelle mit Skelett und Animationen (blender/build_animals.py)
     if (name === 'deer') {
-      const id = Math.random() < DEER.stagShare ? 'hirsch' : 'reh';
-      const c = createAnimal(id);
-      if (c) {
-        this.root.add(c.object);
-        return { o: c.object, parts: {}, anim: c.anim, species: id };
-      }
+      const m = animalPart(this.root, Math.random() < DEER.stagShare ? 'hirsch' : 'reh');
+      if (m) return m;
+    }
+    if (SPECIES[name]) {
+      const m = animalPart(this.root, SPECIES[name]);
+      if (m) return m;
     }
     const o = Models.part('forestlife', name);
     if (!o) return null;
@@ -83,6 +85,8 @@ export class ForestLife {
     for (let i = 0; i < n(A.rabbit); i++) this._add('rabbit');
     for (let i = 0; i < n(A.squirrel); i++) this._add('squirrel');
     for (let i = 0; i < n(A.birdFlocks); i++) this._addFlock();
+    for (let i = 0; i < n(A.fox || 0); i++) this._add('fox');
+    for (let i = 0; i < n(A.owl || 0); i++) this._addFlock('owl', 1);
     for (let i = 0; i < n(A.butterflies); i++) this._addButterfly();
     if (this.T.ravine) {
       for (let i = 0; i < n(A.dragonflies); i++) this._add('dragonfly');
@@ -131,19 +135,21 @@ export class ForestLife {
     a.o.position.copy(a.pos);
   }
 
-  _addFlock() {
+  _addFlock(model = 'bird', fixed = 0) {
     const s = this._freeSpot(1);
     if (!s) return;
     const [n0, n1] = this.D.animals.birdsPerFlock, birds = [];
-    const count = Math.round(rand(n0, n1) * (Quality.g.animals ?? 1));
-    for (let i = 0; i < Math.max(2, count); i++) {
-      const m = this._model('bird');
+    const count = fixed || Math.max(2, Math.round(rand(n0, n1) * (Quality.g.animals ?? 1)));
+    for (let i = 0; i < count; i++) {
+      const m = this._model(model);
       if (!m) return;
-      const b = { ...m, off: new THREE.Vector3(rand(-1.4, 1.4), 0, rand(-1.4, 1.4)), vel: new THREE.Vector3(), phase: Math.random() * 6.28, peck: Math.random() * 3 };
+      if (fixed) m.off = new THREE.Vector3();
+      if (!m) return;
+      const b = { off: new THREE.Vector3(rand(-1.4, 1.4), 0, rand(-1.4, 1.4)), ...m, vel: new THREE.Vector3(), phase: Math.random() * 6.28, peck: Math.random() * 3 };
       birds.push(b);
     }
-    const f = { kind: 'flock', birds, home: new THREE.Vector3(s.x, 0, s.z), state: 'ground', timer: 0 };
-    for (const b of birds) { b.o.position.copy(f.home).add(b.off); b.o.position.y = 0.09; b.o.rotation.y = Math.random() * 6.28; }
+    const f = { kind: 'flock', birds, home: new THREE.Vector3(s.x, 0, s.z), state: 'ground', timer: 0, owl: model === 'owl' };
+    for (const b of birds) this._land(b, f);
     this.animals.push(f);
   }
 
@@ -285,7 +291,8 @@ export class ForestLife {
       case 'deer': return this._deer(a, dt, p, fight, A.flee.deer);
       case 'rabbit': return this._rabbit(a, dt, p, fight, A.flee.rabbit);
       case 'squirrel': return this._squirrel(a, dt, p, fight, A.flee.squirrel);
-      case 'flock': return this._flock(a, dt, p, fight, A.flee.bird);
+      case 'flock': return this._flock(a, dt, p, fight, a.owl ? A.flee.owl : A.flee.bird);
+      case 'fox': return this._fox(a, dt, p, fight, A.flee.fox);
       case 'butterfly': return this._butterfly(a, dt, p);
       case 'dragonfly': return this._dragonfly(a, dt);
       case 'fish': return this._fish(a, dt);
@@ -388,13 +395,18 @@ export class ForestLife {
     let hop = 0;
     if (a.state === 'flee') {
       a.yaw = turn(a.yaw, away ?? a.yaw, dt * 6);
-      this._move(a, 5.5, dt); hop = 1;
+      this._move(a, this.D.animals.speed.rabbitRun, dt); hop = 1;
       if (a.timer <= 0 && away === null) { a.state = 'idle'; a.timer = rand(2, 6); }
       this._gone(a, p);
     } else if (a.state === 'hop') {
-      this._move(a, 1.6, dt); hop = 0.5;
+      this._move(a, this.D.animals.speed.rabbitHop, dt); hop = 0.5;
       if (a.timer <= 0) { a.state = 'idle'; a.timer = rand(2, 6); }
     } else if (a.timer <= 0) { a.state = 'hop'; a.timer = rand(0.5, 1.2); a.yaw += rand(-1.5, 1.5); }
+    if (a.anim) {   // Skelett: hoppeln, rennen, grasen, Männchen machen
+      driveAnimal(a, dt, null, hop === 1 ? this.D.animals.speed.rabbitRun : hop ? this.D.animals.speed.rabbitHop : 0);
+      a.o.position.copy(a.pos); a.o.rotation.y = a.yaw;
+      return;
+    }
     a.phase += dt * (hop ? 11 : 0);
     a.o.position.set(a.pos.x, a.pos.y + (hop ? Math.abs(Math.sin(a.phase)) * 0.22 * hop * 1.5 : 0), a.pos.z);
     a.o.rotation.y = a.yaw;
@@ -416,19 +428,27 @@ export class ForestLife {
         const step = Math.min(d - r, 6 * dt);
         a.pos.x += Math.sin(a.yaw) * step; a.pos.z += Math.cos(a.yaw) * step;
         a.o.rotation.set(0, a.yaw, 0);
+        driveAnimal(a, dt, 'run', 6);
       } else {
         a.climb += dt * 3.2;
         a.o.rotation.set(-Math.PI / 2, a.yaw, 0, 'YXZ');
+        driveAnimal(a, dt, 'climb');
         if (a.climb > 4.5) { a.o.visible = false; a.state = 'away'; a.timer = rand(...this.D.animals.respawn); }
       }
       a.o.position.set(a.pos.x, a.pos.y + a.climb, a.pos.z);
       return;
     }
     a.timer -= dt;
+    const run = this.D.animals.speed.squirrelRun;
     if (a.state === 'run') {
-      this._move(a, 3, dt);
-      if (a.timer <= 0) { a.state = 'idle'; a.timer = rand(1, 3); }
+      this._move(a, run, dt);
+      if (a.timer <= 0) { a.state = 'idle'; a.timer = rand(1.5, 4); }
     } else if (a.timer <= 0) { a.state = 'run'; a.timer = rand(0.3, 0.8); a.yaw += rand(-2, 2); }
+    if (a.anim) {
+      driveAnimal(a, dt, null, a.state === 'run' ? run : 0);
+      a.o.position.copy(a.pos); a.o.rotation.set(0, a.yaw, 0);
+      return;
+    }
     a.o.position.set(a.pos.x, a.pos.y + (a.state === 'run' ? Math.abs(Math.sin(this.t * 18)) * 0.06 : 0), a.pos.z);
     a.o.rotation.set(0, a.yaw, 0);
   }
@@ -437,6 +457,7 @@ export class ForestLife {
     const d = Math.hypot(f.home.x - p.x, f.home.z - p.z);
     if (f.state === 'ground') {
       for (const b of f.birds) {   // picken, hüpfen
+        if (b.anim) { driveAnimal(b, dt); continue; }
         b.peck -= dt;
         if (b.peck < 0) { b.peck = rand(0.6, 2.5); b.o.rotation.y += rand(-1, 1); }
         b.o.rotation.x = b.peck < 0.25 ? 0.6 : 0;
@@ -448,12 +469,22 @@ export class ForestLife {
         for (const b of f.birds) {
           const a = Math.atan2(f.home.x - p.x, f.home.z - p.z) + rand(-0.6, 0.6);
           b.vel.set(Math.sin(a) * rand(4, 6), rand(3, 5), Math.cos(a) * rand(4, 6));
+          b.lift = rand(0.25, 0.45);   // so lange (s) kräftiges Auffliegen
+          if (b.anim) b.o.rotation.y = Math.atan2(b.vel.x, b.vel.z);
         }
       }
     } else if (f.state === 'fly') {
       f.timer += dt;
       for (const b of f.birds) {
         b.vel.y -= dt * 0.6;
+        if (b.anim) {   // Skelett: Auffliegen, Flügelschlag, Gleiten (Körperneigung steckt in der Animation)
+          if (b.lift > 0) { b.lift -= dt; b.o.position.addScaledVector(b.vel, dt * 0.35); driveAnimal(b, dt, 'takeoff', 0, true); continue; }
+          b.o.position.addScaledVector(b.vel, dt);
+          b.o.rotation.set(0, turn(b.o.rotation.y, Math.atan2(b.vel.x, b.vel.z), dt * 4), 0);
+          const A = this.D.animals, gl = Math.sin(f.timer * 1.7 + b.off.x * 3) > 1 - A.glide * 2 && f.timer > 1;
+          driveAnimal(b, dt, gl ? 'glide' : 'fly');
+          continue;
+        }
         b.o.position.addScaledVector(b.vel, dt);
         b.o.rotation.set(-0.3, Math.atan2(b.vel.x, b.vel.z), 0);
         // ruhiger Flügelschlag mit Gleitphasen (nicht flirren)
@@ -469,10 +500,47 @@ export class ForestLife {
         const s = this._freeSpot(1);
         if (s && Math.hypot(s.x - p.x, s.z - p.z) > 18) {
           f.home.set(s.x, 0, s.z); f.state = 'ground';
-          for (const b of f.birds) { b.o.visible = true; b.o.position.copy(f.home).add(b.off); b.o.position.y = 0.09; b.o.rotation.set(0, Math.random() * 6, 0); }
+          for (const b of f.birds) this._land(b, f);
         }
       }
     }
+  }
+
+  /** Vogel am Boden absetzen (neben dem Schwarm-Mittelpunkt) */
+  _land(b, f) {
+    b.o.visible = true;
+    b.o.position.copy(f.home).add(b.off);
+    b.o.position.y = b.anim ? this.world.standHeight(b.o.position.x, b.o.position.z) : 0.09;
+    b.o.rotation.set(0, Math.random() * 6.28, 0);
+    if (b.anim) { b._clip = null; driveAnimal(b, 0, 'idle'); }
+  }
+
+  /**
+   * Fuchs: streift umher, setzt sich, legt sich hin; schreckt auf und flieht im Galopp.
+   * Ohne Skelett-Modell (nicht geladen) wird er nicht gesetzt.
+   */
+  _fox(a, dt, p, fight, range) {
+    const V = this.D.animals.speed;
+    if (a.state === 'away') { a.timer -= dt; if (a.timer <= 0) this._place(a, true); return; }
+    const away = this._threat(a.pos, range, p, fight);
+    if (away !== null && a.state !== 'flee' && a.state !== 'alert') { a.state = 'alert'; a.timer = rand(0.3, 0.6); a.fleeYaw = away; }
+    let speed = 0, st = null, once = false;
+    a.timer -= dt;
+    if (a.state === 'alert') {
+      a.yaw = turn(a.yaw, a.fleeYaw, dt * 3); st = 'alert'; once = true;
+      if (a.timer <= 0) { a.state = 'flee'; a.timer = 5; }
+    } else if (a.state === 'flee') {
+      if (away !== null) a.fleeYaw = away;
+      a.yaw = turn(a.yaw, a.fleeYaw, dt * 4);
+      this._move(a, V.foxRun, dt); speed = V.foxRun;
+      if (a.timer <= 0 && away === null) { a.state = 'idle'; a.timer = rand(3, 7); }
+      this._gone(a, p);
+    } else if (a.state === 'walk') {
+      this._move(a, V.foxWalk, dt); speed = V.foxWalk;
+      if (a.timer <= 0) { a.state = 'idle'; a.timer = rand(4, 9); }
+    } else if (a.timer <= 0) { a.state = 'walk'; a.timer = rand(2, 5); a.yaw += rand(-1.4, 1.4); }
+    driveAnimal(a, dt, st, speed, once);
+    a.o.position.copy(a.pos); a.o.rotation.y = a.yaw;
   }
 
   _butterfly(a, dt, p) {

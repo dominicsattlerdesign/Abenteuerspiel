@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Models } from './Models.js';
+import { animalPart, driveAnimal } from './Animals.js';
 import { Quality } from './Quality.js';
 import { WindGusts, updatePushers, resetWind } from './Wind.js';
 import { DESERT_DETAIL } from '../data/desertDetail.js';
@@ -40,6 +41,10 @@ export class DesertLife {
   //  Tiere
   // ---------------------------------------------------------------------------------
   _model(name) {
+    // organische Tiere mit Skelett (src/data/animals.js), sonst die alten Teile aus desertlife.glb
+    const sp = { lizard: 'eidechse', jackrabbit: 'praeriehase', hawk: 'falke', prairie_dog: 'praeriehund' }[name];
+    const m = sp && animalPart(this.root, sp);
+    if (m) return m;
     const o = Models.part('desertlife', name);
     if (!o) return null;
     o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = false; } });
@@ -107,7 +112,7 @@ export class DesertLife {
     const m = this._model('hawk');
     if (!m) return;
     const A = this.D.animals;
-    m.o.scale.setScalar(1.6);
+    m.o.scale.setScalar(m.anim ? A.hawkScale : 1.6);
     m.o.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     this.animals.push({ kind: 'hawk', ...m, ang: (i / 3) * Math.PI * 2, h: rand(...A.hawkHeight), r: rand(...A.hawkRadius),
       speed: rand(0.22, 0.34) * (i % 2 ? 1 : -1), center: new THREE.Vector3(), flap: 0, flapT: rand(2, 6) });
@@ -329,16 +334,22 @@ export class DesertLife {
     if (away !== null && a.state !== 'flee') { a.state = 'flee'; a.timer = 2.5; this._sound('scurry', this._distVol(a.pos.x, a.pos.z, 10) * this.D.sounds.scurry); }
     a.timer -= dt;
     let speed = 0;
+    const V = this.D.animals.speed;
     if (a.state === 'flee') {
       a.yaw = turn(a.yaw, (away ?? a.yaw) + Math.sin(this.t * 9 + a.phase) * 0.6, dt * 12);   // Zickzack
-      speed = 7;
+      speed = V.lizardRun;
       if (a.timer <= 0) { a.state = 'idle'; a.timer = rand(1, 3); }
       this._gone(a, p);
     } else if (a.state === 'dart') {
-      speed = 3.2;
+      speed = V.lizardDart;
       if (a.timer <= 0) { a.state = 'idle'; a.timer = rand(1.5, 4); }
     } else if (a.timer <= 0) { a.state = 'dart'; a.timer = rand(0.2, 0.5); a.yaw += rand(-2, 2); }
     if (speed) this._move(a, speed, dt, 0.05);
+    if (a.anim) {   // Skelett: Sonnen, Liegestütze, Huschen mit S-Schwung
+      driveAnimal(a, dt, null, speed);
+      a.o.position.copy(a.pos); a.o.rotation.y = a.yaw;
+      return;
+    }
     const bob = a.state === 'idle' && Math.sin(this.t * 2 + a.phase) > 0.9 ? 0.02 : 0;   // Kopfnicken in der Sonne
     a.o.position.set(a.pos.x, a.pos.y + 0.02 + bob, a.pos.z);
     a.o.rotation.y = a.yaw;
@@ -351,15 +362,21 @@ export class DesertLife {
     if (away !== null && a.state !== 'flee') { a.state = 'flee'; a.timer = 4; this._sound('hop', this._distVol(a.pos.x, a.pos.z, 18)); }
     a.timer -= dt;
     let hop = 0;
+    const V = this.D.animals.speed;
     if (a.state === 'flee') {
       a.yaw = turn(a.yaw, away ?? a.yaw, dt * 6);
-      this._move(a, 8, dt); hop = 1;
+      this._move(a, V.hareRun, dt); hop = 1;
       if (a.timer <= 0 && away === null) { a.state = 'idle'; a.timer = rand(2, 5); }
       this._gone(a, p);
     } else if (a.state === 'hop') {
-      this._move(a, 1.8, dt); hop = 0.5;
+      this._move(a, V.hareHop, dt); hop = 0.5;
       if (a.timer <= 0) { a.state = 'idle'; a.timer = rand(2, 6); }
     } else if (a.timer <= 0) { a.state = 'hop'; a.timer = rand(0.5, 1.2); a.yaw += rand(-1.5, 1.5); }
+    if (a.anim) {
+      driveAnimal(a, dt, null, hop === 1 ? V.hareRun : hop ? V.hareHop : 0);
+      a.o.position.copy(a.pos); a.o.rotation.y = a.yaw;
+      return;
+    }
     a.phase += dt * (hop > 0.6 ? 8 : 10) * (hop ? 1 : 0);
     a.o.position.set(a.pos.x, a.pos.y + (hop ? Math.abs(Math.sin(a.phase)) * (hop > 0.6 ? 0.55 : 0.18) : 0), a.pos.z);
     a.o.rotation.y = a.yaw;
@@ -389,6 +406,7 @@ export class DesertLife {
     a.flapT -= dt;
     if (a.flapT <= 0) { a.flap = 1.2; a.flapT = rand(3, 7); }
     a.flap = Math.max(0, a.flap - dt);
+    if (a.anim) { driveAnimal(a, dt, a.flap > 0 ? 'fly' : 'glide'); return; }
     const w = a.flap > 0 ? Math.sin(this.t * 9) * 0.6 : 0.08 + Math.sin(this.t * 0.8) * 0.04;
     if (a.parts.wing_l) { a.parts.wing_l.rotation.y = -w; a.parts.wing_r.rotation.y = w; }
   }
@@ -402,7 +420,9 @@ export class DesertLife {
     if (!danger && a.want === 0 && a.timer <= 0) { a.want = 1; a.timer = rand(2, 6); }
     if (a.want && a.timer <= 0) { a.timer = rand(1.5, 4); a.look = rand(-1.2, 1.2); }
     a.up += ((a.want ? 1 : 0) - a.up) * Math.min(1, dt * (a.want ? 2 : 9));
-    a.o.position.y = a.y - 0.42 * (1 - a.up);
+    // Skelett: Männchen machen, umschauen, Warnruf; beim Abtauchen geduckt
+    if (a.anim) driveAnimal(a, dt, a.want ? null : 'alert', 0, !a.want);
+    a.o.position.y = a.y - (a.anim ? this.D.animals.dogSink : 0.42) * (1 - a.up);
     a.o.visible = a.up > 0.05;
     a.o.rotation.y = turn(a.o.rotation.y, a.look + Math.atan2(p.x - a.b.x, p.z - a.b.z) * 0.3, dt * 3);
   }

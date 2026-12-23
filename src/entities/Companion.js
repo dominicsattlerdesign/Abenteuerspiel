@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ToonMaterial } from '../systems/Materials.js';
 import { lerpAngle } from './Player.js';
 import { Models } from '../systems/Models.js';
+import { driveAnimal } from '../systems/Animals.js';
 
 /** Eigenschaften der Tierfreunde */
 const ANIMALS = {
@@ -70,16 +71,21 @@ export class Companion {
     return g;
   }
 
-  /** Waldwolf aus Blender: Teile body/head/tail/leg_* werden hier bewegt (Laufen, Schweifwedeln, Zuschnappen) */
+  /**
+   * Waldwolf aus Blender. Neu: organischer Wolf mit Skelett (tier_wolf, Animationen gehen/traben/rennen,
+   * Biss, Sitzen …); solange der nicht geladen ist, der alte Wolf, dessen Teile hier bewegt werden.
+   */
   _buildWolf(g) {
-    const m = Models.create('waldwolf');
+    const rigged = Models.has('tier_wolf');
+    const m = Models.create(rigged ? 'tier_wolf' : 'waldwolf');
     if (!m) return null;
     this.model = m;
     this.body = new THREE.Group();
     this.body.add(m.object);
     m.outline(0x2b1d36, 0.035);
+    if (rigged) this.wolfA = { anim: m.anim, species: 'wolf' };
     const part = (n) => m.find(n);
-    this.parts = { head: part('head'), tail: part('tail'), legs: ['leg_fl', 'leg_fr', 'leg_bl', 'leg_br'].map(part) };
+    this.parts = rigged ? { legs: [] } : { head: part('head'), tail: part('tail'), legs: ['leg_fl', 'leg_fr', 'leg_bl', 'leg_br'].map(part) };
     for (const mt of m.mats) if ((mt.name || '').toLowerCase().startsWith('glow') && mt.emissive) {
       mt.emissive.setHex(0xa8d870); mt.emissiveIntensity = 1.4;
     }
@@ -185,6 +191,10 @@ export class Companion {
       this.wings[1].rotation.z = -Math.sin(this.anim) * 0.6;
       const dive = this.biteTimer > A.biteEvery - 0.25 ? 1.1 : 0;
       this.body.position.y += ((A.fly - dive + Math.sin(this.anim * 0.3) * 0.15) - this.body.position.y) * Math.min(1, dt * 8);
+    } else if (this.wolfA) {
+      // Biss: kurz zuschnappen (Animation „Bite“), sonst nach Tempo gehen/traben/rennen oder sitzen und schauen
+      const biting = this.biteTimer > A.biteEvery - 0.35;
+      driveAnimal(this.wolfA, dt, biting ? 'bite' : null, speed > 0 ? speed : 0, biting);
     } else if (this.parts) {
       this._animWolf(dt, speed > 0);
     } else {
@@ -210,7 +220,15 @@ export class Companion {
 
 /** Verwaltet alle Tierfreunde */
 export class Companions {
-  constructor(scene, game) { this.scene = scene; this.game = game; this.list = []; }
+  constructor(scene, game) {
+    this.scene = scene; this.game = game; this.list = [];
+  }
+  /** Druidin im Spiel: organischen Wolf vorab laden (sonst erscheint beim ersten Rufen der alte Wolf) */
+  _preloadWolf() {
+    if (this._wolfReq || this.game.state !== 'play' || this.game.player?.classId !== 'druid') return;
+    this._wolfReq = true;
+    Models.load('tier_wolf').catch(() => {});
+  }
   summon(def, owner) {
     // Von jeder Tierart nur einer gleichzeitig – ein neuer ersetzt den alten
     this.list.filter((c) => c.kind === (def.animal || 'fox')).forEach((c) => {
@@ -225,6 +243,7 @@ export class Companions {
     } else this.game.effects.puff(c.position, [0xffb04a, 0x7dff8a, 0xffffff]);
   }
   update(dt) {
+    this._preloadWolf();
     for (let i = this.list.length - 1; i >= 0; i--) {
       const c = this.list[i];
       if (!c.update(dt, this.game)) {

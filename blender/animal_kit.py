@@ -1222,6 +1222,7 @@ def fox_spec(name='fuchs', variant='fox'):
         S['anim'].update(tail_rest=10, tail_sway=4, tail_run=0, extra=(anim_sit, anim_sleep, anim_bite, anim_howl))
     if cat:
         S['anim'].update(tail_rest=-35, tail_sway=12, tail_alert=-30, tail_run=-20, extra=(anim_sit, anim_sleep, anim_pounce))
+        S['anim']['lie'] = dict(S['anim']['lie'], tail=-40)   # Schwanz liegt beim Ruhen um den Körper
     return S
 
 
@@ -1606,7 +1607,8 @@ def feather(bm, root, d, up, L, W, mi, bend=0.12, tipmi=None, tip_from=0.7, band
     rows = []
     for i in range(seg + 1):
         t = i / seg
-        w = W * (math.sin(min(1.0, t * 1.15 + 0.08) * PI) ** 0.45) * (1 - 0.3 * t)
+        # breite Fahne mit abgerundetem, stumpfem Ende (keine Sägezähne an der Hinterkante)
+        w = W * (0.55 + 0.45 * math.sin(min(1.0, t * 1.6 + 0.12) * PI * 0.5)) * (1 - 0.45 * max(0.0, t - 0.7) / 0.3 * (t > 0.7))
         c = root + d * L * t - nn * L * bend * t * t
         rows.append((c - sd * w * 0.45, c + sd * w * 0.55))
     vs = [(bm.verts.new(a), bm.verts.new(b)) for a, b in rows]
@@ -1670,7 +1672,7 @@ def bird_wing(S, sx):
         d = Vector((sx * math.sin(a), math.cos(a), -0.02))
         root = wr.lerp(tp, 0.85 * u) + Vector((0, 0.004, -0.002))
         L = W['chord_p'] * (0.78 + 0.3 * math.sin(u * PI * 0.8))
-        feather(bm, root, d, up, L, W['fw'] * (1.0 - 0.25 * u), 0, W.get('bend', 0.1), 1, W.get('tip_from', 0.62), bands, 1)
+        feather(bm, root, d, up, L, W['fw'] * (1.15 - 0.3 * u), 0, W.get('bend', 0.1), 1, W.get('tip_from', 0.62), bands, 1)
     # Handdecken
     for i in range(max(3, int(5 * lod))):
         u = i / 4
@@ -1684,7 +1686,7 @@ def bird_wing(S, sx):
         u = i / (n - 1)
         root = el.lerp(wr, u) + Vector((0, 0.004, -0.001))
         d = Vector((sx * 0.08 * u, 1, -0.02))
-        feather(bm, root, d, up, W['chord_s'] * (1.0 - 0.08 * u), W['fw'] * 1.05, 0, W.get('bend', 0.1) * 0.6,
+        feather(bm, root, d, up, W['chord_s'] * (1.0 - 0.08 * u), W['fw'] * 1.35, 0, W.get('bend', 0.1) * 0.6,
                 1 if W.get('sec_tip') else None, 0.8, bands, 1)
     for i in range(max(4, int(8 * lod))):
         u = i / 7
@@ -1831,7 +1833,7 @@ def bird_anims(rig, S):
     h = S['h']
     fold = {'S:wing1.L': 0.02, 'S:wing1.R': 0.02, 'S:fold.L': 1.0, 'S:fold.R': 1.0}
     spread = {'S:wing1.L': 1.0, 'S:wing1.R': 1.0, 'S:fold.L': 0.02, 'S:fold.R': 0.02}
-    tuck = sym({'thigh*': (A.get('tuck', 70), 0, 0), 'shin*': (-40, 0, 0), 'tars*': (90, 0, 0), 'toe*': (60, 0, 0)})
+    tuck = sym({'thigh*': (A.get('tuck', 25), 0, 0), 'shin*': (-10, 0, 0), 'tars*': (35, 0, 0), 'toe*': (70, 0, 0)})
 
     def breathe(t, amt=1.0):
         b = s_(t * 2 * PI * 2)
@@ -1996,6 +1998,10 @@ def bird_spec(name, kind):
         hr = 0.03
     if song:
         J.update({'beak': (-0.1, 0.275), 'tail1': (0.18, 0.1)})
+    if kind == 'ptarmigan':   # gedrungen, kurze befiederte Läufe
+        for k in list(J):
+            if k not in ('foot', 'toe'):
+                J[k] = (J[k][0], J[k][1] - (0.045 if k not in ('knee', 'ankle') else 0.04 if k == 'knee' else 0.03))
     S = dict(name=name, kind='bird', bird=kind, J=J, leg_x=0.022 if not galli else 0.028, h=0.28, res=0.0022, tris=4500, tris_lod=1500,
              fur=fur, head_r=hr)
     bw = {'owl': 0.05, 'hen': 0.055, 'ptarmigan': 0.055}.get(kind, 0.042)
@@ -2007,9 +2013,9 @@ def bird_spec(name, kind):
         ax = (ch - pv).normalized()
         tilt = math.atan2(ax.z, -ax.y)
         L = (ch - pv).length
-        E.ell(mid + Vector((0, -0.005, -0.01)), (bw, L * 0.75, bw * 1.05), (tilt, 0, 0))                 # Rumpf
-        E.ell(ch + Vector((0, 0.012, -0.028)), (bw * 0.95, bw * 0.9, bw * 1.0), (tilt, 0, 0))             # Brust
-        E.ell(pv + Vector((0, -0.01, -0.006)), (bw * 0.8, bw * 0.9, bw * 0.75))                           # Bauch hinten
+        E.ell(mid + Vector((0, -0.005, -0.008)), (bw, L * 0.8, bw * 1.0), (-tilt, 0, 0))                 # Rumpf (Tropfenform)
+        E.ell(ch + Vector((0, 0.01, -0.03)), (bw * 0.95, bw * 0.85, bw * 1.0), (-tilt, 0, 0))            # Brust
+        E.ell(pv.lerp(P('tail0'), 0.5) + Vector((0, 0, -0.004)), (bw * 0.55, bw * 0.7, bw * 0.45), (-tilt, 0, 0))
         E.cap(P('neck0') + Vector((0, 0.012, -0.012)), P('head'), hr * (0.75 if not owl else 0.9))
         sk = P('skull')
         E.ell(sk, (hr * (1.0 if not owl else 1.15), hr * (1.05 if not owl else 0.85), hr * (0.95 if not owl else 0.95)))
@@ -2018,7 +2024,7 @@ def bird_spec(name, kind):
         E.ell(P('tail0') + Vector((0, -0.01, 0.0)), (bw * 0.5, bw * 0.6, bw * 0.4))
         for sx in (1, -1):
             Q = lambda n: P(n, sx)
-            E.ell(Q('knee').lerp(Q('ankle'), 0.4), (0.013 if not owl else 0.018, 0.016, 0.026))          # Unterschenkel (befiedert)
+            E.ell(Q('knee').lerp(Q('ankle'), 0.1) + Vector((-sx * 0.004, 0, 0)), (0.012 if not owl else 0.017, 0.014, 0.03))   # Unterschenkel (befiedert)
             if owl or kind == 'ptarmigan':
                 E.cap(Q('ankle'), Q('foot') + Vector((0, 0, 0.006)), 0.0085)                               # befiederter Lauf
         return E
@@ -2053,9 +2059,9 @@ def bird_spec(name, kind):
                      chord_p={'falcon': 0.16, 'eagle': 0.15, 'owl': 0.15, 'song': 0.11, 'hen': 0.11, 'ptarmigan': 0.11}[kind],
                      chord_s={'falcon': 0.11, 'eagle': 0.13, 'owl': 0.13, 'song': 0.075, 'hen': 0.09, 'ptarmigan': 0.09}[kind],
                      fw={'falcon': 0.02, 'eagle': 0.026, 'owl': 0.026, 'song': 0.016, 'hen': 0.022, 'ptarmigan': 0.022}[kind],
-                     np=9 if not galli else 8, ns=10, p_a0=10, p_a1=(85 if kind == 'eagle' else 70 if kind != 'falcon' else 62),
+                     np=9 if not galli else 8, ns=10, p_a0=8, p_a1=(70 if kind == 'eagle' else 48 if kind != 'falcon' else 34),
                      bands=(4 if owl or kind == 'falcon' else 0), tip_from=0.65 if kind != 'eagle' else 0.55, sec_tip=raptor)
-    S['fold'] = dict(len={'owl': 0.2, 'hen': 0.19, 'ptarmigan': 0.19}.get(kind, 0.2), drop=0.035, w=0.03 if not song else 0.026,
+    S['fold'] = dict(len={'owl': 0.15, 'hen': 0.17, 'ptarmigan': 0.16, 'song': 0.17}.get(kind, 0.2), drop=0.035, w=0.03 if not song else 0.026,
                      out=0.006, slope=0.35 if not galli else 0.1, tip_x=0.02)
     S['tailfan'] = dict(n=10 if not galli else 12, fw=0.02 if not song else 0.016, spread=0.25 if not owl else 0.3, w=0.012,
                         bands=3 if (owl or kind == 'falcon') else 0, tip=raptor or kind == 'ptarmigan', mat='Wing' if not galli else 'Tail',
@@ -2073,7 +2079,10 @@ def bird_spec(name, kind):
     if raptor:
         S['eye'].update(iris='irisBrown' if kind == 'falcon' else 'irisAmber', pupil=0.55, brow=True, dir=(0.55, -0.82, 0.1), r=hr * 0.26)
     if owl:
-        S['eye'] = dict(off=(hr * 0.42, -hr * 0.62, hr * 0.12), dir=(0.18, -0.98, 0.04), r=hr * 0.3, iris='irisOrange', pupil=0.55)
+        S['eye'] = dict(off=(hr * 0.42, -hr * 0.9, hr * 0.12), dir=(0.22, -0.97, 0.04), r=hr * 0.26, iris='irisOrange', pupil=0.55)
+        S['beak'].update(base=(0, -hr * 0.95, -hr * 0.2))
+    if song:
+        S['eye'].update(r=hr * 0.27)
     if galli:
         S['eye'].update(iris='irisOrange' if kind == 'hen' else None, pupil=0.5, r=hr * 0.2, dir=(0.95, -0.25, 0.1))
         if kind == 'ptarmigan':
@@ -2127,7 +2136,8 @@ def render_preview(rig, folder, name, shots_anim=None):
     head = rig.data.bones['head'].head_local
     shots = [('seite', Vector((L * 2.6, cy, hz + L * 0.25)), Vector((0, cy, hz))),
              ('vorne34', Vector((L * 1.5, cy - L * 2.1, hz + L * 0.6)), Vector((0, cy, hz))),
-             ('kopf', head + Vector((L * 0.45, -L * 0.85, L * 0.25)), head + Vector((0, -L * 0.05, 0)))]
+             ('kopf', head + Vector((L * 0.45, -L * 0.85, L * 0.25)), head + Vector((0, -L * 0.05, 0))),
+             ('oben', Vector((L * 1.2, cy - L * 1.6, hz + L * 2.6)), Vector((0, cy, hz)))]
     tracks = {t.name: t for t in rig.animation_data.nla_tracks}
     todo = shots_anim or [('Idle', 0), ('Walk', 6), ('Run', 3), ('Alert', 14)]
     for an, fr in todo:
@@ -2137,7 +2147,7 @@ def render_preview(rig, folder, name, shots_anim=None):
             t.mute = t.name != an
         scene.frame_set(fr)
         for sn, pos, look in shots:
-            if an != 'Idle' and sn != 'seite':
+            if an != 'Idle' and sn != 'seite' and not (an in ('Fly', 'Glide') and sn == 'oben'):
                 continue
             cam.location = pos
             cam.rotation_euler = (look - pos).to_track_quat('-Z', 'Y').to_euler()

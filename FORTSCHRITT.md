@@ -14,7 +14,7 @@ Frühere Aufträge: `docs/fortschritt/FROSTZINNEN.md`, `docs/fortschritt/MEGA_UP
 | 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | erledigt (Stil OK) |
 | 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | Ritter OK; Klassen, Ausrüstung, Erstellung erledigt |
 | 5 | NPCs: Oma Linde + Schmied, dann alle | erledigt (alle 31 Bewohner) |
-| 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | Reh + Hirsch fertig, wartet auf OK ⏸ |
+| 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | alle 19 Tiere fertig und eingebaut, wartet auf OK ⏸ |
 | 7 | Dorf Sonnental ⏸ vorher/nachher, dann ganzes Dorf | offen |
 | 8 | Regionswaffen + Boss-Waffen ⏸, Effekte, Icons, Beute, Händler | offen |
 | 9 | Abschluss-Test | offen |
@@ -198,3 +198,43 @@ Regionen von Kaladronien.
 - **Tier-Galerie** `?galerie=tiere` (`src/debug/AnimalGallery.js`): alle Tiere mit der Spielfigur als Maßstab.
   - Ansichten: Reihe, Nahaufnahme ¾ und Seite. Mit ↑/↓ wechselt man die Animation.
   - In der Konsole: `__tiere.show('hirsch','run','seite')`, `__tiere.freeze(0.3)`.
+
+## Schritt 6 – Tiere (Teil 2: alle Tiere)
+
+- **`blender/animal_kit.py`** (neu): ein Baukasten für alle weiteren Tiere. Er enthält:
+  - Metaball-Körper mit Muskeln.
+  - Mal-Regeln für Fellzonen.
+  - Fellkarten an Hals, Rücken und Schwanz.
+  - Augen mit Glanzpunkt (je nach Tier mit Iris und Schlitzpupille).
+  - Bewegliche Ohren, Krallen und Zehen.
+  - Ein Skelett mit Bein-IK: Pfoten bleiben beim Sitzen und Liegen am Boden.
+
+  Aufruf wie bisher: `python blender/build_animals.py fuchs,wolf,…`.
+  Familien und ihre Animationen:
+  - Vierbeiner (Fuchs, Wolf, Katze, Steinbock): Idle, Umschauen, Ohr/Schwanz, Grasen/Schnuppern, Schreck,
+    Gehen, Traben, Galopp, Sprung. Dazu Sitzen, Liegen, Schlafen, Mäusesprung und Biss, beim Wolf auch Heulen.
+  - Hasen (Kaninchen, Präriehase, Schneehase): Hoppeln, Rennen, Männchen, Mümmeln, Schreck, Sprung.
+  - Nager (Eichhörnchen, Murmeltier, Präriehund): Männchen, Fressen mit den Pfoten, Warnruf, Rennen, Klettern.
+  - Eidechse: gespreizte Beine, S-Schwung beim Laufen, Liegestütze.
+  - Vögel (Singvogel, Eule, Falke, Adler, Schneehuhn, Huhn):
+    - Flügel aus einzelnen Federn (Hand- und Armschwingen, Deckfedern) und ein Schwanzfächer.
+    - Am Boden sind die Flügel angelegt, im Flug gespreizt.
+    - Animationen: Picken, Hüpfen, Gehen/Rennen, Putzen, ruckartiges Umschauen (Eule bis 150°),
+      Auffliegen, Flügelschlag, Gleiten, Flattern.
+- Jedes Tier hat eine schlanke Handy-Fassung (`tier_<id>_lod.glb`).
+- **`src/data/animals.js`**: alle 19 Tiere mit Gebiet, Animationen, Ruhe-Abwechslung (`idles`) und Schrittlänge
+  (`stride`, damit die Beine zum Tempo passen). Die Maßstäbe stehen in `models.js`.
+- **`src/systems/Animals.js`**:
+  - `animalPart()` baut ein Tier für die Lebens-Systeme.
+  - `driveAnimal()` wählt die Animation nach Zustand und Tempo (stehen, gehen, traben, rennen) und wechselt in
+    Ruhe zwischen Umschauen, Grasen, Sitzen und so weiter.
+- **Eingebaut** (die alten Modelle bleiben als Rückfall, falls ein Modell fehlt):
+  - Funkelwald: Kaninchen, Eichhörnchen (klettert), Singvogel-Schwärme (picken, fliegen auf, gleiten),
+    neu auch ein Fuchs und eine Eule.
+  - Glutsand-Weiten: Eidechse, Präriehase, kreisender Falke, Präriehund am Bau.
+  - Frostzinnen: Schneehase, Fuchs (Mäusesprung), Murmeltier, Steinbock, Schneehühner, Adler.
+  - Dorf: Hühner und die Katze auf Oma Lindes Bank, die schläft und den Kopf hebt, wenn man näher kommt.
+  - Druidin: Der Tierfreund-Wolf ist jetzt der organische Wolf mit Leuchtblättern. Er läuft, rennt und beißt
+    mit eigenen Animationen. Sein Modell wird für die Druidin vorab geladen.
+- **Tier-Galerie**: Die Reihe zeigt die Tiere des Gebiets, in dem das gewählte Tier lebt.
+  Vögel schweben beim Fliegen und Gleiten in der Luft.

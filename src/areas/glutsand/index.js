@@ -160,7 +160,8 @@ export default function glutsand(gebiet) {
     scene,
     waypoints,
     camps: CAMPS,
-    prepare: () => Promise.all([Models.load('glutsand'), Models.load('obelisk'), Models.load('sandtyrann'), Models.load('desertlife')]),
+    prepare: () => Promise.all([Models.load('glutsand'), Models.load('obelisk'), Models.load('sandtyrann'), Models.load('desertlife'),
+      ...['tier_eidechse', 'tier_praeriehase', 'tier_falke', 'tier_praeriehund'].map((m) => Models.load(m))]),
 
     build(game, world) {
       // 1. Stimmungsorte (Handelsposten, Oase, Tempel, Ruinen, Tafelberge, Felsbogen)

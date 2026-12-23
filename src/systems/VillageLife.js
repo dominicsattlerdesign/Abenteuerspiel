@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ToonMaterial, toon, addOutline } from './Materials.js';
 import { Models } from './Models.js';
+import { animalPart, driveAnimal } from './Animals.js';
 import { scanMarks } from './VillageBuilder.js';
 import { waterMaterial } from './Terrain.js';
 import { glowTexture } from './World.js';
@@ -49,6 +50,7 @@ export class VillageLife {
     this._buildBirds();
     this._buildChickens();
     this._buildCat();
+    this._loadAnimals();
     this._buildPollen();
     this._buildLeaves();
     this._buildVillagers();
@@ -278,6 +280,29 @@ export class VillageLife {
     this.root.add(this.chickenMesh);
   }
 
+  /**
+   * Organische Hühner und Katze (Skelett, src/data/animals.js) nachladen und die einfachen ersetzen,
+   * sobald sie da sind – bis dahin (und wenn das Laden scheitert) bleiben die einfachen Modelle.
+   */
+  _loadAnimals() {
+    Promise.all([Models.load('tier_huhn'), Models.load('tier_katze')]).then(() => {
+      if (this.disposed) return;
+      const hens = this.chickens.map(() => animalPart(this.root, 'huhn'));
+      if (hens.every(Boolean)) {
+        this.chickens.forEach((c, i) => { c.m = hens[i]; });
+        this.chickenMesh.visible = false;
+      } else hens.forEach((h) => h && this.root.remove(h.o));
+      const cat = animalPart(this.root, 'katze');
+      if (cat && this.cat) {
+        const C = ANIMALS.cat;
+        cat.o.position.set(C.x, C.y, C.z);
+        cat.o.rotation.y = C.rot + Math.PI / 2;   // altes Modell schaute nach +X, das neue nach +Z
+        this.root.remove(this.cat);
+        this.cat = cat.o; this.catAnimal = cat;
+      }
+    }).catch(() => {});
+  }
+
   // ---------------------------------------------------------------------------
   //  Katze, die auf Oma Lindes Bank schläft (Schwanz wedelt, schnurrt in der Nähe)
   // ---------------------------------------------------------------------------
@@ -401,6 +426,7 @@ export class VillageLife {
   }
 
   dispose() {
+    this.disposed = true;
     this.berg?.dispose();
     removeEventListener('resize', this.smoke._onResize);
     for (const v of this.villagers || []) v.parts.group.parent?.remove(v.parts.group);
@@ -581,6 +607,11 @@ export class VillageLife {
           c.target.set(rnd(A.x0, A.x1), 0, rnd(A.z0, A.z1));
         }
       }
+      if (c.m) {   // Skelett: picken, umschauen, putzen, laufen, rennen
+        c.m.o.position.set(c.pos.x, 0, c.pos.z); c.m.o.rotation.y = c.yaw;
+        driveAnimal(c.m, dt, null, walking ? c.speed : 0);
+        return;
+      }
       const peck = walking ? 0 : Math.max(0, Math.sin(c.t * 4 + i)) ** 8 * 0.7;
       _p.set(c.pos.x, walking ? Math.abs(Math.sin(c.t * 14)) * 0.05 : 0, c.pos.z);
       _e.set(peck, c.yaw, walking ? Math.sin(c.t * 14) * 0.1 : 0, 'YXZ');
@@ -591,10 +622,13 @@ export class VillageLife {
 
   _updateCat(dt, t, pp) {
     if (!this.cat) return;
-    this.catTail.rotation.y = Math.sin(t * 1.5) * 0.5;
-    this.catTail.rotation.z = 0.3 + Math.sin(t * 0.9) * 0.15;
-    this.catBody.scale.y = 1 + Math.sin(t * 1.8) * 0.05;   // atmet
     const near = Math.hypot(pp.x - this.cat.position.x, pp.z - this.cat.position.z) < 2.5;
+    if (this.catAnimal) driveAnimal(this.catAnimal, dt, near ? 'lie' : 'sleep');   // schläft; kommt man nah, hebt sie den Kopf
+    else {
+      this.catTail.rotation.y = Math.sin(t * 1.5) * 0.5;
+      this.catTail.rotation.z = 0.3 + Math.sin(t * 0.9) * 0.15;
+      this.catBody.scale.y = 1 + Math.sin(t * 1.8) * 0.05;   // atmet
+    }
     this._catHearts -= dt;
     if (near && this._catHearts <= 0) {
       this._catHearts = 0.7;

@@ -71,6 +71,8 @@ export const DESERT_DETAIL = {
     lizard: 6, jackrabbit: 4, hawk: 3, beetle: 8, prairieDogs: 7,
     flee: { lizard: 4, jackrabbit: 7, prairieDog: 8 }, fight: 15, respawn: [20, 40],
     hawkHeight: [13, 18], hawkRadius: [8, 16],
+    speed: { lizardDart: 3.2, lizardRun: 7, hareHop: 1.8, hareRun: 8 },   // m/s
+    hawkScale: 1.3, dogSink: 0.4,   // Falke (Skelett-Modell) im Himmel etwas größer; so tief taucht der Präriehund ab (m)
   },
 
   /** Bewegung: Sandschleier (flache, ziehende Schleier), Sand von den Kämmen, Steppenläufer, Staubteufel */

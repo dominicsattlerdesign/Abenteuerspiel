@@ -17,7 +17,7 @@ export default function funkelwald() {
     scene: AREAS.forest,
     waypoints: [],        // stehen schon in src/data/waypoints.js (aus forest.js)
     // Stimmungsorte (Hütte, Mühle, Turm, Ruine, Steinkreis) erst beim Betreten laden
-    prepare: () => Promise.all([Models.load('landmarks'), Models.load('forestlife'), Models.load('tier_reh'), Models.load('tier_hirsch')]),
+    prepare: () => Promise.all([Models.load('landmarks'), Models.load('forestlife'), ...['tier_reh', 'tier_hirsch', 'tier_fuchs', 'tier_kaninchen', 'tier_eichhoernchen', 'tier_vogel', 'tier_eule'].map((m) => Models.load(m))]),
     build(game, world) {
       const landmarks = placeLandmarks(world);   // zuerst: hält ihren Platz von Deko und Truhen frei
       game.forest = buildForest(world);

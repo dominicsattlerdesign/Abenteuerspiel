@@ -206,7 +206,8 @@ export default function frostzinnen(gebiet) {
     scene,
     waypoints,
     camps: CAMPS,
-    prepare: () => Promise.all([Models.load('frostzinnen'), Models.load('runensaeule'), Models.load('frostlife'), Models.load('frostorte'), Models.load('gletscherherz'), Models.load('gletscherarena')]),
+    prepare: () => Promise.all([Models.load('frostzinnen'), Models.load('runensaeule'), Models.load('frostlife'), Models.load('frostorte'), Models.load('gletscherherz'), Models.load('gletscherarena'),
+      ...['tier_schneehase', 'tier_fuchs', 'tier_murmeltier', 'tier_steinbock', 'tier_schneehuhn', 'tier_adler'].map((m) => Models.load(m))]),
 
     build(game, world) {
       // 1. Stimmungsorte: frostzinnen.glb (Almhütte, Heustadel, Wasserfall, Jagdhütte) und frostorte.glb (Rest)

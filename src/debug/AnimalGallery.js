@@ -11,14 +11,17 @@ import galerie from '../areas/galerie/index.js';
 /**
  * TIER-GALERIE (Aufruf: ?galerie=tiere)
  *
- * Alle Umgebungstiere aus src/data/animals.js nebeneinander, mit der Spielfigur als Größenvergleich.
- * Ansichten: alle in einer Reihe (Spielkamera-Winkel), Nahaufnahme ¾ von vorne, Seite (für Gangarten).
+ * Alle Umgebungstiere aus src/data/animals.js, mit der Spielfigur als Größenvergleich.
+ * Ansichten: Reihe (alle Tiere des Gebiets, in dem das gewählte lebt), Nahaufnahme ¾ von vorne, Seite (für Gangarten).
+ * Vögel schweben beim Fliegen/Gleiten in der Luft.
  *
  * Steuerung: ←/→ Tier · ↑/↓ Animation · Q/E (LB/RB) Ansicht · A/Enter Pause · Esc (B) zurück ins Spiel
  * In der Browser-Konsole: __tiere.show('hirsch', 'run', 'seite'), __tiere.freeze(0.3) (Bild bei 30 % der Animation)
  */
 export const TIER_ANSICHTEN = ['reihe', 'nah', 'seite'];
-const ANSICHT_NAME = { reihe: 'Alle Tiere', nah: 'Nahaufnahme ¾', seite: 'Seite' };
+const ANSICHT_NAME = { reihe: 'Alle Tiere des Gebiets', nah: 'Nahaufnahme ¾', seite: 'Seite' };
+const AIR = ['fly', 'glide', 'takeoff'];   // in der Luft zeigen
+const AIR_Y = 1.3;
 const GAP = 1.2;      // Abstand zwischen den Tieren (m)
 
 export class AnimalGallery {
@@ -58,9 +61,14 @@ export class AnimalGallery {
       g.scene.add(c.object);
       this.items.push({ id, c, len, wid, h: box.max.y, x: 0 });
     }
-    // Reihe: Tiere quer (Kopf nach links), Abstand nach Körperlänge
-    for (const it of this.items) { x += it.len / 2; it.x = x; x += it.len / 2 + GAP; }
-    this.width = x;
+    // Reihe je Gebiet: Tiere quer (Kopf nach links), Abstand nach Körperlänge
+    this.widths = {};
+    for (const it of this.items) {
+      const area = ANIMALS[it.id].area;
+      x = this.widths[area] || 0;
+      x += it.len / 2; it.x = x; x += it.len / 2 + GAP;
+      this.widths[area] = x;
+    }
     this.ui = document.createElement('div');
     this.ui.style.cssText = 'position:fixed;left:16px;top:16px;z-index:50;padding:10px 14px;border-radius:10px;'
       + 'background:rgba(40,32,24,.82);color:#f0e6d2;font:14px/1.45 system-ui,sans-serif;max-width:380px;pointer-events:none';
@@ -74,16 +82,18 @@ export class AnimalGallery {
   /** Tier, Animation und Ansicht wählen */
   show(id = this.item.id, anim = this.anim, view = this.view) {
     this.index = Math.max(0, this.items.findIndex((it) => it.id === id));
+    if (!ANIMALS[id]?.anims.includes(anim)) anim = 'idle';
     this.anim = anim; this.view = view;
-    const g = this.game, p = g.player, cam = g.rig.camera;
+    const g = this.game, p = g.player, cam = g.rig.camera, area = ANIMALS[this.item.id].area;
+    this.width = this.widths[area];
     for (const it of this.items) {
-      const vis = view === 'reihe' || it === this.item;
+      const vis = view === 'reihe' ? ANIMALS[it.id].area === area : it === this.item;
       it.c.object.visible = vis;
-      it.c.object.position.set(view === 'reihe' ? it.x : 0, 0, 0);
+      it.c.object.position.set(view === 'reihe' ? it.x : 0, it === this.item && AIR.includes(anim) ? AIR_Y : 0, 0);
       it.c.object.rotation.y = -Math.PI / 2;          // Kopf nach −X (links im Bild)
       it.c.anim?.play(view === 'reihe' && it !== this.item ? 'idle' : anim, false, true, 0);
     }
-    const it = this.item;
+    const it = this.item, yo = it.c.object.position.y;
     // Spielfigur zum Größenvergleich links neben der Reihe
     p.position.set(view === 'reihe' ? -0.9 : -it.len / 2 - 1.3, 0, 0.3);
     p.mesh.visible = view !== 'nah';
@@ -99,13 +109,13 @@ export class AnimalGallery {
     } else if (view === 'nah') {
       cam.fov = 30; cam.updateProjectionMatrix();
       const d = it.len * 1.5 + 1.4;
-      cam.position.set(-d * 0.7, it.h * 0.75, d * 0.75);
-      cam.lookAt(-it.len * 0.12, it.h * 0.52, 0);
+      cam.position.set(-d * 0.7, it.h * 0.75 + yo, d * 0.75);
+      cam.lookAt(-it.len * 0.12, it.h * 0.52 + yo, 0);
     } else {
       cam.fov = 35; cam.updateProjectionMatrix();
       const d = Math.max(4.2, it.len * 3.4);
-      cam.position.set(-0.5, it.h * 0.55, d);
-      cam.lookAt(-0.5, it.h * 0.45, 0);
+      cam.position.set(-0.5, it.h * 0.55 + yo * 0.6, d);
+      cam.lookAt(-0.5, it.h * 0.45 + yo * 0.8, 0);
     }
     g.world.followTarget?.(new THREE.Vector3(0, 0, 0));
     this._label();

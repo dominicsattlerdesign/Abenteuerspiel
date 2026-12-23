@@ -35,7 +35,9 @@ export const FOREST_DETAIL = {
   /** Tiere (nicht angreifbar): Anzahl rund um die Figur (wandern mit ihr mit, außer Sicht); flee = Abstand (m), ab dem sie fliehen; fight = Kampf in der Nähe */
   animals: {
     deer: 3, rabbit: 6, squirrel: 4, birdFlocks: 3, birdsPerFlock: [4, 7], butterflies: 10, dragonflies: 5, fish: 6,
-    flee: { deer: 10, rabbit: 5, squirrel: 4.5, bird: 6.5 }, fight: 15, respawn: [25, 45],
+    fox: 1, owl: 1,
+    flee: { deer: 10, rabbit: 5, squirrel: 4.5, bird: 6.5, fox: 8, owl: 7 }, fight: 15, respawn: [25, 45],
+    speed: { rabbitHop: 1.6, rabbitRun: 5.5, squirrelRun: 3, foxWalk: 0.8, foxRun: 6.5 },   // m/s
     flap: 11, glide: 0.35,   // Vögel: Flügelschläge je Sekunde (×2π), Anteil Gleiten
   },
 
