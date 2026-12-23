@@ -1,5 +1,5 @@
 """
-Baukasten für Blender-Modelle von „Funkelwald-Abenteuer“ (siehe ART_STYLE.md).
+Baukasten für Blender-Modelle von „Abenteuer in Kaladronien“ (siehe ART_STYLE.md).
 
 Alle Teile sind einfache, leicht abgeschrägte (gebevelte) Grundformen. Ein Gebäude
 wird in EINEM Mesh gesammelt (ein Material-Slot pro Palettenfarbe) – das gibt im

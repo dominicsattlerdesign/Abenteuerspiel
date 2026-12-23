@@ -78,6 +78,7 @@ const DOOR_SIGNS = {
 import { Portal } from '../entities/Portal.js';
 import { Chest } from '../entities/Chest.js';
 import { shopStock as makeShopStock, furify } from '../systems/Items.js';
+import { BRAND, TITLE_SCREEN } from '../data/brand.js';
 import { SaveGame } from '../systems/SaveGame.js';
 import { setGate } from '../systems/ForestBuilder.js';
 import { loadArea, loadedArea } from '../systems/AreaLoader.js';
@@ -254,7 +255,9 @@ export class Game {
       this.state = 'gallery';
       import('../debug/Gallery.js').then((m) => { this.gallery = new m.Gallery(this); });
     } else {
-      const go = () => (SaveGame.has() ? this._showTitle() : this._startCreation(hudRoot));
+      // Titelbildschirm immer zeigen; automatisierte Tests ohne Spielstand gehen direkt zur Charaktererstellung (außer mit ?titel)
+      const skipTitle = navigator.webdriver && !SaveGame.has() && !/[?&]titel/.test(location.search);
+      const go = () => (skipTitle ? this._startCreation(hudRoot) : this._showTitle());
       // Erster Start: Eingabeart wählen (Vorschlag passend zum Gerät). Automatisierte Tests überspringen das,
       // außer mit ?eingabe=frage
       const ask = !Settings.get('inputMode') && (!navigator.webdriver || /[?&]eingabe=frage/.test(location.search));
@@ -2316,7 +2319,7 @@ export class Game {
   _tutorial(page) {
     const h = this.hud, b = (a) => h.btn(a);
     const pages = [
-      ['👵', 'Willkommen!', `„Hallo ${this.player.name}! Ich bin Oma Linde. Schön, dass du da bist! Lass mich dir zeigen, wie alles funktioniert.“`],
+      ['👵', 'Willkommen!', `„Hallo ${this.player.name}! Ich bin Oma Linde. Willkommen in Sonnental, dem friedlichsten Dorf in ganz ${BRAND.realm} … zumindest bisher. Schön, dass du da bist! Lass mich dir zeigen, wie alles funktioniert.“`],
       ['🏃', 'Laufen & Kämpfen', `${b('move')} Laufen<br>${b('attack')} Angreifen – du zielst automatisch auf das nächste Monster!<br>${b('dodge')} Ausweichen – ein schneller Schritt aus der Gefahr (2 Ladungen)!`],
       ['✨', 'Fähigkeiten', `${b('skill1')} ${b('skill2')} ${b('skill3')} Fähigkeiten (kosten Mana 💧)<br>Bei jedem Level bekommst du einen Skillpunkt.<br>${b('inventory')} öffnet Rucksack & Skilltree.`],
       ['🧪', 'Tränke', `${b('potionHealth')} Lebenstrank ❤️ · ${b('potionMana')} Manatrank 💧<br>Neue Tränke verkauft Kräuterhexe Mathilda 🧪.`],
@@ -2572,23 +2575,33 @@ export class Game {
     });
   }
 
-  _showTitle() {
+  _showTitle(instant = false) {
     this.state = 'title';
     this.music.setTrack('title');
     this.hud.root.classList.add('hidden-hud');
     this.player.mesh.visible = false;
+    if (!instant) this._titleT = 0;
+    this.hud.setDevice(this.input.device);
     const info = SaveGame.peek();
     const cls = info && `${CLASSES[info.classId]?.icon || ''} ${CLASS_NAMES[info.classId]?.[info.body || CLASS_LOOK_DEFAULTS[info.classId]?.body] || ''}`;
+    const T = TITLE_SCREEN;
     this.menu.onClose = null;
     this.menu.show({
-      variant: 'title', title: '<span>✨🌲✨</span>Funkelwald-Abenteuer',
+      variant: 'title',
+      title: `<img class="title-logo${instant ? ' instant' : ''}" src="${BRAND.logo}" alt="${BRAND.name}"
+>`,
       onBack: () => {},
       options: [
-        { label: '▶️ Weiterspielen', note: info ? `${info.name} · ${cls} · Lv ${info.level}` : '', action: () => this._continueGame() },
+        ...(info ? [{ label: '▶️ Weiterspielen', note: `${info.name} · ${cls} · Lv ${info.level}`, action: () => this._continueGame() }] : []),
         { label: '🌟 Neues Spiel', action: () => this._newGameFromTitle() },
-        { label: '🕹️ Steuerung mit', note: this._inputModeName(), action: () => { this._cycleInputMode(); this._showTitle(); this.menu.nav.focus(this.menu.el.querySelectorAll('button[data-opt]')[2]); } },
+        { label: '🕹️ Steuerung mit', note: this._inputModeName(), action: () => {
+          this._cycleInputMode(); this._showTitle(true);
+          const btns = this.menu.el.querySelectorAll('button[data-opt]'); this.menu.nav.focus(btns[btns.length - 1]);
+        } },
       ],
     });
+    this.menu.el.classList.toggle('title-instant', instant);
+    for (const [k, v] of [['--logo-delay', T.logoDelay], ['--logo-fade', T.logoFade], ['--menu-delay', T.menuDelay]]) this.menu.el.style.setProperty(k, `${v}s`);
   }
 
   /** Layout-Editor der Touch-Tasten (aus den Optionen) */
@@ -2635,12 +2648,20 @@ export class Game {
     });
   }
 
+  /** Titelbildschirm: langsame Kamerafahrt hoch über Sonnental (Werte in src/data/brand.js) */
   _tickTitle(dt) {
     this.menu.update(dt);
-    const cam = this.rig.camera, a = this.time * 0.06;
-    cam.position.set(Math.sin(a) * 20, 12, Math.cos(a) * 20);
-    cam.lookAt(0, 1, 0);
-    this.world.followTarget(new THREE.Vector3(0, 0, 0));
+    this._titleT = (this._titleT || 0) + dt;
+    const o = TITLE_SCREEN.orbit, t = this._titleT;
+    const a = -0.6 + (t / TITLE_SCREEN.flightSeconds) * Math.PI * 2;
+    const ease = Math.min(1, t / 6), e = ease * ease * (3 - 2 * ease);   // am Anfang von etwas tiefer hinaufschweben
+    const cam = this.rig.camera;
+    const r = o.radius + Math.sin(a * 2) * o.sway;
+    cam.position.set(o.center[0] + Math.sin(a) * r, o.height * (0.72 + 0.28 * e) + Math.sin(a * 3) * 2, o.center[2] + Math.cos(a) * r);
+    const look = this._titleLook || (this._titleLook = new THREE.Vector3());
+    look.set(o.center[0] + Math.sin(a + 0.9) * o.sway, o.lookHeight, o.center[2] + Math.cos(a + 0.9) * o.sway);
+    cam.lookAt(look);
+    this.world.followTarget(look);
   }
 
   _continueGame() {

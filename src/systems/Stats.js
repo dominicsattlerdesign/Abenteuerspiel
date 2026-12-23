@@ -1,3 +1,4 @@
+import { STORAGE_KEYS } from './Storage.js';
 /**
  * Debug-Statistik: zählt beim Spielen mit, woher Erfahrung und Beute kommen.
  * Einblenden mit F9 (nur mit ?debug in der Adresse). Bleibt nur für die laufende Sitzung
@@ -7,7 +8,7 @@
  *   Stats.item('gegner normal', 'magic')
  *   Stats.chest('wood')
  */
-const KEY = 'funkelwald-debug-stats-v1';
+const KEY = STORAGE_KEYS.stats;
 const RAR = ['common', 'magic', 'rare', 'legendary'];
 const RAR_DE = { common: 'Gewöhnlich', magic: 'Magisch', rare: 'Selten', legendary: 'Legendär' };
 

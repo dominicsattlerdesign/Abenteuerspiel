@@ -1,10 +1,11 @@
 import { ensureNextId } from './Items.js';
+import { STORAGE_KEYS } from './Storage.js';
 
 /**
  * Spielstand im Browser speichern (localStorage).
  * Automatisch beim Betreten des Dorfs, manuell im Pausenmenü.
  */
-const KEY = 'funkelwald-abenteuer-save-v1';
+const KEY = STORAGE_KEYS.save;
 export const SAVE_VERSION = 3;
 
 export const SaveGame = {

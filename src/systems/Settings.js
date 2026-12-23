@@ -1,11 +1,12 @@
 import { DIFFICULTY, DEFAULT_SETTINGS } from '../data/settings.js';
 import { GRAPHICS } from '../data/graphics.js';
+import { STORAGE_KEYS } from './Storage.js';
 
 /**
  * Optionen (Musik, Geräusche, Vibration, Schwierigkeit). Gelten für alle Spielstände
  * und werden im Browser gespeichert (localStorage), getrennt vom Spielstand.
  */
-const KEY = 'funkelwald-abenteuer-settings-v1';
+const KEY = STORAGE_KEYS.settings;
 
 export const Settings = {
   values: { ...DEFAULT_SETTINGS },

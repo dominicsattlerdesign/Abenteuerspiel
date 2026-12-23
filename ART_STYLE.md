@@ -1,4 +1,4 @@
-# 🎨 Art Style: Funkelwald-Abenteuer
+# 🎨 Art Style: Abenteuer in Kaladronien
 
 Diese Regeln gelten für alles, was man im Spiel sieht: für Code-Modelle genauso wie für Blender-Assets.
 Ein neues Asset ist fertig, wenn es neben den anderen aussieht, als käme es aus derselben Spielzeugkiste.

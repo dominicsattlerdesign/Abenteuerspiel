@@ -1,4 +1,6 @@
 // Einstiegspunkt: erst Blender-Modelle laden (falls vorhanden), dann Spiel erzeugen und starten
+import './systems/Storage.js';   // zuerst: alte Speicherdaten („Funkelwald-Abenteuer“) übernehmen
+import { BRAND } from './data/brand.js';
 import { Game } from './core/Game.js';
 import { Models } from './systems/Models.js';
 import { Gear } from './systems/Gear.js';
@@ -13,7 +15,8 @@ Mobile.registerServiceWorker();
 UiScale.apply();   // HUD-Größe passend zum Bildschirm (Handy kleiner)
 const loading = document.createElement('div');
 loading.className = 'loading-screen';
-loading.innerHTML = '<div>✨🌲✨</div><div class="loading-text">Lade Funkelwald …</div>';
+loading.innerHTML = `<img class="loading-crest" src="${BRAND.crest}" alt=""><div class="loading-name">${BRAND.name}</div>
+  <div class="loading-text">Lade Kaladronien …</div>`;
 hud.appendChild(loading);
 
 // Schriften vorab laden: Karten und Vorschaubilder malen Text in Canvas und brauchen sie sofort

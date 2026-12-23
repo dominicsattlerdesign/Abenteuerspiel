@@ -1,5 +1,5 @@
 /**
- * Aufträge (Quests) im Funkelwald-Abenteuer.
+ * Aufträge (Quests) in „Abenteuer in Kaladronien“.
  *
  * Felder:
  *   id, giver      Auftraggeber (NPC-id: elder, smith, witch, host, paul, konrad · Glutsand: samira, ruben · Frostzinnen: hedda)

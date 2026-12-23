@@ -276,6 +276,40 @@ function ribbon(ctx, x, y, w, text) {
   ctx.restore();
 }
 
+/**
+ * Überschrift der Weltkarte in verzierter Kartenschrift: großes Band, rote Schmuck-Initiale,
+ * gesperrte Buchstaben, kleine Zierranken links und rechts.
+ */
+function mapTitle(ctx, x, y, text) {
+  ribbon(ctx, x, y + 4, 270, '');
+  ctx.save(); ctx.translate(x, y + 4);
+  ctx.textBaseline = 'middle';
+  const first = text[0], rest = text.slice(1);
+  ctx.font = 'bold 26px Alegreya, Georgia, serif';
+  const sp = 2.2;   // Sperrung
+  const restW = [...rest].reduce((w, ch) => w + ctx.measureText(ch).width + sp, -sp);
+  ctx.font = 'bold 38px Alegreya, Georgia, serif';
+  const firstW = ctx.measureText(first).width;
+  let cx = -(firstW + 3 + restW) / 2;
+  ctx.fillStyle = '#7a2e22'; ctx.textAlign = 'left';
+  ctx.fillText(first, cx, 1);
+  ctx.strokeStyle = 'rgba(60,30,15,.6)'; ctx.lineWidth = 0.8; ctx.strokeText(first, cx, 1);
+  cx += firstW + 3;
+  ctx.font = 'bold 26px Alegreya, Georgia, serif'; ctx.fillStyle = INK;
+  for (const ch of rest) { ctx.fillText(ch, cx, 3); cx += ctx.measureText(ch).width + sp; }
+  // Zierranken: kleine Spirale + Punkt auf jeder Seite
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.3; ctx.fillStyle = INK;
+  for (const side of [-1, 1]) {
+    const bx = side * 118;
+    ctx.beginPath(); ctx.moveTo(bx, 3);
+    ctx.bezierCurveTo(bx + side * 6, -8, bx + side * 14, -4, bx + side * 10, 3);
+    ctx.bezierCurveTo(bx + side * 7, 8, bx + side * 3, 4, bx + side * 6, 1);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx - side * 6, 3, 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
 // ---------------------------------------------------------------------------
 //  Grundbild
 // ---------------------------------------------------------------------------
@@ -451,6 +485,6 @@ export function drawBase(areas, home, scale = 2) {
   ctx.lineWidth = 0.8; ctx.strokeRect(16, 16, MAP_W - 32, MAP_H - 32);
 
   compass(ctx, 930, 600, 46);
-  ribbon(ctx, 150, 52, 220, 'Das Reich Sonnental');
+  mapTitle(ctx, 172, 58, 'Kaladronien');
   return { canvas: cv, regions, coast };
 }

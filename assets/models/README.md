@@ -1,4 +1,4 @@
-# 🧩 Blender-Modelle für das Funkelwald-Abenteuer
+# 🧩 Blender-Modelle für „Abenteuer in Kaladronien“
 
 Leg hier `.glb`-Dateien ab. Beim nächsten Neuladen ersetzt das Spiel damit automatisch die
 Platzhalter-Figuren. Fehlt eine Datei, bleibt einfach der Platzhalter. Kaputt gehen kann also nichts.

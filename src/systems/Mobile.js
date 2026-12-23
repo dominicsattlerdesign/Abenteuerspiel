@@ -1,4 +1,5 @@
 import { MOBILE } from '../data/touch.js';
+import { BRAND } from '../data/brand.js';
 
 /**
  * Handy & Tablet (Teil C6):
@@ -34,8 +35,7 @@ export const Mobile = {
     const touch = isTouchDevice();
     const el = document.createElement('div');
     el.className = 'tap-start';
-    el.innerHTML = `<div class="ts-box"><div class="ts-icon">✨🌲✨</div>
-      <div class="ts-title">Funkelwald-Abenteuer</div>
+    el.innerHTML = `<div class="ts-box"><img class="ts-logo" src="${BRAND.logo}" alt="${BRAND.name}">
       <div class="ts-go">${touch ? '👆 Zum Starten tippen' : '👆 Zum Starten klicken oder eine Taste drücken'}</div>
       <div class="ts-small">🔊 Mit Ton spielen macht mehr Spaß</div></div>`;
     root.appendChild(el);

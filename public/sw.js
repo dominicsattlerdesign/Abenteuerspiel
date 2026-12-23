@@ -5,7 +5,7 @@
  *   und dabei speichern → Gebiete, die man einmal betreten hat, laden danach ohne Netz
  * Wird nur im fertigen Build angemeldet (src/systems/Mobile.js).
  */
-const CACHE = 'funkelwald-v1';
+const CACHE = 'kaladronien-v1';   // alter Name „funkelwald-v1“ wird beim Aktivieren gelöscht (alles außer CACHE)
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {

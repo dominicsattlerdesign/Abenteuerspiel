@@ -1,7 +1,7 @@
 {
-  "name": "Funkelwald-Abenteuer",
-  "short_name": "Funkelwald",
-  "description": "Ein Abenteuer im Funkelwald – für Controller, Maus & Tastatur und Touch.",
+  "name": "Abenteuer in Kaladronien",
+  "short_name": "Kaladronien",
+  "description": "Ein Abenteuer im Reich Kaladronien – für Controller, Maus & Tastatur und Touch.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
@@ -10,8 +10,21 @@
   "background_color": "#140d08",
   "theme_color": "#3d2c20",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

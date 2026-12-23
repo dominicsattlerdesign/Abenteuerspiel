@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { STORAGE_KEYS } from './Storage.js';
 
 /**
  * Karten-Daten je Gebiet:
@@ -12,7 +13,7 @@ export const REVEAL_RADIUS = 13;    // so weit sieht man um sich herum (Meter)
 
 const PARCH = [0xe8, 0xd6, 0xb0];   // helles Pergament
 const INK = [0x5a, 0x40, 0x2a];     // Tinte (dunkle Stellen)
-const IMG_KEY = 'funkelwald-karte-';
+const IMG_KEY = STORAGE_KEYS.mapImage;
 
 export class MapData {
   constructor() {

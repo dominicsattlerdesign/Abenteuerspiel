@@ -1,6 +1,13 @@
-# ✨ Funkelwald-Abenteuer ✨
+# Abenteuer in Kaladronien
 
 Ein fröhliches, kinderfreundliches Action-RPG für den Browser (Three.js + Vite).
+
+**Kaladronien** ist das Reich, in dem das Spiel spielt. Sonnental ist ein Dorf darin; der Funkelwald,
+die Glutsand-Weiten und die Frostzinnen sind Regionen von Kaladronien. (Bis Dezember 2026 hieß das
+Spiel „Funkelwald-Abenteuer“ – alte Spielstände und Einstellungen werden beim ersten Start automatisch
+übernommen, siehe `src/systems/Storage.js`.)
+
+Logo, Wappen und App-Symbol: `blender/build_logo.py` → `public/logo/`, `public/icons/`.
 
 ## Starten
 
