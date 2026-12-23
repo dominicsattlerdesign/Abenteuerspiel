@@ -727,11 +727,20 @@ if __name__ == '__main__':
     args = [a for a in sys.argv[1:]]
     names = args[0].split(',') if args and not args[0].startswith('--') else list(SPECS)
     folder = args[args.index('--render') + 1] if '--render' in args else None
+    shots = args[args.index('--shots') + 1] if '--shots' in args else None
     for n in names:
         clear()
-        rig = build(n)
+        if n in SPECS:
+            rig = build(n)
+        else:
+            import animal_kit as K        # alle anderen Tiere (Baukasten)
+            rig = K.build(n)
         out = os.path.join(OUT, f'tier_{n}{"_lod" if LOD else ""}.glb')
         export(rig, out)
         print('exportiert:', out)
         if folder:
-            render_preview(rig, folder, n)
+            if n in SPECS:
+                render_preview(rig, folder, n)
+            else:
+                sa = [(x.split(':')[0], int(x.split(':')[1])) for x in shots.split(',')] if shots else None
+                K.render_preview(rig, folder, n, sa)
