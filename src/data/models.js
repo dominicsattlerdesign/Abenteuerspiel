@@ -44,8 +44,8 @@ const ENEMY_ANIMS = {
 export const MODELS = {
   // --- Spielfiguren: eine Datei je Körperform mit allen Teilen (blender/build_heroes.py) ---
   // Welche Teile und Animationen eine Klasse nutzt, steht in src/data/heroes.js.
-  hero_m: { file: 'held_m.glb', scale: 1.2, merge: true, anims: CHAR_ANIMS },
-  hero_w: { file: 'held_w.glb', scale: 1.2, merge: true, anims: CHAR_ANIMS },
+  hero_m: { file: 'held_m.glb', lodFile: 'held_m_lod.glb', scale: 1.2, merge: true, anims: CHAR_ANIMS },
+  hero_w: { file: 'held_w.glb', lodFile: 'held_w_lod.glb', scale: 1.2, merge: true, anims: CHAR_ANIMS },
 
   // --- Bewohner im Dorf: eine Datei je Körperform (blender/build_villagers.py) ---
   // Wer welche Teile, Farben und Animationen nutzt, steht in src/data/npcs.json.

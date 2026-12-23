@@ -212,7 +212,11 @@ export function addOutline(obj, o = {}) {
       if (m.boundingSphere) hull.boundingSphere = m.boundingSphere.clone();
     }
     else hull = new THREE.Mesh(m.geometry, mat);
-    if (m.geometry.morphAttributes.position) hull.updateMorphTargets();
+    if (m.geometry.morphAttributes.position) {
+      // Hülle folgt Formzielen (Ausdrücke, Gesichtsform): gleiche Einflüsse wie das Mesh (gemeinsames Feld)
+      hull.updateMorphTargets();
+      if (m.morphTargetInfluences) hull.morphTargetInfluences = m.morphTargetInfluences;
+    }
     hull.userData.sharedGeometry = true;
     hull.userData.noOutline = true;
     hull.castShadow = false; hull.receiveShadow = false;

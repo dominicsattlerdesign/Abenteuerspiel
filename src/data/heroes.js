@@ -29,6 +29,36 @@ export const HAIR_STYLES = [
   { id: 'dutt', label: 'Dutt' },
 ];
 
+/** Bärte zur Auswahl: Teil beard_<id> (build_heroes.py); „stoppel“ ist nur ein Bartschatten im Shader */
+export const BEARDS = [
+  { id: 'kein', label: 'Kein' },
+  { id: 'stoppel', label: 'Stoppeln' },
+  { id: 'kinn', label: 'Kinnbart' },
+  { id: 'schnauzer', label: 'Schnauzer' },
+  { id: 'voll', label: 'Vollbart' },
+];
+
+/** Gesichter zur Auswahl: Gewichte der Formziele (−1..1) aus build_human.py MORPHS */
+export const FACE_PRESETS = [
+  { id: 'weich', label: 'Weich', shape: {} },
+  { id: 'rund', label: 'Rund', shape: { face_round: 0.8, face_long: -0.3 } },
+  { id: 'schmal', label: 'Schmal', shape: { face_long: 0.8, face_round: -0.3 } },
+  { id: 'kantig', label: 'Kantig', shape: { face_square: 0.9 } },
+  { id: 'knollig', label: 'Knubbelnase', shape: { nose_big: 0.9, face_round: 0.3 } },
+  { id: 'stupsig', label: 'Stupsnase', shape: { nose_big: -0.6, face_long: -0.4 } },
+];
+
+/** Narben zur Auswahl (Lage: src/data/heroDetail.js FACE.scars) */
+export const SCARS = [
+  { id: null, label: 'Keine' },
+  { id: 'auge', label: 'Über dem Auge' },
+  { id: 'wange', label: 'Wange' },
+  { id: 'kinn', label: 'Kinn' },
+];
+
+/** Augenfarben zur Auswahl */
+export const EYE_COLORS = [0x4f7fb8, 0x5a8a4a, 0x7a5232, 0x4a3426, 0x7a8a96, 0xb08a3a];
+
 /** Klassennamen je Körperform */
 export const CLASS_NAMES = {
   knight: { m: 'Ritter', w: 'Ritterin' },
@@ -39,7 +69,7 @@ export const CLASS_NAMES = {
 
 /** Standard-Körperform und -Frisur je Klasse (Charaktererstellung) */
 export const CLASS_LOOK_DEFAULTS = {
-  knight: { body: 'm', hairStyle: 'kurz' },
+  knight: { body: 'm', hairStyle: 'kurz', beard: 'stoppel' },
   sorceress: { body: 'w', hairStyle: 'lang' },
   ranger: { body: 'm', hairStyle: 'wuschel' },
   druid: { body: 'w', hairStyle: 'dutt' },
@@ -104,6 +134,8 @@ export function heroPartFilter(classId, look = {}, equip = {}) {
     bootT >= 0 && `armor_boots_${classId}_${bootT}`,
   ].filter(Boolean));
   const hairHidden = helmT >= 0 && a.helmHidesHair[helmT];
+  const beard = `beard_${look.beard || 'kein'}`;
+  const beardHidden = hairHidden && helmT >= 2;   // geschlossene Helme
   return (name) => {
     if (name.startsWith('body_')) return !hidden.has(name.slice(5));
     if (name.startsWith('base_')) {
@@ -113,6 +145,7 @@ export function heroPartFilter(classId, look = {}, equip = {}) {
     if (name.startsWith('armor_')) return show.has(name);
     if (name.startsWith('outfit_')) return false;
     if (name.startsWith('hair_')) return !hairHidden && name === hair;
+    if (name.startsWith('beard_')) return !beardHidden && name === beard;
     if (/^(weapon_|quiver_|scabbard_)/.test(name)) return false;   // alte Dateien: Waffen kommen aus Gear.js
     return true;
   };

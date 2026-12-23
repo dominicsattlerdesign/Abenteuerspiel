@@ -229,6 +229,11 @@ export class Game {
     this.board = new Board(this);             // Auftragstafel + Kopfgelder
     this.encounters = new Encounters(this);   // Wanderer, Späher … und der Händlerwagen in Not
     this.questDialog = new QuestDialog(hudRoot, this.input, this.hud);
+    {   // Im Gespräch lächelt die Spielfigur freundlich, danach wieder neutral (HeroDetail.js FaceRig)
+      const qd = this.questDialog, open = qd.open.bind(qd), close = qd.close.bind(qd);
+      qd.open = (o) => { this.player?.emote('dialog'); return open(o); };
+      qd.close = () => { this.player?.parts?.anim?.face?.express(null); return close(); };
+    }
     this._questLater = {};
     this.villageDefs = VILLAGE.buildings; this.doorOf = doorOf;
     this.villageSpots = { paul: VILLAGE.paul, konrad: VILLAGE.konrad, travelStation: VILLAGE.travelStation, board: { x: JOB_BOARD.x, z: JOB_BOARD.z + 1.2 } };
@@ -977,6 +982,7 @@ export class Game {
     this.villageLife?.dispose(); this.villageLife = null;
     this.world.dispose();
     this.world = new World(this.scene, areaId);
+    this.player?.setArea?.(areaId);
     this.enemies.world = this.world;
     this.portals = []; this.interactables = []; this.village = null; this.forest = null;
     this.areaNpcs = [];

@@ -29,6 +29,9 @@ export function floatAttributes(root) {
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODELS, MODEL_SETTINGS } from '../data/models.js';
+import { applyHeroDetail, FaceRig, matType } from './HeroDetail.js';
+import { HERO_LOD_LEVELS, IDLE_VARIANTS } from '../data/heroDetail.js';
+import { Quality } from './Quality.js';
 
 /**
  * Lädt Blender-Modelle (.glb) aus /assets/models/ und ersetzt damit die Platzhalter.
@@ -58,6 +61,8 @@ function faceTint(m, n, colors) {
     m.color.setHex(colors.hair).lerp(FACE_TMP.setHex(0x4a3222), 0.55);
   } else if (n === 'lips' && colors.skin !== undefined) {
     m.color.setHex(colors.skin).lerp(FACE_TMP.setHex(0xb8645a), 0.42);
+  } else if (n === 'iris' && colors.iris !== undefined) {
+    m.color.setHex(colors.iris);
   } else if (n === 'blush' && colors.skin !== undefined) {
     m.color.setHex(colors.skin).lerp(FACE_TMP.setHex(0xe07a70), 0.22);
   }
@@ -155,6 +160,7 @@ export class Animator {
   play(state, once = false, restart = false, fade = MODEL_SETTINGS.fadeTime) {
     if (state === this.state && !restart) return;
     this.state = state;
+    this._idleVar = null; this._idleT = null;
     const clip = this._clip(state);
     if (!clip) { // keine passende Aktion: laufende ausblenden -> Grundhaltung
       this.current?.fadeOut(MODEL_SETTINGS.fadeTime);
@@ -183,8 +189,41 @@ export class Animator {
   /** Länge (Sekunden) der Animation zu einem Zustand */
   duration(state) { return this._clip(state)?.duration || 0; }
 
+  /**
+   * Idle-Varianten (Spielfiguren: IdleLook, IdleStretch, IdleShift – je Haltung „…_Sword“ usw.):
+   * nach einigen Sekunden Stillstehen einmal abspielen, dann weich zurück. Der Zustand bleibt 'idle'.
+   */
+  _idleVariants(dt) {
+    if (this.state !== 'idle' || !this.current) { this._idleT = null; return; }
+    const v = this._idleVar;
+    if (v) {
+      if (v.act.time < v.act.getClip().duration - IDLE_VARIANTS.fade) return;
+      const base = v.base;
+      base.enabled = true; base.setEffectiveWeight(1); base.reset(); base.play();
+      base.crossFadeFrom(v.act, IDLE_VARIANTS.fade, false);
+      this.current = base; this._idleVar = null; this._idleT = null;
+      return;
+    }
+    this._idleT ??= IDLE_VARIANTS.wait[0] + Math.random() * (IDLE_VARIANTS.wait[1] - IDLE_VARIANTS.wait[0]);
+    this._idleT -= dt;
+    if (this._idleT > 0) return;
+    this._idleT = null;
+    const baseName = this.current.getClip().name;
+    const opts = IDLE_VARIANTS.names.map((n) => this.clips.get(baseName.replace(/^Idle/, n))).filter(Boolean);
+    if (!opts.length || !/^Idle/.test(baseName)) { this._idleT = 999; return; }
+    const act = this.mixer.clipAction(opts[Math.floor(Math.random() * opts.length)]);
+    act.enabled = true; act.setEffectiveWeight(1); act.reset();
+    act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; act.play();
+    act.crossFadeFrom(this.current, IDLE_VARIANTS.fade, false);
+    this._idleVar = { act, base: this.current };
+    this.current = act;
+  }
+
   update(dt) {
     this.mixer.update(dt);
+    this._idleVariants(dt);
+    this.face?.update(dt);
+    this.detail?.update(dt, this.root);
     if (!this.blinkMeshes.length) return;
     // Blinzeln: alle 2–5 s kurz die Lider schließen (0,15 s)
     this.blinkT -= dt;
@@ -219,7 +258,9 @@ export const Models = {
   async _loadOne(key, cfg) {
     try {
       const loader = (this._loader ||= makeGltfLoader());
-      const url = urlFor(cfg.file);
+      // Spielfiguren: auf schwachen Grafikstufen die schlanke Fassung (held_<g>_lod.glb)
+      const lod = cfg.lodFile && HERO_LOD_LEVELS.includes(Quality.id) && urlFor(cfg.lodFile);
+      const url = lod || urlFor(cfg.file);
       // Im Build sind die Modelle als data:-Adresse ins Skript eingebettet. Manche Seiten (z. B. der
       // geteilte Link) verbieten fetch() auf data:-Adressen → selbst dekodieren und direkt einlesen.
       const gltf = url.startsWith('data:')
@@ -359,8 +400,9 @@ export const Models = {
       });
     }
 
+    let face = null;
     if (L.cfg.merge) {
-      mergeSkinned(inner, mats);
+      face = mergeSkinned(inner, mats);
       // Waffen und Zubehör an den Knochen: je Teil ein Mesh
       const gear = [];
       inner.traverse((o) => { if (/^(weapon_|quiver_|scabbard_)/.test(o.name || '') && !o.isMesh) gear.push(o); });
@@ -369,6 +411,12 @@ export const Models = {
     const anim = L.clips.length ? new Animator(inner, L.clips, opts.anims || L.cfg.anims) : null;
     if (anim) {
       inner.traverse((o) => { if (o.morphTargetDictionary?.blink !== undefined) anim.blinkMeshes.push(o); });
+      // Spielfiguren: Detail (Texturen, Abnutzung, Gesicht, Federn) und lebendes Gesicht
+      if (opts.detail) {
+        anim.detail = applyHeroDetail(inner, face);
+        anim.face = new FaceRig(anim.blinkMeshes);
+        anim.root = object;
+      }
       anim.play('idle');
     }
     const find = (name) => {
@@ -483,16 +531,35 @@ function mergeSkinned(inner, mats) {
     if (o.isSkinnedMesh && !Array.isArray(o.material) && !o.material.transparent && !/^(glow|orb)/i.test(o.material.name || '')) all.push(o);
   });
   // Gesicht (Augen, Brauen, Wimpern) für sich: ohne Konturhülle, sonst liegt ein dunkler Rand ums Auge.
-  // Glanzpunkt (leuchtet) und Wimpern (eigenes Formziel) bleiben eigene Meshes.
+  // Glanzpunkt (leuchtet) bleibt ein eigenes Mesh.
   const isFace = (o) => FACE_PARTS.test(o.material.name || '');
   for (const o of all) if (isFace(o)) o.userData.noOutline = true;
-  const face = all.filter((o) => isFace(o) && !/^eye_glint/.test(o.material.name) && !o.geometry.morphAttributes.position?.length);
-  const rest = all.filter((o) => !isFace(o));
-  const withMorph = rest.filter((o) => o.geometry.morphAttributes.position?.length);
-  mergeGroup(rest.filter((o) => !withMorph.includes(o)), mats);
-  mergeGroup(withMorph, mats);
-  const faceMesh = mergeGroup(face, mats);
-  if (faceMesh) { faceMesh.userData.noOutline = true; faceMesh.castShadow = false; }
+  // Augenmitte und -abstand (Ruhehaltung) für Gesichtsdetails merken
+  const face = faceInfo(all.filter((o) => /^iris/.test(o.material.name || '')));
+  // Nur Teile mit gleichen Formzielen (Namen und Reihenfolge) lassen sich verbinden
+  const sig = (o) => Object.keys(o.morphTargetDictionary || {}).join(',');
+  const groups = new Map();
+  for (const o of all) {
+    if (/^eye_glint/.test(o.material.name)) continue;
+    const k = `${isFace(o) ? 'face' : 'body'}|${sig(o)}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(o);
+  }
+  for (const [k, parts] of groups) {
+    const mesh = mergeGroup(parts, mats);
+    if (mesh && k.startsWith('face')) { mesh.userData.noOutline = true; mesh.castShadow = false; }
+  }
+  return face;
+}
+
+/** Augenmitte (Modellraum, Ruhehaltung) und Augenabstand aus den Iris-Teilen */
+function faceInfo(irises) {
+  if (!irises.length) return null;
+  const box = new THREE.Box3(), b = new THREE.Box3();
+  for (const o of irises) { o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox); box.union(b); }
+  const center = box.getCenter(new THREE.Vector3());
+  const sep = Math.max(0.01, (box.max.x - box.min.x) * 0.5);
+  return { center, sep };
 }
 
 function mergeGroup(parts, mats) {
@@ -500,6 +567,7 @@ function mergeGroup(parts, mats) {
   if (parts.length < 2) return;
   if (parts.some((p) => p.skeleton.bones[0] !== first.skeleton.bones[0] || !p.bindMatrix.equals(first.bindMatrix))) return;
   const keepAttr = ['position', 'normal', 'skinIndex', 'skinWeight'];
+  const sway = parts.some((p) => matType(p.material.name) === 4);
   const morph = !!first.geometry.morphAttributes.position;
   const geos = parts.map((o) => {
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
@@ -508,6 +576,19 @@ function mergeGroup(parts, mats) {
     const n = g.attributes.position.count, col = new Float32Array(n * 3), c = o.material.color;
     for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    // Materialart (Haut, Stoff, Leder, Metall, Haar, Lippen) für das Figuren-Detail (HeroDetail.js)
+    g.setAttribute('mtype', new THREE.BufferAttribute(new Float32Array(n).fill(matType(o.material.name)), 1));
+    // Federn: Haar und Bart schwingen nach – oben fest, nach unten zunehmend
+    if (sway) {
+      const sw = new Float32Array(n);
+      if (matType(o.material.name) === 4) {
+        const P = g.attributes.position;
+        let top = -Infinity;
+        for (let i = 0; i < n; i++) top = Math.max(top, P.getY(i));
+        for (let i = 0; i < n; i++) sw[i] = Math.min(1, Math.max(0, (top - P.getY(i) - 0.06) / 0.35));
+      }
+      g.setAttribute('sway', new THREE.BufferAttribute(sw, 1));
+    }
     return g;
   });
   const merged = mergeGeometries(geos);

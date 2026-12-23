@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ToonMaterial, addOutline, FACE_PUSH } from '../systems/Materials.js';
 import { Models } from '../systems/Models.js';
-import { heroPartFilter, heroAnims, heroGear, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
+import { heroPartFilter, heroAnims, heroGear, CLASS_LOOK_DEFAULTS, FACE_PRESETS } from '../data/heroes.js';
 import { Gear, gearSocket } from '../systems/Gear.js';
 import { npcDef, npcModelKey, npcColors, npcPartFilter, npcAnims } from '../data/npcs.js';
 import { VILLAGER_ANIMS } from '../data/models.js';
@@ -252,8 +252,15 @@ function useHeroModel(parts, classId, look, colors, equip, glow) {
   const def = CLASS_LOOK_DEFAULTS[classId] || CLASS_LOOK_DEFAULTS.knight;
   const body = colors.body || def.body;
   const hairStyle = colors.hairStyle || def.hairStyle;
+  const beard = colors.beard ?? (body === 'm' ? def.beard : null) ?? 'kein';
   useCustomModel(parts, [`hero_${body}`, 'hero_m', 'hero_w'], { ...colors, orb: look.orb }, equip, glow,
-    { parts: heroPartFilter(classId, { hairStyle }, equip || {}), anims: heroAnims(classId, equip || {}) });
+    { parts: heroPartFilter(classId, { hairStyle, beard }, equip || {}), anims: heroAnims(classId, equip || {}), detail: true });
+  // Gesicht: Form, Sommersprossen, Narbe, Bartschatten
+  const anim = parts.custom?.anim;
+  if (anim?.face) anim.face.setShape(FACE_PRESETS.find((f) => f.id === colors.face)?.shape || {});
+  anim?.detail?.setFace({ freckles: colors.freckles || 0, scar: colors.scar || null, hair: colors.hair,
+    stubble: beard === 'stoppel' ? 0.9 : beard === 'voll' || beard === 'kinn' ? 0.45 : beard === 'schnauzer' ? 0.25 : 0 });
+  anim?.detail?.setBoot(colors.area || 'village');
   // Waffe, Schild, Köcher und Scheide an die Andockpunkte hängen
   parts.gear = {};
   if (parts.custom) {

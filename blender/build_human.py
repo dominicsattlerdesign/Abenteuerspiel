@@ -86,6 +86,28 @@ def mat(name):
     return m
 
 
+# Formziele der Spielfiguren (MakeHuman-Ziel: Gewicht). „blink“ haben alle Figuren; die übrigen nur mit
+# o['morphs'] (Heldinnen und Helden): Ausdrücke für Dialoge und Kampf, Gesichtsformen für die Charaktererstellung
+# (im Spiel auch negativ: −face_long = kürzeres Gesicht)
+MORPHS = {
+    'blink': {'eye-left-closure': 1.0, 'eye-right-closure': 1.0},
+    'smile': {'mouth-corner-puller': 0.9, 'mouth-upward-retraction': 0.25, 'eye-left-slit': 0.25, 'eye-right-slit': 0.25},
+    'angry': {'eyebrows-left-down': 1.4, 'eyebrows-right-down': 1.4, 'mouth-compression': 0.5,
+              'mouth-depression': 0.3, 'nose-left-elevation': 0.3, 'nose-right-elevation': 0.3},
+    'surprised': {'eyebrows-left-up': 1.8, 'eyebrows-right-up': 1.8, 'mouth-open': 0.5,
+                  'eye-left-opened-up': 0.4, 'eye-right-opened-up': 0.4},
+    'sad': {'eyebrows-left-inner-up': 1.8, 'eyebrows-right-inner-up': 1.8, 'mouth-depression': 1.0},
+    'talk': {'mouth-open': 0.55},
+    'face_round': {'head-round': 0.9, 'l-cheek-volume-incr': 0.8, 'r-cheek-volume-incr': 0.8, 'chin-width-incr': 0.4},
+    'face_long': {'head-oval': 0.9, 'chin-height-incr': 0.8, 'l-cheek-bones-decr': 0.4, 'r-cheek-bones-decr': 0.4},
+    'face_square': {'head-square': 1.0, 'chin-width-incr': 0.9, 'chin-prominent-incr': 0.6, 'chin-bones-incr': 0.6},
+    'nose_big': {'nose-scale-horiz-incr': 0.7, 'nose-scale-vert-incr': 0.5, 'nose-scale-depth-incr': 0.6,
+                 'nose-point-width-incr': 0.5},
+}
+# Reihenfolge der Formziele an allen Kopfteilen (Augen: Blickrichtung look_*)
+MORPH_KEYS = list(MORPHS) + ['look_l', 'look_r', 'look_u', 'look_d']
+
+
 # ---------------------------------------------------------------------------
 #  Körper
 # ---------------------------------------------------------------------------
@@ -131,21 +153,33 @@ def make_body(HS, HOP, TS, o):
         else:
             print('Formziel fehlt:', name)
     TS.bake_targets(h)
-    # Blinzeln: Lid-Schließen aus den Ausdrucks-Formzielen als Vertex-Versatz merken
-    for name in ('eye-left-closure', 'eye-right-closure'):
-        TS.load_target(h, TS.target_full_path(name), weight=0.0, name=name)
-    keys = h.data.shape_keys
-    base = keys.reference_key.data
-    delta = [Vector()] * len(base)
-    for name in ('eye-left-closure', 'eye-right-closure'):
-        kd = keys.key_blocks[name].data
-        delta = [d + (kd[i].co - base[i].co) for i, d in enumerate(delta)]
-    h.shape_key_clear()
-    att = h.data.attributes.new('blink', 'FLOAT_VECTOR', 'POINT')
-    att.data.foreach_set('vector', [x for d in delta for x in d])
+    # Formziele als Vertex-Versatz merken (überstehen Stilisieren und Dezimieren als Attribute):
+    # immer „blink“ (Lider zu), mit o['morphs'] auch Ausdrücke und Gesichtsformen (MORPHS)
+    names = ['blink'] + ([k for k in MORPHS if k != 'blink'] if o.get('morphs') else [])
+    keys = None
+    for name in names:
+        for tname in MORPHS[name]:
+            TS.load_target(h, TS.target_full_path(tname), weight=0.0, name=tname)
+        keys = h.data.shape_keys
+        base = keys.reference_key.data
+        delta = [Vector()] * len(base)
+        for tname, wt in MORPHS[name].items():
+            kd = keys.key_blocks[tname].data
+            delta = [d + (kd[i].co - base[i].co) * wt for i, d in enumerate(delta)]
+        h.shape_key_clear()
+        att = h.data.attributes.new(name, 'FLOAT_VECTOR', 'POINT')
+        att.data.foreach_set('vector', [x for d in delta for x in d])
     rig = HS.add_builtin_rig(h, 'mixamo')
     rig.name = 'Mensch'
     h.name = 'body'
+    # Ausdrücke und Gesichtsformen nur am Kopf: am Hals auslaufen lassen (keine Naht zum Rumpf)
+    if len(names) > 1:
+        W = weights_of(h)
+        fade = [min(1.0, max(0.0, (w.get(P + 'Head', 0) - 0.25) / 0.5)) for w in W]
+        for name in names[1:]:
+            d = h.data.attributes[name].data
+            for i, f in enumerate(fade):
+                d[i].vector = Vector(d[i].vector) * f
 
     # Augenmitten merken, dann Hilfsgeometrie (Augäpfel, Zähne, Wimpern …) löschen
     W = weights_of(h)
@@ -224,7 +258,7 @@ def stylize(h, rig, eyes, o):
         regions.append((foot, fp, o['feet']))
 
     W = weights_of(h)
-    att = h.data.attributes['blink'].data
+    atts = [h.data.attributes[n].data for n in MORPHS if n in h.data.attributes]
     for v, w in zip(h.data.vertices, W):
         d = Vector()
         sc = 1.0
@@ -234,7 +268,8 @@ def stylize(h, rig, eyes, o):
                 d += (tf(v.co, pivot, k) - v.co) * a
                 sc += (k - 1) * a
         v.co += d
-        att[v.index].vector = Vector(att[v.index].vector) * sc
+        for att in atts:
+            att[v.index].vector = Vector(att[v.index].vector) * sc
     # Knochen mitziehen
     owner = {}
     for names, pivot, k in regions:
@@ -468,14 +503,61 @@ def make_lashes(rig, eyes, rims):
 
 
 def blink_key(h, strength=1.0):
-    """Formziel „blink“ (Lider zu) aus dem gemerkten Versatz."""
-    att = h.data.attributes['blink']
+    """Formziele (Basis, „blink“ = Lider zu, dann Ausdrücke/Gesichtsformen) aus den gemerkten Versätzen."""
     h.shape_key_add(name='Basis')
-    k = h.shape_key_add(name='blink')
-    for i, v in enumerate(h.data.vertices):
-        k.data[i].co = v.co + Vector(att.data[i].vector) * strength
-    k.value = 0.0
-    h.data.attributes.remove(att)
+    for name in MORPHS:
+        if name not in h.data.attributes:
+            continue
+        att = h.data.attributes[name]
+        k = h.shape_key_add(name=name)
+        st = strength if name == 'blink' else 1.0
+        for i, v in enumerate(h.data.vertices):
+            k.data[i].co = v.co + Vector(att.data[i].vector) * st
+        k.value = 0.0
+        h.data.attributes.remove(att)
+
+
+def pad_keys(ob, deltas=None):
+    """Alle Formziele aus MORPH_KEYS in fester Reihenfolge anlegen (fehlende ohne Versatz).
+    Teile mit Formzielen fasst das Spiel zu einem Mesh zusammen: dafür müssen Namen und Reihenfolge gleich sein.
+    deltas: {Name: [Vector je Vertex]} für Formziele, die hier neu entstehen."""
+    deltas = deltas or {}
+    if not ob.data.shape_keys:
+        ob.shape_key_add(name='Basis')
+    have = ob.data.shape_keys.key_blocks
+    base = [v.co.copy() for v in ob.data.vertices]
+    for name in MORPH_KEYS:
+        if name in have:
+            continue
+        k = ob.shape_key_add(name=name, from_mix=False)
+        d = deltas.get(name)
+        for i, co in enumerate(base):
+            k.data[i].co = co + (d[i] if d else Vector())
+        k.value = 0.0
+    order = [k.name for k in ob.data.shape_keys.key_blocks][1:]
+    assert order == MORPH_KEYS, (ob.name, order)
+
+
+def follow_keys(ob, body, names, reach=0.05):
+    """Formziele des Körpers auf ein anliegendes Teil übertragen (Brauen, Bart, Haar):
+    je Vertex der gewichtete Versatz der nächsten Körperpunkte, mit Abstand auslaufend."""
+    from mathutils.kdtree import KDTree
+    kb = body.data.shape_keys.key_blocks
+    bv = body.data.vertices
+    kd = KDTree(len(bv))
+    for v in bv:
+        kd.insert(v.co, v.index)
+    kd.balance()
+    out = {n: [] for n in names if n in kb}
+    for v in ob.data.vertices:
+        near = kd.find_n(v.co, 4)
+        ws = [(1.0 / max(dist, 1e-4), i) for _, i, dist in near]
+        tot = sum(w for w, _ in ws)
+        fall = max(0.0, 1.0 - max(0.0, near[0][2] - 0.01) / reach)
+        for n in out:
+            dd = sum(((kb[n].data[i].co - bv[i].co) * w for w, i in ws), Vector()) / tot
+            out[n].append(dd * fall)
+    return out
 
 
 def paint_zones(h, rig):
@@ -668,7 +750,7 @@ def make_eyes(rig, eyes, look):
         r *= look.get('eye_r', 0.96)
         out = Vector((0.12 if c.x > 0 else -0.12, -1, 0.04)).normalized()   # leicht nach außen
         q = fwd.rotation_difference(out)
-        new = bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=r)['verts']
+        new = bmesh.ops.create_uvsphere(bm, u_segments=look.get('seg', 16), v_segments=look.get('seg', 16) * 5 // 8, radius=r)['verts']
         for v in new:
             v.co = c + q @ (Quaternion((1, 0, 0), math.pi / 2) @ v.co)     # Pol nach vorne
         for f in {f for v in new for f in v.link_faces}:
@@ -754,6 +836,8 @@ def make_brows(bvh, eyes, bm, look):
 # ---------------------------------------------------------------------------
 #  Haar aus Strähnen-Büscheln
 # ---------------------------------------------------------------------------
+HAIR_DENSITY = 1.0   # Strähnen-Anzahl × (Breite ÷ Wurzel daraus)
+HAIR_STEPS, HAIR_THICK = 7, 0.5   # Abschnitte je Strähne, Dicke (Anteil der Breite)
 HAIR_STYLES = {
     # Länge der Büschel (m), Scheitel-Seite, Pony, Länge hinten
     'kurz':   dict(n=30, length=0.12, width=0.046, fringe=0.05, back=0.11, lift=0.012, seed=3),
@@ -764,7 +848,10 @@ HAIR_STYLES = {
 
 
 def make_hair(rig, bvh, head_bm, style, scalp_index):
-    s = HAIR_STYLES[style]
+    s = dict(HAIR_STYLES[style])
+    # Dichte (Spielfiguren in hoher Stufe: mehr, feinere Strähnen)
+    s['n'] = int(s['n'] * HAIR_DENSITY)
+    s['width'] /= HAIR_DENSITY ** 0.5
     rnd = random.Random(s['seed'])
     bones = rig.data.bones
     hb = bones[P + 'Head']
@@ -795,7 +882,7 @@ def make_hair(rig, bvh, head_bm, style, scalp_index):
         elif root.y > crown.y - 0.01:                 # hinten: länger nach unten
             L = s['back']
         L *= 0.85 + rnd.random() * 0.3
-        steps = 7
+        steps = HAIR_STEPS
         p = root.copy()
         pts, nrm, wid = [], [], []
         for i in range(steps):
@@ -817,7 +904,7 @@ def make_hair(rig, bvh, head_bm, style, scalp_index):
             p = q + d * (L / steps)
         if len(pts) > 2:
             wid[-1] = 0
-            tube(bm, pts, wid, nrm, thick=0.5, ring=5)
+            tube(bm, pts, wid, nrm, thick=HAIR_THICK, ring=5)
     me = bpy.data.meshes.new('hair')
     bm.to_mesh(me); bm.free()
     ob = bpy.data.objects.new('hair', me)
@@ -980,6 +1067,29 @@ def animate(rig):
                 **mirror({'Arm': (0, -2 * b, 0), 'ForeArm': (-4 - 2 * b, 0, 0)}),
                 'loc': (0, 0, -0.004 * (1 - b))}
     action(rig, 'Idle', cycle(50, idle), holds=True)
+
+    # Idle-Varianten (einmal abspielen, dann zurück zu Idle; das Spiel wählt sie zufällig):
+    # umschauen, Schultern lockern/strecken, Gewicht verlagern
+    def blend(keys):
+        """[(Bild, Pose)] → Pose-Liste mit Idle-Grundbewegung darunter"""
+        return [(f, add(idle(f / 50 % 1), p)) for f, p in keys]
+    action(rig, 'IdleLook', blend([
+        (0, {}), (14, {'Head': (0, 0, 28), 'Neck': (0, 0, 8), 'Spine2': (0, 0, 4)}),
+        (30, {'Head': (-4, 0, 30), 'Neck': (0, 0, 9), 'Spine2': (0, 0, 4)}),
+        (44, {'Head': (2, 0, -24), 'Neck': (0, 0, -8), 'Spine2': (0, 0, -4)}),
+        (62, {'Head': (0, 0, -26), 'Neck': (0, 0, -8), 'Spine2': (0, 0, -4)}), (80, {})]), cyclic=False, holds=True)
+    action(rig, 'IdleStretch', blend([
+        (0, {}), (16, {'Spine1': (-5, 0, 0), 'Spine2': (-7, 0, 0), 'Head': (-14, 0, 0),
+                       **mirror({'Shoulder': (0, -6, 0)})}),
+        (30, {'Spine1': (-5, 0, 0), 'Spine2': (-8, 0, 0), 'Head': (-16, 8, 0), **mirror({'Shoulder': (0, -7, 0)})}),
+        (44, {'Head': (4, -10, 0), 'Neck': (0, -6, 0)}), (58, {'Head': (4, 10, 0), 'Neck': (0, 6, 0)}), (72, {})]),
+        cyclic=False, holds=True)
+    action(rig, 'IdleShift', blend([
+        (0, {}), (18, {'loc': (0.03, 0, -0.008), 'Spine': (0, 4, 0), 'Spine2': (0, -4, 0), 'Head': (0, -3, 0),
+                       'RightUpLeg': (-8, 0, 0), 'RightLeg': (16, 0, 0), 'RightFoot': (-8, 0, 0)}),
+        (50, {'loc': (0.03, 0, -0.008), 'Spine': (0, 4, 0), 'Spine2': (0, -4, 0), 'Head': (0, -3, 0),
+              'RightUpLeg': (-8, 0, 0), 'RightLeg': (16, 0, 0), 'RightFoot': (-8, 0, 0)}), (70, {})]),
+        cyclic=False, holds=True)
 
     def walk(t, amp=1.0, run=False):
         a = s(t * 2 * pi)

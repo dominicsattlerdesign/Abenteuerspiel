@@ -12,7 +12,7 @@ Frühere Aufträge: `docs/fortschritt/FROSTZINNEN.md`, `docs/fortschritt/MEGA_UP
 | 1 | Neuer Name, Logo, Titelbildschirm, Manifest, Doku, Übernahme alter Spielstände ⏸ | erledigt (OK) |
 | 2 | Wimpelkette weg, Porträt-Kamera in der Charaktererstellung, Durchsicht-Effekt | erledigt |
 | 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | erledigt (Stil OK) |
-| 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | offen |
+| 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | Ritter: wartet auf OK |
 | 5 | NPCs: Oma Linde + Schmied, dann alle | offen |
 | 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | offen |
 | 7 | Dorf Sonnental ⏸ vorher/nachher, dann ganzes Dorf | offen |
@@ -115,3 +115,27 @@ Regionen von Kaladronien.
   PlayStation, Touch auf Handy mit Grafik Niedrig). `vite build` OK, Regressionstest (4 Gebiete) ohne Fehler.
 - `ICONS.md` ist jetzt die Icon-Liste (Kürzel, Name, Verwendung) mit Stil- und Code-Regeln.
 
+
+## 4. Spielfiguren – Teil 1: Ritter ⏸
+
+**Körper (Blender, `blender/build_human.py`, `blender/build_heroes.py`):**
+- Mehr Dreiecke: Ritter mit Startausrüstung sichtbar ≈ 16 000 (Kopf ≈ 3 600, Hände mit einzelnen Fingern ≈ 1 200,
+  Augen mit Lidern und Iris ≈ 1 400, Haar ≈ 3 100). Schlanke Fassung für Handys: `held_m_lod.glb` / `held_w_lod.glb`
+  (≈ 4 800 Dreiecke Körper, wird bei den Grafikstufen „Sehr niedrig“ und „Niedrig“ geladen, `HERO_LOD_LEVELS`).
+- **Gesichts-Morphs** aus MakeHuman/MPFB-Zielen: Blinzeln, Lächeln, Ärger, Staunen, Traurig, Sprechen,
+  vier Gesichtsformen (rund, lang, kantig, große Nase) und Blick links/rechts/oben/unten (Augen drehen sich).
+  Brauen, Wimpern, Haar und Bärte folgen den Morphs.
+- **Bärte** als Hülle über Kinn und Wangen: Kinnbart, Vollbart, Schnauzer (+ Bartschatten „Stoppeln“ im Shader).
+- **Idle-Varianten:** Umschauen, Strecken, Gewicht verlagern – je für jede Waffenhaltung.
+
+**Im Spiel (`src/systems/HeroDetail.js`, Zahlen in `src/data/heroDetail.js`):**
+- Detailtexturen mit Normalen je Material (Haut, Stoff, Leder, Metall): 2048 (Hoch/Ultra), 1024 (Mittel), 512 (Niedrig),
+  aus bei „Sehr niedrig“. Dreiecks-Projektion, keine UVs nötig.
+- Abnutzung: helle Kanten und Kratzer auf Metall, abgewetztes Leder, dunklerer Stoffsaum.
+- Haut mit weichem Licht-Übergang, Wangenröte, Sommersprossen, Narben (Auge, Wange, Kinn), Bartschatten.
+- Stiefel bekommen je Gebiet Staub, Waldboden, Sand oder Schnee (`BOOT_DUST`).
+- Leben: Blinzeln, Blick wandert (und schaut beim Sprechen geradeaus), Ausdrücke bei Angriff (Ärger), Treffer
+  (Schmerz), Levelaufstieg (Lächeln), im Gespräch freundlich; Haar federt (Federphysik, `SPRING`).
+- Charaktererstellung bekommt die neuen Werte (Bart, Gesichtsform, Narbe, Sommersprossen, Augenfarbe) in Teil 2;
+  die Daten dafür stehen schon in `src/data/heroes.js` (`BEARDS`, `FACE_PRESETS`, `SCARS`, `EYE_COLORS`).
+- Alte Spielstände: fehlende Werte bekommen Standards (Ritter: Bartschatten), nichts muss neu angelegt werden.

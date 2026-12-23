@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FACE_EVENTS } from '../data/heroDetail.js';
 import { PLAYER, POTIONS } from '../data/config.js';
 import { CLASSES, CLASS_ORDER } from '../data/classes.js';
 import { buildTree, canRemove, TREE_VERSION } from '../data/skilltree.js';
@@ -98,9 +99,22 @@ export class Player {
     this.loadoutKey = this._loadoutKey();
     this.equipSeen = { ...this.inventory.equipment };   // für Klang/Glitzern beim nächsten Anlegen
     this.mesh = this.parts.group;
+    this.parts.anim?.detail?.setBoot(this.areaId || 'village');   // Staub/Sand/Schnee an den Stiefeln
     this.mesh.position.copy(this.position);
     this.mesh.rotation.y = rot;
     this.scene.add(this.mesh);
+  }
+
+  /** Gebiet gewechselt: Stiefel passend einstauben (src/data/heroDetail.js BOOT_DUST) */
+  setArea(areaId) {
+    this.areaId = areaId;
+    this.parts?.anim?.detail?.setBoot(areaId);
+  }
+
+  /** Gesichtsausdruck zu einem Ereignis (FACE_EVENTS: attack, hurt, levelUp, loot, dialog, heal) */
+  emote(event) {
+    const e = FACE_EVENTS[event], face = this.parts?.anim?.face;
+    if (e && face) face.express(e[0], e[1], e[2]);
   }
 
   /**
@@ -268,6 +282,7 @@ export class Player {
    * Beidhändig: abwechselnd rechte und linke Hand, die linke mit dem Schaden der zweiten Waffe.
    */
   basicAttack() {
+    this.emote('attack');
     const L = this.loadout;
     const base = (CLASSES[L.basicClass] || this.def).basic;
     // Combo: innerhalb des Zeitfensters kommt der nächste Schlag, sonst beginnt sie von vorn
@@ -352,6 +367,7 @@ export class Player {
     while (this.level < LEVELS.maxLevel && this.xp >= xpToNext(this.level)) {
       this.xp -= xpToNext(this.level);
       this.level++;
+      this.emote('levelUp');
       this.skillPoints += LEVELS.pointsPerLevel;
       ups++;
     }
@@ -941,6 +957,7 @@ export class Player {
     this.combatT = 5;
     // Schild: Nahkampf und Geschosse können geblockt werden, Sprung- und Bodenangriffe nicht
     if (!info.unblockable && this.tryBlock(info.tier || 'normal')) return 0;
+    this.emote('hurt');
     if (this.buffs.armor) amount *= 1 - this.buffs.armor.value;
     // Schutzschild fängt Schaden ab, bis er aufgebraucht ist
     if (this.buffs.shield) {

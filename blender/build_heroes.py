@@ -534,41 +534,149 @@ def split_body(ctx):
 
 
 # ---------------------------------------------------------------------------
+LOD = bool(os.environ.get('HERO_LOD'))   # 1 = schlanke Fassung für Handys/niedrige Grafikstufen (held_<g>_lod.glb)
+TRIS = {'m': 4800, 'w': 4600} if LOD else {'m': 10000, 'w': 9600}
+B.HAIR_DENSITY = 1.0 if LOD else 2.0
+if not LOD:
+    B.HAIR_STEPS, B.HAIR_THICK = 9, 0.38
+FACE_SHAPES = ['face_round', 'face_long', 'face_square', 'nose_big']
+
+
+def gaze_deltas(eye_ob, eyes, yaw=D(24), pitch=D(16)):
+    """Blickrichtung als Formziele der Augäpfel: jedes Auge dreht sich um seine Mitte (Glanzpunkt bleibt)."""
+    me = eye_ob.data
+    glint = {i for p in me.polygons if me.materials[p.material_index].name.startswith('eye_glint') for i in p.vertices}
+    rots = {'look_l': Quaternion((0, 0, 1), yaw), 'look_r': Quaternion((0, 0, 1), -yaw),
+            'look_u': Quaternion((1, 0, 0), -pitch), 'look_d': Quaternion((1, 0, 0), pitch)}
+    out = {}
+    for name, q in rots.items():
+        ds = []
+        for v in me.vertices:
+            if v.index in glint:
+                ds.append(Vector()); continue
+            c = min(eyes, key=lambda e: (e[0] - v.co).length)[0]
+            ds.append(c + q @ (v.co - c) - v.co)
+        out[name] = ds
+    return out
+
+
+BEARDS = {
+    # Dicke (m) am Rand / in der Mitte unten
+    'kinn': dict(thick=0.010, chin=0.016),
+    'voll': dict(thick=0.011, chin=0.022),
+    'schnauzer': dict(thick=0.008, chin=0.0),
+}
+
+
+def make_beard(ctx, bvh, head_bm, style):
+    """Bart als anliegende Schale über der Haut (Kinnbart, Vollbart, Schnauzer), mit Seitenwänden
+    für Volumen und gezacktem Unterrand; Farbe wie das Haar."""
+    s = BEARDS[style]
+    body = ctx.body
+    li = body.vertex_groups['lips'].index
+    lips = [v.co for v in body.data.vertices if any(g.group == li and g.weight > 0.5 for g in v.groups)]
+    mc = sum(lips, Vector()) / len(lips)
+    mw = max(abs(p.x) for p in lips)
+    mz0, mz1 = min(p.z for p in lips), max(p.z for p in lips)
+    eye_z = sum(c.z for c, _ in ctx.eyes) / 2
+    eye_y = sum(c.y for c, _ in ctx.eyes) / 2
+    chin_z = min(v.co.z for v in head_bm.verts if abs(v.co.x) < 0.02 and v.co.y < mc.y + 0.03)
+
+    def zone(p):
+        if p.y > eye_y + 0.075:
+            return False
+        lip = abs(p.x) < mw * 1.05 and mz0 - 0.004 < p.z < mz1 + 0.002
+        if lip:
+            return False
+        upper = mz1 + 0.002 < p.z < mz1 + 0.024 and abs(p.x) < mw * 1.25 and p.y < mc.y + 0.02
+        if style == 'schnauzer':
+            return upper
+        chin = p.z < mz0 - 0.004 and p.z > chin_z - 0.035
+        if style == 'kinn':
+            return chin and abs(p.x) < mw * 0.85 and p.y < mc.y + 0.03
+        jaw = p.z < mz1 + (abs(p.x) - mw) * 0.9 and p.z < eye_z - 0.055 and p.z > chin_z - 0.05
+        return jaw or upper
+
+    faces = [f for f in head_bm.faces if all(zone(v.co) for v in f.verts)]
+    bm = bmesh.new()
+    top, low = {}, {}
+    def thick(p):
+        t = s['thick']
+        if s['chin']:   # unten am Kinn dicker (Bart hängt)
+            t += s['chin'] * max(0.0, min(1.0, (mz0 - p.z) / max(0.01, mz0 - chin_z))) * max(0.0, 1 - abs(p.x) / (mw * 2.2))
+        return t
+    for f in faces:
+        for v in f.verts:
+            if v.index not in top:
+                n = v.normal
+                top[v.index] = bm.verts.new(v.co + n * thick(v.co))
+                low[v.index] = bm.verts.new(v.co + n * 0.0015)
+    edge_count = {}
+    for f in faces:
+        bm.faces.new([top[v.index] for v in f.verts])
+        for e in f.edges:
+            k = tuple(sorted(v.index for v in e.verts))
+            edge_count[k] = edge_count.get(k, 0) + 1
+    # Seitenwände an offenen Kanten (Volumen statt dünner Haut)
+    for f in faces:
+        vs = [v.index for v in f.verts]
+        for a_, b_ in zip(vs, vs[1:] + vs[:1]):
+            if edge_count[tuple(sorted((a_, b_)))] == 1:
+                try:
+                    bm.faces.new([top[b_], top[a_], low[a_], low[b_]])
+                except ValueError:
+                    pass
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    ob = new_obj('beard_' + style, bm, ['hair'])
+    skin_to(ob, ctx.rig, [{P + 'Head': 1.0}] * len(ob.data.vertices))
+    return ob
+
+
 def make_figure(o, tris, brow_lift=0.0):
-    """Grundkörper (MPFB2) stilisieren, dezimieren, Augen und Brauen. → body, rig, eyes, bvh, head_bm, Teile"""
+    """Grundkörper (MPFB2) stilisieren, dezimieren, Augen und Brauen. → body, rig, eyes, bvh, head_bm, Teile
+    Alle Kopfteile bekommen dieselben Formziele (B.MORPH_KEYS): Blinzeln, Ausdrücke, Gesichtsformen, Blick."""
     HS, HOP, TS = B.boot_mpfb()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = B.FPS
     hop = _CupHOP(HOP, o['cupsize']) if 'cupsize' in o else HOP
-    body, rig, eyes = B.make_body(HS, hop, TS, o)
+    body, rig, eyes = B.make_body(HS, hop, TS, {**o, 'morphs': True})
     eyes = B.stylize(body, rig, eyes, o)
     B.paint_zones(body, rig)
     B.decimate_regions(body, tris, eyes)
-    B.paint_face(body, eyes)
+    # Wangenröte malt das Spiel weich im Shader (HeroDetail.js) – keine eckigen Flächen mehr
     rims = B.lid_rims(body, eyes)
     B.blink_key(body)
+    B.pad_keys(body)
     bvh, head_bm = B.surface(body)
     bm = bmesh.new()
     B.make_brows(bvh, eyes, bm, {'brow_lift': brow_lift})
     brows = new_obj('brows', bm, ['brow'])
     skin_to(brows, rig, [{P + 'Head': 1.0}] * len(brows.data.vertices))
-    eye_ob = B.make_eyes(rig, eyes, {'eye_r': 0.97})
+    B.pad_keys(brows, B.follow_keys(brows, body, B.MORPH_KEYS[:-4]))
+    eye_ob = B.make_eyes(rig, eyes, {'eye_r': 0.97, 'seg': 16 if LOD else 24})
+    B.pad_keys(eye_ob, gaze_deltas(eye_ob, eyes))
     lashes = B.make_lashes(rig, eyes, rims)
+    B.pad_keys(lashes, B.follow_keys(lashes, body, B.MORPH_KEYS[1:-4]))
     return body, rig, eyes, bvh, head_bm, [eye_ob, brows, lashes]
 
 
 def build_hero(g):
     spec = GENDERS[g]
     o = {**B.BODY_DEFAULT, **spec['body']}
-    body, rig, eyes, bvh, head_bm, (eye_ob, brows, lashes) = make_figure(o, 4800 if g == 'm' else 4600,
-                                                                 0.15 if g == 'w' else 0)
+    body, rig, eyes, bvh, head_bm, (eye_ob, brows, lashes) = make_figure(o, TRIS[g], 0.15 if g == 'w' else 0)
     ctx = Ctx(body, rig, eyes)
     parts = [eye_ob, brows, lashes]
     parts += base_parts(ctx)
     import build_armor as A
     parts += A.build_all(ctx, sys.modules[__name__])
     for style in spec['hairs']:
-        parts.append(hair_variant(ctx, bvh, head_bm, style))
+        h = hair_variant(ctx, bvh, head_bm, style)
+        B.pad_keys(h, B.follow_keys(h, body, FACE_SHAPES))
+        parts.append(h)
+    for style in BEARDS:
+        bd = make_beard(ctx, bvh, head_bm, style)
+        B.pad_keys(bd, B.follow_keys(bd, body, B.MORPH_KEYS[1:-4], reach=0.04))
+        parts.append(bd)
     sockets(ctx)
     zones = split_body(ctx)
     parts += list(zones.values())
@@ -673,7 +781,7 @@ if __name__ == '__main__':
     args = sys.argv[1:]
     g = args[0] if args and args[0] in GENDERS else 'm'
     rig, parts = build_hero(g)
-    out = os.path.join(B.OUT, f'held_{g}.glb')
+    out = os.path.join(B.OUT, f'held_{g}_lod.glb' if LOD else f'held_{g}.glb')
     B.export(rig, out)
     print('exportiert:', out)
     if '--blend' in args:
@@ -700,3 +808,27 @@ if __name__ == '__main__':
                 show(parts, preview_parts(cls, t, g))
                 shots = [(f'{g}_{cls}_{t}_{nm}', 'Idle_' + LOOK[cls]['hold'], 0, angle[nm], 2.3) for nm in views]
                 B.render_views(rig, folder, shots)
+        # Gesicht: Nahaufnahmen mit Ausdrücken, Gesichtsformen, Bärten (HERO_FACE=1)
+        if os.environ.get('HERO_FACE'):
+            for k, v in PREVIEW['knight'].items():
+                tint(k, v)
+            def keys(vals):
+                for ob in parts:
+                    sk = ob.type == 'MESH' and ob.data.shape_keys
+                    if sk:
+                        for kb in sk.key_blocks[1:]:
+                            kb.value = vals.get(kb.name, 0.0)
+            faces = [('neutral', {}, 'kurz', None), ('laecheln', {'smile': 1}, 'kurz', None),
+                     ('aerger', {'angry': 1}, 'kurz', 'voll'), ('staunen', {'surprised': 1}, 'wuschel', None),
+                     ('traurig', {'sad': 1}, 'lang', 'kinn'), ('reden', {'talk': 1, 'look_l': 1}, 'kurz', 'schnauzer'),
+                     ('rund', {'face_round': 1}, 'kurz', None), ('lang', {'face_long': 1, 'nose_big': 1}, 'kurz', 'voll'),
+                     ('kantig', {'face_square': 1, 'look_u': 1}, 'zopf', None)]
+            for nm, vals, hair, beard in faces:
+                keep = ['body_', 'eyes', 'brows', 'lashes', 'hair_' + hair, 'armor_body_knight_0']
+                if beard:
+                    keep.append('beard_' + beard)
+                show(parts, keep)
+                keys(vals)
+                for ang in (0, 35):
+                    B.render_views(rig, folder, [(f'{g}_gesicht_{nm}_{ang}', 'Idle_' + LOOK['knight']['hold'], 0, ang, 0.62)])
+            keys({})
