@@ -11,7 +11,7 @@ Frühere Aufträge: `docs/fortschritt/FROSTZINNEN.md`, `docs/fortschritt/MEGA_UP
 |---|---|---|
 | 1 | Neuer Name, Logo, Titelbildschirm, Manifest, Doku, Übernahme alter Spielstände ⏸ | erledigt (OK) |
 | 2 | Wimpelkette weg, Porträt-Kamera in der Charaktererstellung, Durchsicht-Effekt | erledigt |
-| 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | offen |
+| 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | Bestandsaufnahme fertig, Stilentwurf als Nächstes |
 | 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | offen |
 | 5 | NPCs: Oma Linde + Schmied, dann alle | offen |
 | 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | offen |
@@ -79,4 +79,13 @@ Regionen von Kaladronien.
 - Funkelwald: große Tanne vor der Figur; Glutsand: Kakteen/Felsen; Frostzinnen: Pfosten an der Mauer.
 - Innenräume (Schmiede, Taverne): nichts wird fälschlich ausgeblendet.
 - `vite build` ohne Fehler, Regressionstest (alle Gebiete) ohne Konsolenfehler.
+
+## 3. Icons
+
+**Bestandsaufnahme** (`ICONS.md`, erzeugt mit `python3 tools/icon_inventory.py`)
+- 207 verschiedene Emoji-/Unicode-Symbole an 891 Stellen in 57 Dateien, gegliedert nach HUD & Kampf, Karte,
+  Klassen & Fertigkeiten, Menüs, Quests/Tafel/Dorf, Gegenstände/Elemente, Gebiete und Spielablauf.
+- Häufigste: Münze (51), gekreuzte Schwerter (26), Funkeln (23), Karte (23), Haken (21), Schriftrolle (19).
+- Keine Icon-Bibliothek eingebunden – alle Symbole sind Schriftzeichen.
+- `python3 tools/icon_inventory.py --check` dient im Abschlusstest als Nachweis „keine Emojis mehr“ (Ziel: 0).
 
