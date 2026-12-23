@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { N8AOPass } from 'n8ao';
 import { GRAPHICS, AUTO_GRAPHICS } from '../data/graphics.js';
@@ -138,6 +139,11 @@ export class PostFX {
       });
       c.addPass(ao); this.passes.ao = ao;
     } else c.addPass(new RenderPass(this.scene, this.camera));
+    // Tiefenunschärfe: nur in der Charaktererstellung an (Porträt mit unscharfem Hintergrund, setFocus)
+    const bokeh = new BokehPass(this.scene, this.camera, { focus: 4, aperture: 0.004, maxblur: 0.008 });
+    bokeh.enabled = !!this.focus;
+    c.addPass(bokeh); this.passes.bokeh = bokeh;
+    if (this.focus) this.setFocus(this.focus);
     // Bloom: Schwelle über normal beleuchteten Flächen, nur Emissive-Teile (Fenster, Magie, Loot) leuchten
     if (G.bloom && !this.off.has('bloom')) {
       const bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.4, 0.5, 1.0);
@@ -154,6 +160,22 @@ export class PostFX {
       const fx = new ShaderPass(FXAAShader);
       fx.material.uniforms.resolution.value.set(1 / (w * r.getPixelRatio()), 1 / (h * r.getPixelRatio()));
       c.addPass(fx); this.passes.fxaa = fx;
+    }
+  }
+
+  /**
+   * Porträt-Unschärfe: scharf in `distance` Metern vor der Kamera, davor und dahinter weich (null = aus).
+   * Nur auf Stufen mit Nachbearbeitung; Werte in src/data/config.js → CREATION_PORTRAIT.
+   */
+  setFocus(distance, aperture = 0.004, maxblur = 0.008) {
+    this.focus = distance || null;
+    const b = this.passes?.bokeh;
+    if (!b) return;
+    b.enabled = !!distance;
+    if (distance) {
+      b.uniforms.focus.value = distance;
+      b.uniforms.aperture.value = aperture;
+      b.uniforms.maxblur.value = maxblur;
     }
   }
 

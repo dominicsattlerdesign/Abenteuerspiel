@@ -32,4 +32,5 @@ Promise.all([Models.loadAll((done, total) => {
   game.start();
   Mobile.attach(game);   // Hochformat-Hinweis, Pause + Speichern im Hintergrund
   window.__game = game; // praktisch zum Debuggen in der Browser-Konsole
+  if (/[?&]debug/.test(location.search)) import('three').then((T) => { window.THREE = T; });   // Tests (Raycaster …)
 });

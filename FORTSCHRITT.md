@@ -9,8 +9,8 @@ Frühere Aufträge: `docs/fortschritt/FROSTZINNEN.md`, `docs/fortschritt/MEGA_UP
 
 | # | Schritt | Stand |
 |---|---|---|
-| 1 | Neuer Name, Logo, Titelbildschirm, Manifest, Doku, Übernahme alter Spielstände ⏸ | gebaut, wartet auf OK |
-| 2 | Wimpelkette weg, Porträt-Kamera in der Charaktererstellung, Durchsicht-Effekt | offen |
+| 1 | Neuer Name, Logo, Titelbildschirm, Manifest, Doku, Übernahme alter Spielstände ⏸ | erledigt (OK) |
+| 2 | Wimpelkette weg, Porträt-Kamera in der Charaktererstellung, Durchsicht-Effekt | erledigt |
 | 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | offen |
 | 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | offen |
 | 5 | NPCs: Oma Linde + Schmied, dann alle | offen |
@@ -49,3 +49,34 @@ Regionen von Kaladronien.
 - **Test** (Playwright): Einstellungen nur unter altem Schlüssel → übernommen (Musiklautstärke 0,3 bleibt).
   Spielstand nur unter altem Schlüssel → Titel zeigt „Weiterspielen · Testa · Ritter · Lv 1“, Laden klappt
   (Zustand `play`, Name und Klasse stimmen), altes Kartenbild gelöscht, keine Fehler in der Konsole.
+
+## 2. Wimpelkette weg, Porträt-Kamera, Durchsicht-Effekt
+
+**Charaktererstellung als Porträt** (`Game._tickCreation`, `Game._portraitShot`, Werte in `src/data/config.js → CREATION_PORTRAIT`)
+- Kamera auf Augenhöhe statt von schräg oben; die Figur steht ganz im Bild rechts neben dem Menü.
+  Das Bild wird dafür seitlich verschoben (`camera.setViewOffset`), nicht die Kamera gedreht – die Figur bleibt frontal.
+- Eigenes Licht: warmes Hauptlicht vorne seitlich, kühles Kantenlicht von hinten. Beide Punktlichter bleiben danach mit
+  Stärke 0 in der Szene (gleich viele Lichter → kein Shader-Neubau beim Spielstart).
+- Hintergrund unscharf (`PostFX.setFocus`, BokehPass; nur Stufen mit Nachbearbeitung, sonst bleibt er scharf).
+- Die Wimpelketten am Dorfplatz werden in der Charaktererstellung ausgeblendet (`VillageLife.setBuntingVisible`),
+  im Spiel hängen sie wieder.
+- Die Klassen-Karte rechts ist schmaler (27 % statt 34 % der Breite), damit sie die Figur nicht verdeckt.
+- Nach „Los geht's“ wird alles zurückgesetzt: normales Bildfeld, kein Bildversatz, keine Unschärfe, Wimpel sichtbar (im Test geprüft).
+
+**Durchsicht-Effekt** (`src/systems/SeeThrough.js`, Werte in `src/data/config.js → SEE_THROUGH`)
+- Steht etwas zwischen Kamera und Figur (Hausdach, Baum, Tanne, Tafel, Pfosten), wird es in einem Oval um die Figur
+  mit einem feinen Raster ausgeblendet – kein Durchsichtig-Rendern, daher keine Sortierfehler und kaum Kosten.
+- Ausgeblendet wird nur, was deutlich näher an der Kamera ist als die Figur und höher als ihre Knöchel:
+  Boden, Gras, Blumen und Teppiche bleiben immer stehen.
+- Wirkt auf alle Materialien der Szene (auch Instanzen und Umrisslinien); Partikel, Himmel und Sprites bleiben unberührt.
+  Neue Objekte werden alle 2 s bzw. bei Gebiets-/Raumwechsel erfasst.
+- Aus im Titelbildschirm und in der Galerie; weiches Ein-/Ausblenden.
+- Debug: `__game.seeThrough.enabled = false` (mit `?debug`).
+
+**Geprüft** (Screenshots je mit und ohne Effekt, Grafikstufe Hoch):
+- Charaktererstellung: Figur ganz sichtbar, Wimpel weg, Hintergrund weich.
+- Dorf: Anschlagtafel und Schmiededach vor der Figur werden ausgeblendet.
+- Funkelwald: große Tanne vor der Figur; Glutsand: Kakteen/Felsen; Frostzinnen: Pfosten an der Mauer.
+- Innenräume (Schmiede, Taverne): nichts wird fälschlich ausgeblendet.
+- `vite build` ohne Fehler, Regressionstest (alle Gebiete) ohne Konsolenfehler.
+

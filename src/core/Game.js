@@ -44,7 +44,7 @@ import { LEVELS, ENEMY_XP, enemyXp } from '../data/progression.js';
 import { Afterimages } from '../systems/Afterimages.js';
 import { Loot } from '../systems/Loot.js';
 import { RARITIES, SHOP, INVENTORY } from '../data/items.js';
-import { FAINT } from '../data/config.js';
+import { FAINT, CREATION_PORTRAIT, CAMERA } from '../data/config.js';
 import { AREAS, VILLAGE, doorOf, GEBIETE, gebietById, gebietOffen, bedingungText, WORLD_HOME, AREA_LEVELS } from '../data/areas.js';
 import { Quests } from '../systems/Quests.js';
 import { QuestDialog } from '../ui/QuestDialog.js';
@@ -79,6 +79,7 @@ import { Portal } from '../entities/Portal.js';
 import { Chest } from '../entities/Chest.js';
 import { shopStock as makeShopStock, furify } from '../systems/Items.js';
 import { BRAND, TITLE_SCREEN } from '../data/brand.js';
+import { SeeThrough } from '../systems/SeeThrough.js';
 import { SaveGame } from '../systems/SaveGame.js';
 import { setGate } from '../systems/ForestBuilder.js';
 import { loadArea, loadedArea } from '../systems/AreaLoader.js';
@@ -266,6 +267,7 @@ export class Game {
     }
 
     addEventListener('resize', () => {
+      this._portraitOn = false;   // Porträt-Bildausschnitt beim nächsten Bild neu berechnen
       this.rig.resize();
       this.postfx.resize();
     });
@@ -280,6 +282,7 @@ export class Game {
       onDone: (c) => {
         this.player.setup(c.classId, c.colors, c.name);
         this.creation = null;
+        this._portraitShot(false);
         // Neues Spiel: leere Truhe, frische Ware, Aufgaben zurücksetzen
         this.stash = new Array(SHOP.stashSize).fill(null);
         this.quest = { talkedToElder: false, bossDefeated: false, log: {} };
@@ -370,6 +373,7 @@ export class Game {
     this.postfx.updateWaves(this.hitStop > 0 ? 0 : dt);
     this.music.setDuck(['inventory', 'skills', 'shop', 'menu', 'map', 'dialog'].includes(this.state) && this.state !== 'title');
     this.music.update(dt);
+    this._updateSeeThrough(dt);
     this.renderer.info.reset();
     this.postfx.render();
     this._watchPerformance(dt);
@@ -378,15 +382,59 @@ export class Game {
   /** Vorschau: Kamera nah an der Figur, Figur dreht sich langsam */
   _tickCreation(dt) {
     this.creation.update(dt);
-    const p = this.player;
-    p.mesh.rotation.y = Math.sin(this.time * 0.6) * 0.6;
+    const p = this.player, C = CREATION_PORTRAIT;
+    p.mesh.rotation.y = Math.sin(this.time * C.turn.speed) * C.turn.amount;
     p.parts.body.position.y = Math.abs(Math.sin(this.time * 2)) * 0.05;
-    const cam = this.rig.camera;
-    // Figur rechts im Bild, links ist Platz für das Menü
-    cam.position.set(p.position.x - 1.9, 2.3, p.position.z + 6.4);
-    cam.lookAt(p.position.x - 2.3, 0.75, p.position.z);
-    this.world.followTarget(p.position);
+    this._portraitShot(true);
+    const cam = this.rig.camera, P = p.position;
+    cam.position.set(P.x + C.camera.x, P.y + C.camera.y, P.z + C.camera.z);
+    const look = this._portraitLook || (this._portraitLook = new THREE.Vector3());
+    cam.lookAt(look.set(P.x + C.look.x, P.y + C.look.y, P.z + C.look.z));
+    this.postfx.setFocus(cam.position.distanceTo(look), C.blur.aperture, C.blur.maxblur);
+    this.world.followTarget(P);
     this.hud.update(dt, p, 0);
+  }
+
+  /**
+   * Porträt-Einstellung der Charaktererstellung an/aus: engeres Bildfeld, Figur rechts neben dem Menü
+   * (verschobenes Bild statt gedrehter Kamera), zwei eigene Lichter, unscharfer Hintergrund.
+   * Die beiden Lichter bleiben danach mit Stärke 0 in der Szene (gleiche Lichterzahl → kein Shader-Neubau).
+   */
+  _portraitShot(on) {
+    const C = CREATION_PORTRAIT, cam = this.rig.camera;
+    if (!this._portraitLights) {
+      this._portraitLights = ['key', 'rim'].map((k) => {
+        const L = new THREE.PointLight(C[k].color, 0, C[k].distance, 2);
+        L.userData.portrait = k; this.scene.add(L);
+        return L;
+      });
+      this.lightBudget.refresh();
+    }
+    this.villageLife?.setBuntingVisible(!on);
+    if (on) {
+      const P = this.player.position;
+      for (const L of this._portraitLights) {
+        const d = C[L.userData.portrait];
+        L.position.set(P.x + d.x, P.y + d.y, P.z + d.z);
+        L.intensity = d.intensity;
+      }
+      if (!this._portraitOn) {
+        this._portraitOn = true;
+        cam.fov = C.fov;
+        const w = innerWidth, h = innerHeight;
+        cam.setViewOffset(w, h, -(C.screenX - 0.5) * w, 0, w, h);   // Figur nach rechts schieben
+        cam.updateProjectionMatrix();
+        this.lightBudget.refresh();
+      }
+    } else if (this._portraitOn) {
+      this._portraitOn = false;
+      for (const L of this._portraitLights) L.intensity = 0;
+      cam.fov = CAMERA.fov;
+      cam.clearViewOffset();
+      cam.updateProjectionMatrix();
+      this.postfx.setFocus(null);
+      this.lightBudget.refresh();
+    }
   }
 
   _tickPlay(dt) {
@@ -908,6 +956,20 @@ export class Game {
   }
 
   /** Gebiet neu aufbauen (altes komplett entfernen) */
+  /**
+   * Durchsicht (src/systems/SeeThrough.js): neue Materialien alle 2 s ergänzen, Lage der Figur jedes Bild.
+   * Im Titelbild (Figur unsichtbar) aus, sonst weich an.
+   */
+  _updateSeeThrough(dt) {
+    this._seeApplyT = (this._seeApplyT ?? 0) - dt;
+    const key = `${this.world.areaId}|${this.interior ? 1 : 0}|${this.scene.children.length}`;
+    if (this._seeApplyT <= 0 || key !== this._seeKey) { this._seeApplyT = 2; this._seeKey = key; SeeThrough.apply(this.scene); }
+    const want = this.state !== 'title' && this.state !== 'gallery' && this.player.mesh.visible ? 1 : 0;
+    this._seeK = THREE.MathUtils.damp(this._seeK ?? want, want, 6, dt);
+    this.seeThrough = SeeThrough;   // für Tests (?debug): __game.seeThrough.enabled = false
+    SeeThrough.update(this.rig.camera, this.renderer, this.player.position, this._seeK);
+  }
+
   _buildArea(areaId, arrive) {
     this.companions.clear(); this.skillObjects.clear(); this.projectiles.clear(); this.classFx.clear(); this.spellFx.clear(); this.breakables.clear();
     this.loot.clear(); this.enemies.clear(); this.quests.clearPickups(); this.rescue?.clear();

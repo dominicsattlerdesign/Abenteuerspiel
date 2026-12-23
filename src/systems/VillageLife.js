@@ -116,11 +116,13 @@ export class VillageLife {
     // Wimpelketten + Wäscheleine
     const at = (id, key) => posts[id]?.[key]?.[0]?.getWorldPosition(new THREE.Vector3());
     this.flags = [];
+    this.buntingParts = [];   // Seile + Wimpel: in der Charaktererstellung ausgeblendet (setBuntingVisible)
     for (const [a, b] of BUNTING) {
       const p0 = at(a, 'bunting'), p1 = at(b, 'bunting');
-      if (p0 && p1) this._rope(p0, p1, 0.7, (pt, i, n) => i > 0 && i < n && this.flags.push({ pt, color: BUNTING_COLORS[this.flags.length % BUNTING_COLORS.length] }), 0.55);
+      if (p0 && p1) this.buntingParts.push(this._rope(p0, p1, 0.7, (pt, i, n) => i > 0 && i < n && this.flags.push({ pt, color: BUNTING_COLORS[this.flags.length % BUNTING_COLORS.length] }), 0.55));
     }
     this._buildFlags();
+    if (this.flagMesh) this.buntingParts.push(this.flagMesh);
     const l0 = at(LAUNDRY.from, 'rope'), l1 = at(LAUNDRY.to, 'rope');
     this.clothes = [];
     if (l0 && l1) this._rope(l0, l1, 0.35, (pt, i, n) => i > 0 && i < n && i % 2 === 0 && this.clothes.push({ pt }), 0.45);
@@ -140,6 +142,12 @@ export class VillageLife {
     }
     const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 2, 0.02, 4), toon(P.woodDark));
     this.root.add(tube);
+    return tube;
+  }
+
+  /** Wimpelketten am Dorfplatz zeigen/verbergen (Charaktererstellung: freier Blick auf die Figur) */
+  setBuntingVisible(v) {
+    for (const o of this.buntingParts || []) o.visible = v;
   }
 
   _buildFlags() {
