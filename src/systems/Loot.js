@@ -13,6 +13,7 @@ import { CHEST_RULES, CHEST_COUNT } from '../data/chests.js';
 import { LOOT_SHOW } from '../data/loot.js';
 import { glowTexture } from './World.js';
 import { CRYSTALS, CRYSTAL_RULES, randomCrystal } from '../data/crystals.js';
+import { elementOf } from '../data/elements.js';
 
 const COIN_GEO = new THREE.CylinderGeometry(0.16, 0.16, 0.05, 10);
 const COIN_MAT = new ToonMaterial({ color: 0xffd23a, emissive: 0x7a5200, emissiveIntensity: 0.4 });
@@ -85,12 +86,69 @@ export class Loot {
       chest.id = c.id; chest.level = c.level; chest.where = c.where;
       chest.position.y = hit.point.y; chest.mesh.position.y = hit.point.y;
       if (c.id && opened.has(c.id)) { chest.opened = true; chest.openTime = 0.999; }
+      else if (c.frozen && !(this.game.quest?.thawedChests || []).includes(c.id)) this._freeze(chest);
       placed.push(chest);
     }
     this.chests = placed;
     // Truhen oben (Turm-Absatz): kleiner Kreis, sonst schiebt er die Figur vom schmalen Absatz
-    for (const c of placed) world.obstacles.push({ x: c.position.x, z: c.position.z, r: c.position.y > 0.5 ? 0.3 : 0.6 });
+    for (const c of placed) {
+      c.obstacle = { x: c.position.x, z: c.position.z, r: c.ice ? 0.95 : c.position.y > 0.5 ? 0.3 : 0.6, chest: c };
+      world.obstacles.push(c.obstacle);
+    }
     return { placed, rejected };
+  }
+
+  // ---------------------------------------------------------------- eingefrorene Truhen (Frostzinnen)
+  /** Truhe in einen Eisblock packen: erst auftauen (Feuer) oder zerschlagen, dann öffnen */
+  _freeze(chest) {
+    const mat = new ToonMaterial({ color: 0xbfe6f6, emissive: 0x6fb8d8, emissiveIntensity: 0.18, transparent: true, opacity: 0.6, flatShading: true, depthWrite: false });
+    const ice = new THREE.Group();
+    const geo = new THREE.IcosahedronGeometry(1, 0);
+    for (const [x, y, z, sx, sy, sz, r] of [[0, 0.5, 0, 0.95, 0.72, 0.78, 0], [0.42, 0.95, 0.12, 0.42, 0.5, 0.4, 0.6], [-0.48, 0.3, -0.2, 0.4, 0.45, 0.42, 1.3], [0.1, 1.05, -0.3, 0.32, 0.38, 0.3, 2.1]]) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(r * 0.4, r, r * 0.2);
+      m.renderOrder = 4;
+      ice.add(m);
+    }
+    chest.mesh.add(ice);
+    chest.ice = ice;
+    chest.iceHp = 7;
+  }
+
+  /** Treffer der Figur auf eine eingefrorene Truhe. Feuer taut 3× so schnell. */
+  thawHit(chest, def) {
+    if (!chest?.ice || chest.opened) return;
+    const g = this.game, fire = (def && elementOf(def) === 'fire') || def?.quiverArrow?.kind === 'fire';
+    const now = performance.now() / 1000;
+    if (now - (chest.thawHitAt || 0) < 0.15) return;   // ein Schlag zählt einmal (Combo-Treffer kommen dicht hintereinander)
+    chest.thawHitAt = now;
+    chest.iceHp -= fire ? 3 : 1;
+    const p = chest.position.clone(); p.y += 0.9;
+    if (fire) g.effects.puff(p, [0xffffff, 0xd8ecff]); else g.effects.impact?.chunks?.(p, 6, 0.8);
+    g.audio.play(fire ? 'elFire' : 'matIce', 0.8);
+    const k = Math.max(0.3, chest.iceHp / 7);
+    chest.ice.scale.set(1, k, 1);
+    if (chest.iceHp > 0) {
+      if (!chest.thawHint) { chest.thawHint = true; g.hud.toast(fire ? '🔥 Das Eis schmilzt!' : '🧊 Knack! Noch ein paar Schläge – Feuer taut schneller.'); }
+      return;
+    }
+    // aufgetaut!
+    chest.mesh.remove(chest.ice);
+    chest.ice.traverse((o) => o.geometry?.dispose?.());
+    chest.ice = null;
+    if (chest.obstacle) chest.obstacle.r = 0.6;
+    g.effects.impact?.chunks?.(p, 14, 1.3);
+    g.audio.play('shatter');
+    g.hud.toast('🧊 Die Truhe ist aufgetaut – jetzt kannst du sie öffnen!');
+    if (chest.id) { const q = g.quest; (q.thawedChests ||= []).includes(chest.id) || q.thawedChests.push(chest.id); }
+    g.quests?.onThaw?.(g.world?.areaId);
+  }
+
+  /** Nahkampf/Explosionen (EnemyManager.hitArea) */
+  hitArea(center, range, def) {
+    for (const c of this.chests) {
+      if (c.ice && Math.hypot(center.x - c.position.x, center.z - c.position.z) < range + 0.95) this.thawHit(c, def);
+    }
   }
 
   /** Anzahl je Truhenart mit der Soll-Anzahl vergleichen (Meldung in der Konsole) */
@@ -436,6 +494,7 @@ export class Loot {
   interact() {
     const f = this.focus;
     if (!f) return null;
+    if (f.type === 'chest' && f.chest.ice) return { msg: '🧊 Eingefroren! Schlag das Eis kaputt – mit Feuer taut es schneller.', full: true };
     if (f.type === 'chest') return { msg: `${this.openChest(f.chest)} geöffnet! ✨` };
     const inv = this.game.player.inventory;
     if (!inv.add(f.drop.item)) return { msg: 'Dein Rucksack ist voll! 🎒', full: true };

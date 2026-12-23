@@ -176,6 +176,24 @@ game._addPortal(scene.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
   `kopfgeld`, `rettung`, `begegnung`), `questgeber`, `voraussetzungen`, `ziele`, `belohnung`, `folgequest`
   (werden automatisch ergänzt, siehe Kopf von `src/data/quests.js`).
 
+### 4d. Besondere Regeln eines Gebiets (Beispiel Frostzinnen)
+
+- **Kälte** (`src/data/cold.js`, System `src/systems/Cold.js`): Kälteanzeige 0–100 über der Lebensleiste.
+  Sie steigt in Schneestürmen (`STORMS` in `frostzinnen.js`) und sinkt an Wärmequellen (Feuer, Wegsteine, Hütten,
+  Bergposten, Feuer-Fähigkeiten). Stufen (`stages`) bremsen die Figur, ganz durchgefroren kostet sie langsam Leben
+  (nie unter `minHealth`). Dagegen helfen Pelzware mit `warmth` (Händler Gunnar), heißer Tee (`tea`) und Olafs
+  Räucherforelle (`meals.js` → `warm`). Ein neues kaltes Gebiet braucht nur eigene Sturm-Strecken und Wärmequellen.
+  Rutscheis und dünnes Seeeis stehen ebenfalls in `cold.js` (`slip`, `patches`).
+- **Eingefrorene Truhen**: in der Truhenliste `frozen: true` setzen. Die Truhe steckt dann in einem Eisblock
+  (`Loot._freeze`), der mit Schlägen (−1) oder Feuer (−3) aufgetaut wird (`Loot.thawHit`, auch durch Geschosse und
+  Explosionen). Aufgetaute Truhen stehen im Spielstand unter `quest.thawedChests`.
+- **Auftragstafel**: neben `kill`, `collect`, `chests` gibt es `thaw` (eingefrorene Truhen auftauen). Er erscheint
+  nur, solange noch genug eingefrorene Truhen übrig sind (`Board._possible`).
+- **Weltkarte**: Wegsteine fertiger Gebiete in `src/data/waypoints.js` gleich anmelden (`registerWaypoints`),
+  damit die Karte sie zählt, bevor man das Gebiet je betreten hat. Vorschaubild siehe Schritt 5.
+- **Spielstand**: neue gespeicherte Felder → `SAVE_VERSION` in `src/systems/SaveGame.js` erhöhen und in
+  `migrate()` Startwerte für alte Spielstände ergänzen.
+
 ### 5. Vorschaubild
 
 Ein Bild `assets/areas/frostgipfel.jpg` (16:9, etwa 480 × 270) ablegen und in `areas.js` `vorschaubild: 'frostgipfel'` eintragen. Gut geht ein Bildschirmfoto aus dem Spiel, ohne HUD.

@@ -222,6 +222,7 @@ export class Game {
     this.settlement = new Settlement(this);   // gerettete Bewohner, Bauplätze, Baustufen (Teil E)
     this.rescue = new Rescue(this);           // Gefangene in den Gebieten befreien
     this.enemies.rescue = this.rescue;        // Eisblöcke zerschlagen (Rescue.hitArea)
+    this.enemies.loot = this.loot;            // eingefrorene Truhen auftauen (Loot.hitArea)
     this.services = new Services(this);       // Dienste der neuen Bewohner (Läden, Tränke, Schmiede …)
     this.board = new Board(this);             // Auftragstafel + Kopfgelder
     this.encounters = new Encounters(this);   // Wanderer, Späher … und der Händlerwagen in Not
@@ -580,7 +581,7 @@ export class Game {
       return;
     }
     if (!f || p.fainted) { h.setPrompt(null); return; }
-    if (f.type === 'chest') h.setPrompt(`${h.btn('interact')} Öffnen: ${f.chest.def.name}`);
+    if (f.type === 'chest') h.setPrompt(f.chest.ice ? `🧊 Eingefroren: ${f.chest.def.name} (Eis zerschlagen – Feuer taut schneller)` : `${h.btn('interact')} Öffnen: ${f.chest.def.name}`);
     else {
       const it = f.drop.item;
       h.setPrompt(`${h.btn('interact')} Aufheben: <span style="color:${RARITIES[it.rarity].color}">${it.name}</span>`);

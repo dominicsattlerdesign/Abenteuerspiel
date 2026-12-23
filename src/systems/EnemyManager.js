@@ -512,6 +512,7 @@ export class EnemyManager {
     // Fässer, Kisten, Töpfe … zerbrechen mit (hitArea kommt nur von der Figur und ihren Helfern)
     this.breakables?.hitArea(center, dir, range, arc, def);
     this.rescue?.hitArea(center, range, def);   // Eisblock mit Gefangenen (Frostzinnen)
+    this.loot?.hitArea(center, range, def);   // eingefrorene Truhen auftauen (Frostzinnen)
     return count;
   }
 

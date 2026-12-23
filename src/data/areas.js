@@ -149,7 +149,7 @@ export const GEBIETE = [
     status: 'gesperrt', freischaltBedingung: { boss: 'glutsand' },
     stufe: { gegner: [16, 22], boss: 24, ziel: [21, 22] },
     szene: () => import('../areas/frostzinnen/index.js'),
-    vorschaubild: null, symbol: '🏔️', landschaft: 'berge', umriss: 125,
+    vorschaubild: 'frostzinnen', symbol: '🏔️', landschaft: 'berge', umriss: 125,
     boss: { name: 'Gletscherherz, der Eiswächter', key: 'frostBossDefeated' },
   },
   {

@@ -1,4 +1,6 @@
 import { WAYPOINTS, ARENA_WAYPOINT } from './forest.js';
+import { GLUTSAND_WAYPOINTS } from './glutsand.js';
+import { FROST_WAYPOINTS } from './frostzinnen.js';
 
 /**
  * Alle Wegsteine (Schnellreise + Aufwachpunkte nach einer Ohnmacht).
@@ -19,6 +21,10 @@ export const WAYPOINT_LIST = [
 export function registerWaypoints(areaId, list) {
   for (const w of list) if (!WAYPOINT_LIST.some((q) => q.id === w.id)) WAYPOINT_LIST.push({ ...w, area: areaId });
 }
+
+// Wegsteine der fertigen Gebiete gleich anmelden: so zählt die Weltkarte sie auch, bevor das Gebiet geladen war
+registerWaypoints('glutsand', GLUTSAND_WAYPOINTS);
+registerWaypoints('frostzinnen', FROST_WAYPOINTS);
 
 /** Erster Wegstein eines Gebiets = Ankunft beim Reisen über die Weltkarte */
 export const firstWaypointOf = (areaId) => WAYPOINT_LIST.find((w) => w.area === areaId && !w.boss);

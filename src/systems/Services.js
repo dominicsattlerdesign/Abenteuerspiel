@@ -162,7 +162,10 @@ export class Services {
     const list = { forest: FOREST_CHESTS, glutsand: GLUTSAND_CHESTS, frostzinnen: FROST_CHESTS }[areaId] || [];
     const opened = new Set(g.quest.openedChests || []);
     return list.filter((c) => !opened.has(c.id) && c.x !== undefined)
-      .map((c) => ({ x: c.x, z: c.z, icon: '💰', label: `Truhe: ${c.where}`, ring: 'rgba(240,200,90,.8)' }));
+      .map((c) => {
+        const ice = c.frozen && !(g.quest.thawedChests || []).includes(c.id);
+        return { x: c.x, z: c.z, icon: ice ? '🧊' : '💰', label: `${ice ? 'Eingefrorene Truhe' : 'Truhe'}: ${c.where}`, ring: ice ? 'rgba(150,210,240,.9)' : 'rgba(240,200,90,.8)' };
+      });
   }
 
   // ---------------------------------------------------------------- Ayla

@@ -108,6 +108,11 @@ export class Quests {
     for (const q of this._active()) if (q.type === 'chests' && q.target.area === areaId) this._advance(q);
   }
 
+  /** Eingefrorene Truhe aufgetaut (Auftragstafel: „Taue 2 eingefrorene Truhen auf“) */
+  onThaw(areaId) {
+    for (const q of this._active()) if (q.type === 'thaw' && q.target.area === areaId) this._advance(q);
+  }
+
   onWaypoint(id) {
     for (const q of this._active()) if (q.type === 'reach' && q.target.waypoint === id) this._advance(q);
   }

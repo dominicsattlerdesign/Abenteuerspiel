@@ -139,6 +139,7 @@ export class Projectiles {
       const blocked = !!blk;
       // Zerbrechliches (Fass, Topf …) zerspringt beim Treffer, Explosionen erledigen das über hitArea
       if (blk?.brk && !pr.def.explode) this.game.breakables?.hit(blk.brk, pr.dir, pr.def);
+      if (blk?.chest && !pr.def.explode) this.game.loot.thawHit(blk.chest, pr.def);   // eingefrorene Truhe
       if (hit || blocked || pr.travelled > pr.def.range) {
         if (pr.light) { pr.light.owner = null; pr.light.l.intensity = 0; pr.light = null; }
         if (pr.def.explode) {

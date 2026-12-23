@@ -5,12 +5,12 @@ import { AREA_LEVELS } from '../data/areas.js';
 import { xpPenalty } from '../data/scaling.js';
 import { forestPathX } from '../data/forest.js';
 import { glutsandPathX } from '../data/glutsand.js';
-import { frostPathX } from '../data/frostzinnen.js';
+import { frostPathX, FROST_CHESTS } from '../data/frostzinnen.js';
 import { generateItem } from './Items.js';
 import { Stats } from './Stats.js';
 
 const PATH_X = { forest: forestPathX, glutsand: glutsandPathX, frostzinnen: frostPathX };
-const AREA_NAME = { forest: 'Funkelwald', glutsand: 'Glutsand-Weiten' };
+const AREA_NAME = { forest: 'Funkelwald', glutsand: 'Glutsand-Weiten', frostzinnen: 'Frostzinnen' };
 const areaLevel = (id) => { const L = AREA_LEVELS[id]?.enemies || [1, 1]; return Math.round((L[0] + L[1]) / 2); };
 
 /**
@@ -92,13 +92,20 @@ export class Board {
 
   refill() {
     const g = this.game, S = this.state;
-    const open = JOB_TEMPLATES.filter((t) => g.areaOpen(t.gebiet) && !S.jobs.some((j) => j.tpl === t.id));
+    const open = JOB_TEMPLATES.filter((t) => g.areaOpen(t.gebiet) && !S.jobs.some((j) => j.tpl === t.id) && this._possible(t));
     while (S.jobs.length < BOARD.slots && open.length) {
       const tpl = open.splice(Math.floor(Math.random() * open.length), 1)[0];
       const level = areaLevel(tpl.gebiet), qid = `job_${++S.seq}`;
       const q = this._add(this._jobQuest(tpl, level, qid));
       S.jobs.push({ qid, tpl: tpl.id, level, reward: q.reward });
     }
+  }
+
+  /** Auftaue-Auftrag nur, wenn noch genug eingefrorene Truhen übrig sind */
+  _possible(t) {
+    if (t.typ !== 'thaw') return true;
+    const q = this.game.quest, done = new Set([...(q.thawedChests || []), ...(q.openedChests || [])]);
+    return FROST_CHESTS.filter((c) => c.frozen && !done.has(c.id)).length >= t.count;
   }
 
   bounties() { return BOUNTIES.filter((b) => this.game.areaOpen(b.gebiet)); }

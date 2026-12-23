@@ -42,6 +42,16 @@ export const JOB_TEMPLATES = [
     title: 'Ärger von oben', icon: '🦅', goal: 'Besiege Geier', hint: 'Geierschlucht' },
   { id: 'truhen_wueste', gebiet: 'glutsand', typ: 'chests', target: { area: 'glutsand' }, count: 2, gold: 1.2, xp: 0.9,
     title: 'Schätze im Sand', icon: '💰', goal: 'Öffne Truhen in den Glutsand-Weiten', hint: 'überall in den Glutsand-Weiten' },
+  // Frostzinnen (Schritt 9). typ 'thaw' = eingefrorene Truhen auftauen (Loot.thawHit, Quests.onThaw);
+  // erscheint nur, solange noch genug eingefrorene Truhen übrig sind (Board.refill)
+  { id: 'schneebestie10', gebiet: 'frostzinnen', typ: 'kill', target: { enemy: 'schneebestie' }, count: 10, gold: 1.4, xp: 1.3,
+    title: 'Zottelalarm', icon: '❄️', goal: 'Besiege Schneebestien', hint: 'Tannenwald und Windiger Pass' },
+  { id: 'frostgeist8', gebiet: 'frostzinnen', typ: 'kill', target: { enemy: 'frostgeist' }, count: 8, gold: 1.3, xp: 1.2,
+    title: 'Geisterstunde im Eis', icon: '👻', goal: 'Besiege Frostgeister', hint: 'Bergsee und Gletscher' },
+  { id: 'tauen2', gebiet: 'frostzinnen', typ: 'thaw', target: { area: 'frostzinnen' }, count: 2, gold: 1.5, xp: 1.0,
+    title: 'Eiskalte Schätze', icon: '🧊', goal: 'Taue eingefrorene Truhen auf', hint: 'Wasserfall, Gletscher, Bergsee, Tempel – Feuer hilft!' },
+  { id: 'truhen_frost', gebiet: 'frostzinnen', typ: 'chests', target: { area: 'frostzinnen' }, count: 2, gold: 1.3, xp: 0.9,
+    title: 'Schätze im Schnee', icon: '💰', goal: 'Öffne Truhen in den Frostzinnen', hint: 'überall in den Frostzinnen' },
 ];
 
 export const BOUNTIES = [

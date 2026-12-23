@@ -5,6 +5,7 @@ import { ensureNextId } from './Items.js';
  * Automatisch beim Betreten des Dorfs, manuell im Pausenmenü.
  */
 const KEY = 'funkelwald-abenteuer-save-v1';
+export const SAVE_VERSION = 3;
 
 export const SaveGame = {
   has() {
@@ -19,7 +20,10 @@ export const SaveGame = {
 
   save(game) {
     const data = {
-      version: 2,                 // 2: großer gemeinsamer Fertigkeitsbaum, Nebenhand statt Schild-Platz
+      // 2: großer gemeinsamer Fertigkeitsbaum, Nebenhand statt Schild-Platz
+      // 3: Frostzinnen – Kälte/Tee, Bergviertel (Frieda, Olaf, Linus), Element-Kristalle (player.crystals,
+      //    item.crystal), Friedas Karten (quest.maps), aufgetaute Truhen (quest.thawedChests)
+      version: SAVE_VERSION,
       savedAt: Date.now(),
       player: game.player.serialize(),
       stash: game.stash,
@@ -50,6 +54,7 @@ export const SaveGame = {
       const raw = localStorage.getItem(KEY);
       if (!raw) return null;
       const d = JSON.parse(raw);
+      migrate(d);
       const inv = d.player.inventory;
       ensureNextId([...inv.bag, ...Object.values(inv.equipment), ...(d.stash || []), ...(d.shopStock || []), ...(d.postStock || []), ...(d.mountStock || [])]);
       return d;
@@ -61,3 +66,15 @@ export const SaveGame = {
 
   remove() { try { localStorage.removeItem(KEY); } catch { /* egal */ } },
 };
+
+/** Ältere Spielstände auf den neuesten Stand bringen (fehlende Felder mit Startwerten) */
+function migrate(d) {
+  if ((d.version || 1) < 3) {
+    d.player.crystals ||= { fire: 0, frost: 0, lightning: 0, nature: 0 };
+    d.quest ||= {};
+    d.quest.maps ||= {};
+    d.quest.thawedChests ||= [];
+    d.mountStock ||= [];
+  }
+  d.version = SAVE_VERSION;
+}
