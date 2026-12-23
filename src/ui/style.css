@@ -162,6 +162,14 @@ html.ui-ico-flat #ui-icon-atlas [filter] { filter: none; }
 .chip { padding: 6px 12px; border-radius: 18px; border: 3px solid #ffffff55; background: #ffffff22; color: #fff;
   font-size: 16px; font-weight: bold; }
 .chip.selected { border-color: #fff; background: #ffd04a55; box-shadow: 0 0 0 3px #ffd04a; }
+.chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.swatch-label { flex: none; hyphens: manual; line-height: 1.05; }
+.face-title { display: flex; align-items: center; justify-content: space-between; }
+.zoom-btn { font-size: 14px; padding: 4px 10px; }
+.swatch.eye { width: 32px; height: 32px; background-image: radial-gradient(circle, #111 0 22%, transparent 24%) !important; }
+.creation { touch-action: none; }
+.class-info { transition: opacity .3s; }
+.creation.face-view .class-info { opacity: 0; pointer-events: none; }
 .start-btn { display: block; width: 100%; margin-top: 16px; height: 62px; font-size: 28px; font-weight: bold;
   background: linear-gradient(#5fd36a, #2f9e45); border: 4px solid #fff; border-radius: 20px; }
 

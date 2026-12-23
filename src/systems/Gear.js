@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ToonMaterial } from './Materials.js';
 import { ITEM_PALETTE, PALETTE } from '../data/palette.js';
 import { Models, makeGltfLoader, floatAttributes } from './Models.js';
+import { applyGearDetail, matType } from './HeroDetail.js';
 
 /**
  * Waffen, Schilde, Köcher und Scheiden aus Blender (blender/build_weapons.py →
@@ -56,6 +57,8 @@ function buildTemplate(scene) {
     const c = new THREE.Color(colorOf(name)), n = g.attributes.position.count, col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    // Materialart für die Detailtextur (Metall, Leder/Holz, Stoff); Leuchtteile ohne
+    if (!kind.startsWith('glow')) g.setAttribute('mtype', new THREE.BufferAttribute(new Float32Array(n).fill(matType(name)), 1));
     if (!groups.has(key)) groups.set(key, { kind, float: !!float, geos: [] });
     groups.get(key).geos.push(g);
   });
@@ -145,6 +148,7 @@ export const Gear = {
       }
       g.add(mesh);
     }
+    applyGearDetail(g);   // Detailtextur, Abnutzung (je Grafikstufe; „Sehr niedrig“ ohne)
     return g;
   },
 };

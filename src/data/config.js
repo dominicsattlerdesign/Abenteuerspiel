@@ -70,4 +70,14 @@ export const CREATION_PORTRAIT = {
   rim: { color: 0xa9c4ff, intensity: 7, x: 1.2, y: 2.3, z: -1.8, distance: 8 },    // Kantenlicht
   blur: { aperture: 0.006, maxblur: 0.009 },   // Tiefenunschärfe (nur Stufen mit Nachbearbeitung)
   turn: { amount: 0.55, speed: 0.45 },    // leichtes Hin- und Herdrehen der Figur (Bogenmaß, Tempo)
+  // Nahansicht aufs Gesicht (zoom = 1): Kamera und Blickpunkt relativ zur Figur, engeres Bildfeld
+  face: { camera: { x: 0.2, y: 2.04, z: 1.7 }, look: { x: 0, y: 2.0, z: 0 }, fov: 30, turn: 0.25, near: 0.1 },
+};
+
+/** Charaktererstellung: Drehen und Zoomen der Vorschau */
+export const CREATION_VIEW = {
+  dragSpeed: 0.009,     // Bogenmaß pro Pixel Ziehen
+  stickSpeed: 2.6,      // Bogenmaß pro Sekunde mit dem rechten Stick
+  zoomSpeed: 4,         // wie schnell die Kamera zur Nahansicht fährt
+  idleTurnPause: 3,     // nach eigenem Drehen so lange (s) kein automatisches Hin- und Herdrehen
 };

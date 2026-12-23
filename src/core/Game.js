@@ -44,7 +44,7 @@ import { LEVELS, ENEMY_XP, enemyXp } from '../data/progression.js';
 import { Afterimages } from '../systems/Afterimages.js';
 import { Loot } from '../systems/Loot.js';
 import { RARITIES, SHOP, INVENTORY } from '../data/items.js';
-import { FAINT, CREATION_PORTRAIT, CAMERA } from '../data/config.js';
+import { FAINT, CREATION_PORTRAIT, CREATION_VIEW, CAMERA } from '../data/config.js';
 import { AREAS, VILLAGE, doorOf, GEBIETE, gebietById, gebietOffen, bedingungText, WORLD_HOME, AREA_LEVELS } from '../data/areas.js';
 import { Quests } from '../systems/Quests.js';
 import { QuestDialog } from '../ui/QuestDialog.js';
@@ -387,14 +387,31 @@ export class Game {
   /** Vorschau: Kamera nah an der Figur, Figur dreht sich langsam */
   _tickCreation(dt) {
     this.creation.update(dt);
-    const p = this.player, C = CREATION_PORTRAIT;
-    p.mesh.rotation.y = Math.sin(this.time * C.turn.speed) * C.turn.amount;
-    p.parts.body.position.y = Math.abs(Math.sin(this.time * 2)) * 0.05;
+    const p = this.player, C = CREATION_PORTRAIT, V = this.creation.view, F = C.face;
+    // Zoom weich nachführen (0 = ganze Figur, 1 = Gesicht)
+    this._creationZoom = THREE.MathUtils.damp(this._creationZoom ?? 0, V.zoom, CREATION_VIEW.zoomSpeed, dt);
+    const z = this._creationZoom, zs = z * z * (3 - 2 * z);
+    // eigenes Drehen (Ziehen, rechter Stick) + leichtes automatisches Hin- und Herdrehen, das nach eigenem Drehen pausiert
+    if (V.yaw !== this._creationYaw) { this._creationYaw = V.yaw; this._creationIdle = 0; }
+    this._creationIdle = (this._creationIdle ?? CREATION_VIEW.idleTurnPause) + dt;
+    const auto = Math.min(1, Math.max(0, this._creationIdle - CREATION_VIEW.idleTurnPause));
+    this._creationAuto = THREE.MathUtils.damp(this._creationAuto ?? 1, auto, 2, dt);
+    p.mesh.rotation.y = V.yaw + Math.sin(this.time * C.turn.speed) * C.turn.amount * (1 - zs * (1 - F.turn)) * this._creationAuto;
+    p.parts.body.position.y = Math.abs(Math.sin(this.time * 2)) * 0.05 * (1 - zs);
+    p.parts.anim?.play('idle'); p.parts.anim?.update(dt);   // Atmen, Blinzeln, Blick, Idle-Varianten
     this._portraitShot(true);
-    const cam = this.rig.camera, P = p.position;
-    cam.position.set(P.x + C.camera.x, P.y + C.camera.y, P.z + C.camera.z);
+    const cam = this.rig.camera, P = p.position, mix = (a, b) => a + (b - a) * zs;
+    cam.position.set(P.x + mix(C.camera.x, F.camera.x), P.y + mix(C.camera.y, F.camera.y), P.z + mix(C.camera.z, F.camera.z));
+    const fov = mix(C.fov, F.fov);
+    if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    this._camNear ??= cam.near;
+    const near = mix(this._camNear, F.near);
+    if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); }
     const look = this._portraitLook || (this._portraitLook = new THREE.Vector3());
-    cam.lookAt(look.set(P.x + C.look.x, P.y + C.look.y, P.z + C.look.z));
+    cam.lookAt(look.set(P.x + mix(C.look.x, F.look.x), P.y + mix(C.look.y, F.look.y), P.z + mix(C.look.z, F.look.z)));
+    // Im Nahbild schaut die Figur in die Kamera und lächelt freundlich
+    const face = p.parts.anim?.face;
+    if (face) { face.lookAt(zs > 0.5 ? 0 : null, 0); if (zs > 0.5 && !this._creationSmile) face.express('smile', 0.5); else if (zs <= 0.5 && this._creationSmile) face.express(null); this._creationSmile = zs > 0.5; }
     this.postfx.setFocus(cam.position.distanceTo(look), C.blur.aperture, C.blur.maxblur);
     this.world.followTarget(P);
     this.hud.update(dt, p, 0);
@@ -435,6 +452,7 @@ export class Game {
       this._portraitOn = false;
       for (const L of this._portraitLights) L.intensity = 0;
       cam.fov = CAMERA.fov;
+      if (this._camNear) cam.near = this._camNear;
       cam.clearViewOffset();
       cam.updateProjectionMatrix();
       this.postfx.setFocus(null);

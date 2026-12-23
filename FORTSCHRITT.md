@@ -12,7 +12,7 @@ Frühere Aufträge: `docs/fortschritt/FROSTZINNEN.md`, `docs/fortschritt/MEGA_UP
 | 1 | Neuer Name, Logo, Titelbildschirm, Manifest, Doku, Übernahme alter Spielstände ⏸ | erledigt (OK) |
 | 2 | Wimpelkette weg, Porträt-Kamera in der Charaktererstellung, Durchsicht-Effekt | erledigt |
 | 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | erledigt (Stil OK) |
-| 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | Ritter: wartet auf OK |
+| 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | Ritter OK; Klassen, Ausrüstung, Erstellung erledigt |
 | 5 | NPCs: Oma Linde + Schmied, dann alle | offen |
 | 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | offen |
 | 7 | Dorf Sonnental ⏸ vorher/nachher, dann ganzes Dorf | offen |
@@ -136,6 +136,22 @@ Regionen von Kaladronien.
 - Stiefel bekommen je Gebiet Staub, Waldboden, Sand oder Schnee (`BOOT_DUST`).
 - Leben: Blinzeln, Blick wandert (und schaut beim Sprechen geradeaus), Ausdrücke bei Angriff (Ärger), Treffer
   (Schmerz), Levelaufstieg (Lächeln), im Gespräch freundlich; Haar federt (Federphysik, `SPRING`).
-- Charaktererstellung bekommt die neuen Werte (Bart, Gesichtsform, Narbe, Sommersprossen, Augenfarbe) in Teil 2;
-  die Daten dafür stehen schon in `src/data/heroes.js` (`BEARDS`, `FACE_PRESETS`, `SCARS`, `EYE_COLORS`).
 - Alte Spielstände: fehlende Werte bekommen Standards (Ritter: Bartschatten), nichts muss neu angelegt werden.
+
+## 4. Spielfiguren – Teil 2: alle Klassen, Ausrüstung, Charaktererstellung
+
+- **Alle Klassen** (Ritter, Zauberer, Waldläufer, Druide – je Mann/Frau) nutzen den neuen Körper mit Gesichts-Morphs,
+  Detailtexturen und Abnutzung; Rüstungsteile stecken in derselben Datei und bekommen dieselbe Behandlung.
+- **Waffen, Schilde, Köcher, Scheiden** (`Gear.js`): Materialart je Ursprungsmaterial (Metall, Leder/Holz, Stoff),
+  dieselbe Detailtextur mit Normalen, helle Metallkanten, Kratzer, abgewetztes Leder (`applyGearDetail`,
+  Musterfeinheit `GEAR_DETAIL_SCALE`). Gilt am Helden, als Beute, im Laden und in der Inventar-Vorschau.
+- **Charaktererstellung** (`CharacterCreation.js`, Zahlen in `config.js` `CREATION_PORTRAIT.face` / `CREATION_VIEW`):
+  - Neuer Abschnitt „Gesicht“: Form (6), Bart (nur Mann: kein, Stoppeln, Kinnbart, Schnauzer, Vollbart),
+    Narbe (keine, Auge, Wange, Kinn), Sommersprossen (keine, ein paar, viele), Augenfarbe (6).
+  - Kamera fährt beim Auswählen von Gesicht, Frisur, Haut- oder Haarfarbe weich ans Gesicht heran, sonst zurück;
+    Knopf „Nah ansehen / Ganze Figur“, Mausrad und rechter Stick (hoch/runter) zoomen.
+  - Figur drehen: Ziehen mit Maus oder Finger auf der freien Fläche, rechter Stick links/rechts.
+  - In der Nahansicht schaut die Figur in die Kamera und lächelt; die Klassen-Info blendet aus.
+  - Die Figur atmet, blinzelt und spielt Idle-Varianten (vorher stand sie in der Erstellung in T-Haltung).
+  - Alle Werte werden mit gespeichert (`colors.beard/face/scar/freckles/iris`); alte Spielstände ohne diese Werte
+    bekommen Standards.

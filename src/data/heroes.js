@@ -56,6 +56,9 @@ export const SCARS = [
   { id: 'kinn', label: 'Kinn' },
 ];
 
+/** Sommersprossen zur Auswahl (Stärke 0..1) */
+export const FRECKLES = [{ value: 0, label: 'Keine' }, { value: 0.5, label: 'Ein paar' }, { value: 1, label: 'Viele' }];
+
 /** Augenfarben zur Auswahl */
 export const EYE_COLORS = [0x4f7fb8, 0x5a8a4a, 0x7a5232, 0x4a3426, 0x7a8a96, 0xb08a3a];
 

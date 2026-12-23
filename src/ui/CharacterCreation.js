@@ -1,6 +1,7 @@
 import { CLASSES, CLASS_ORDER, PALETTES, RANDOM_NAMES } from '../data/classes.js';
 import { FocusNav } from './FocusNav.js';
-import { BODIES, HAIR_STYLES, CLASS_NAMES, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
+import { CREATION_VIEW } from '../data/config.js';
+import { BODIES, HAIR_STYLES, CLASS_NAMES, CLASS_LOOK_DEFAULTS, BEARDS, FACE_PRESETS, SCARS, EYE_COLORS, FRECKLES } from '../data/heroes.js';
 
 const MAX_NAME = 12;
 const KEY_ROWS = [
@@ -21,7 +22,10 @@ export class CharacterCreation {
     this.input = input;
     this.onChange = onChange; this.onDone = onDone;
     this.nav = new FocusNav(input);
-    this.choice = { name: '', classId: 'knight', colors: { ...CLASSES.knight.defaultColors }, ...CLASS_LOOK_DEFAULTS.knight };
+    this.choice = { name: '', classId: 'knight', colors: { ...CLASSES.knight.defaultColors }, ...CLASS_LOOK_DEFAULTS.knight,
+      face: 'weich', scar: null, freckles: 0, iris: 0 };
+    /** Ansicht der Vorschau: zoom 0 = ganze Figur, 1 = Gesicht; yaw = vom Spieler gedreht */
+    this.view = { zoom: 0, yaw: 0, dragging: false };
     this.keyboardOpen = false;
     this.upper = true;
 
@@ -48,6 +52,8 @@ export class CharacterCreation {
         ${PALETTES[kind].map((col, i) =>
           `<button class="swatch" data-nav data-kind="${kind}" data-i="${i}" style="background:${hex(col)}"></button>`).join('')}
       </div>`;
+    const chips = (key, label, list) => `<div class="swatch-row"><div class="swatch-label">${label}</div><div class="chip-wrap">
+      ${list.map(([v, l]) => `<button class="chip" data-nav data-face="1" data-pick="${key}" data-v="${v}">${l}</button>`).join('')}</div></div>`;
     const keys = KEY_ROWS.map((row) => `<div class="osk-row">${row.map((k) =>
       `<button class="osk-key" data-nav data-key="${k}">${k}</button>`).join('')}</div>`).join('');
 
@@ -71,6 +77,15 @@ export class CharacterCreation {
         ${swatches('skin', 'Haut')}
         ${swatches('hair', 'Haare')}
         ${swatches('cloth', 'Kleidung')}
+        <div class="section-title face-title">Gesicht
+          <button class="chip zoom-btn" data-nav data-act="zoom">:search: Nah ansehen</button></div>
+        ${chips('face', 'Form', FACE_PRESETS.map((f) => [f.id, f.label]))}
+        <div class="beard-row">${chips('beard', 'Bart', BEARDS.map((b) => [b.id, b.label]))}</div>
+        ${chips('scar', 'Narbe', SCARS.map((x) => [x.id ?? '', x.label]))}
+        ${chips('freckles', 'Sommer&shy;sprossen', FRECKLES.map((x) => [x.value, x.label]))}
+        <div class="swatch-row"><div class="swatch-label">Augen</div>
+          ${EYE_COLORS.map((col, i) => `<button class="swatch eye" data-nav data-face="1" data-pick="iris" data-v="${i}" style="background:${hex(col)}"></button>`).join('')}
+        </div>
         <button class="start-btn" data-nav data-act="start">Los geht's! :arr_right:</button>
       </div>
       <div class="class-info"></div>
@@ -91,6 +106,24 @@ export class CharacterCreation {
       </div>`;
 
     // Klicks (kommen von Maus ODER vom Controller über FocusNav -> click())
+    this.el.addEventListener('focusin', (ev) => this._autoZoom(ev.target));
+    this.el.addEventListener('pointerover', (ev) => { if (ev.pointerType === 'mouse') this._autoZoom(ev.target); });
+    // Figur drehen: auf freier Fläche ziehen (Maus/Finger)
+    this.el.addEventListener('pointerdown', (ev) => {
+      if (ev.target !== this.el) return;
+      this.view.dragging = ev.clientX; this.el.setPointerCapture(ev.pointerId);
+    });
+    this.el.addEventListener('pointermove', (ev) => {
+      if (this.view.dragging === false) return;
+      this.view.yaw += (ev.clientX - this.view.dragging) * CREATION_VIEW.dragSpeed; this.view.dragging = ev.clientX;
+    });
+    const stop = () => { this.view.dragging = false; };
+    this.el.addEventListener('pointerup', stop); this.el.addEventListener('pointercancel', stop);
+    this.el.addEventListener('wheel', (ev) => {
+      if (ev.target.closest('.creation-panel')) return;
+      this.view.zoom = Math.max(0, Math.min(1, this.view.zoom - Math.sign(ev.deltaY) * 0.25)); this.faceFocus = null;
+      this._updateZoomBtn();
+    }, { passive: true });
     this.el.addEventListener('click', (ev) => {
       const b = ev.target.closest('button');
       if (!b) return;
@@ -98,11 +131,34 @@ export class CharacterCreation {
       else if (b.dataset.kind) { this.choice.colors[b.dataset.kind] = +b.dataset.i; this._update(); }
       else if (b.dataset.body) { this.choice.body = b.dataset.body; this._update(); }
       else if (b.dataset.hairstyle) { this.choice.hairStyle = b.dataset.hairstyle; this._update(); }
+      else if (b.dataset.pick) { this.choice[b.dataset.pick] = this._pickValue(b.dataset.pick, b.dataset.v); this._update(); }
+      else if (b.dataset.act === 'zoom') { this.view.zoom = this.view.zoom > 0.5 ? 0 : 1; this.faceFocus = this.view.zoom > 0.5; this._update(); }
       else if (b.dataset.act === 'random') this._randomName();
       else if (b.dataset.act === 'name') this._openKeyboard();
       else if (b.dataset.act === 'start') this._finish();
       else if (b.dataset.key) this._key(b.dataset.key);
     });
+  }
+
+  /** Wert eines Gesichts-Knopfs in den passenden Typ wandeln */
+  _pickValue(key, v) {
+    if (key === 'freckles' || key === 'iris') return +v;
+    if (key === 'scar') return v || null;
+    return v;
+  }
+
+  /** Beim Auswählen eines Gesichts-Knopfs heranfahren, bei allem anderen zurück zur ganzen Figur */
+  _autoZoom(target) {
+    const b = target?.closest?.('button');
+    if (!b || b.dataset.act === 'zoom' || this.keyboardOpen) return;
+    const face = !!b.dataset.face || b.dataset.hairstyle !== undefined || b.dataset.kind === 'hair' || b.dataset.kind === 'skin';
+    if (this.faceFocus !== face) { this.faceFocus = face; this.view.zoom = face ? 1 : 0; this._updateZoomBtn(); }
+  }
+
+  _updateZoomBtn() {
+    const z = this.el.querySelector('.zoom-btn');
+    if (z) z.innerHTML = this.view.zoom > 0.5 ? ':back: Ganze Figur' : ':search: Nah ansehen';
+    this.el.classList.toggle('face-view', this.view.zoom > 0.5);   // Klassen-Info ausblenden, sie läge über dem Gesicht
   }
 
   _applyClassDefaults(id) {
@@ -126,6 +182,10 @@ export class CharacterCreation {
     this.el.querySelectorAll('.swatch').forEach((b) => b.classList.toggle('selected', c.colors[b.dataset.kind] === +b.dataset.i));
     this.el.querySelectorAll('[data-body]').forEach((b) => b.classList.toggle('selected', b.dataset.body === c.body));
     this.el.querySelectorAll('[data-hairstyle]').forEach((b) => b.classList.toggle('selected', b.dataset.hairstyle === c.hairStyle));
+    this.el.querySelectorAll('[data-pick]').forEach((b) =>
+      b.classList.toggle('selected', String(c[b.dataset.pick] ?? '') === b.dataset.v));
+    this.el.querySelector('.beard-row').style.display = c.body === 'm' ? '' : 'none';
+    this._updateZoomBtn();
     this.el.querySelectorAll('.class-card').forEach((b) => {
       b.querySelector('.cc-name').textContent = CLASS_NAMES[b.dataset.class][c.body];
     });
@@ -148,7 +208,8 @@ export class CharacterCreation {
       name: c.name.trim() || 'Funkel',
       classId: c.classId,
       colors: { skin: PALETTES.skin[c.colors.skin], hair: PALETTES.hair[c.colors.hair], cloth: PALETTES.cloth[c.colors.cloth],
-        body: c.body, hairStyle: c.hairStyle },
+        body: c.body, hairStyle: c.hairStyle, beard: c.body === 'm' ? c.beard : 'kein', face: c.face, scar: c.scar,
+        freckles: c.freckles, iris: EYE_COLORS[c.iris] },
     };
   }
 
@@ -215,5 +276,8 @@ export class CharacterCreation {
 
   update(dt) {
     this.nav.update(dt);
+    const rs = this.input.rstick;
+    if (rs) { this.view.yaw += (rs.x || 0) * dt * CREATION_VIEW.stickSpeed;
+      if (Math.abs(rs.y || 0) > 0.5) { this.view.zoom = Math.max(0, Math.min(1, this.view.zoom - rs.y * dt * 2)); this.faceFocus = null; this._updateZoomBtn(); } }
   }
 }

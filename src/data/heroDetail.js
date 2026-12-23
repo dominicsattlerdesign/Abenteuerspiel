@@ -23,6 +23,8 @@ export const TYPE_STRENGTH = [[0.06, 0.25], [0.22, 0.75], [0.2, 0.7], [0.16, 0.6
 
 /** Texturgröße des Atlas je Grafikstufe (0 = keine Detail-Texturen, nur Farben) */
 export const DETAIL_TEX = { veryLow: 0, low: 512, medium: 1024, high: 2048, ultra: 2048 };
+/** Waffen, Schilde, Köcher: Muster so viel feiner als an der Figur (kleinere Teile) */
+export const GEAR_DETAIL_SCALE = 1.4;
 /** Schlanke Figur (held_<g>_lod.glb, ~5k Dreiecke) auf diesen Stufen */
 export const HERO_LOD_LEVELS = ['veryLow', 'low'];
 

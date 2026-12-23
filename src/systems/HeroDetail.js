@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  MAT_TYPES, TYPE_TILE, TYPE_SCALE, TYPE_STRENGTH, DETAIL_TEX, WEAR, BOOT_DUST, FACE, EXPRESSIONS, SPRING,
+  MAT_TYPES, TYPE_TILE, TYPE_SCALE, TYPE_STRENGTH, DETAIL_TEX, GEAR_DETAIL_SCALE, WEAR, BOOT_DUST, FACE, EXPRESSIONS, SPRING,
 } from '../data/heroDetail.js';
 import { Quality } from './Quality.js';
 
@@ -252,7 +252,11 @@ function inject(mat, atlas) {
     hdStubbleColor: { value: col(FACE.stubbleColor) }, hdScarColor: { value: col(FACE.scarColor) },
     hdSway: { value: new THREE.Vector3() },
   };
-  mat.onBeforeCompile = (sh) => {
+  // eigene Ergänzung davor (z. B. Glanzrand der Waffen-Metalle) zuerst anwenden. ToonMaterial: nur die Nutzer-Ergänzung
+  // nehmen – der Getter liefert die Hülle mit Atmosphäre, die sich sonst selbst aufrufen würde
+  const prev = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(mat), 'onBeforeCompile')?.get ? mat._userObc : mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(mat, sh, r);
     Object.assign(sh.uniforms, mat.userData.hd);
     // Haut: Toon-Stufen weich auslaufen lassen (4 Proben um die Stufenkante), sonst zeichnen die Stufen
     // die Dreiecke des Gesichts nach. Stoff, Leder, Metall behalten die harten Stufen.
@@ -346,6 +350,27 @@ function inject(mat, atlas) {
   mat.userData.hd = u;
   mat.needsUpdate = true;
   return u;
+}
+
+/**
+ * Detail auf Waffen, Schilde, Köcher und Scheiden (Gear.js): Meshes mit Attribut „mtype“ (je Ursprungsmaterial).
+ * Gleiche Detailtextur wie die Figur; Stoffsaum und Stiefelstaub aus (gelten nur für Figuren).
+ */
+export function applyGearDetail(root) {
+  const size = DETAIL_TEX[Quality.id] ?? 1024;
+  if (!size) return;
+  const atlas = detailAtlas(size);
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry.attributes.mtype || o.material.userData.hd) return;
+    const g = o.geometry;
+    if (!g.attributes.wear) addWear(g);
+    if (!g.attributes.sway) g.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+    const key = o.material.customProgramCacheKey?.();
+    const u = inject(o.material, atlas);
+    u.hdWearK2.value.z = 0;
+    u.hdScale0.value.multiplyScalar(GEAR_DETAIL_SCALE); u.hdScale1.value.multiplyScalar(GEAR_DETAIL_SCALE);
+    if (key && key !== o.material.uuid) o.material.customProgramCacheKey = () => `${key}_hd`;
+  });
 }
 
 /**
