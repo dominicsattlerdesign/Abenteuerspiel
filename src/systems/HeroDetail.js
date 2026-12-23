@@ -205,6 +205,8 @@ uniform vec4 hdFace;                                     // Augenmitte (x, y, z)
 uniform vec4 hdFaceK;                                    // blush, freckles, stubble, scar-Typ
 uniform vec4 hdScar;                                     // Narbe (x0, y0, x1, y1)
 uniform vec3 hdBlushColor, hdFreckleColor, hdStubbleColor, hdScarColor;
+uniform vec4 hdAge;                                      // Falten, Altersflecken, Ruß, Faltentiefe
+uniform vec3 hdSootColor;
 varying vec3 vHdPos;
 varying vec3 vHdN;
 varying float vHdType;
@@ -226,6 +228,11 @@ mat3 hdFrame(vec3 p, vec3 N, vec2 uv) {
   float d = max(dot(T, T), dot(B, B));
   float sc = d == 0.0 ? 0.0 : inversesqrt(d);
   return mat3(T * sc, B * sc, N);
+}
+float hdH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hdVN(vec2 p) {   // weiches Wertrauschen (Ruß-Flecken)
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hdH(i), hdH(i + vec2(1, 0)), f.x), mix(hdH(i + vec2(0, 1)), hdH(i + vec2(1, 1)), f.x), f.y);
 }
 float hdSeg(vec2 p, vec2 a, vec2 b) {
   vec2 pa = p - a, ba = b - a;
@@ -251,6 +258,7 @@ function inject(mat, atlas) {
     hdBlushColor: { value: col(FACE.blushColor) }, hdFreckleColor: { value: col(FACE.freckleColor) },
     hdStubbleColor: { value: col(FACE.stubbleColor) }, hdScarColor: { value: col(FACE.scarColor) },
     hdSway: { value: new THREE.Vector3() },
+    hdAge: { value: new THREE.Vector4(0, 0, 0, FACE.wrinkleDark) }, hdSootColor: { value: col(FACE.sootColor) },
   };
   // eigene Ergänzung davor (z. B. Glanzrand der Waffen-Metalle) zuerst anwenden. ToonMaterial: nur die Nutzer-Ergänzung
   // nehmen – der Getter liefert die Hülle mit Atmosphäre, die sich sonst selbst aufrufen würde
@@ -331,6 +339,47 @@ function inject(mat, atlas) {
           diffuseColor.rgb = mix(diffuseColor.rgb, hdScarColor, clamp(sc * 0.85 + stitch * 0.45 * front, 0.0, 1.0));
         }
       }
+      // Alter (NPCs): Falten auf Stirn, an den Augen, Nase–Mund, Tränensäcke; Altersflecken auf der Haut
+      if (hdT == 0 && hdAge.x + hdAge.y > 0.0) {
+        vec2 fq = vec2(vHdPos.x - hdFace.x, vHdPos.y - hdFace.y) / hdFace.w;
+        float frontQ = smoothstep(0.1, 0.5, normalize(vHdN).z) * step(hdFace.z - hdFace.w * 1.6, vHdPos.z);
+        float ax = abs(fq.x), wr = 0.0;
+        for (int i = 0; i < 3; i++) {   // Stirn: drei leicht gebogene Linien
+          float y0 = 0.8 + 0.15 * float(i) + 0.08 * fq.x * fq.x + 0.03 * sin(fq.x * 9.0 + float(i) * 2.0);
+          wr = max(wr, (1.0 - smoothstep(0.015, 0.04, abs(fq.y - y0))) * (1.0 - smoothstep(0.35 - 0.08 * float(i), 0.7 - 0.1 * float(i), ax)) * 0.8);
+        }
+        for (int i = 0; i < 3; i++) {   // Krähenfüße
+          float a = -0.4 + 0.4 * float(i);
+          vec2 o = vec2(1.3, 0.05);
+          wr = max(wr, 1.0 - smoothstep(0.015, 0.04, hdSeg(vec2(ax, fq.y), o, o + vec2(cos(a), sin(a)) * 0.3)));
+        }
+        {   // Nase–Mund-Falte
+          float t = clamp((-fq.y - 0.8) / 0.8, 0.0, 1.0);
+          float xc = 0.42 + 0.3 * t + 0.06 * sin(t * 3.14);
+          wr = max(wr, (1.0 - smoothstep(0.02, 0.055, abs(ax - xc))) * step(0.8, -fq.y) * step(-fq.y, 1.6));
+        }
+        {   // Tränensäcke
+          float d = length(vec2((ax - 0.8) / 0.34, (fq.y + 0.36) / 0.12));
+          wr = max(wr, (1.0 - smoothstep(0.0, 0.14, abs(d - 1.0))) * step(fq.y, -0.3) * 0.7);
+        }
+        diffuseColor.rgb *= 1.0 - wr * frontQ * hdAge.x * hdAge.w * hdOnT;
+        // Altersflecken: wenige, etwas größere hellbraune Punkte
+        float sp = hdTex(0, vec2(vHdPos.x + vHdPos.z, vHdPos.y) * hdS * 0.33).a;
+        diffuseColor.rgb = mix(diffuseColor.rgb, hdFreckleColor, smoothstep(0.78, 0.9, sp) * hdAge.y * 0.4);
+      }
+      // Ruß (Schmied): große, weiche Flecken auf Haut, Stoff und Leder, auf der Wange ein Wischer
+      if (hdAge.z > 0.0 && hdT < 4) {
+        vec2 sq = vec2(vHdPos.x + vHdPos.z * 0.7, vHdPos.y + vHdPos.z * 0.3) * 9.0;
+        float n = hdVN(sq) * 0.65 + hdVN(sq * 2.7) * 0.35;
+        float m = smoothstep(0.55, 0.8, n) * (hdT == 3 ? 0.5 : 1.0) * (hdT == 0 ? 0.6 : 1.0);
+        if (hdT == 0) {
+          vec2 fq = vec2(vHdPos.x - hdFace.x, vHdPos.y - hdFace.y) / hdFace.w;
+          float frontQ = smoothstep(0.1, 0.5, normalize(vHdN).z) * step(hdFace.z - hdFace.w * 1.6, vHdPos.z);
+          float smear = (1.0 - smoothstep(0.0, 1.0, length(vec2((fq.x + 0.95) / 0.42, (fq.y + 0.55) / 0.2)))) * frontQ;
+          m = max(m, smear * (0.7 + 0.3 * hdD.r));
+        }
+        diffuseColor.rgb = mix(diffuseColor.rgb, hdSootColor, m * hdAge.z * 0.6 * hdOnT);
+      }
       // Stiefel: Staub, Sand, Schnee (nach oben auslaufend, fleckig)
       float boot = (1.0 - smoothstep(hdBoot.y * 0.55, hdBoot.y, vHdPos.y)) * smoothstep(0.25, 0.75, hdD.r * 0.6 + fract(sin(dot(floor(vHdPos.xz * 60.0), vec2(12.9898, 78.233))) * 43758.5453) * 0.4);
       diffuseColor.rgb = mix(diffuseColor.rgb, hdBootColor, boot * hdBoot.x);
@@ -403,11 +452,12 @@ export function applyHeroDetail(root, face) {
       const b = BOOT_DUST[area] || BOOT_DUST.village;
       for (const u of uniforms) { u.hdBoot.value.x = b.amount; u.hdBoot.value.y = b.height; u.hdBootColor.value.setHex(b.color); }
     },
-    /** Gesichtsdetails: { freckles 0..1, stubble 0..1, scar: 'auge'|'wange'|'kinn'|null, hair: Farbe } */
+    /** Gesichtsdetails: { freckles, stubble, age (Falten), spots (Altersflecken), soot (Ruß) je 0..1, blush, scar, hair: Farbe } */
     setFace(f = {}) {
       const sc = FACE.scars[f.scar];
       for (const u of uniforms) {
-        u.hdFaceK.value.set(FACE.blush, f.freckles || 0, f.stubble || 0, sc ? 1 : 0);
+        u.hdFaceK.value.set(f.blush ?? FACE.blush, f.freckles || 0, f.stubble || 0, sc ? 1 : 0);
+        u.hdAge.value.set(f.age || 0, f.spots || 0, f.soot || 0, FACE.wrinkleDark);
         if (sc) u.hdScar.value.set(...sc);
         if (f.hair !== undefined) u.hdStubbleColor.value.setHex(f.hair).lerp(new THREE.Color(FACE.stubbleColor), 0.5);
       }

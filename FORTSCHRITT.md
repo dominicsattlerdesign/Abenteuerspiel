@@ -13,7 +13,7 @@ Frühere Aufträge: `docs/fortschritt/FROSTZINNEN.md`, `docs/fortschritt/MEGA_UP
 | 2 | Wimpelkette weg, Porträt-Kamera in der Charaktererstellung, Durchsicht-Effekt | erledigt |
 | 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | erledigt (Stil OK) |
 | 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | Ritter OK; Klassen, Ausrüstung, Erstellung erledigt |
-| 5 | NPCs: Oma Linde + Schmied, dann alle | offen |
+| 5 | NPCs: Oma Linde + Schmied, dann alle | Oma + Schmied ⏸ (Bilder gezeigt) |
 | 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | offen |
 | 7 | Dorf Sonnental ⏸ vorher/nachher, dann ganzes Dorf | offen |
 | 8 | Regionswaffen + Boss-Waffen ⏸, Effekte, Icons, Beute, Händler | offen |
@@ -155,3 +155,18 @@ Regionen von Kaladronien.
   - Die Figur atmet, blinzelt und spielt Idle-Varianten (vorher stand sie in der Erstellung in T-Haltung).
   - Alle Werte werden mit gespeichert (`colors.beard/face/scar/freckles/iris`); alte Spielstände ohne diese Werte
     bekommen Standards.
+
+## 5. NPCs – Teil 1: Oma Linde und Schmied Bruno ⏸
+- **Blender** (`blender/build_villagers.py`): Körper jetzt fast doppelt so fein (`NPC_HQ` = 1,9 × „tris“ aus npcs.json;
+  Oma ~11 000, Schmied ~12 000 Dreiecke). Schlanke Fassung für Handys mit `HERO_LOD=1` → `npc_<körper>_lod.glb`.
+  Haar und Bart folgen jetzt Gesichtsform und Mimik (gleiche Formziele wie der Kopf). Idle-Varianten (umschauen,
+  strecken, Gewicht verlagern) auch für Bewohner.
+- **Neues Teil „glasses“**: runde Messingbrille mit Bügeln bis zu den Ohren (Oma Linde).
+- **Spiel**: Bewohner bekommen den Detail-Shader der Spielfiguren (Haut, Stoff, Leder, Abnutzung).
+  Neu in `npcs.json` je Bewohner `face`: `age` (Falten an Stirn, Augen, Nase–Mund, Tränensäcke), `spots`
+  (Altersflecken), `soot` (Ruß), `blush`, `shape`. Opa/Oma bekommen ohne Angabe automatisch Falten.
+  Farben/Stärken in `src/data/heroDetail.js` (`FACE.wrinkleDark`, `FACE.sootColor`).
+- **Gespräch**: angesprochene Bewohner reden (Mund), lächeln und schauen die Figur an (`NPC_TALK`).
+- `models.js`: `lodFile` für alle Bewohner-Körper (fehlt die Datei, nimmt das Spiel die volle).
+- Noch nicht neu gebaut: die anderen Körper (mann, frau, frau_rund, opa, kind_m/w) – folgt nach dem OK.
+

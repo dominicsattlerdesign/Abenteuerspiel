@@ -26,6 +26,15 @@ export function npcColors(id) {
   return out;
 }
 
+/** Gesichtsdetails (HeroDetail.setFace): aus npcs.json „face“, sonst nach Körperform (alte Leute mit Falten) */
+export function npcFace(id) {
+  const n = SPEC.npcs[id];
+  if (!n) return {};
+  const old = SPEC.bodies[n.body]?.old;
+  return { ...(old ? { age: 0.9, spots: 0.5 } : {}), ...(n.face || {}), hair: hex(n.colors?.hair || '#5a4030'),
+    stubble: n.beard ? 0.3 : 0 };
+}
+
 /** Welche Teile der Datei der Bewohner zeigt */
 export function npcPartFilter(id) {
   const n = SPEC.npcs[id];

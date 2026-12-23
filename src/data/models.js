@@ -49,7 +49,8 @@ export const MODELS = {
 
   // --- Bewohner im Dorf: eine Datei je Körperform (blender/build_villagers.py) ---
   // Wer welche Teile, Farben und Animationen nutzt, steht in src/data/npcs.json.
-  ...Object.fromEntries(NPC_BODIES.map((b) => [`npc_${b}`, { file: `npc_${b}.glb`, scale: 1.2, merge: true, anims: VILLAGER_ANIMS }])),
+  // Schlanke Fassung npc_<körper>_lod.glb auf schwachen Grafikstufen (fehlt sie, gilt die volle Datei)
+  ...Object.fromEntries(NPC_BODIES.map((b) => [`npc_${b}`, { file: `npc_${b}.glb`, lodFile: `npc_${b}_lod.glb`, scale: 1.2, merge: true, anims: VILLAGER_ANIMS }])),
 
   // --- Gegner (Name = Schlüssel aus src/data/enemies.js) ---
   // blender/build_enemies.py + build_shadowwolf.py: keine Clips, benannte Teile bewegt src/entities/EnemyRig.js;

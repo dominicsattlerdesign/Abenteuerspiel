@@ -43,7 +43,8 @@ B.COLORS.update({
     'fur': 0xb4a48e, 'fur_dark': 0x6e5a46,
 })
 
-KEEP_ANIMS = ['Idle', 'Walk', 'Wave', 'Cheer']
+KEEP_ANIMS = ['Idle', 'Walk', 'Wave', 'Cheer', 'IdleLook', 'IdleStretch', 'IdleShift']
+NPC_HQ = 1.9          # volle Fassung: Dreiecke × NPC_HQ gegenüber npcs.json „tris“ (= schlanke Fassung)
 
 
 # ---------------------------------------------------------------------------
@@ -723,6 +724,29 @@ def piece_hat_wide(ctx, M, bm):
     A.fill(bm, 'Head')
 
 
+def piece_glasses(ctx, M, bm):
+    """Runde Brille aus dünnem Messingdraht: zwei Ringe vor den Augen, Steg, Bügel bis zu den Ohren."""
+    eye_z, eye_y, ctr, bvh, ext = A.head_info(ctx)
+    mi = M('brass')
+    u = abs(ctx.eyes[0][0].x - ctx.eyes[1][0].x)
+    R, w = 0.45 * u, 0.0034
+    inner = []
+    for c, r in ctx.eyes:
+        side = 1 if c.x > 0 else -1
+        cc = Vector((c.x + side * 0.03 * u, c.y - r - 0.016, c.z - 0.06 * u))
+        ring = [cc + Vector((math.cos(a) * R, 0.0, math.sin(a) * R * 0.86)) for a in [i * 2 * math.pi / 14 for i in range(15)]]
+        tube(bm, ring, [w] * len(ring), [Vector((0, -1, 0))] * len(ring), thick=1.0, ring=5, mat_index=mi)
+        inner.append(cc + Vector((-side * R, 0, 0.1 * R)))
+        # Bügel: vom äußeren Rand waagrecht nach hinten bis über das Ohr, dann leicht hinunter
+        a = cc + Vector((side * R, 0, 0.1 * R))
+        ear = Vector((side * (ext['x'] + 0.006), ctr.y + 0.01, a.z - 0.004))
+        pts = [a, a + Vector((side * 0.012, 0.015, 0)), ear, ear + Vector((0, 0.025, -0.02))]
+        tube(bm, pts, [w] * 4, [Vector((0, 0, 1))] * 4, thick=1.0, ring=4, mat_index=mi)
+    mid = (inner[0] + inner[1]) / 2 + Vector((0, -0.004, 0.006))
+    tube(bm, [inner[0], mid, inner[1]], [w] * 3, [Vector((0, 0, 1))] * 3, thick=1.0, ring=4, mat_index=mi)
+    A.fill(bm, 'Head')
+
+
 def piece_fur_cap(ctx, M, bm):
     """Pelzmütze (Frostzinnen): runde, dicke Kappe aus Filz, unten ein breiter, wulstiger Pelzrand."""
     eye_z, eye_y, ctr, bvh, ext = A.head_info(ctx)
@@ -816,7 +840,9 @@ def build_body(name):
     spec = SPEC['bodies'][name]
     npcs = {k: v for k, v in SPEC['npcs'].items() if v['body'] == name}
     o = body_options(spec)
-    body, rig, eyes, bvh, head_bm, parts = H.make_figure(o, spec.get('tris', 3700), 0.15 if spec.get('female') else 0)
+    # Volle Fassung: deutlich feiner (Gesicht, Hände); schlanke Fassung (HERO_LOD=1) wie bisher für Handys
+    tris = spec.get('tris', 3700) if H.LOD else int(spec.get('tris', 3700) * NPC_HQ)
+    body, rig, eyes, bvh, head_bm, parts = H.make_figure(o, tris, 0.15 if spec.get('female') else 0)
     if spec.get('round'):
         widen(body, spec['round'])
     ctx = H.Ctx(body, rig, eyes)
@@ -825,15 +851,22 @@ def build_body(name):
         keep |= set((n.get('anims') or {}).values())
         if n.get('tool'):
             keep.add(TOOLS[n['tool']][1])          # Bezugshaltung zum Anbringen des Werkzeugs
+    # Idle-Varianten (umschauen, strecken, Gewicht verlagern) zu jeder Idle-Haltung, z. B. IdleLook_Cane
+    keep |= {k.replace('Idle', v, 1) for k in list(keep) if k.startswith('Idle')
+             for v in ('IdleLook', 'IdleStretch', 'IdleShift')}
     animate(rig, spec.get('old'), keep)
     hairs = sorted({n['hair'] for n in npcs.values() if n.get('hair')})
     beards = sorted({n['beard'] for n in npcs.values() if n.get('beard')})
     pieces = sorted({p for n in npcs.values() for p in n.get('pieces', [])})
     tools = sorted({n['tool'] for n in npcs.values() if n.get('tool')})
-    for s_ in hairs:
-        parts.append(H.hair_variant(ctx, bvh, head_bm, s_))
+    for s_ in hairs:                     # Haar und Bart folgen Gesichtsform und Mimik (gleiche Formziele wie der Kopf)
+        h = H.hair_variant(ctx, bvh, head_bm, s_)
+        B.pad_keys(h, B.follow_keys(h, body, H.FACE_SHAPES))
+        parts.append(h)
     for s_ in beards:
-        parts.append(make_beard(ctx, s_))
+        bd = make_beard(ctx, s_)
+        B.pad_keys(bd, B.follow_keys(bd, body, B.MORPH_KEYS[1:-4], reach=0.04))
+        parts.append(bd)
     for p in pieces:
         parts.append(make_piece(ctx, p))
     for t in tools:
@@ -893,7 +926,7 @@ if __name__ == '__main__':
         names = args[0].split(',')
     for name in names:
         rig, parts, npcs = build_body(name)
-        out = os.path.join(B.OUT, f'npc_{name}.glb')
+        out = os.path.join(B.OUT, f'npc_{name}{"_lod" if H.LOD else ""}.glb')
         B.export(rig, out)
         print('exportiert:', out)
         if '--blend' in args:

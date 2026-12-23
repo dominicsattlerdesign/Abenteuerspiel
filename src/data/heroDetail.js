@@ -56,6 +56,8 @@ export const FACE = {
     kinn: [0.12, -2.05, 0.42, -2.45],
   },
   scarColor: 0xf2c8b4,
+  wrinkleDark: 0.3,        // Falten (NPCs mit „age“): so viel dunkler in der Faltenmitte
+  sootColor: 0x2b2420,     // Ruß (Schmied)
 };
 
 /** Idle-Varianten (Blender-Aktionen IdleLook/IdleStretch/IdleShift): Wartezeit (s) und Überblendung (s) */
@@ -69,6 +71,9 @@ export const FACE_EVENTS = {
 
 /** Ausdrücke: Überblendzeit (s) und Stärke; Blick: Zeit zwischen Blickwechseln (s) */
 export const EXPRESSIONS = { fade: 0.25, talkRate: 9, idleLook: [1.5, 4.5], lookAmount: 0.85 };
+
+/** Bewohner im Gespräch: so lange bewegt sich der Mund (s), Lächeln, Blick zur Figur */
+export const NPC_TALK = { time: 2.6, smile: 0.5, range: 4 };
 
 /** Federn für Haar, Zopf und Umhang: Steifigkeit, Dämpfung, größte Auslenkung (m) */
 export const SPRING = { stiffness: 38, damping: 7, max: 0.09, wind: 0.012 };

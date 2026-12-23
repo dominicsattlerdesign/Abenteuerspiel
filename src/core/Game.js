@@ -45,6 +45,7 @@ import { Afterimages } from '../systems/Afterimages.js';
 import { Loot } from '../systems/Loot.js';
 import { RARITIES, SHOP, INVENTORY } from '../data/items.js';
 import { FAINT, CREATION_PORTRAIT, CREATION_VIEW, CAMERA } from '../data/config.js';
+import { NPC_TALK } from '../data/heroDetail.js';
 import { AREAS, VILLAGE, doorOf, GEBIETE, gebietById, gebietOffen, bedingungText, WORLD_HOME, AREA_LEVELS } from '../data/areas.js';
 import { Quests } from '../systems/Quests.js';
 import { QuestDialog } from '../ui/QuestDialog.js';
@@ -1187,9 +1188,31 @@ export class Game {
     return n;
   }
 
+  /** Angesprochener Bewohner: redet kurz (Mund), lächelt und schaut die Figur an; endet mit dem Gespräch */
+  _npcTalk(id) {
+    this._npcTalkEnd();
+    const people = this.interior ? this.interior.npcs : this.village ? this.village.npcs : this.areaNpcs;
+    const pp = this.player.position;
+    const n = people.filter((q) => q.id === id).sort((a, b) => a.position.distanceToSquared(pp) - b.position.distanceToSquared(pp))[0];
+    const face = n?.parts.anim?.face;
+    if (!face?.ok) return;
+    face.talk(true); face.express('smile', NPC_TALK.smile); face.lookAt(0, 0.1);
+    this._talking = { face, t: NPC_TALK.time };
+  }
+
+  _npcTalkEnd() {
+    const f = this._talking?.face;
+    if (f) { f.talk(false); f.express(null); f.lookAt(null); }
+    this._talking = null;
+  }
+
   /** Portale drehen sich, Bewohner atmen und schauen zur Figur */
   _updateAreaObjects(dt) {
     for (const p of this.portals) p.update(dt, this.time);
+    if (this._talking) {   // Mund nur am Anfang bewegen; Gespräch vorbei → wieder neutral
+      if ((this._talking.t -= dt) <= 0) this._talking.face.talk(false);
+      if (this.state === 'play' && (this._talking.age = (this._talking.age || 0) + dt) > 0.3) this._npcTalkEnd();
+    }
     for (const w of this.waypointStones) updateWaypointStone(w, dt, this.time);
     if (this.stashChest) this.stashChest.update?.(dt, this.time);
     const people = this.interior ? this.interior.npcs : this.village ? this.village.npcs : this.areaNpcs;
@@ -2027,6 +2050,7 @@ export class Game {
 
   _talkTo(id) {
     if (id === 'board') { this.board.open(); return; }
+    this._npcTalk(id);
     if (this._questTalk(id)) return;
     if (this.services.talk(id)) return;
     if (this.encounters.talk(id)) return;

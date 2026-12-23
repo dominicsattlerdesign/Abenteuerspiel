@@ -3,7 +3,7 @@ import { ToonMaterial, addOutline, FACE_PUSH } from '../systems/Materials.js';
 import { Models } from '../systems/Models.js';
 import { heroPartFilter, heroAnims, heroGear, CLASS_LOOK_DEFAULTS, FACE_PRESETS } from '../data/heroes.js';
 import { Gear, gearSocket } from '../systems/Gear.js';
-import { npcDef, npcModelKey, npcColors, npcPartFilter, npcAnims } from '../data/npcs.js';
+import { npcDef, npcModelKey, npcColors, npcPartFilter, npcAnims, npcFace } from '../data/npcs.js';
 import { VILLAGER_ANIMS } from '../data/models.js';
 
 /**
@@ -286,7 +286,11 @@ function useHeroModel(parts, classId, look, colors, equip, glow) {
 function useNpcModel(parts, id) {
   if (!npcDef(id)) return;
   useCustomModel(parts, npcModelKey(id), npcColors(id), {}, null,
-    { parts: npcPartFilter(id), anims: npcAnims(id, VILLAGER_ANIMS) });
+    { parts: npcPartFilter(id), anims: npcAnims(id, VILLAGER_ANIMS), detail: true });
+  // Gesicht: Form, Falten, Altersflecken, Ruß … (npcs.json „face“)
+  const anim = parts.custom?.anim, f = npcFace(id);
+  if (f.shape) anim?.face?.setShape(FACE_PRESETS.find((x) => x.id === f.shape)?.shape || {});
+  anim?.detail?.setFace(f);
 }
 
 let sparkTex = null;
