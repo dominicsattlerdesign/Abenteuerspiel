@@ -173,6 +173,11 @@
         "idle": "Idle_Tool",
         "walk": "Walk_Tool",
         "work": "Hammer"
+      },
+      "face": {
+        "soot": 0.5,
+        "freckles": 0.6,
+        "shape": "schmal"
       }
     },
     "witch": {
@@ -196,6 +201,11 @@
         "idle": "Stir",
         "walk": "Walk_Tool",
         "work": "Stir"
+      },
+      "face": {
+        "age": 0.55,
+        "spots": 0.3,
+        "shape": "schmal"
       }
     },
     "elder": {
@@ -242,6 +252,10 @@
       "anims": {
         "idle": "Idle_Tool",
         "walk": "Walk_Tool"
+      },
+      "face": {
+        "blush": 0.5,
+        "shape": "rund"
       }
     },
     "guest1": {
@@ -258,6 +272,11 @@
         "hair": "#6e4126",
         "cloth": "#d4553f",
         "cloth2": "#5a6e3a"
+      },
+      "face": {
+        "age": 0.3,
+        "scar": "wange",
+        "shape": "kantig"
       }
     },
     "guest2": {
@@ -274,6 +293,10 @@
         "hair": "#2b1d36",
         "cloth": "#4b7fcb",
         "cloth2": "#e0b84a"
+      },
+      "face": {
+        "freckles": 0.7,
+        "age": 0.2
       }
     },
     "guest3": {
@@ -295,6 +318,10 @@
       "anims": {
         "idle": "Idle_Cane",
         "walk": "Walk_Cane"
+      },
+      "face": {
+        "age": 1.0,
+        "spots": 0.7
       }
     },
     "benno": {
@@ -311,6 +338,10 @@
         "hair": "#6e4126",
         "cloth": "#fff6e6",
         "pants": "#8a6a4a"
+      },
+      "face": {
+        "blush": 0.45,
+        "shape": "rund"
       }
     },
     "mia": {
@@ -324,6 +355,10 @@
         "skin": "#e8b48a",
         "hair": "#e7a33c",
         "cloth": "#ff7fae"
+      },
+      "face": {
+        "freckles": 1.0,
+        "shape": "stupsig"
       }
     },
     "tim": {
@@ -338,6 +373,10 @@
         "hair": "#1e1410",
         "cloth": "#f0e0b0",
         "cloth2": "#4b7fcb"
+      },
+      "face": {
+        "freckles": 0.5,
+        "shape": "stupsig"
       }
     },
     "jakob": {
@@ -389,6 +428,9 @@
         "idle": "Idle_Broom",
         "walk": "Walk_Broom",
         "work": "Sweep"
+      },
+      "face": {
+        "freckles": 0.4
       }
     },
     "paul": {
@@ -403,6 +445,10 @@
         "hair": "#c8642c",
         "cloth": "#e8d8b0",
         "cloth2": "#6a8a4a"
+      },
+      "face": {
+        "freckles": 0.8,
+        "shape": "stupsig"
       }
     },
     "konrad": {
@@ -418,6 +464,10 @@
         "hair": "#4a3020",
         "cloth": "#4a5a78",
         "cloth2": "#6b4a2e"
+      },
+      "face": {
+        "scar": "auge",
+        "shape": "kantig"
       }
     },
     "samira": {
@@ -436,6 +486,9 @@
         "cloth": "#9a5a3c",
         "cloth2": "#dcc79e",
         "pants": "#6a5040"
+      },
+      "face": {
+        "shape": "schmal"
       }
     },
     "ruben": {
@@ -454,6 +507,10 @@
         "cloth": "#e0cfa8",
         "cloth2": "#5f7a6a",
         "pants": "#6b5a45"
+      },
+      "face": {
+        "age": 0.35,
+        "shape": "schmal"
       }
     },
     "jorin": {
@@ -472,6 +529,10 @@
         "cloth": "#5f7444",
         "cloth2": "#7a5634",
         "pants": "#4f4030"
+      },
+      "face": {
+        "age": 0.4,
+        "shape": "kantig"
       }
     },
     "wilma": {
@@ -489,6 +550,12 @@
         "cloth": "#7a6a9a",
         "cloth2": "#c8553f",
         "pants": "#5a4a3a"
+      },
+      "face": {
+        "age": 0.5,
+        "spots": 0.3,
+        "blush": 0.4,
+        "shape": "rund"
       }
     },
     "tarek": {
@@ -507,6 +574,10 @@
         "cloth": "#e6d6b0",
         "cloth2": "#3f6f8a",
         "pants": "#7a5a3a"
+      },
+      "face": {
+        "age": 0.35,
+        "shape": "kantig"
       }
     },
     "selma": {
@@ -524,6 +595,9 @@
         "cloth": "#3f4f8a",
         "cloth2": "#e0c070",
         "pants": "#4a3a5a"
+      },
+      "face": {
+        "freckles": 0.3
       }
     },
     "ayla": {
@@ -542,6 +616,10 @@
         "cloth": "#c8643c",
         "cloth2": "#e8d8b0",
         "pants": "#5a4030"
+      },
+      "face": {
+        "soot": 0.6,
+        "freckles": 0.4
       }
     },
     "hedda": {
@@ -560,6 +638,11 @@
         "cloth": "#56627a",
         "cloth2": "#7a2f2a",
         "pants": "#4a4038"
+      },
+      "face": {
+        "age": 0.35,
+        "scar": "kinn",
+        "shape": "kantig"
       }
     },
     "gunnar": {
@@ -579,6 +662,10 @@
         "cloth": "#7c5a3e",
         "cloth2": "#3e5a4c",
         "pants": "#4f4234"
+      },
+      "face": {
+        "age": 0.45,
+        "blush": 0.45
       }
     },
     "anton": {
@@ -597,6 +684,11 @@
         "cloth": "#a8502e",
         "cloth2": "#d6b04a",
         "pants": "#3e4a5a"
+      },
+      "face": {
+        "age": 0.4,
+        "blush": 0.5,
+        "shape": "schmal"
       }
     },
     "ylva": {
@@ -613,6 +705,11 @@
         "cloth": "#4a6a8a",
         "cloth2": "#5a7a6a",
         "pants": "#4a4a52"
+      },
+      "face": {
+        "blush": 0.5,
+        "freckles": 0.5,
+        "shape": "knollig"
       }
     },
     "sepp": {
@@ -631,6 +728,11 @@
         "cloth": "#6a7a52",
         "cloth2": "#8a4a3a",
         "pants": "#5a4a3a"
+      },
+      "face": {
+        "age": 1.0,
+        "spots": 0.6,
+        "blush": 0.4
       }
     },
     "bergfuehrerin": {
@@ -650,6 +752,10 @@
         "cloth": "#3e5a48",
         "cloth2": "#a8402e",
         "pants": "#4a3e34"
+      },
+      "face": {
+        "age": 0.4,
+        "blush": 0.45
       }
     },
     "olaf": {
@@ -668,6 +774,10 @@
         "cloth": "#3c5a7a",
         "cloth2": "#c9b896",
         "pants": "#3e3a36"
+      },
+      "face": {
+        "age": 0.5,
+        "blush": 0.5
       }
     },
     "linus": {
@@ -686,6 +796,9 @@
         "cloth": "#6a4e86",
         "cloth2": "#8a6a4a",
         "pants": "#3e3a48"
+      },
+      "face": {
+        "soot": 0.3
       }
     }
   },
