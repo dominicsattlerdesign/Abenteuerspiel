@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { Models } from './Models.js';
+import { DEER } from '../data/animals.js';
+import { createAnimal } from './Animals.js';
 import { Quality } from './Quality.js';
 import { WindGusts, updatePushers, resetWind } from './Wind.js';
 import { FOREST_DETAIL } from '../data/forestDetail.js';
@@ -38,6 +40,15 @@ export class ForestLife {
   //  Tiere
   // ---------------------------------------------------------------------------------
   _model(name) {
+    // Rehe und Hirsche: organische Modelle mit Skelett und Animationen (blender/build_animals.py)
+    if (name === 'deer') {
+      const id = Math.random() < DEER.stagShare ? 'hirsch' : 'reh';
+      const c = createAnimal(id);
+      if (c) {
+        this.root.add(c.object);
+        return { o: c.object, parts: {}, anim: c.anim, species: id };
+      }
+    }
     const o = Models.part('forestlife', name);
     if (!o) return null;
     o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = false; } });
@@ -301,6 +312,7 @@ export class ForestLife {
   }
 
   _deer(a, dt, p, fight, range) {
+    if (a.anim) return this._deerAnimated(a, dt, p, fight, range);
     const P = a.parts, away = this._threat(a.pos, range, p, fight);
     if (a.state === 'away') { a.timer -= dt; if (a.timer <= 0) this._place(a, true); return; }
     if (away !== null && a.state !== 'flee') { a.state = 'flee'; a.timer = 6; this._sound('hop', this._distVol(a.pos.x, a.pos.z, 20)); }
@@ -326,6 +338,46 @@ export class ForestLife {
     a.o.position.set(a.pos.x, a.pos.y + (gait > 0.5 ? Math.abs(Math.sin(a.phase)) * 0.25 : 0), a.pos.z);
     a.o.rotation.y = a.yaw;
     a.o.rotation.x = gait > 0.5 ? Math.sin(a.phase) * 0.08 : 0;
+  }
+
+  /**
+   * Reh/Hirsch mit Skelett: grasen und umschauen (Idle-Varianten), gehen; bei Gefahr erschrecken
+   * (Kopf hoch, Stampfen), absprinten (Sprung) und im Galopp fliehen. Zahlen: src/data/animals.js DEER.
+   */
+  _deerAnimated(a, dt, p, fight, range) {
+    const Z = DEER, an = a.anim;
+    if (a.state === 'away') { a.timer -= dt; if (a.timer <= 0) this._place(a, true); return; }
+    const away = this._threat(a.pos, range, p, fight);
+    if (away !== null && a.state !== 'flee' && a.state !== 'alert') {
+      a.state = 'alert'; a.timer = Z.alertTime * rand(0.7, 1.3); a.fleeYaw = away;
+      an.play('alert', true);
+      this._sound('hop', this._distVol(a.pos.x, a.pos.z, 20));
+    }
+    if (a.state === 'alert') {
+      a.yaw = turn(a.yaw, a.fleeYaw, dt * 3);
+      a.timer -= dt;
+      if (a.timer <= 0) { a.state = 'flee'; a.timer = 6; a.jumpT = an.duration('jump') * 0.6; an.play('jump', true, true, 0.1); }
+    } else if (a.state === 'flee') {
+      if (away !== null) a.fleeYaw = away;
+      a.yaw = turn(a.yaw, a.fleeYaw, dt * 4);
+      this._move(a, Z.speed.run, dt);
+      if ((a.jumpT -= dt) <= 0) { an.play('run', false, false, 0.15); an.setSpeed(Z.animSpeed.run); }
+      a.timer -= dt;
+      if (a.timer <= 0 && away === null) { a.state = 'idle'; a.timer = rand(2, 5); an.play('idle'); }
+      this._gone(a, p);
+    } else if (a.state === 'walk') {
+      this._move(a, Z.speed.walk, dt);
+      an.play('walk'); an.setSpeed(Z.animSpeed.walk);
+      a.timer -= dt;
+      if (a.timer <= 0) { a.state = 'idle'; a.timer = rand(3, 7); a.grazing = Math.random() < Z.grazeShare; }
+    } else {   // grasen oder stehen und umschauen (Idle-Varianten)
+      an.play(a.grazing ? 'graze' : 'idle');
+      a.timer -= dt;
+      if (a.timer <= 0) { a.state = 'walk'; a.timer = rand(1.5, 3); a.yaw += rand(-1.2, 1.2); }
+    }
+    an.update(dt);
+    a.o.position.copy(a.pos);
+    a.o.rotation.y = a.yaw;   // Modell schaut nach +Z (Blender −Y)
   }
 
   _rabbit(a, dt, p, fight, range) {

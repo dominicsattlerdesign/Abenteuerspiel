@@ -14,7 +14,7 @@ Frühere Aufträge: `docs/fortschritt/FROSTZINNEN.md`, `docs/fortschritt/MEGA_UP
 | 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | erledigt (Stil OK) |
 | 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | Ritter OK; Klassen, Ausrüstung, Erstellung erledigt |
 | 5 | NPCs: Oma Linde + Schmied, dann alle | erledigt (alle 31 Bewohner) |
-| 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | offen |
+| 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | Reh + Hirsch fertig, wartet auf OK ⏸ |
 | 7 | Dorf Sonnental ⏸ vorher/nachher, dann ganzes Dorf | offen |
 | 8 | Regionswaffen + Boss-Waffen ⏸, Effekte, Icons, Beute, Händler | offen |
 | 9 | Abschluss-Test | offen |
@@ -178,3 +178,23 @@ Regionen von Kaladronien.
 - Übersicht aller Bewohner (Gesicht + Ganzkörper) im Spiel gerendert, keine Fehler.
 - Offen: Westen haben vorne zackige Ränder; Haare wirken noch etwas wie ein Helm.
 
+
+## Schritt 6 – Tiere (Teil 1: Reh + Hirsch)
+
+- **`blender/build_animals.py`** (neu): Tiere aus Metaball-Formen statt Kisten, also Brustkorb, Bauch,
+  Keule, Widerrist, Schulter und Hals als weich verschmolzene Muskeln. Schlanke Beine mit Gelenken
+  (Ellbogen, Vorderfußwurzel, Sprunggelenk, Fesseln), dazu Hufe, Nase, Augen mit Glanzpunkt, schalenförmige
+  Ohren mit Innenfarbe sowie Fellzonen (heller Spiegel, Bauch, Kehle, dunkler Rückenstreifen).
+  - Der Hirsch hat ein verzweigtes Geweih mit hellen Enden, eine Halsmähne (Fellkarten) und ist größer und kräftiger.
+  - Skelett mit 30 Knochen: Ohren und Schwanz bewegen sich mit.
+  - 9 Animationen: Idle, IdleLook, IdleShift, Graze, Alert, Walk (Viertakt), Trot, Run (Galopp) und Jump.
+  - Aufruf: `python blender/build_animals.py reh,hirsch`. Mit `HERO_LOD=1` entsteht `tier_<id>_lod.glb` (etwa 3000 statt 8000 Dreiecke).
+- **`src/data/animals.js`** (neu): Tierliste mit Modell, Gebiet und Animationen, Kontur sowie die Reh-Werte `DEER`
+  (Hirschanteil, Tempo, Schreckzeit, Grasen).
+- **`src/systems/Animals.js`** (neu): `createAnimal(id)` baut ein Tier mit Kontur und Schatten.
+- **ForestLife**: Rehe und Hirsche bewegen sich jetzt mit Skelett und Animationen. Sie grasen, schauen sich um
+  und gehen umher. Kommt Gefahr, schrecken sie auf (Kopf hoch), springen ab und fliehen im Galopp.
+  Das alte Verhalten mit festen Teilen bleibt als Rückfall, falls das Modell fehlt.
+- **Tier-Galerie** `?galerie=tiere` (`src/debug/AnimalGallery.js`): alle Tiere mit der Spielfigur als Maßstab.
+  - Ansichten: Reihe, Nahaufnahme ¾ und Seite. Mit ↑/↓ wechselt man die Animation.
+  - In der Konsole: `__tiere.show('hirsch','run','seite')`, `__tiere.freeze(0.3)`.

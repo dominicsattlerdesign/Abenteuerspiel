@@ -257,7 +257,11 @@ export class Game {
     this._buildArea('village', AREAS.village.spawn);
     this._preloadAreas();
     this.hudRoot = hudRoot;
-    if (/[?&]galerie/.test(location.search)) {
+    if (/[?&]galerie=tiere/.test(location.search)) {
+      // Tier-Galerie (src/debug/AnimalGallery.js) – alle Umgebungstiere mit der Spielfigur als Maßstab
+      this.state = 'gallery';
+      import('../debug/AnimalGallery.js').then((m) => { this.gallery = new m.AnimalGallery(this); });
+    } else if (/[?&]galerie/.test(location.search)) {
       // Gegner-Galerie (src/debug/Gallery.js) – wird nur hier geladen
       this.state = 'gallery';
       import('../debug/Gallery.js').then((m) => { this.gallery = new m.Gallery(this); });

@@ -26,6 +26,7 @@
  *   Truhen: Objekt „lid“                  → klappt beim Öffnen auf
  */
 import { NPC_BODIES } from './npcs.js';
+import { ANIMAL_ANIMS } from './animals.js';
 
 const CHAR_ANIMS = {
   idle: ['idle', 'Idle'], walk: ['walk', 'Walk', 'run', 'Run'],
@@ -127,6 +128,10 @@ export const MODELS = {
   landmarks:    { file: 'landmarks.glb', scale: 1, lazy: true },
   // Lebendiger Funkelwald (blender/build_forestlife.py): Bodendecker, Totholz, Schlucht, Bäume mit Moos, Tiere
   forestlife:   { file: 'forestlife.glb', scale: 1, lazy: true },
+  // Umgebungstiere, organisch mit Skelett (blender/build_animals.py, src/data/animals.js)
+  // Größe zur Spielfigur: Reh bis zur Hüfte, Hirsch deutlich größer (Rothirsch)
+  tier_reh:     { file: 'tier_reh.glb', lodFile: 'tier_reh_lod.glb', scale: 1, merge: true, lazy: true, anims: ANIMAL_ANIMS },
+  tier_hirsch:  { file: 'tier_hirsch.glb', lodFile: 'tier_hirsch_lod.glb', scale: 1.15, merge: true, lazy: true, anims: ANIMAL_ANIMS },
   // Lebendige Glutsand-Weiten (blender/build_desertlife.py): Wüstenpflanzen, Canyon, Oase, Zäune, Windrad, Zelte, Tiere
   desertlife:   { file: 'desertlife.glb', scale: 1, lazy: true },
   // Glutsand-Weiten (blender/build_glutsand.py): Orte, Tafelberge, Kakteen …; Obelisken-Wegstein der Wüste
