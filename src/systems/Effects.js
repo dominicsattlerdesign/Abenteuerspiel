@@ -6,6 +6,7 @@ import { ImpactFx } from './ImpactFx.js';
 import { fxLevel } from './SpellFx.js';
 import { Settings } from './Settings.js';
 import { DAMAGE_NUMBERS } from '../data/vfx.js';
+import { setIconText } from '../ui/UiIcons.js';
 
 const MAX_PARTICLES = 800;
 const PUFF_COLORS = [0xff6fa8, 0xffd84d, 0x7ee0ff, 0xb784ff, 0x8dff8a, 0xffffff, 0xff9a3d];
@@ -250,7 +251,7 @@ export class Effects {
     const div = document.createElement('div');
     // Krit mit Element: groß und wackelnd, aber in der Element-Farbe
     div.className = `num num-${kind}${el && kind === 'crit' ? ` num-el-${el}` : ''}`;
-    div.textContent = text;
+    setIconText(div, text);
     this.numberLayer.appendChild(div);
     // Hinweise (Schwachstelle/Widersteht) stehen höher und gerade, damit die Schadenszahl sie nicht verdeckt
     const hint = kind === 'weak' || kind === 'resist';

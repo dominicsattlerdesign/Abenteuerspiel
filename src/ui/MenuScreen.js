@@ -7,8 +7,8 @@ import { TOUCH } from '../data/touch.js';
  * Steuerungsübersicht.
  *
  *   menu.show({
- *     icon: '🧪', title: 'Kräuterhexe Mathilda', text: 'Hallo!',      // text darf HTML enthalten
- *     options: [{ label: 'Kaufen', action: () => …, disabled: false, note: '15 🪙' }],
+ *     icon: ':potion_life:', title: 'Kräuterhexe Mathilda', text: 'Hallo!',      // text darf HTML enthalten
+ *     options: [{ label: 'Kaufen', action: () => …, disabled: false, note: '15 :coin:' }],
  *     onBack: () => …,          // B/Esc (Standard: schließen)
  *     closeOn: ['pause'],       // weitere Tasten, die das Menü schließen
  *     focus: 0,                 // welche Option zuerst den Fokus hat

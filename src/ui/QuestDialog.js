@@ -1,3 +1,4 @@
+import { uiText, uiSlice, setIconText } from './UiIcons.js';
 /**
  * Auftrags-Dialog auf Pergament: Porträt (aus dem 3D-Modell gerendert), Name,
  * Text erscheint Buchstabe für Buchstabe (A überspringt), darunter Knöpfe
@@ -36,9 +37,9 @@ export class QuestDialog {
     img.style.display = opts.portrait ? '' : 'none';
     if (opts.portrait) img.src = opts.portrait;
     ph.style.display = opts.portrait ? 'none' : '';
-    ph.textContent = opts.icon || '🙂';
-    this.q('.qd-name').textContent = `${opts.icon || ''} ${opts.name}`;
-    this.q('.qd-quest').innerHTML = opts.questTitle ? `📜 ${opts.questTitle}` : '';
+    setIconText(ph, opts.icon || ':face:');
+    setIconText(this.q('.qd-name'), `${opts.icon || ''} ${opts.name}`);
+    this.q('.qd-quest').innerHTML = opts.questTitle ? uiText(`:quest: ${opts.questTitle}`) : '';
     this.full = opts.text;
     this.shown = 0;
     this.q('.qd-text').textContent = '';
@@ -67,7 +68,7 @@ export class QuestDialog {
 
   _finishTyping() {
     this.shown = this.full.length;
-    this.q('.qd-text').textContent = this.full;
+    this.q('.qd-text').innerHTML = uiSlice(this.full, this.full.length);
     if (this.opts.extra) { this.q('.qd-extra').innerHTML = this.opts.extra; this.q('.qd-extra').style.display = ''; }
     this._renderButtons(true);
   }
@@ -85,9 +86,11 @@ export class QuestDialog {
       this.tick += dt;
       const speed = 55;   // Zeichen pro Sekunde
       const before = this.shown;
-      this.shown = Math.min(this.full.length, Math.floor(this.tick * speed));
+      this.shown = Math.max(this.shown, Math.min(this.full.length, Math.floor(this.tick * speed)));
+      const tok = /^:[a-z][a-z0-9_]*:/.exec(this.full.slice(this.shown - 1)); // Icon-Kürzel als ein Zeichen behandeln
+      if (tok && this.shown > before) { this.shown += tok[0].length - 1; this.tick += (tok[0].length - 1) / speed; }
       if (this.shown !== before) {
-        this.q('.qd-text').textContent = this.full.slice(0, this.shown);
+        this.q('.qd-text').innerHTML = uiSlice(this.full, this.shown);
         if (this.shown % 4 === 0 && /\S/.test(this.full[this.shown - 1] || '')) this.opts.sound?.('talk');
       }
       if (!this.typing) this._finishTyping();

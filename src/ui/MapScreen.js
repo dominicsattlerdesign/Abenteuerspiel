@@ -1,5 +1,6 @@
 import { drawMap } from './MapView.js';
 import { attachGestures } from './Gestures.js';
+import { setIconText } from './UiIcons.js';
 
 /**
  * Große Karte (M / Steuerkreuz oben): Pergament mit Draufsicht, Nebel über Unbekanntem,
@@ -10,15 +11,15 @@ import { attachGestures } from './Gestures.js';
  * Steuerkreuz/Pfeile wählen, A reist hin (mit Überblendung).
  */
 const LEGEND = [
-  ['🧍', 'Du', 'player'],
-  ['🗿', 'Wegstein (leuchtend = aktiv)'],
-  ['🌀', 'Portal'],
-  ['🗺️', 'Reisestation (Weltkarte)'],
-  ['📜', 'Neuer Auftrag'],
-  ['✅', 'Auftrag abgeben'],
-  ['🏠', 'Haus / Laden'],
-  ['🕷️', 'Kribbelbeins Reich'],
-  ['🎯', 'Auftragsziel'],
+  [':person:', 'Du', 'player'],
+  [':waypoint:', 'Wegstein (leuchtend = aktiv)'],
+  [':portal:', 'Portal'],
+  [':map:', 'Reisestation (Weltkarte)'],
+  [':quest:', 'Neuer Auftrag'],
+  [':quest_done:', 'Auftrag abgeben'],
+  [':home:', 'Haus / Laden'],
+  [':boss:', 'Kribbelbeins Reich'],
+  [':target:', 'Auftragsziel'],
 ];
 
 export class MapScreen {
@@ -31,7 +32,7 @@ export class MapScreen {
       <div class="bm-sheet">
         <div class="bm-title"></div>
         <div class="bm-body">
-          <div class="bm-canvas-wrap"><canvas></canvas><div class="bm-compass">N<br>▲</div></div>
+          <div class="bm-canvas-wrap"><canvas></canvas><div class="bm-compass">N<br>:arr_up:</div></div>
           <div class="bm-side">
             <div class="bm-travel"></div>
             <div class="bm-legend"></div>
@@ -118,7 +119,7 @@ export class MapScreen {
   _show(areaId, center) {
     this.areaId = areaId;
     this.area = this.opts.getArea(areaId);
-    this.titleEl.textContent = `🗺️ ${this.opts.areaName(areaId)}`;
+    setIconText(this.titleEl, `:map: ${this.opts.areaName(areaId)}`);
     this._resize();
     if (!this.area) return;
     const a = this.area, W = this.canvas.width, H = this.canvas.height;
@@ -174,19 +175,19 @@ export class MapScreen {
     const kb = this.hud.device === 'keyboard' || this.hud.device === 'touch';
     if (t) {
       this.travelEl.style.display = '';
-      this.travelEl.innerHTML = `<div class="bm-h">🌀 Wohin reisen?</div>` + t.dests.map((d, i) =>
+      this.travelEl.innerHTML = `<div class="bm-h">:portal: Wohin reisen?</div>` + t.dests.map((d, i) =>
         `<div class="bm-dest ${i === this.sel ? 'sel' : ''} ${d.id === t.from ? 'here' : ''}" data-dest="${i}">${d.icon} ${d.name}${
           d.id === t.from ? ' <small>(hier)</small>' : ''}</div>`).join('') +
-        `<div class="bm-small">${this.input.mode === 'touch' ? '👆 antippen · nochmal tippen: reisen' : `${btn('nav')} wählen · ${btn('confirm')} reisen`}</div>`;
+        `<div class="bm-small">${this.input.mode === 'touch' ? ':touch_tap: antippen · nochmal tippen: reisen' : `${btn('nav')} wählen · ${btn('confirm')} reisen`}</div>`;
     } else {
       this.travelEl.style.display = 'none';
     }
     this.legendEl.style.display = this.legendOn ? '' : 'none';
     this.el.querySelector('.bm-side').style.display = t || this.legendOn ? '' : 'none';   // leere Seite: Karte breiter
     this.legendEl.innerHTML = `<div class="bm-h">Legende</div>` + LEGEND.map(([i, l, k]) =>
-      `<div class="bm-leg">${k === 'player' ? '<span class="bm-arrow">▲</span>' : `<span class="bm-sym">${i}</span>`} ${l}</div>`).join('');
+      `<div class="bm-leg">${k === 'player' ? '<span class="bm-arrow">:arr_up:</span>' : `<span class="bm-sym">${i}</span>`} ${l}</div>`).join('');
     this.helpEl.innerHTML = this.input.mode === 'touch'
-      ? `☝️ Wischen: verschieben · 🤏 Zwei Finger: Zoom · <span class="bm-tapbtn" data-act="legend">ℹ️ Legende</span> · <span class="bm-tapbtn" data-act="close">✖ schließen</span>`
+      ? `:touch_tap: Wischen: verschieben · :pinch: Zwei Finger: Zoom · <span class="bm-tapbtn" data-act="legend">:info: Legende</span> · <span class="bm-tapbtn" data-act="close">:close: schließen</span>`
       : `${btn('move')} verschieben · ${kb ? btn('zoom') : `${btn('tabL')}${btn('tabR')}`} zoomen · ${
       btn(kb ? 'legend' : 'skill1')} Legende · ${btn('back')} schließen`;
   }

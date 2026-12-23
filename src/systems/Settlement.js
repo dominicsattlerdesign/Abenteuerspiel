@@ -278,11 +278,11 @@ export class Settlement {
     const built = ev.filter((e) => e.stage === 'geruest'), done = ev.filter((e) => e.stage === 'fertig');
     let delay = 2.6;
     if (built.length > 2) {   // viele Baustellen auf einmal: ein gemeinsames Banner
-      setTimeout(() => g.hud.showBanner(`🏗️ ${built.length} Baustellen in Sonnental!`, built.map((e) => rescueById(e.id).name).join(', '), 3.4), delay * 1000);
+      setTimeout(() => g.hud.showBanner(`:build: ${built.length} Baustellen in Sonnental!`, built.map((e) => rescueById(e.id).name).join(', '), 3.4), delay * 1000);
       delay += 3.6;
     } else for (const e of built) {
       const r = rescueById(e.id), plot = plotOfNpc(e.id);
-      setTimeout(() => g.hud.showBanner(`🏗️ ${r.name} baut!`, `${plot.house.name} im ${QUARTERS.find((q) => q.id === plot.quarter).name}`, 3), delay * 1000);
+      setTimeout(() => g.hud.showBanner(`:build: ${r.name} baut!`, `${plot.house.name} im ${QUARTERS.find((q) => q.id === plot.quarter).name}`, 3), delay * 1000);
       delay += 3.2;
     }
     if (done.length) {
@@ -294,7 +294,7 @@ export class Settlement {
     const g = this.game;
     const r = rescueById(ids[0]), plot = plotOfNpc(ids[0]);
     this.party = { ids, t: 0, at: new THREE.Vector3(plot.x, 0, plot.z) };
-    g.hud.showBanner(ids.length > 1 ? `🎉 Einweihung: ${ids.length} neue Häuser!` : `🎉 Einweihung: ${plot.house.name}!`,
+    g.hud.showBanner(ids.length > 1 ? `:celebrate: Einweihung: ${ids.length} neue Häuser!` : `:celebrate: Einweihung: ${plot.house.name}!`,
       ids.length > 1 ? `${ids.map((id) => rescueById(id).name).join(', ')} feiern ihre neuen Häuser` : `${r.name} wohnt jetzt in Sonnental`, 4);
     g.audio.play('fanfare');
     g.music.sting?.('victory');
@@ -328,14 +328,14 @@ export class Settlement {
 
   /** Kartensymbole im Dorf: Häuser/Dienste der Bewohner, Gerüste, freie Bauplätze, Auftragstafel */
   mapSymbols(mini) {
-    const out = [{ x: JOB_BOARD.x, z: JOB_BOARD.z, icon: '📋', label: 'Auftragstafel' }];
+    const out = [{ x: JOB_BOARD.x, z: JOB_BOARD.z, icon: ':board:', label: 'Auftragstafel' }];
     for (const plot of PLOTS) {
       const st = plot.npc ? this.stage(plot.npc) : 'leer';
       if (st === 'fertig') {
         const r = rescueById(plot.npc);
         out.push({ x: plot.x, z: plot.z, icon: r.icon, label: `${plot.house.name} (${r.name})`, ring: 'rgba(255,214,90,.9)' });
-      } else if (st === 'geruest') out.push({ x: plot.x, z: plot.z, icon: '🏗️', label: `Baustelle: ${plot.house.name}` });
-      else if (!mini) out.push({ x: plot.x, z: plot.z, icon: '🚧', dim: true, label: 'Bauplatz' });
+      } else if (st === 'geruest') out.push({ x: plot.x, z: plot.z, icon: ':build:', label: `Baustelle: ${plot.house.name}` });
+      else if (!mini) out.push({ x: plot.x, z: plot.z, icon: ':build:', dim: true, label: 'Bauplatz' });
     }
     return out;
   }

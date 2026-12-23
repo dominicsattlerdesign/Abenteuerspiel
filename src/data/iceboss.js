@@ -33,7 +33,7 @@ export const ICEBOSS = {
   name: 'Gletscherherz, der Eiswächter',
   short: 'Gletscherherz',
   title: 'Hüter des Gletschertempels',
-  icon: '🧊',
+  icon: ':ice_block:',
   level: 24,
   recommended: 21,
   health: 80000,             // Bot-Test (FORTSCHRITT.md Schritt 6, magische Ausrüstung): Ritter L21 ≈ 2,5 min, Zauberin L22 ≈ 3,5 min (knapp)
@@ -83,11 +83,11 @@ export const ICEBOSS = {
   text: {
     phase: { 2: ['Phase 2!', 'Splitterlinge erwachen – ein Schneesturm zieht auf! Hinter den Säulen bist du vor dem Frostatem sicher.'],
       3: ['Phase 3!', 'Das Herz gleißt – Lawinen und Kristallnova!'] },
-    summon: 'Das Eis knackt – Splitterlinge! 🧊',
+    summon: 'Das Eis knackt – Splitterlinge! :ice_block:',
     stuck: 'Die Faust steckt fest – jetzt das Herz treffen!',
-    plates: '💥 Eisplatten gebrochen – das Herz liegt frei!',
+    plates: ':impact: Eisplatten gebrochen – das Herz liegt frei!',
     regrow: 'Eine Eisplatte wächst nach …',
-    storm: '🔥 Die Feuerschalen in der Arena wärmen dich!',
+    storm: ':el_fire: Die Feuerschalen in der Arena wärmen dich!',
     win: 'Gletscherherz ist zu Eis und Fels zerfallen. Der Sturm legt sich – die Frostzinnen sind frei!',
     rematch: 'Revanche gewonnen! Wieder tolle Beute!',
     recovered: 'Gletscherherz hat sich erholt – versuch’s nochmal!',

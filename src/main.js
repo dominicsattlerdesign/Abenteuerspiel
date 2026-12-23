@@ -7,11 +7,14 @@ import { Gear } from './systems/Gear.js';
 
 import { UiScale } from './systems/UiScale.js';
 import { Mobile } from './systems/Mobile.js';
+import { loadUiIcons, watchUiIcons } from './ui/UiIcons.js';
 
 const hud = document.getElementById('hud');
 Mobile.blockGestures();
 Mobile.tapToStart(document.body, () => {});   // Ton freischalten, auf Touch-Geräten Vollbild
 Mobile.registerServiceWorker();
+const uiIcons = loadUiIcons();   // gemalter Icon-Satz (public/icons/ui/icons.svg)
+watchUiIcons();                  // Icon-Kürzel (:id:) im Text → Icons
 UiScale.apply();   // HUD-Größe passend zum Bildschirm (Handy kleiner)
 const loading = document.createElement('div');
 loading.className = 'loading-screen';
@@ -25,8 +28,8 @@ const fonts = document.fonts ? Promise.all(['500 20px Fredoka', '700 20px Fredok
 
 Promise.all([Models.loadAll((done, total) => {
   loading.querySelector('.loading-text').textContent = `Lade Modelle … ${done}/${total}`;
-}), Gear.loadAll(), fonts]).then(([n]) => {
-  if (n) console.info(`🧩 ${n} Blender-Modell(e) geladen: ${Models.list().join(', ')}`);
+}), Gear.loadAll(), fonts, uiIcons]).then(([n]) => {
+  if (n) console.info(`:puzzle: ${n} Blender-Modell(e) geladen: ${Models.list().join(', ')}`);
   loading.remove();
   const game = new Game(document.getElementById('game'), hud);
   game.start();

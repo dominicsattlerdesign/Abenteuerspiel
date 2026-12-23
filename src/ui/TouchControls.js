@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TOUCH } from '../data/touch.js';
 import { Settings } from '../systems/Settings.js';
+import { uiText, uiStrip, setIconText } from './UiIcons.js';
 
 const SKILLS = ['skill1', 'skill2', 'skill3'];
 
@@ -31,7 +32,7 @@ export class TouchControls {
     this.editing = null;
     this._build();
     addEventListener('resize', () => this._place());
-    // Tasten-Hinweise in Menüs sind bei Touch selbst Knöpfe (z. B. „✕ Zurück“, „Lernen“)
+    // Tasten-Hinweise in Menüs sind bei Touch selbst Knöpfe (z. B. „:close: Zurück“, „Lernen“)
     document.addEventListener('click', (e) => {
       if (this.input.mode !== 'touch') return;
       const chip = e.target.closest('.inv-hint > span, .tree-legend > span, .tf-key, .menu-tabs > .btn');
@@ -64,7 +65,7 @@ export class TouchControls {
       <div class="tc-stick"><div class="tc-knob"></div></div>
       ${Object.entries(T.buttons).map(([id, b]) => `<div class="tc-btn tc-${id}${b.kind === 'skill' ? ' tc-skill' : ''}" data-id="${id}">
           <div class="tc-cd"></div><span class="tc-icon">${b.icon || ''}</span><span class="tc-sub"></span></div>`).join('')}
-      <div class="tc-top">${T.top.items.map((t) => `<div class="tc-tbtn" data-top="${t.action}" title="${t.label}">${t.icon}</div>`).join('')}</div>
+      <div class="tc-top">${T.top.items.map((t) => `<div class="tc-tbtn" data-top="${t.action}" title="${uiStrip(t.label)}">${uiText(t.icon)}</div>`).join('')}</div>
       <div class="tc-editbar"></div>`;
     const q = (s) => this.el.querySelector(s);
     this.stickEl = q('.tc-stick'); this.knobEl = q('.tc-knob');
@@ -236,18 +237,18 @@ export class TouchControls {
   update(player) {
     if (document.body.dataset.input !== 'touch' && !this.editing) return;
     const B = this.btns, h = this.game.hud;
-    const basicIcon = { knight: '⚔️', sorceress: '✨', ranger: '🏹', druid: '🍃' }[player.loadout?.basicClass || player.classId] || '⚔️';
-    if (B.attack.icon.textContent !== basicIcon) B.attack.icon.textContent = basicIcon;
+    const basicIcon = { knight: ':swords:', sorceress: ':sparkle:', ranger: ':cls_ranger:', druid: ':el_nature:' }[player.loadout?.basicClass || player.classId] || ':swords:';
+    setIconText(B.attack.icon, basicIcon);
     SKILLS.forEach((a, i) => {
       const id = player.skillSlots[i], b = B[a];
       const s = id && player.skill(id);
-      const icon = s ? s.icon : '🔒';
-      if (b.icon.textContent !== icon) b.icon.textContent = icon;
+      const icon = s ? s.icon : ':lock:';
+      setIconText(b.icon, icon);
       const cd = s ? player.cooldown(id) : 0, f = s ? Math.min(1, cd / s.cooldown) : 0;
       b.cd.style.background = f > 0 ? `conic-gradient(#000a ${f * 360}deg, transparent 0)` : '';
       const cost = s ? player.manaCost(s) : 0;
-      const sub = s ? (cd > 0 ? `${Math.ceil(cd)}` : `${cost}💧`) : '';
-      if (b.sub.textContent !== sub) b.sub.textContent = sub;
+      const sub = s ? (cd > 0 ? `${Math.ceil(cd)}` : `${cost}:mana:`) : '';
+      setIconText(b.sub, sub);
       b.el.classList.toggle('nomana', !!s && player.mana < cost);
       b.el.classList.toggle('empty', !s);
       b.el.classList.toggle('cooling', cd > 0);
@@ -262,7 +263,7 @@ export class TouchControls {
     const pr = this.editing ? 'Sprechen' : (h._prompt ? h.el.prompt.textContent : '');
     const icon = pr ? TOUCH.interactIcons.find(([re]) => re.test(pr))[1] : '';
     B.interact.el.classList.toggle('show', !!pr);
-    if (B.interact.icon.textContent !== icon) B.interact.icon.textContent = icon;
+    setIconText(B.interact.icon, icon);
     if (this.aimMesh?.visible) this.aimMesh.position.set(player.position.x, player.position.y + 0.12, player.position.z);
   }
 
@@ -298,11 +299,11 @@ export class TouchControls {
     const E = this.editing, op = Settings.get('touchOpacity') ?? 0.85;
     const names = { attack: 'Angriff', skill1: 'Fähigkeit 1', skill2: 'Fähigkeit 2', skill3: 'Fähigkeit 3', dodge: 'Ausweichen',
       potionHealth: 'Lebenstrank', potionMana: 'Manatrank', interact: 'Aktion', stick: 'Lauf-Stick' };
-    this.editBar.innerHTML = `<div class="te-row"><span class="te-title">📱 Anpassen:</span> <b>${names[E.sel]}</b>
+    this.editBar.innerHTML = `<div class="te-row"><span class="te-title">:mobile: Anpassen:</span> <b>${names[E.sel]}</b>
         <button data-te="smaller">− kleiner</button><button data-te="bigger">+ größer</button></div>
       <div class="te-row"><button data-te="opacity">Deckkraft ${Math.round(op * 100)} %</button>
-        <button data-te="lefty">✋ Linkshänder: ${Settings.get('touchLefty') ? 'an' : 'aus'}</button>
-        <button data-te="reset">↺ Standard</button><button data-te="done" class="te-done">✔ Fertig</button></div>
+        <button data-te="lefty">:hand: Linkshänder: ${Settings.get('touchLefty') ? 'an' : 'aus'}</button>
+        <button data-te="reset">:refresh: Standard</button><button data-te="done" class="te-done">:confirm: Fertig</button></div>
       <div class="te-hint">Tasten mit dem Finger verschieben. Antippen wählt eine Taste für die Größe.</div>`;
     for (const b of this.editBar.querySelectorAll('button')) b.onclick = () => this._editCmd(b.dataset.te);
     for (const [id, b] of Object.entries(this.btns)) b.el.classList.toggle('sel', id === E.sel);

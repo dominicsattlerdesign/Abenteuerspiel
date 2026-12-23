@@ -28,7 +28,7 @@ export const SANDBOSS = {
   name: 'Sandtyrann Glutstachel',
   short: 'Glutstachel',
   title: 'Herrscher der Glutsand-Weiten',
-  icon: '🦂',
+  icon: ':scorpion:',
   level: 16,
   recommended: 14,
   health: 22000,             // Bot-Test (docs/fortschritt/MEGA_UPDATE.md Schritt 8): Ritter L15 ≈ 2 min, Waldläuferin L15 knapp
@@ -67,7 +67,7 @@ export const SANDBOSS = {
   text: {
     phase: { 2: ['Phase 2!', 'Seine Augen glühen – kleine Skorpione kommen aus dem Sand!'],
       3: ['Phase 3!', 'Ein Sandsturm zieht auf – die Arena wird enger!'] },
-    summon: 'Der Sand bebt – kleine Skorpione! 🦂',
+    summon: 'Der Sand bebt – kleine Skorpione! :scorpion:',
     win: 'Glutstachel ist zu Sand zerfallen. Die Glutsand-Weiten sind frei!',
     rematch: 'Revanche gewonnen! Wieder tolle Beute!',
     recovered: 'Glutstachel hat sich erholt – versuch’s nochmal!',

@@ -17,7 +17,7 @@ import { familyOf } from '../data/items.js';
 /**
  * Inventar & Ausrüstung. Öffnen mit Select/Share (oder I/Tab).
  * Steuerkreuz/Stick: Feld wählen · A: Aktionen (Ausrüsten, Verkaufen, Wegwerfen) · B: zurück/schließen
- * Tooltip zeigt Werte und den Vergleich zur angelegten Ausrüstung (▲ grün besser, ▼ rot schlechter).
+ * Tooltip zeigt Werte und den Vergleich zur angelegten Ausrüstung (:arr_up: grün besser, :arr_down: rot schlechter).
  */
 export class InventoryScreen {
   constructor(root, input, hud, { onChange, onDrop, onClose, onTab, canSell }) {
@@ -85,13 +85,13 @@ export class InventoryScreen {
     let arrow = '';
     if (extraClass.includes('bag')) {
       const p = this.player;
-      if (!p.inventory.canEquip(item, p.classId)) arrow = '<span class="arrow no">🚫</span>';
-      else if (requiredLevel(item) > p.level) arrow = '<span class="arrow no">🔒</span>';
+      if (!p.inventory.canEquip(item, p.classId)) arrow = '<span class="arrow no">:no:</span>';
+      else if (requiredLevel(item) > p.level) arrow = '<span class="arrow no">:lock:</span>';
       else {
         const cur = p.inventory.equipment[p.inventory.targetSlot(item)];
         const diff = itemScore(item) - itemScore(cur);
-        if (!cur || diff > 0.5) arrow = '<span class="arrow up">▲</span>';
-        else if (diff < -0.5) arrow = '<span class="arrow down">▼</span>';
+        if (!cur || diff > 0.5) arrow = '<span class="arrow up">:arr_up:</span>';
+        else if (diff < -0.5) arrow = '<span class="arrow down">:arr_down:</span>';
       }
     }
     return `<button class="slot-btn r-${item.rarity} ${extraClass}" data-nav ${attrs}
@@ -114,24 +114,24 @@ export class InventoryScreen {
       <div class="inv-main">
         <div class="inv-left">
           <h2>${p.def.icon} ${p.name}</h2>
-          <div class="eq-grid">${eq}<div class="eq-preview"><span class="prev-hint">↻ ${{ keyboard: 'Maus ziehen', touch: 'Finger ziehen' }[this.input.device] || 'rechter Stick'}</span></div></div>
+          <div class="eq-grid">${eq}<div class="eq-preview"><span class="prev-hint">:refresh: ${{ keyboard: 'Maus ziehen', touch: 'Finger ziehen' }[this.input.device] || 'rechter Stick'}</span></div></div>
           <div class="inv-stats">
-            <div>❤️ Leben <b>${st.maxHealth}</b></div>
-            <div>💧 Mana <b>${st.maxMana}</b></div>
-            <div>⚔️ Waffenschaden <b>${st.weaponDamage[0]}–${st.weaponDamage[1]}</b></div>
-            <div>💥 Schadensstärke <b>${pct(st.damageMult)} %</b></div>
-            <div>⚡ Angriffstempo <b>${pct(st.attackSpeed)} %</b></div>
-            <div>🎯 Krit. Treffer <b>${pct(st.critChance)} %</b></div>
-            <div>🛡️ Rüstung <b>${st.armor}</b> <small>(−${pct(p.armorReduction)} % Schaden)</small></div>
-            <div>🔰 Blocken <b>${st.block} %</b> <small>${st.block ? '(mit Schild)' : st.dual ? '(beidhändig: kein Blocken)' : '(nur mit Schild)'}</small></div>
-            ${st.dual ? `<div>⚔️⚔️ Beidhändig <b>+15 %</b> <small>Angriffstempo</small></div>` : ''}
+            <div>:heart: Leben <b>${st.maxHealth}</b></div>
+            <div>:mana: Mana <b>${st.maxMana}</b></div>
+            <div>:swords: Waffenschaden <b>${st.weaponDamage[0]}–${st.weaponDamage[1]}</b></div>
+            <div>:impact: Schadensstärke <b>${pct(st.damageMult)} %</b></div>
+            <div>:el_lightning: Angriffstempo <b>${pct(st.attackSpeed)} %</b></div>
+            <div>:target: Krit. Treffer <b>${pct(st.critChance)} %</b></div>
+            <div>:sk_shield: Rüstung <b>${st.armor}</b> <small>(−${pct(p.armorReduction)} % Schaden)</small></div>
+            <div>:badge: Blocken <b>${st.block} %</b> <small>${st.block ? '(mit Schild)' : st.dual ? '(beidhändig: kein Blocken)' : '(nur mit Schild)'}</small></div>
+            ${st.dual ? `<div>:swords::swords: Beidhändig <b>+15 %</b> <small>Angriffstempo</small></div>` : ''}
             ${st.arrows?.kind ? `<div>${ARROWS[st.arrows.kind].icon} ${ARROWS[st.arrows.kind].name} <b>${st.arrows.chance} %</b></div>` : ''}
-            ${st.familiarMain ? '' : '<div class="tt-unfamiliar">⚠️ Waffe nicht vertraut <small>(kein +20 % Schaden)</small></div>'}
-            <div>👟 Lauftempo <b>${st.moveSpeed.toFixed(1)}</b></div>
+            ${st.familiarMain ? '' : '<div class="tt-unfamiliar">:warning: Waffe nicht vertraut <small>(kein +20 % Schaden)</small></div>'}
+            <div>:boots: Lauftempo <b>${st.moveSpeed.toFixed(1)}</b></div>
           </div>
         </div>
         <div class="inv-right">
-          <h2>🎒 Rucksack <span class="inv-gold">🪙 ${inv.gold}</span></h2>
+          <h2>:backpack: Rucksack <span class="inv-gold">:coin: ${inv.gold}</span></h2>
           <div class="bag-grid" style="grid-template-columns: repeat(${INVENTORY.columns}, 1fr)">${bag}</div>
           <div class="tooltip"></div>
         </div>
@@ -212,7 +212,7 @@ export class InventoryScreen {
         const off = t.btn?.dataset.eq === 'offhand' && item.slot === 'weapon' && inv.canDual?.(item);
         this._doAction(off ? 'equipOff' : 'equip', drag.from);
       } else if (drag.from.where === 'eq' && (t.bagArea || t.btn?.dataset.bag !== undefined)) {
-        if (drag.from.slot === 'weapon') this.hud.toast('Die Haupthand braucht immer eine Waffe ⚔️');
+        if (drag.from.slot === 'weapon') this.hud.toast('Die Haupthand braucht immer eine Waffe :swords:');
         else this._doAction('unequip', drag.from);
       }
     };
@@ -229,13 +229,13 @@ export class InventoryScreen {
     const opts = [];
     if (target.where === 'bag') {
       if (p.inventory.canEquip(item, p.classId)) {
-        opts.push(['equip', item.slot === 'weapon' ? '✅ In Haupthand' : '✅ Ausrüsten']);
-        if (p.inventory.canDual(item)) opts.push(['equipOff', '🤚 In Nebenhand']);   // zweite Einhandwaffe
+        opts.push(['equip', item.slot === 'weapon' ? ':confirm: In Haupthand' : ':confirm: Ausrüsten']);
+        if (p.inventory.canDual(item)) opts.push(['equipOff', ':hand: In Nebenhand']);   // zweite Einhandwaffe
       }
-      if (this.canSell()) opts.push(['sell', `🪙 Verkaufen (+${item.value})`]); // nur im Dorf
-      opts.push(['drop', '🗑️ Wegwerfen']);
-    } else if (target.slot !== 'weapon') opts.push(['unequip', '⬇️ Ablegen']);
-    opts.push(['cancel', '↩️ Zurück']);
+      if (this.canSell()) opts.push(['sell', `:coin: Verkaufen (+${item.value})`]); // nur im Dorf
+      opts.push(['drop', ':trash: Wegwerfen']);
+    } else if (target.slot !== 'weapon') opts.push(['unequip', ':arr_down: Ablegen']);
+    opts.push(['cancel', ':back: Zurück']);
     const menu = this.el.querySelector('.inv-menu');
     menu.innerHTML = `<div class="menu-title" style="color:${RARITIES[item.rarity].color}">${item.name}</div>` +
       opts.map(([k, t]) => `<button class="menu-btn" data-nav data-menu="${k}">${t}</button>`).join('');
@@ -272,14 +272,14 @@ export class InventoryScreen {
         this.hud.toast(`${item.name} angelegt!`);
         this.onChange();
         this.preview.setPlayer(p);
-      } else this.hud.toast(`${inv.lastProblem} 🤔`);
+      } else this.hud.toast(`${inv.lastProblem} :face:`);
     } else if (kind === 'unequip') {
-      if (!inv.unequip(t.slot)) this.hud.toast('Dein Rucksack ist voll! 🎒');
+      if (!inv.unequip(t.slot)) this.hud.toast('Dein Rucksack ist voll! :backpack:');
       else { this.onChange(); this.preview.setPlayer(p); }
     } else if (kind === 'sell') {
       inv.removeFromBag(t.index);
       inv.gold += item.value;
-      this.hud.toast(`Verkauft für ${item.value} 🪙`);
+      this.hud.toast(`Verkauft für ${item.value} :coin:`);
     } else if (kind === 'drop') {
       inv.removeFromBag(t.index);
       this.onDrop(item);
@@ -314,23 +314,23 @@ export function itemTooltipHtml(item, compare, p, extra = '') {
   if (item.armor) lines.push(`<div class="tt-main">Rüstung: <b>${item.armor}</b></div>`);
   lines.push(...combatLines(item, p));
   for (const a of item.affixes) lines.push(`<div class="tt-affix">${affixText(a)}</div>`);
-  if (item.special) lines.push(`<div class="tt-special">✨ ${specialText(item)}</div>`);
+  if (item.special) lines.push(`<div class="tt-special">:sparkle: ${specialText(item)}</div>`);
   let cmp = '';
   if (compare) {
     if (!p.inventory.canEquip(item, p.classId)) {
-      cmp = `<div class="tt-cmp"><div class="tt-no">🚫 Nur für ${CLASSES[item.classId].name} – kannst du verkaufen</div></div>`;
+      cmp = `<div class="tt-cmp"><div class="tt-no">:no: Nur für ${CLASSES[item.classId].name} – kannst du verkaufen</div></div>`;
     } else if (p.inventory.problem(item)) {
-      cmp = `<div class="tt-cmp"><div class="tt-no">✋ ${p.inventory.problem(item)}</div></div>`;
+      cmp = `<div class="tt-cmp"><div class="tt-no">:hand: ${p.inventory.problem(item)}</div></div>`;
     } else {
       const a = itemStats(item), b = itemStats(compare.other);
       const rows = [];
       for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
         const d = Math.round(((a[k] || 0) - (b[k] || 0)) * 10) / 10;
         if (!d) continue;
-        rows.push(`<div class="${d > 0 ? 'better' : 'worse'}">${d > 0 ? '▲ +' : '▼ '}${d} ${STAT_LABELS[k]}</div>`);
+        rows.push(`<div class="${d > 0 ? 'better' : 'worse'}">${d > 0 ? ':arr_up: +' : ':arr_down: '}${d} ${STAT_LABELS[k]}</div>`);
       }
-      if (item.special && compare.other?.special !== item.special) rows.push('<div class="better">▲ Spezialeffekt</div>');
-      if (!item.special && compare.other?.special) rows.push('<div class="worse">▼ Spezialeffekt fehlt</div>');
+      if (item.special && compare.other?.special !== item.special) rows.push('<div class="better">:arr_up: Spezialeffekt</div>');
+      if (!item.special && compare.other?.special) rows.push('<div class="worse">:arr_down: Spezialeffekt fehlt</div>');
       cmp = `<div class="tt-cmp"><div class="tt-cmp-title">Im Vergleich zu ${compare.other ? compare.other.name : '„nichts angelegt“'}:</div>
         ${rows.join('') || '<div>gleich gut</div>'}</div>`;
     }
@@ -339,7 +339,7 @@ export function itemTooltipHtml(item, compare, p, extra = '') {
     <div class="tt-name" style="color:${r.ink}">${item.name}</div>
     <div class="tt-type">${item.type} · Level ${item.level} · <span style="color:${r.ink}">${r.name}</span></div></div></div>
     ${reqLine(item, p)}${lines.join('')}${item.crystal ? `<div class="tt-main">${CRYSTALS[item.crystal.el].icon} ${CRYSTALS[item.crystal.el].name}: <b>+${item.crystal.add} %</b> Zusatzschaden</div>` : ''}
-    ${extra || `<div class="tt-value">Wert: ${item.value} 🪙</div>`}</div>${cmp}`;
+    ${extra || `<div class="tt-value">Wert: ${item.value} :coin:</div>`}</div>${cmp}`;
 }
 
 /** „Benötigt Level X“ – rot, wenn die Figur noch zu niedrig ist */
@@ -347,7 +347,7 @@ function reqLine(item, p) {
   const need = requiredLevel(item);
   if (!need) return '';
   const ok = (p?.level || 1) >= need;
-  return `<div class="tt-req${ok ? '' : ' tt-req-no'}">${ok ? '' : '🔒 '}Benötigt Level ${need}</div>`;
+  return `<div class="tt-req${ok ? '' : ' tt-req-no'}">${ok ? '' : ':lock: '}Benötigt Level ${need}</div>`;
 }
 
 /**
@@ -358,7 +358,7 @@ function combatLines(item, p) {
   if (!isFreeItem(item)) return out;
   const fam = WEAPON_FAMILIES[familyOf(item)];
   if (item.slot === 'weapon') {
-    out.push(`<div class="tt-hands">${handsOf(item) === 2 ? '✋✋ Zweihandwaffe' : '✋ Einhandwaffe – auch für die Nebenhand'}</div>`);
+    out.push(`<div class="tt-hands">${handsOf(item) === 2 ? ':hand::hand: Zweihandwaffe' : ':hand: Einhandwaffe – auch für die Nebenhand'}</div>`);
   }
   if (item.slot === 'shield') {
     const b = shieldBlock(item);

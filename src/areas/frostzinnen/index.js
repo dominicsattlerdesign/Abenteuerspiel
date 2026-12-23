@@ -39,7 +39,7 @@ function rng(seed) {
 
 const B = { minX: -FROST.width / 2, maxX: FROST.width / 2, minZ: FROST.zMin, maxZ: FROST.zMax };
 const ARENA = { x: pathX(FROST.arena.z), z: FROST.arena.z, r: FROST.arena.radius };
-const PROGRESS = { key: 'frostzinnen', zones: FROST.zones, start: 4, end: ARENA.z, boss: '🧊' };
+const PROGRESS = { key: 'frostzinnen', zones: FROST.zones, start: 4, end: ARENA.z, boss: ':ice_block:' };
 
 for (const z of FROST.zones) z.crowns ||= [0x4a5e50, 0x56685a];
 
@@ -239,7 +239,7 @@ export default function frostzinnen(gebiet) {
       game.loot.placeForestChests(world, FROST_CHESTS);
       game.enemies.spawnCamps(world, CAMPS);
       world.camps = CAMPS;
-      game._addPortal(scene.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
+      game._addPortal(scene.portal, 0x6fe0ff, ':home: Dorf', 'Reisen: Dorf Sonnental',
         () => game.travel('village', AREAS.village.arrive));
       if (!lm.places.fz_tempel) buildArena(world, ARENA.x, ARENA.z, ARENA.r);   // Platzhalter, falls frostorte.glb fehlt
       // 3. Wetter, Spuren, Tiere, Geräusche
@@ -292,11 +292,11 @@ export default function frostzinnen(gebiet) {
 
     mapSymbols() {
       return [
-        { x: MOUNTAIN_POST.x, z: MOUNTAIN_POST.z, icon: '🛡️', label: 'Bergposten' },
-        { x: ICE_GATE.x, z: ICE_GATE.z, icon: this.gate?.open ? '⛩️' : '🔒', label: this.gate?.open ? 'Tor im Eis (offen)' : 'Tor im Eis (zugefroren)' },
-        ...ICE_CAVES.map((c) => ({ x: c.x, z: c.z, icon: '🕳️', label: c.name })),
-        { x: LAKE.x, z: LAKE.z, icon: '🎣', label: 'Zugefrorener Bergsee' },
-        { x: ARENA.x, z: ARENA.z, icon: '🧊', label: 'Gletschertempel' },
+        { x: MOUNTAIN_POST.x, z: MOUNTAIN_POST.z, icon: ':sk_shield:', label: 'Bergposten' },
+        { x: ICE_GATE.x, z: ICE_GATE.z, icon: this.gate?.open ? ':temple:' : ':lock:', label: this.gate?.open ? 'Tor im Eis (offen)' : 'Tor im Eis (zugefroren)' },
+        ...ICE_CAVES.map((c) => ({ x: c.x, z: c.z, icon: ':cave:', label: c.name })),
+        { x: LAKE.x, z: LAKE.z, icon: ':fishing:', label: 'Zugefrorener Bergsee' },
+        { x: ARENA.x, z: ARENA.z, icon: ':ice_block:', label: 'Gletschertempel' },
       ];
     },
   };

@@ -27,7 +27,7 @@ function applyType(item, t) {
   Object.assign(item, {
     typ: t.typ, klasse: [...t.klasse], stufe: STUFEN[item.rarity], modelId: t.modelId, iconId: t.iconId,
     type: t.art, baseName: t.name,
-    icon: t.slot === 'weapon' ? WEAPON_FAMILIES[t.modelId.split('_')[0]]?.icon || WEAPON_KIND[t.klasse[0]]?.icon || '⚔️' : SLOTS[t.slot].icon,
+    icon: t.slot === 'weapon' ? WEAPON_FAMILIES[t.modelId.split('_')[0]]?.icon || WEAPON_KIND[t.klasse[0]]?.icon || ':swords:' : SLOTS[t.slot].icon,
   });
   if (t.arrow) item.arrow = t.arrow; else delete item.arrow;   // Köcher: Pfeiltyp
   item.classId = t.klasse[0]; // Klasse, für die das Modell gebaut ist

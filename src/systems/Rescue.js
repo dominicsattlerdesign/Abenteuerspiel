@@ -34,7 +34,7 @@ export function cagePos(r, pathX) {
 
 /**
  * Gefangene Leute in den Gebieten befreien (Teil E3):
- *  1. finden (Meldung, ❗ über dem Kopf, Symbol auf Karte/Minikarte)
+ *  1. finden (Meldung, :quest_new: über dem Kopf, Symbol auf Karte/Minikarte)
  *  2. Wachen besiegen, dann A/F gedrückt halten (Fortschrittskreis)
  *  3. Dank-Dialog: die Person will nach Sonnental ziehen
  *  4. sie läuft zum nächsten Wegstein und verschwindet in einem Lichtstrahl → „X zieht nach Sonnental!“
@@ -129,9 +129,9 @@ export class Rescue {
 
   _blocked(R) {
     const g = this.game;
-    if (R.H.smash && !this.guardsLeft(R)) { g.hud.toast('🔥 Schlag auf den Eisblock – mit Feuer schmilzt er am schnellsten!'); return; }
+    if (R.H.smash && !this.guardsLeft(R)) { g.hud.toast(':el_fire: Schlag auf den Eisblock – mit Feuer schmilzt er am schnellsten!'); return; }
     g.audio.play('nope');
-    g.hud.toast(`⚔️ Besiege zuerst die Wachen! (${this.guardsLeft(R)} übrig)`);
+    g.hud.toast(`:swords: Besiege zuerst die Wachen! (${this.guardsLeft(R)} übrig)`);
   }
 
   /** Treffer der Figur (EnemyManager.hitArea): Eisblöcke zerschlagen oder abtauen */
@@ -141,7 +141,7 @@ export class Rescue {
       if (R.state !== 'caged' || !R.H.smash) continue;
       if (Math.hypot(center.x - R.at.x, center.z - R.at.z) > range + 1.1) continue;
       if (this.guardsLeft(R)) {
-        if (!R._warned || g.time - R._warned > 3) { R._warned = g.time; g.hud.toast(`⚔️ Die Splitterlinge lassen dich nicht ans Eis! (${this.guardsLeft(R)} übrig)`); }
+        if (!R._warned || g.time - R._warned > 3) { R._warned = g.time; g.hud.toast(`:swords: Die Splitterlinge lassen dich nicht ans Eis! (${this.guardsLeft(R)} übrig)`); }
         continue;
       }
       const fire = elementOf(def) === 'fire';
@@ -156,7 +156,7 @@ export class Rescue {
         g.effects.impact?.chunks?.(p, 14, 1.4);
         g.audio.play('shatter');
         this._free(R);
-      } else if (!R._hint) { R._hint = true; g.hud.toast(fire ? '🔥 Das Eis schmilzt! Weiter so!' : '🧊 Knack! Noch ein paar Schläge – Feuer taut schneller.'); }
+      } else if (!R._hint) { R._hint = true; g.hud.toast(fire ? ':el_fire: Das Eis schmilzt! Weiter so!' : ':ice_block: Knack! Noch ein paar Schläge – Feuer taut schneller.'); }
     }
   }
 
@@ -176,7 +176,7 @@ export class Rescue {
         this._label(R);
         if (had !== !!R.it.hold) {
           g._refreshLabels();
-          if (R.it.hold && g.settlement.npc[R.r.id].found) g.hud.toast(`✨ Die Wachen sind besiegt! Jetzt befreien: ${R.r.befreien.text} (Taste gedrückt halten)`);
+          if (R.it.hold && g.settlement.npc[R.r.id].found) g.hud.toast(`:sparkle: Die Wachen sind besiegt! Jetzt befreien: ${R.r.befreien.text} (Taste gedrückt halten)`);
         }
       } else if (R.state === 'leaving') this._walkAway(R, dt);
     }
@@ -197,7 +197,7 @@ export class Rescue {
       el.className = 'hold-ring';
       el.style.cssText = 'position:fixed;left:50%;bottom:23%;width:74px;height:74px;margin-left:-37px;border-radius:50%;'
         + 'pointer-events:none;z-index:30;display:none;box-shadow:0 2px 10px rgba(0,0,0,.35);';
-      el.innerHTML = '<div style="position:absolute;inset:9px;border-radius:50%;background:rgba(30,24,18,.85);display:flex;align-items:center;justify-content:center;font-size:28px">✋</div>';
+      el.innerHTML = '<div style="position:absolute;inset:9px;border-radius:50%;background:rgba(30,24,18,.85);display:flex;align-items:center;justify-content:center;font-size:28px">:hand:</div>';
       document.body.appendChild(el);
       this._ring = el;
     }
@@ -232,8 +232,8 @@ export class Rescue {
     g._refreshLabels();
     g._showMenu({
       icon: r.icon, title: r.name,
-      text: `„${r.dialoge.dank}“<br><small>+${gold} 🪙 · Sonnental: ${g.settlement.rescuedCount()} / ${g.settlement.total} Bewohner gerettet</small>`,
-      options: [{ label: '🏡 Gute Reise nach Sonnental!', action: () => { g.menu.close(); this._leave(R); } }],
+      text: `„${r.dialoge.dank}“<br><small>+${gold} :coin: · Sonnental: ${g.settlement.rescuedCount()} / ${g.settlement.total} Bewohner gerettet</small>`,
+      options: [{ label: ':home: Gute Reise nach Sonnental!', action: () => { g.menu.close(); this._leave(R); } }],
     });
   }
 
@@ -290,7 +290,7 @@ export class Rescue {
       if (r.herkunft !== areaId || st.rescued(r.id)) continue;
       const { x, z } = cagePos(r, pathX);
       if (st.npc[r.id].found) out.push({ x, z, icon: r.icon, label: `Gefangen: ${r.name}`, ring: 'rgba(255,214,90,.95)' });
-      else if (!mini) out.push({ x, z, icon: '❔', dim: true, label: 'Hier ruft jemand um Hilfe …' });
+      else if (!mini) out.push({ x, z, icon: ':quest_done:', dim: true, label: 'Hier ruft jemand um Hilfe …' });
     }
     return out;
   }

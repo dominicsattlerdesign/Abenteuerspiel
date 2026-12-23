@@ -36,12 +36,12 @@ export default function funkelwald() {
       });
       game.loot.placeForestChests(world, spots);
       game.loot.checkChestCount('forest');
-      game._addPortal(AREAS.forest.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
+      game._addPortal(AREAS.forest.portal, 0x6fe0ff, ':home: Dorf', 'Reisen: Dorf Sonnental',
         () => game.travel('village', AREAS.village.arrive));
       if (game.townPortalPos) game._addTownPortalInForest();
       // Spinnennetz-Tor zur Boss-Arena
       const gate = game.forest.gate;
-      game.gateIt = { pos: gate.pos, range: 3.5, label: '🕸️ Spinnennetz-Tor', gate: true, action: () => game._gateMenu() };
+      game.gateIt = { pos: gate.pos, range: 3.5, label: ':web: Spinnennetz-Tor', gate: true, action: () => game._gateMenu() };
       game.interactables.push(game.gateIt);
       game.bossFight = { state: 'closed', boss: null };
     },

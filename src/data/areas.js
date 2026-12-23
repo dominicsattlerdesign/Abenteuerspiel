@@ -141,7 +141,7 @@ export const GEBIETE = [
     status: 'offen', freischaltBedingung: null,
     stufe: { gegner: [1, 6], boss: 8, ziel: [7, 8] },
     szene: () => import('../areas/funkelwald/index.js'),
-    vorschaubild: 'funkelwald', symbol: '🌲', landschaft: 'wald', umriss: 120,
+    vorschaubild: 'funkelwald', symbol: ':tree_fir:', landschaft: 'wald', umriss: 120,
     boss: { name: 'Königin Kribbelbein', key: 'bossDefeated' },
   },
   {
@@ -149,7 +149,7 @@ export const GEBIETE = [
     status: 'gesperrt', freischaltBedingung: { boss: 'glutsand' },
     stufe: { gegner: [16, 22], boss: 24, ziel: [21, 22] },
     szene: () => import('../areas/frostzinnen/index.js'),
-    vorschaubild: 'frostzinnen', symbol: '🏔️', landschaft: 'berge', umriss: 125,
+    vorschaubild: 'frostzinnen', symbol: ':mountain:', landschaft: 'berge', umriss: 125,
     boss: { name: 'Gletscherherz, der Eiswächter', key: 'frostBossDefeated' },
   },
   {
@@ -157,14 +157,14 @@ export const GEBIETE = [
     status: 'in Entwicklung', freischaltBedingung: { level: 25 },
     stufe: { gegner: [26, 30], boss: 32, ziel: [29, 30] },
     szene: () => import('../areas/_vorlage/index.js'),
-    vorschaubild: null, symbol: '☁️', landschaft: 'himmel', umriss: 80,
+    vorschaubild: null, symbol: ':cloud:', landschaft: 'himmel', umriss: 80,
   },
   {
     id: 'glutsand', name: 'Glutsand-Weiten', position: { x: 860, y: 420 },
     status: 'gesperrt', freischaltBedingung: { boss: 'forest' },
     stufe: { gegner: [8, 14], boss: 16, ziel: [14, 15] },
     szene: () => import('../areas/glutsand/index.js'),
-    vorschaubild: null, symbol: '🏜️', landschaft: 'wueste', umriss: 120,
+    vorschaubild: null, symbol: ':desert:', landschaft: 'wueste', umriss: 120,
     boss: { name: 'Sandtyrann Glutstachel', key: 'sandBossDefeated' },
   },
   {
@@ -172,21 +172,21 @@ export const GEBIETE = [
     status: 'in Entwicklung', freischaltBedingung: { level: 17 },
     stufe: { gegner: [18, 21], boss: 22, ziel: [21, 22] },
     szene: () => import('../areas/_vorlage/index.js'),
-    vorschaubild: null, symbol: '🪷', landschaft: 'sumpf', umriss: 115,
+    vorschaubild: null, symbol: ':flower:', landschaft: 'sumpf', umriss: 115,
   },
   {
     id: 'muschelkueste', name: 'Muschelküste', position: { x: 165, y: 420 },
     status: 'in Entwicklung', freischaltBedingung: { level: 20 },
     stufe: { gegner: [20, 24], boss: 25, ziel: [24, 25] },
     szene: () => import('../areas/_vorlage/index.js'),
-    vorschaubild: null, symbol: '🐚', landschaft: 'kueste', umriss: 105,
+    vorschaubild: null, symbol: ':shell:', landschaft: 'kueste', umriss: 105,
   },
   {
     id: 'schildkroeteninsel', name: 'Schildkröteninsel', position: { x: 150, y: 625 },
     status: 'in Entwicklung', freischaltBedingung: { level: 22 },
     stufe: { gegner: [23, 27], boss: 28, ziel: [27, 28] },
     szene: () => import('../areas/_vorlage/index.js'),
-    vorschaubild: null, symbol: '🐢', landschaft: 'insel', umriss: 70,
+    vorschaubild: null, symbol: ':slow:', landschaft: 'insel', umriss: 70,
   },
 ];
 

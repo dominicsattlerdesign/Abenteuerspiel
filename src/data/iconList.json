@@ -234,5 +234,489 @@
  "touch_tap": {
   "group": "Tasten",
   "name": "Tippen"
+ },
+ "gold_bag": {
+  "group": "HUD",
+  "name": "Goldbeutel"
+ },
+ "swords": {
+  "group": "HUD",
+  "name": "Kampf"
+ },
+ "sparkle": {
+  "group": "HUD",
+  "name": "Funkeln"
+ },
+ "heart_broken": {
+  "group": "HUD",
+  "name": "Gebrochenes Herz"
+ },
+ "dot_full": {
+  "group": "HUD",
+  "name": "Punkt voll"
+ },
+ "dot_empty": {
+  "group": "HUD",
+  "name": "Punkt leer"
+ },
+ "info": {
+  "group": "HUD",
+  "name": "Info"
+ },
+ "no": {
+  "group": "HUD",
+  "name": "Nicht möglich"
+ },
+ "warning": {
+  "group": "HUD",
+  "name": "Achtung"
+ },
+ "time": {
+  "group": "HUD",
+  "name": "Zeit"
+ },
+ "trophy": {
+  "group": "HUD",
+  "name": "Trophäe"
+ },
+ "crown": {
+  "group": "HUD",
+  "name": "Krone"
+ },
+ "celebrate": {
+  "group": "HUD",
+  "name": "Fest"
+ },
+ "gift": {
+  "group": "HUD",
+  "name": "Geschenk"
+ },
+ "stats": {
+  "group": "HUD",
+  "name": "Statistik"
+ },
+ "dice": {
+  "group": "HUD",
+  "name": "Würfel"
+ },
+ "target": {
+  "group": "HUD",
+  "name": "Ziel"
+ },
+ "impact": {
+  "group": "HUD",
+  "name": "Treffer"
+ },
+ "pause": {
+  "group": "Menüs",
+  "name": "Pause"
+ },
+ "menu": {
+  "group": "Menüs",
+  "name": "Menü"
+ },
+ "arr_up": {
+  "group": "Menüs",
+  "name": "Pfeil hoch"
+ },
+ "arr_down": {
+  "group": "Menüs",
+  "name": "Pfeil runter"
+ },
+ "arr_left": {
+  "group": "Menüs",
+  "name": "Pfeil links"
+ },
+ "arr_right": {
+  "group": "Menüs",
+  "name": "Pfeil rechts"
+ },
+ "refresh": {
+  "group": "Menüs",
+  "name": "Erneuern"
+ },
+ "trash": {
+  "group": "Menüs",
+  "name": "Löschen"
+ },
+ "erase": {
+  "group": "Menüs",
+  "name": "Zeichen löschen"
+ },
+ "graphics": {
+  "group": "Menüs",
+  "name": "Grafik"
+ },
+ "mobile": {
+  "group": "Menüs",
+  "name": "Handy"
+ },
+ "camera": {
+  "group": "Menüs",
+  "name": "Foto"
+ },
+ "keyboard": {
+  "group": "Menüs",
+  "name": "Tastatur"
+ },
+ "sound": {
+  "group": "Menüs",
+  "name": "Ton"
+ },
+ "battery": {
+  "group": "Menüs",
+  "name": "Akku"
+ },
+ "gamepad": {
+  "group": "Menüs",
+  "name": "Controller"
+ },
+ "book": {
+  "group": "Menüs",
+  "name": "Buch"
+ },
+ "letter": {
+  "group": "Menüs",
+  "name": "Brief"
+ },
+ "search": {
+  "group": "Menüs",
+  "name": "Suchen"
+ },
+ "badge": {
+  "group": "Menüs",
+  "name": "Anfänger"
+ },
+ "board": {
+  "group": "Quests & Karte",
+  "name": "Auftragstafel"
+ },
+ "talk": {
+  "group": "Quests & Karte",
+  "name": "Gespräch"
+ },
+ "person": {
+  "group": "Quests & Karte",
+  "name": "Person"
+ },
+ "face": {
+  "group": "Quests & Karte",
+  "name": "Gesicht"
+ },
+ "crate": {
+  "group": "Quests & Karte",
+  "name": "Kiste"
+ },
+ "flag": {
+  "group": "Quests & Karte",
+  "name": "Fahne"
+ },
+ "door": {
+  "group": "Quests & Karte",
+  "name": "Tür"
+ },
+ "cave": {
+  "group": "Quests & Karte",
+  "name": "Höhle"
+ },
+ "temple": {
+  "group": "Quests & Karte",
+  "name": "Tempel"
+ },
+ "castle": {
+  "group": "Quests & Karte",
+  "name": "Burg"
+ },
+ "tower": {
+  "group": "Quests & Karte",
+  "name": "Turm"
+ },
+ "build": {
+  "group": "Quests & Karte",
+  "name": "Bauplatz"
+ },
+ "portal": {
+  "group": "Quests & Karte",
+  "name": "Heimkehr"
+ },
+ "compass": {
+  "group": "Quests & Karte",
+  "name": "Kompass"
+ },
+ "telescope": {
+  "group": "Quests & Karte",
+  "name": "Fernrohr"
+ },
+ "hint": {
+  "group": "Quests & Karte",
+  "name": "Tipp"
+ },
+ "hammer": {
+  "group": "Quests & Karte",
+  "name": "Werkzeug"
+ },
+ "key_item": {
+  "group": "Quests & Karte",
+  "name": "Schlüssel"
+ },
+ "puzzle": {
+  "group": "Quests & Karte",
+  "name": "Rätsel"
+ },
+ "trap": {
+  "group": "Quests & Karte",
+  "name": "Falle"
+ },
+ "rope": {
+  "group": "Quests & Karte",
+  "name": "Seil"
+ },
+ "chain": {
+  "group": "Quests & Karte",
+  "name": "Kette"
+ },
+ "horn": {
+  "group": "Quests & Karte",
+  "name": "Horn"
+ },
+ "fishing": {
+  "group": "Quests & Karte",
+  "name": "Angeln"
+ },
+ "ice_block": {
+  "group": "Natur & Tiere",
+  "name": "Eisblock"
+ },
+ "mushroom": {
+  "group": "Natur & Tiere",
+  "name": "Pilz"
+ },
+ "spider": {
+  "group": "Natur & Tiere",
+  "name": "Spinne"
+ },
+ "web": {
+  "group": "Natur & Tiere",
+  "name": "Netz"
+ },
+ "scorpion": {
+  "group": "Natur & Tiere",
+  "name": "Skorpion"
+ },
+ "bird": {
+  "group": "Natur & Tiere",
+  "name": "Vogel"
+ },
+ "feather": {
+  "group": "Natur & Tiere",
+  "name": "Feder"
+ },
+ "wolf": {
+  "group": "Natur & Tiere",
+  "name": "Wolf"
+ },
+ "bear": {
+  "group": "Natur & Tiere",
+  "name": "Bär"
+ },
+ "camel": {
+  "group": "Natur & Tiere",
+  "name": "Kamel"
+ },
+ "ghost": {
+  "group": "Natur & Tiere",
+  "name": "Geist"
+ },
+ "slow": {
+  "group": "Natur & Tiere",
+  "name": "Langsam"
+ },
+ "shell": {
+  "group": "Natur & Tiere",
+  "name": "Muschel"
+ },
+ "jump": {
+  "group": "Natur & Tiere",
+  "name": "Sprung"
+ },
+ "fish": {
+  "group": "Natur & Tiere",
+  "name": "Fisch"
+ },
+ "tree_fir": {
+  "group": "Natur & Tiere",
+  "name": "Tanne"
+ },
+ "tree": {
+  "group": "Natur & Tiere",
+  "name": "Baum"
+ },
+ "palm": {
+  "group": "Natur & Tiere",
+  "name": "Palme"
+ },
+ "cactus": {
+  "group": "Natur & Tiere",
+  "name": "Kaktus"
+ },
+ "flower": {
+  "group": "Natur & Tiere",
+  "name": "Blume"
+ },
+ "clover": {
+  "group": "Natur & Tiere",
+  "name": "Kleeblatt"
+ },
+ "sun": {
+  "group": "Natur & Tiere",
+  "name": "Sonne"
+ },
+ "cloud": {
+  "group": "Natur & Tiere",
+  "name": "Wolke"
+ },
+ "wind": {
+  "group": "Natur & Tiere",
+  "name": "Wind"
+ },
+ "snowman": {
+  "group": "Natur & Tiere",
+  "name": "Schneemann"
+ },
+ "mountain": {
+  "group": "Natur & Tiere",
+  "name": "Berg"
+ },
+ "desert": {
+  "group": "Natur & Tiere",
+  "name": "Wüste"
+ },
+ "rock": {
+  "group": "Natur & Tiere",
+  "name": "Fels"
+ },
+ "log": {
+  "group": "Natur & Tiere",
+  "name": "Holz"
+ },
+ "footprints": {
+  "group": "Natur & Tiere",
+  "name": "Spuren"
+ },
+ "el_lightning": {
+  "group": "Natur & Tiere",
+  "name": "Blitz"
+ },
+ "dagger": {
+  "group": "Ausrüstung",
+  "name": "Dolch"
+ },
+ "axe": {
+  "group": "Ausrüstung",
+  "name": "Axt"
+ },
+ "wand": {
+  "group": "Ausrüstung",
+  "name": "Zauberstab"
+ },
+ "scarf": {
+  "group": "Ausrüstung",
+  "name": "Schal"
+ },
+ "coat": {
+  "group": "Ausrüstung",
+  "name": "Mantel"
+ },
+ "gloves": {
+  "group": "Ausrüstung",
+  "name": "Handschuhe"
+ },
+ "helmet": {
+  "group": "Ausrüstung",
+  "name": "Helm"
+ },
+ "boots": {
+  "group": "Ausrüstung",
+  "name": "Stiefel"
+ },
+ "tea": {
+  "group": "Ausrüstung",
+  "name": "Tee"
+ },
+ "meal": {
+  "group": "Ausrüstung",
+  "name": "Mahlzeit"
+ },
+ "jar": {
+  "group": "Ausrüstung",
+  "name": "Krug"
+ },
+ "basket": {
+  "group": "Ausrüstung",
+  "name": "Korb"
+ },
+ "pad_rb": {
+  "group": "Tasten",
+  "name": "RB"
+ },
+ "pad_lt": {
+  "group": "Tasten",
+  "name": "LT"
+ },
+ "ps_l1": {
+  "group": "Tasten",
+  "name": "L1"
+ },
+ "ps_r1": {
+  "group": "Tasten",
+  "name": "R1"
+ },
+ "ps_l2": {
+  "group": "Tasten",
+  "name": "L2"
+ },
+ "pad_ls": {
+  "group": "Tasten",
+  "name": "Linker Stick"
+ },
+ "pad_menu": {
+  "group": "Tasten",
+  "name": "Menü-Taste"
+ },
+ "pad_view": {
+  "group": "Tasten",
+  "name": "Ansicht-Taste"
+ },
+ "ps_options": {
+  "group": "Tasten",
+  "name": "Options"
+ },
+ "ps_share": {
+  "group": "Tasten",
+  "name": "Share"
+ },
+ "pad_dpad": {
+  "group": "Tasten",
+  "name": "Steuerkreuz"
+ },
+ "pad_dpad_up": {
+  "group": "Tasten",
+  "name": "Steuerkreuz hoch"
+ },
+ "pad_dpad_down": {
+  "group": "Tasten",
+  "name": "Steuerkreuz runter"
+ },
+ "mouse_r": {
+  "group": "Tasten",
+  "name": "Rechte Maustaste"
+ },
+ "pinch": {
+  "group": "Tasten",
+  "name": "Zoomen"
+ },
+ "hand": {
+  "group": "Tasten",
+  "name": "Hand"
  }
 }

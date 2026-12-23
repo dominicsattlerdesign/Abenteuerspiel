@@ -15,21 +15,21 @@
  * Schwächen/Widerstände der Gegner stehen bei den Gegnern (src/data/enemies.js → weak / resist).
  */
 export const ELEMENTS = {
-  physical: { name: 'Normal', icon: '⚔️', color: 0xf0ecdf, css: '#fff6b0' },
+  physical: { name: 'Normal', icon: ':swords:', color: 0xf0ecdf, css: '#fff6b0' },
   fire: {
-    name: 'Feuer', icon: '🔥', color: 0xd9783a, css: '#f0965a',
+    name: 'Feuer', icon: ':el_fire:', color: 0xd9783a, css: '#f0965a',
     effect: { time: 3, dps: 0.25, maxDps: 40 },
   },
   frost: {
-    name: 'Frost', icon: '❄️', color: 0x8fc8dc, css: '#9fd8ec',
+    name: 'Frost', icon: ':st_frozen:', color: 0x8fc8dc, css: '#9fd8ec',
     effect: { time: 2.5, slow: 0.45, freezeHits: 3, freeze: 1.4, immune: 3 },
   },
   lightning: {
-    name: 'Blitz', icon: '⚡', color: 0xe8d060, css: '#f2dc6a',
+    name: 'Blitz', icon: ':el_lightning:', color: 0xe8d060, css: '#f2dc6a',
     effect: { jumps: 1, range: 5, damage: 0.5 },
   },
   nature: {
-    name: 'Natur', icon: '🍃', color: 0x7fb85a, css: '#94cc6a',
+    name: 'Natur', icon: ':el_nature:', color: 0x7fb85a, css: '#94cc6a',
     effect: { root: 0.9, rootImmune: 2.5, time: 3, dps: 0.15, maxDps: 30 },
   },
 };

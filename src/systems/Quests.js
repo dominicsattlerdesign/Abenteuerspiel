@@ -48,11 +48,11 @@ export class Quests {
   /** Botengang abgabebereit? (target.needs: erst wenn quest[needs] gesetzt ist, z. B. Herzsplitter aufgesammelt) */
   canDeliver(q) { return !q.target?.needs || !!this.game.quest[q.target.needs]; }
 
-  /** Symbol über einem Auftraggeber: '✅' abgeben, '📜' neu, '' nichts */
+  /** Symbol über einem Auftraggeber: ':quest_done:' abgeben, ':quest:' neu, '' nichts */
   markFor(giver) {
     const f = this.forGiver(giver);
-    if (f.ready || this.deliveriesFor(giver).length) return '✅';
-    if (f.offer) return '📜';
+    if (f.ready || this.deliveriesFor(giver).length) return ':quest_done:';
+    if (f.offer) return ':quest:';
     return '';
   }
 
@@ -225,7 +225,7 @@ export class Quests {
         // Schneemann umgehauen, bevor er gezählt war?
         if (!g.breakables.list.includes(pk.brk)) {
           pk.taken = true;
-          if (this.st(pk.quest.id) === 'active') g.hud.toast(`💔 Oh nein, ${pk.quest.thing.name} umgefallen! Sepp baut ihn beim nächsten Besuch neu auf.`);
+          if (this.st(pk.quest.id) === 'active') g.hud.toast(`:heart_broken: Oh nein, ${pk.quest.thing.name} umgefallen! Sepp baut ihn beim nächsten Besuch neu auf.`);
           continue;
         }
         if (pk.pos.distanceTo(player.position) < pk.near && this.st(pk.quest.id) === 'active') {
@@ -287,19 +287,19 @@ export class Quests {
     return at ? { area: 'village', x: at.x, z: at.z } : null;
   }
 
-  /** Kartensymbole: Auftraggeber (📜/✅) und Ziele laufender Aufträge (🎯) */
+  /** Kartensymbole: Auftraggeber (:quest:/:quest_done:) und Ziele laufender Aufträge (:target:) */
   symbols(areaId) {
     const out = [];
     for (const id of Object.keys(QUEST_GIVERS)) {
       const mark = this.markFor(id), at = this.giverPos(id);
       if (!mark || !at || at.area !== areaId) continue;
-      out.push({ x: at.x, z: at.z, icon: mark, ring: mark === '✅' ? 'rgba(255,214,90,.95)' : 'rgba(255,246,222,.95)',
+      out.push({ x: at.x, z: at.z, icon: mark, ring: mark === ':quest_done:' ? 'rgba(255,214,90,.95)' : 'rgba(255,246,222,.95)',
         label: QUEST_GIVERS[id].name });
     }
     for (const q of this._active()) {
       const t = this.targetOf(q);
       if (!t || t.area !== areaId) continue;
-      out.push({ x: t.x, z: t.z, icon: '🎯', label: q.title, ring: 'rgba(255,190,170,.95)' });
+      out.push({ x: t.x, z: t.z, icon: ':target:', label: q.title, ring: 'rgba(255,190,170,.95)' });
     }
     return out;
   }
@@ -313,8 +313,8 @@ export class Quests {
 
   progressText(q) {
     const st = this.st(q.id);
-    if (st === 'ready') return q.turnIn ? `✅ ${q.turnIn.text}` : `✅ Zurück zu ${QUEST_GIVERS[q.giver].name}`;
-    if (q.type === 'deliver' && q.target.needs && this.canDeliver(q)) return `✅ Bring den ${q.thing.name} zu ${QUEST_GIVERS[q.target.npc].name}`;
+    if (st === 'ready') return q.turnIn ? `:quest_done: ${q.turnIn.text}` : `:quest_done: Zurück zu ${QUEST_GIVERS[q.giver].name}`;
+    if (q.type === 'deliver' && q.target.needs && this.canDeliver(q)) return `:quest_done: Bring den ${q.thing.name} zu ${QUEST_GIVERS[q.target.npc].name}`;
     if (q.count > 1) return `${q.goal}: <b>${this.n(q.id)}/${q.count}</b>`;
     return q.goal;
   }

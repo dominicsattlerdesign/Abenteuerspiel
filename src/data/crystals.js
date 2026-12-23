@@ -9,10 +9,10 @@
  * Eine Waffe hat höchstens einen Kristall; ein neuer ersetzt den alten (der alte geht verloren).
  */
 export const CRYSTALS = {
-  fire: { name: 'Feuerkristall', icon: '🔥', color: 0xff8a3c },
-  frost: { name: 'Frostkristall', icon: '❄️', color: 0x8fd8ff },
-  lightning: { name: 'Blitzkristall', icon: '⚡', color: 0xffe46a },
-  nature: { name: 'Naturkristall', icon: '🌿', color: 0x8ee07a },
+  fire: { name: 'Feuerkristall', icon: ':el_fire:', color: 0xff8a3c },
+  frost: { name: 'Frostkristall', icon: ':st_frozen:', color: 0x8fd8ff },
+  lightning: { name: 'Blitzkristall', icon: ':el_lightning:', color: 0xffe46a },
+  nature: { name: 'Naturkristall', icon: ':el_nature:', color: 0x8ee07a },
 };
 export const CRYSTAL_ORDER = ['fire', 'frost', 'lightning', 'nature'];
 

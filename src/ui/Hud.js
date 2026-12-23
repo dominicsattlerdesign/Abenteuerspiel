@@ -3,15 +3,11 @@ import { FOREST } from '../data/forest.js';
 import { CLASS_NAMES, CLASS_LOOK_DEFAULTS } from '../data/heroes.js';
 import { meetsNeeds } from '../systems/Loadout.js';
 import { PLAYER } from '../data/config.js';
+import { icon, uiText, setIconText, setUiIconDetail } from './UiIcons.js';
+import { Quality } from '../systems/Quality.js';
 
-/** Symbol für „Ausweichen“: Figur im schnellen Seitschritt mit Bewegungsstrichen (gedämpfte Farben) */
-const DODGE_ICON = `<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
-  <g fill="none" stroke="#d9c9a3" stroke-width="2.6" stroke-linecap="round" opacity="0.75">
-    <path d="M4 15h9M2 21h10M5 27h8"/></g>
-  <g fill="#e8dcc0" stroke="#3a2e24" stroke-width="1.6" stroke-linejoin="round">
-    <circle cx="27" cy="8.5" r="4"/>
-    <path d="M24 13.5l-6 8 4 1.5-3.5 9 3 1.5 5.5-9 4 2.5 2.5 6.5 3-1.5-3-8.5-4-3 3-5 4 3 2-2.5-6-5z"/></g>
-</svg>`;
+/** Symbol für „Ausweichen“ (gemalter Icon-Satz) */
+const DODGE_ICON = icon('sk_dodge');
 
 /**
  * HUD: Lebens- und Manabalken, Aktionsleiste mit passenden Tastensymbolen,
@@ -20,36 +16,44 @@ const DODGE_ICON = `<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden=
  */
 export const BUTTON_LABELS = {
   xbox: {
-    attack: ['A', '#3cb44b'], skill1: ['X', '#2f7bff'], skill2: ['Y', '#e0b000'], skill3: ['B', '#e6353b'],
-    dodge: ['RB', '#4a4a5a'], potionHealth: ['LB', '#4a4a5a'], potionMana: ['LT', '#4a4a5a'],
-    move: ['L', '#4a4a5a'], pause: ['☰', '#4a4a5a'], tabL: ['LB', '#4a4a5a'], tabR: ['RB', '#4a4a5a'], confirm: ['A', '#3cb44b'], interact: ['RT', '#4a4a5a'], inventory: ['⧉', '#4a4a5a'], y: ['Y', '#e0b000'], back: ['B', '#e6353b'], nav: ['✚', '#4a4a5a'], townPortal: ['✚▼', '#4a4a5a'], map: ['✚▲', '#4a4a5a'],
+    attack: ':pad_a:', skill1: ':pad_x:', skill2: ':pad_y:', skill3: ':pad_b:', dodge: ':pad_rb:', potionHealth: ':pad_lb:', potionMana: ':pad_lt:',
+    move: ':pad_ls:', pause: ':pad_menu:', tabL: ':pad_lb:', tabR: ':pad_rb:', confirm: ':pad_a:', interact: ':pad_rt:', inventory: ':pad_view:',
+    y: ':pad_y:', back: ':pad_b:', nav: ':pad_dpad:', townPortal: ':pad_dpad_down:', map: ':pad_dpad_up:',
   },
   playstation: {
-    attack: ['✕', '#5b8cff'], skill1: ['□', '#e86fc4'], skill2: ['△', '#2fbf8f'], skill3: ['○', '#ff5a5a'],
-    dodge: ['R1', '#4a4a5a'], potionHealth: ['L1', '#4a4a5a'], potionMana: ['L2', '#4a4a5a'],
-    move: ['L', '#4a4a5a'], pause: ['OPT', '#4a4a5a'], tabL: ['L1', '#4a4a5a'], tabR: ['R1', '#4a4a5a'], confirm: ['✕', '#5b8cff'], interact: ['R2', '#4a4a5a'], inventory: ['Share', '#4a4a5a'], y: ['△', '#2fbf8f'], back: ['○', '#ff5a5a'], nav: ['✚', '#4a4a5a'], townPortal: ['✚▼', '#4a4a5a'], map: ['✚▲', '#4a4a5a'],
+    attack: ':ps_cross:', skill1: ':ps_square:', skill2: ':ps_triangle:', skill3: ':ps_circle:', dodge: ':ps_r1:', potionHealth: ':ps_l1:', potionMana: ':ps_l2:',
+    move: ':pad_ls:', pause: ':ps_options:', tabL: ':ps_l1:', tabR: ':ps_r1:', confirm: ':ps_cross:', interact: ':ps_r2:', inventory: ':ps_share:',
+    y: ':ps_triangle:', back: ':ps_circle:', nav: ':pad_dpad:', townPortal: ':pad_dpad_down:', map: ':pad_dpad_up:',
   },
+  // Tastatur: Tastenkappen mit Beschriftung
   keyboard: {
-    attack: ['Leer', '#4a4a5a'], skill1: ['1', '#4a4a5a'], skill2: ['2', '#4a4a5a'], skill3: ['3', '#4a4a5a'],
-    dodge: ['⇧', '#4a4a5a'], potionHealth: ['Q', '#4a4a5a'], potionMana: ['E', '#4a4a5a'],
-    move: ['WASD', '#4a4a5a'], pause: ['Esc', '#4a4a5a'], tabL: ['Q', '#4a4a5a'], tabR: ['E', '#4a4a5a'], confirm: ['Enter', '#4a4a5a'], interact: ['F', '#4a4a5a'], inventory: ['I', '#4a4a5a'], y: ['V', '#4a4a5a'], back: ['Esc', '#4a4a5a'], nav: ['Pfeile', '#4a4a5a'], townPortal: ['T', '#4a4a5a'], map: ['M', '#4a4a5a'], legend: ['L', '#4a4a5a'], zoom: ['Q/E', '#4a4a5a'],
+    attack: 'Leer', skill1: '1', skill2: '2', skill3: '3', dodge: 'Shift', potionHealth: 'Q', potionMana: 'E',
+    move: 'WASD', pause: 'Esc', tabL: 'Q', tabR: 'E', confirm: 'Enter', interact: 'F', inventory: 'I', y: 'V', back: 'Esc',
+    nav: 'Pfeile', townPortal: 'T', map: 'M', legend: 'L', zoom: 'Q/E',
   },
 };
 BUTTON_LABELS.generic = BUTTON_LABELS.xbox;
 // Touch: Symbole wie auf den Bildschirm-Tasten (src/ui/TouchControls.js)
-BUTTON_LABELS.touch = Object.fromEntries(Object.entries({
-  attack: '⚔', skill1: '1', skill2: '2', skill3: '3', dodge: '💨', potionHealth: '❤', potionMana: '💧',
-  move: '🕹', pause: '⏸', tabL: '◀', tabR: '▶', confirm: '👆', interact: '✋', inventory: '🎒', y: '…',
-  back: '✕', nav: '👆', townPortal: '🌀', map: '🗺', legend: 'ℹ', zoom: '🤏', skilltree: '🌟', questlog: '📜',
-}).map(([k, v]) => [k, [v, '#4a4a5a']]));
+BUTTON_LABELS.touch = {
+  attack: ':swords:', skill1: '1', skill2: '2', skill3: '3', dodge: ':wind:', potionHealth: ':heart:', potionMana: ':mana:',
+  move: ':touch_stick:', pause: ':pause:', tabL: ':arr_left:', tabR: ':arr_right:', confirm: ':touch_tap:', interact: ':hand:', inventory: ':backpack:', y: '…',
+  back: ':close:', nav: ':touch_tap:', townPortal: ':portal:', map: ':map:', legend: ':info:', zoom: ':pinch:', skilltree: ':skillpoint:', questlog: ':quest:',
+};
 for (const set of Object.values(BUTTON_LABELS)) {
-  set.skilltree ??= ['K', '#4a4a5a']; set.questlog ??= ['J', '#4a4a5a'];
-  set.legend ??= set.skill1; set.zoom ??= [`${set.tabL[0]}/${set.tabR[0]}`, '#4a4a5a'];
+  set.skilltree ??= 'K'; set.questlog ??= 'J';
+  set.legend ??= set.skill1; set.zoom ??= `${set.tabL}${set.tabR}`;
+}
+
+/** Inhalt einer Tastenanzeige: Controller/Touch als Icon, Tastatur als Tastenkappe mit Text */
+export function buttonGlyph(label) {
+  const ids = [...String(label).matchAll(/:([a-z][a-z0-9_]*):/g)].map((m) => m[1]);
+  if (ids.length) return { cls: 'btn btn-ico', html: ids.map((id) => icon(id)).join('') };
+  return { cls: `btn btn-key${String(label).length > 2 ? ' wide' : ''}`, html: String(label) };
 }
 
 const DEVICE_NAMES = {
-  keyboard: '⌨️ Maus & Tastatur', xbox: '🎮 Xbox-Controller',
-  playstation: '🎮 PlayStation-Controller', generic: '🎮 Controller', touch: '👆 Touch',
+  keyboard: ':keyboard: Maus & Tastatur', xbox: ':gamepad: Xbox-Controller',
+  playstation: ':gamepad: PlayStation-Controller', generic: ':gamepad: Controller', touch: ':touch_tap: Touch',
 };
 
 export class Hud {
@@ -67,28 +71,28 @@ export class Hud {
       <div class="boss-bar"><div class="bb-name"></div><div class="bb-track"><div class="bb-lag"></div><div class="bb-fill"></div>
         <div class="bb-pip" style="left:66%"></div><div class="bb-pip" style="left:33%"></div></div>
         <div class="bb-stun" title="Betäubung"><div class="bb-stun-fill"></div></div></div>
-      <div class="hud-progress"><div class="pr-track"></div><div class="pr-dot">🧭</div></div>
-      <div class="hud-counter">🍄 <span class="defeated">0</span> besiegt</div>
-      <div class="hud-gold">🪙 <span class="gold">0</span></div>
+      <div class="hud-progress"><div class="pr-track"></div><div class="pr-dot">:compass:</div></div>
+      <div class="hud-counter">:mushroom: <span class="defeated">0</span> besiegt</div>
+      <div class="hud-gold">:coin: <span class="gold">0</span></div>
       <div class="hud-bagbtn"></div>
       <div class="prompt"></div>
       <div class="hud-points"></div>
       <div class="xp-bar"><div class="xp-fill"></div><div class="xp-text"></div></div>
       <div class="hud-bottom">
         <div class="bar bar-health">
-          <div class="cold-meter" title="Kälte"><span class="cm-icon">❄️</span><div class="cm-track"><div class="cm-fill"></div></div><span class="cm-name"></span></div>
-          <div class="bar-icon">❤️</div>
+          <div class="cold-meter" title="Kälte"><span class="cm-icon">:st_frozen:</span><div class="cm-track"><div class="cm-fill"></div></div><span class="cm-name"></span></div>
+          <div class="bar-icon">:heart:</div>
           <div class="bar-track"><div class="bar-lag"></div><div class="bar-fill"></div><div class="bar-text"></div></div>
         </div>
         <div class="hotbar"></div>
         <div class="bar bar-mana">
           <div class="bar-track"><div class="bar-fill"></div><div class="bar-text"></div></div>
-          <div class="bar-icon">💧</div>
+          <div class="bar-icon">:mana:</div>
         </div>
       </div>
       <div class="toast"></div>
       <div class="banner"><div class="b-big"></div><div class="b-small"></div></div>
-      <div class="faint"><div>💫 Du bist ohnmächtig geworden …</div><small>Gleich wachst du am letzten Wegstein wieder auf.</small></div>
+      <div class="faint"><div>:st_stun: Du bist ohnmächtig geworden …</div><small>Gleich wachst du am letzten Wegstein wieder auf.</small></div>
       <div class="fade"></div>
       <div class="travel-card"><div class="tc-paper"><div class="tc-icon"></div><div class="tc-name"></div>
         <div class="tc-level"></div><div class="tc-line"></div><div class="tc-tip"></div><div class="tc-dots"><i></i><i></i><i></i></div></div></div>`;
@@ -115,8 +119,8 @@ export class Hud {
   }
 
   btn(action) {
-    const [label, color] = (BUTTON_LABELS[this.device] || BUTTON_LABELS.keyboard)[action] || ['?', '#4a4a5a'];
-    return `<span class="btn" data-a="${action}" style="background:${color}">${label}</span>`;
+    const g = buttonGlyph((BUTTON_LABELS[this.device] || BUTTON_LABELS.keyboard)[action] ?? '?');
+    return `<span class="${g.cls}" data-a="${action}">${g.html}</span>`;
   }
 
   setDevice(device) {
@@ -125,30 +129,30 @@ export class Hud {
     const set = BUTTON_LABELS[device] || BUTTON_LABELS.keyboard;
     for (const el of document.querySelectorAll('.btn[data-a]')) {
       const l = set[el.dataset.a];
-      if (l) { el.textContent = l[0]; el.style.background = l[1]; }
+      if (l != null) { const g = buttonGlyph(l); el.className = g.cls; el.innerHTML = g.html; }
     }
-    this.el.device.textContent = DEVICE_NAMES[device] || DEVICE_NAMES.generic;
-    this.el.bagBtn.innerHTML = `${this.btn('inventory')} 🎒 Rucksack`;
+    this.el.device.innerHTML = uiText(DEVICE_NAMES[device] || DEVICE_NAMES.generic);
+    this.el.bagBtn.innerHTML = `${this.btn('inventory')} :backpack: Rucksack`;
     if (!this.player) return;
     const def = this.player.def;
     // Standardangriff folgt der Waffe (Schwert = Hieb, Bogen = Pfeil, Stab = Zauber)
-    const basicIcon = { knight: '⚔️', sorceress: '✨', ranger: '🏹', druid: '🍃' }[this.player.loadout?.basicClass || this.player.classId];
+    const basicIcon = { knight: ':swords:', sorceress: ':sparkle:', ranger: ':cls_ranger:', druid: ':el_nature:' }[this.player.loadout?.basicClass || this.player.classId];
     const slot = (action, icon, label, extra = '') =>
       `<div class="slot" data-a="${action}"><div class="slot-icon">${icon}</div>${this.btn(action)}
         <div class="slot-label">${label}</div>${extra}</div>`;
     const skillSlot = (i) => {
       const id = this.player.skillSlots[i];
-      if (!id) return slot(`skill${i + 1}`, '🔒', 'frei', '<div class="slot-cd"></div><div class="slot-cdtext"></div>')
+      if (!id) return slot(`skill${i + 1}`, ':lock:', 'frei', '<div class="slot-cd"></div><div class="slot-cdtext"></div>')
         .replace('class="slot"', 'class="slot empty-slot"');
       const s = this.player.skill(id);
       return slot(`skill${i + 1}`, s.icon, s.name,
-        `<div class="slot-cost">${this.player.manaCost(s)} 💧</div><div class="slot-cd"></div><div class="slot-cdtext"></div>`);
+        `<div class="slot-cost">${this.player.manaCost(s)} :mana:</div><div class="slot-cd"></div><div class="slot-cdtext"></div>`);
     };
     this.el.hotbar.innerHTML =
       slot('attack', basicIcon, 'Angriff') + skillSlot(0) + skillSlot(1) + skillSlot(2) +
       slot('dodge', DODGE_ICON, 'Ausweichen', `<div class="dodge-pips">${'<i><b></b></i>'.repeat(PLAYER.dodge.charges)}</div>`) +
-      slot('potionHealth', '🧪', 'Leben', '<div class="slot-count" data-c="health"></div>') +
-      slot('potionMana', '🫙', 'Mana', '<div class="slot-count" data-c="mana"></div>');
+      slot('potionHealth', ':potion_life:', 'Leben', '<div class="slot-count" data-c="health"></div>') +
+      slot('potionMana', ':jar:', 'Mana', '<div class="slot-count" data-c="mana"></div>');
     this.el.potHealth = this.el.hotbar.querySelector('[data-c="health"]');
     this.el.potMana = this.el.hotbar.querySelector('[data-c="mana"]');
     this.el.dodgeSlot = this.el.hotbar.querySelector('[data-a="dodge"]');
@@ -160,7 +164,7 @@ export class Hud {
   }
 
   /** Gebietsname oben links */
-  setArea(name) { this.el.area.textContent = name ? `📍 ${name}` : ''; }
+  setArea(name) { setIconText(this.el.area, name ? `:pin: ${name}` : ''); }
 
   /**
    * Fortschrittsleiste im Funkelwald (0 = Start, 1 = Boss-Arena), null = ausblenden.
@@ -171,7 +175,7 @@ export class Hud {
     el.classList.toggle('show', t !== null);
     if (t === null) return;
     // track: { key, zones, start, end, boss } – andere Gebiete bringen ihre eigenen Zonen mit (Standard: Funkelwald)
-    const T = track || { key: 'forest', zones: FOREST.zones, start: 4, end: FOREST.arena.z, boss: '🕷️' };
+    const T = track || { key: 'forest', zones: FOREST.zones, start: 4, end: FOREST.arena.z, boss: ':spider:' };
     if (this._prKey !== T.key) {
       this._prKey = T.key;
       const total = T.start - T.end;
@@ -192,7 +196,7 @@ export class Hud {
     this.el.bossFill.style.width = `${f * 100}%`;
     this._bossLag = this._bossLag > f ? Math.max(f, this._bossLag - 0.004) : f;
     this.el.bossLag.style.width = `${this._bossLag * 100}%`;
-    const html = `${boss.C?.icon || "🕷️"} ${boss.name} <small>· ${boss.sub || `Phase ${boss.phase}/3`}</small>`;   // sub: z. B. „Kopfgeld“
+    const html = `${boss.C?.icon || ":spider:"} ${boss.name} <small>· ${boss.sub || `Phase ${boss.phase}/3`}</small>`;   // sub: z. B. „Kopfgeld“
     if (this._bossHtml !== html) { this._bossHtml = html; this.el.bossName.innerHTML = html; }
     this.el.boss.classList.toggle('roar', boss.invulnerable > 0 && !boss.isBroken);
     // Betäubungsleiste des Bosses: füllt sich langsam; voll = Boss liegt am Boden (Leiste läuft dann ab)
@@ -213,10 +217,10 @@ export class Hud {
   /** Ladebild beim Reisen (Pergament mit Gebietsname und Tipp) */
   showTravelCard({ name, icon, tip, level }) {
     const c = this.root.querySelector('.travel-card');
-    c.querySelector('.tc-icon').textContent = icon || '🗺️';
+    setIconText(c.querySelector('.tc-icon'), icon || ':map:');
     c.querySelector('.tc-name').textContent = name || '';
     c.querySelector('.tc-level').textContent = level ? `Empfohlen: Level ${level[0]}–${level[1]}` : '';
-    c.querySelector('.tc-tip').innerHTML = tip ? `💡 ${tip}` : '';
+    c.querySelector('.tc-tip').innerHTML = tip ? `:hint: ${tip}` : '';
     c.classList.add('show');
   }
   hideTravelCard() { this.root.querySelector('.travel-card').classList.remove('show'); }
@@ -251,7 +255,7 @@ export class Hud {
 
   /** Kurze Meldung in der Bildschirmmitte */
   toast(text) {
-    this.el.toast.textContent = text;
+    setIconText(this.el.toast, text);
     this.el.toast.classList.add('show');
     this.toastTime = 1.6;
   }
@@ -292,8 +296,8 @@ export class Hud {
     el.screen.style.opacity = v == null ? 0 : (v * v * 0.75).toFixed(3);
     if (!show) return;
     el.fill.style.width = `${(v * 100).toFixed(1)}%`;
-    const icon = warming && v > 0.005 ? '🔥' : '❄️';
-    if (el.icon.textContent !== icon) el.icon.textContent = icon;
+    const icon = warming && v > 0.005 ? ':el_fire:' : ':st_frozen:';
+    setIconText(el.icon, icon);
     if (el.name.textContent !== name) el.name.textContent = name;
   }
 
@@ -305,6 +309,9 @@ export class Hud {
   setDebug(text) { this.debugText = text; }
 
   update(dt, player, defeated) {
+    // Pinselstruktur der Icons nur mit Nachbearbeitung (schwache Grafikstufen: glatte Icons, weniger Rechenlast)
+    const fine = !!Quality.g.post;
+    if (fine !== this._icoFine) { this._icoFine = fine; setUiIconDetail(fine); }
     const hp = player.health / player.maxHealth;
     const mp = player.mana / player.maxMana;
     this.el.hpFill.style.width = `${hp * 100}%`;
@@ -343,7 +350,7 @@ export class Hud {
     this.el.xpFill.style.width = `${Math.min(1, player.xp / player.xpNeeded) * 100}%`;
     this.el.xpText.textContent = `Level ${player.level} · ${Math.floor(player.xp)} / ${player.xpNeeded} XP`;
     const pts = player.skillPoints;
-    const ptsHtml = pts > 0 ? `🌟 ${pts} Skillpunkt${pts > 1 ? 'e' : ''}! ${this.btn('inventory')} öffnen` : '';
+    const ptsHtml = pts > 0 ? `:skillpoint: ${pts} Skillpunkt${pts > 1 ? 'e' : ''}! ${this.btn('inventory')} öffnen` : '';
     if (this._pts !== ptsHtml) { this._pts = ptsHtml; this.el.points.innerHTML = ptsHtml; this.el.points.classList.toggle('show', pts > 0); }
 
     if (this.toastTime > 0) {

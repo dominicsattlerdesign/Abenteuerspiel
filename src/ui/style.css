@@ -64,7 +64,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
   border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center;
   box-shadow: 0 3px 8px #0006; }
 .slot.disabled { opacity: .45; }
-.slot.noweapon::after { content: "⚔️"; position: absolute; right: 2px; top: 0; font-size: 14px; filter: grayscale(1); }
+.slot.noweapon::after { content: ""; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; background: url(/icons/ui/single/swords.svg) center / contain no-repeat; filter: grayscale(1); }
 .ti-needs { margin-top: 4px; color: #6a5a3a; font-weight: 600; }
 .ti-needs.bad, .tt-unfamiliar { color: #a8423a; }
 .slot-icon { font-size: 28px; line-height: 1; margin-bottom: 4px; }
@@ -80,9 +80,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .dodge-pips i.full b { background: #d9c48e; }
 .slot-count { position: absolute; top: -10px; right: -8px; font-size: 16px; font-weight: bold; background: #b5763f;
   min-width: 22px; height: 22px; border-radius: 11px; display: flex; align-items: center; justify-content: center; }
-.btn { display: inline-flex; align-items: center; justify-content: center;
-  min-width: 28px; height: 28px; padding: 0 6px; border-radius: 14px;
-  font-weight: bold; font-size: 15px; color: #fff; border: 2px solid #fff; box-sizing: border-box; }
+/* Tastenanzeige: Controller/Touch als gemaltes Icon, Tastatur als Tastenkappe */
+.btn { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  min-width: 28px; height: 28px; box-sizing: border-box; font-weight: bold; font-size: 15px; color: #fff; }
+.btn-ico { gap: 1px; }
+.btn-ico .ico { width: 30px; height: 30px; }
+.btn.btn-key { padding: 0 7px 2px; border-radius: 6px; color: #3a2e24; font-size: 14px;
+  background: linear-gradient(#f3e6c8, #d8c39a); border: 1.5px solid #3a2e24; box-shadow: 0 3px 0 #6b5236, 0 4px 3px #0006; }
+.btn-key.wide { font-size: 12px; }
+
+/* --- gemalte UI-Icons (src/ui/UiIcons.js) --- */
+.ico { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; overflow: visible; }
+.ui-ico-flat .ico { filter: none; }
+html.ui-ico-flat #ui-icon-atlas [filter] { filter: none; }
 
 /* --- Meldungen --- */
 .toast { position: absolute; top: 12%; left: 50%; transform: translate(-50%, -10px); font-size: 28px;
@@ -597,7 +607,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .bm-sym { display: inline-block; width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; background: #fff6de; border: 1.5px solid #5a3d22; font-size: 16px; }
 .bm-arrow { display: inline-block; width: 28px; text-align: center; color: #d23c2a; font-size: 20px; }
 .bm-help { text-align: center; font-size: 15px; margin-top: 8px; font-family: inherit; }
-.bm-help .btn, .bm-small .btn { color: #fff; }
+/* (Tastenfarbe kommt von .btn-key / .btn-ico) */
 .bm-sheet, .bm-sheet * { text-shadow: none; }
 
 /* ---------- Auftrags-Dialog (Pergament mit Porträt) ---------- */
@@ -622,7 +632,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #5f8a8f;
 .qd-btn.primary { background: #e8cf8a; }
 .qd-btn.sel { border-color: #c8902a; box-shadow: 0 0 0 3px #ffd36a, 0 0 14px #e0a04a; transform: scale(1.05); }
 .qd-hint { margin-left: auto; font-size: 15px; opacity: .8; }
-.qd-hint .btn { color: #fff; }
+
 .qd-extra .r-magic { color: #2f5fb0; } .qd-extra .r-rare { color: #9a6a00; } .qd-extra .r-legendary { color: #b0561a; }
 /* Belohnungsfenster */
 .rw-list { text-align: left; display: inline-block; margin-top: 6px; }
@@ -733,7 +743,7 @@ body[data-input="touch"] .touch-ui, .touch-ui.editing { display: block; }
 .tc-skill.nomana .tc-sub { color: #9cc3ff; }
 .tc-btn.empty { filter: grayscale(1) brightness(.6); }
 .tc-btn.cancel { border-color: #c9543f; filter: brightness(.7); }
-.tc-btn.cancel::after { content: '✕'; position: absolute; z-index: 4; font-size: 60%; color: #ffb3a6; }
+.tc-btn.cancel::after { content: ''; position: absolute; z-index: 4; width: 40%; height: 40%; background: url(/icons/ui/single/close.svg) center / contain no-repeat; }
 .tc-interact { display: none; border-color: #e3c779; background: radial-gradient(circle at 40% 30%, #6f6a3a, #2f2a13);
   animation: tcPulse 1.2s ease-in-out infinite; }
 .tc-interact.show { display: flex; }

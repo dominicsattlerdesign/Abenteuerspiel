@@ -222,9 +222,9 @@ export class Cold {
     // Hinweis beim ersten Sturm
     if (storm > 0.5 && !this.stormWarned) {
       this.stormWarned = true;
-      G.hud.toast('🌨️ Schneesturm! Dir wird kalt – wärme dich an Feuern, Wegsteinen und im Bergposten auf.');
+      G.hud.toast(':cloud: Schneesturm! Dir wird kalt – wärme dich an Feuern, Wegsteinen und im Bergposten auf.');
     }
-    if (pl.cold >= C.max && !this._fullWarned) { this._fullWarned = true; G.hud.toast('🥶 Durchgefroren! Schnell zu einem Feuer.'); }
+    if (pl.cold >= C.max && !this._fullWarned) { this._fullWarned = true; G.hud.toast(':face: Durchgefroren! Schnell zu einem Feuer.'); }
     if (pl.cold < 60) this._fullWarned = false;
     G.hud.setCold(pl.cold / C.max, this.warming, st.name);
     // Wärmeschimmer
@@ -255,7 +255,7 @@ export class Cold {
         this.world.resolveCollision(pl.position, pl.radius);   // nicht in Felsen oder Zelt am Ufer
         G.rig?.snapTo?.(pl.position);
         pl.cold = Math.min(C.max, pl.cold + C.breakCold);
-        G.hud.toast('💦 Eingebrochen! Brrr – schnell zum Feuer, bevor du durchfrierst.');
+        G.hud.toast(':mana: Eingebrochen! Brrr – schnell zum Feuer, bevor du durchfrierst.');
       }
       if (f.out) {
         G.hud.setFade(Math.max(0, 1 - (f.t - 1.1) / 0.5));

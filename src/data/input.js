@@ -9,9 +9,9 @@ export const INPUT = {
 
 /** Die drei Eingabearten (Auswahl beim ersten Start und in den Optionen) */
 export const INPUT_MODES = {
-  controller: { icon: '🎮', name: 'Controller', note: 'Xbox, PlayStation oder ähnlich' },
-  keyboard:   { icon: '⌨️', name: 'Maus & Tastatur', note: 'WASD laufen, Leertaste angreifen' },
-  touch:      { icon: '👆', name: 'Touch (Bildschirm)', note: 'Handy oder Tablet' },
+  controller: { icon: ':gamepad:', name: 'Controller', note: 'Xbox, PlayStation oder ähnlich' },
+  keyboard:   { icon: ':keyboard:', name: 'Maus & Tastatur', note: 'WASD laufen, Leertaste angreifen' },
+  touch:      { icon: ':touch_tap:', name: 'Touch (Bildschirm)', note: 'Handy oder Tablet' },
 };
 export const INPUT_MODE_ORDER = ['controller', 'keyboard', 'touch'];
 

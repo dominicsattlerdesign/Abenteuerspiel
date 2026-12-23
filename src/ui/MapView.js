@@ -1,3 +1,4 @@
+import { drawUiIcon, firstIcon, uiStrip } from './UiIcons.js';
 /**
  * Zeichnet einen Kartenausschnitt (für Minikarte und große Karte):
  * Pergament, Draufsicht des Gebiets, Nebel über Unbekanntem, Symbole, Figur.
@@ -53,7 +54,7 @@ export function drawMap(ctx, area, view, symbols, player, opts = {}) {
   ctx.strokeStyle = 'rgba(70,45,25,.55)'; ctx.lineWidth = Math.max(1, scale * 0.25);
   ctx.strokeRect(x0, y0, dw, dh);
 
-  // Symbole (Emoji mit hellem Kreis darunter)
+  // Symbole (gemaltes Icon mit hellem Kreis darunter)
   for (const s of symbols) {
     const sx = toX(s.x), sy = toY(s.z);
     if (sx < -30 || sy < -30 || sx > w + 30 || sy > h + 30) continue;
@@ -67,13 +68,12 @@ export function drawMap(ctx, area, view, symbols, player, opts = {}) {
     ctx.fillStyle = s.ring || 'rgba(255,246,222,.85)';
     ctx.strokeStyle = '#5a3d22'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(sx, sy, size * 0.68, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.font = `${size}px "Segoe UI Emoji","Noto Color Emoji",sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(s.icon, sx, sy + size * 0.06);
+    drawUiIcon(ctx, firstIcon(s.icon) || 'pin', sx, sy, size * 1.12);
     if (s.label && opts.labels) {
       ctx.font = `bold ${Math.round(size * 0.62)}px Alegreya, Georgia, serif`;
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(240,226,190,.9)'; ctx.fillStyle = '#3e2a18';
-      ctx.strokeText(s.label, sx, sy + size * 1.15); ctx.fillText(s.label, sx, sy + size * 1.15);
+      const lb = uiStrip(s.label); ctx.strokeText(lb, sx, sy + size * 1.15); ctx.fillText(lb, sx, sy + size * 1.15);
     }
     if (s.highlight) {
       ctx.strokeStyle = '#d8902a'; ctx.lineWidth = 3;

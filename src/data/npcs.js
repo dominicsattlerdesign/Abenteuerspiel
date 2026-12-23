@@ -72,7 +72,7 @@ export const NPC_BODIES = Object.keys(SPEC.bodies);
  */
 export const RESCUE_NPCS = [
   {
-    id: 'jorin', name: 'Förster Jorin', icon: '🏹', herkunft: 'forest',
+    id: 'jorin', name: 'Förster Jorin', icon: ':cls_ranger:', herkunft: 'forest',
     aussehen: 'grünes Hemd, brauner Wollumhang mit Kapuze, Ledergürtel, Vollbart – Waldkleidung aus Leder und Wolle',
     ort: { art: 'kokon', path: -165, dx: -8 },
     wachen: { mix: { spinnchen: 1 }, anzahl: 4, level: [5, 6] },
@@ -87,7 +87,7 @@ export const RESCUE_NPCS = [
     },
   },
   {
-    id: 'wilma', name: 'Pilzkundlerin Wilma', icon: '🍄', herkunft: 'forest',
+    id: 'wilma', name: 'Pilzkundlerin Wilma', icon: ':mushroom:', herkunft: 'forest',
     aussehen: 'langes Kleid, roter Wollumhang, Haube – Waldkleidung aus Wolle',
     ort: { art: 'baum', path: -72, dx: 9 },
     wachen: { mix: { grummelpilz: 1 }, anzahl: 4, level: [3, 4] },
@@ -102,7 +102,7 @@ export const RESCUE_NPCS = [
     },
   },
   {
-    id: 'tarek', name: 'Karawanenhändler Tarek', icon: '🐪', herkunft: 'glutsand',
+    id: 'tarek', name: 'Karawanenhändler Tarek', icon: ':camel:', herkunft: 'glutsand',
     aussehen: 'heller Leinenumhang, blaues Kopftuch, Vollbart – Wüstenkleidung',
     ort: { art: 'wagen', path: -122, dx: 11 },
     wachen: { mix: { skorpion: 1 }, anzahl: 4, level: [10, 11] },
@@ -117,7 +117,7 @@ export const RESCUE_NPCS = [
     },
   },
   {
-    id: 'selma', name: 'Sternkundlerin Selma', icon: '🔭', herkunft: 'glutsand',
+    id: 'selma', name: 'Sternkundlerin Selma', icon: ':telescope:', herkunft: 'glutsand',
     aussehen: 'dunkelblaues Kleid, goldener Leinenumhang, breiter Hut – Wüstenkleidung',
     ort: { art: 'tuer', path: -244, dx: -12 },
     wachen: { mix: { schlange: 2, skorpion: 1 }, anzahl: 4, level: [13, 14] },
@@ -132,7 +132,7 @@ export const RESCUE_NPCS = [
     },
   },
   {
-    id: 'ayla', name: 'Schmiedin Ayla', icon: '⚒️', herkunft: 'glutsand',
+    id: 'ayla', name: 'Schmiedin Ayla', icon: ':hammer:', herkunft: 'glutsand',
     aussehen: 'Lederschürze, Kopftuch, Gürtel, Hammer – Wüstenkleidung',
     ort: { art: 'felsnadel', path: -186, dx: 12 },
     wachen: { mix: { geier: 1 }, anzahl: 4, level: [12, 13] },
@@ -148,7 +148,7 @@ export const RESCUE_NPCS = [
   },
   // --- Frostzinnen (Schritt 8): ort.at = fester Ort statt path/dx ---
   {
-    id: 'bergfuehrerin', name: 'Bergführerin Frieda', icon: '🧭', herkunft: 'frostzinnen',
+    id: 'bergfuehrerin', name: 'Bergführerin Frieda', icon: ':compass:', herkunft: 'frostzinnen',
     aussehen: 'grüner Wollumhang mit Kapuze, Fellkragen, Ledergürtel, Wanderstock – Bergkleidung',
     ort: { art: 'lawine', at: FROST_RESCUE.frieda },
     wachen: { mix: { schneebestie: 1 }, anzahl: 3, level: [18, 19] },
@@ -163,7 +163,7 @@ export const RESCUE_NPCS = [
     },
   },
   {
-    id: 'olaf', name: 'Eisfischer Olaf', icon: '🎣', herkunft: 'frostzinnen',
+    id: 'olaf', name: 'Eisfischer Olaf', icon: ':fishing:', herkunft: 'frostzinnen',
     aussehen: 'blauer Wollponcho, Pelzmütze, Vollbart, Ledergürtel – Fischerkleidung',
     ort: { art: 'scholle', at: FROST_RESCUE.olaf },
     wachen: { mix: { frostgeist: 1 }, anzahl: 4, level: [20, 21] },
@@ -178,7 +178,7 @@ export const RESCUE_NPCS = [
     },
   },
   {
-    id: 'linus', name: 'Kristallschleifer Linus', icon: '💎', herkunft: 'frostzinnen',
+    id: 'linus', name: 'Kristallschleifer Linus', icon: ':el_frost:', herkunft: 'frostzinnen',
     aussehen: 'violette Jacke, Lederschürze, Fellkragen, weißes Wuschelhaar – Werkstattkleidung',
     ort: { art: 'eisblock', at: FROST_RESCUE.linus, face: FROST_RESCUE.linus.face },
     wachen: { mix: { splitterling: 1 }, anzahl: 4, level: [20, 21] },
@@ -202,23 +202,23 @@ export const rescueById = (id) => RESCUE_NPCS.find((r) => r.id === id) || null;
  *   look = Eintrag in npcs.json (gleicher Grundkörper wie die Dorfbewohner)
  */
 export const ENCOUNTERS = [
-  { id: 'wanderer_wald', look: 'jakob', name: 'Wanderer Emil', icon: '🥾', area: 'forest', path: -118, dx: 6.5, face: -0.6,
+  { id: 'wanderer_wald', look: 'jakob', name: 'Wanderer Emil', icon: ':boots:', area: 'forest', path: -118, dx: 6.5, face: -0.6,
     tipps: ['Hinter der Kapellenruine wachsen Dornen. Pass auf deine Füße auf!', 'Ich wandere seit Tagen. Die Wegsteine sind Gold wert!'],
     tausch: { gibt: { potions: { health: 1 } }, nimmt: { gold: 15 }, text: 'Ein Heiltrank gegen 15 Gold?' } },
-  { id: 'schatzsucherin', look: 'guest2', name: 'Schatzsucherin Ida', icon: '🗺️', area: 'glutsand', path: -98, dx: -8, face: 0.7,
+  { id: 'schatzsucherin', look: 'guest2', name: 'Schatzsucherin Ida', icon: ':map:', area: 'glutsand', path: -98, dx: -8, face: 0.7,
     tipps: ['Im Osten hinter den Dünen soll eine Goldtruhe liegen …', 'Ich suche den Schatz des Sandtyrannen. Bisher nur Sand gefunden.'],
     tausch: null },
-  { id: 'spaeher', look: 'guest1', name: 'Späher Kian', icon: '🔭', area: 'glutsand', path: -208, dx: 7, face: -0.4,
+  { id: 'spaeher', look: 'guest1', name: 'Späher Kian', icon: ':telescope:', area: 'glutsand', path: -208, dx: 7, face: -0.4,
     tipps: ['Vom Tempel her schleichen Schlangen. Ihr Gift brennt – trink rechtzeitig!', 'Auf der Felsnadel in der Schlucht hab ich jemanden winken sehen!'],
     tausch: null },
   // Frostzinnen (Schritt 7). at = fester Ort im Gebiet statt path/dx
-  { id: 'wanderer_sepp', look: 'sepp', name: 'Wanderer Sepp', icon: '⛄', area: 'frostzinnen', path: -12, dx: -7, face: 0.6,
+  { id: 'wanderer_sepp', look: 'sepp', name: 'Wanderer Sepp', icon: ':snowman:', area: 'frostzinnen', path: -12, dx: -7, face: 0.6,
     tipps: ['Schneemänner bauen ist die beste Arbeit der Welt! Man muss nur aufpassen, dass niemand sie umhaut …', 'Auf der Almwiese ist der Schnee am besten: schön pappig!'],
     tausch: null },
-  { id: 'bergsteiger', look: 'anton', name: 'Bergsteiger Anton', icon: '🧗', area: 'frostzinnen', path: -206, dx: 7, face: -0.5,
+  { id: 'bergsteiger', look: 'anton', name: 'Bergsteiger Anton', icon: ':mountain:', area: 'frostzinnen', path: -206, dx: 7, face: -0.5,
     tipps: ['Im Schneesturm wird dir schnell kalt. Wegsteine, Feuer und Gunnars Tee wärmen dich wieder auf.', 'Auf dem Gletscher sind tiefe Spalten. Bleib auf dem Weg oder geh über die Hängebrücken!', 'Der See sieht fest aus – aber die hellen Stellen knacken. Nicht stehen bleiben!'],
     tausch: null },
-  { id: 'eisfischerin', look: 'ylva', name: 'Eisfischerin Ylva', icon: '🎣', area: 'frostzinnen',
+  { id: 'eisfischerin', look: 'ylva', name: 'Eisfischerin Ylva', icon: ':fishing:', area: 'frostzinnen',
     at: { x: FROST_SPOTS.eisfischer.x - 1.2, z: FROST_SPOTS.eisfischer.z + 3.4 }, face: 0.3,
     tipps: ['Frostgeister mögen kein Feuer. Und Fische mögen keinen Lärm – also leise kämpfen!', 'Draußen auf der Scholle sitzt seit Tagen Olaf fest. Die Frostgeister lassen ihn nicht weg …'],
     tausch: { gibt: { potions: { health: 1 } }, nimmt: { gold: 40 }, text: 'Eine heiße Fischsuppe (Lebenstrank) gegen 40 Gold?' } },
@@ -232,7 +232,7 @@ export const encounterPos = (e, pathX) => (e.at ? { x: e.at.x, z: e.at.z } : { x
  */
 export const MERCHANT_EVENT = {
   chance: 0.5,
-  look: 'jakob', name: 'Händler Bertram', icon: '🛒',
+  look: 'jakob', name: 'Händler Bertram', icon: ':merchant:',
   spots: { forest: [{ path: -60, dx: -7 }, { path: -110, dx: 8 }, { path: -150, dx: -8 }],
            glutsand: [{ path: -40, dx: 9 }, { path: -100, dx: -9 }, { path: -180, dx: 8 }],
            frostzinnen: [{ path: -60, dx: 9 }, { path: -132, dx: -9 }, { path: -276, dx: 8 }] },

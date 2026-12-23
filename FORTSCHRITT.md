@@ -11,7 +11,7 @@ Frühere Aufträge: `docs/fortschritt/FROSTZINNEN.md`, `docs/fortschritt/MEGA_UP
 |---|---|---|
 | 1 | Neuer Name, Logo, Titelbildschirm, Manifest, Doku, Übernahme alter Spielstände ⏸ | erledigt (OK) |
 | 2 | Wimpelkette weg, Porträt-Kamera in der Charaktererstellung, Durchsicht-Effekt | erledigt |
-| 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | Stilentwurf ⏸ wartet auf OK |
+| 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | erledigt (Stil OK) |
 | 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | offen |
 | 5 | NPCs: Oma Linde + Schmied, dann alle | offen |
 | 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | offen |
@@ -89,9 +89,29 @@ Regionen von Kaladronien.
 - Keine Icon-Bibliothek eingebunden – alle Symbole sind Schriftzeichen.
 - `python3 tools/icon_inventory.py --check` dient im Abschlusstest als Nachweis „keine Emojis mehr“ (Ziel: 0).
 
-**Stilentwurf ⏸** (`tools/build_icons.mjs` → `public/icons/ui/icons.svg`, Stilregeln in `ICONS.md → Stil`)
+**Stilentwurf ⏸ → OK** (`tools/build_icons.mjs` → `public/icons/ui/icons.svg`, Stilregeln in `ICONS.md → Stil`)
 - 59 Muster-Icons aus allen Bereichen: HUD, Menüs, Quests & Karte, Elemente & Zustände, Klassen & Fertigkeiten,
   Tasten (Xbox, PlayStation, Tastatur, Maus, Touch).
 - Vektor-Atlas (66 KB, eine Datei): Tintenumriss, gemalte Verläufe, Lichtkante, Pinselkante + Körnung, weicher Schatten.
-- Geprüft von 16 bis 128 px und auf Leder wie auf Pergament. Noch nicht im Spiel eingebaut.
+- Geprüft von 16 bis 128 px und auf Leder wie auf Pergament.
+
+**Einbau**
+- **180 gemalte Icons** (Musterbogen + `tools/icons_more.mjs`): HUD, Menüs, Quests & Karte, Natur & Tiere, Ausrüstung,
+  Elemente & Zustände, Klassen & Fertigkeiten, Tasten. Händler (Waage) und Wirbelschlag neu gezeichnet,
+  dunkle Tasten mit heller Innenkante (auf dunklem Leder lesbar).
+- **Kürzel statt Emojis:** `tools/emoji_to_icons.py` hat 848 Stellen auf `:id:` umgestellt (Zuordnung im Skript).
+  `src/ui/UiIcons.js` lädt den Atlas einmal, macht aus Kürzeln Icons (`uiText`, `icon`, `setIconText`, `uiSlice`)
+  und zeichnet sie auf Karten-Canvas (`drawUiIcon`, je Pixelgröße vorgerastert, Einzeldateien `public/icons/ui/single/`).
+  Ein Beobachter wandelt übrige Kürzel im Bildschirmtext automatisch um, `title`-Texte bekommen sie ohne Kürzel.
+- **Tasten:** Xbox (A/B/X/Y, LB/RB/LT/RT, Stick, Menü/Ansicht, Steuerkreuz) und PlayStation (✕○□△-Formen gemalt, L1/R1/L2/R2,
+  Options/Share) als Icons, Tastatur als Tastenkappe mit Text, Touch mit denselben Icons wie die Bildschirm-Tasten.
+- Karte, Minikarte, Weltkarte (Gebiete, Schloss, Level-Schild, Dorf-Schild), schwebende Zahlen, Meldungen, Dialoge
+  (Schreibmaschinen-Text überspringt Kürzel als Ganzes), Touch-Tasten, Kälte-Anzeige und CSS-Symbole umgestellt.
+- Klassen, Wirbelschlag, Bodenstampfen, Kettenblitz, Schmiede, Taverne, Boss-Eingang und Lagertruhe nutzen ihre eigenen Icons;
+  Haken = „erledigt/annehmen“, goldenes Fragezeichen = „abgeben“.
+- Grafikstufen ohne Nachbearbeitung (Sehr niedrig, Niedrig): Pinselstruktur-Filter aus (glatte Icons, weniger Rechenlast).
+- **Prüfung:** `python3 tools/icon_inventory.py --check` → **0 Symbole übrig**; im laufenden Spiel kein übrig gebliebenes
+  Kürzel im Bildschirmtext (HUD, Inventar, Fertigkeitsbaum, Aufträge, Karte, Pause, Dialog, Weltkarte; Tastatur, Xbox,
+  PlayStation, Touch auf Handy mit Grafik Niedrig). `vite build` OK, Regressionstest (4 Gebiete) ohne Fehler.
+- `ICONS.md` ist jetzt die Icon-Liste (Kürzel, Name, Verwendung) mit Stil- und Code-Regeln.
 

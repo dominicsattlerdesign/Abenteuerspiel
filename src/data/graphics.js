@@ -1,5 +1,5 @@
 /**
- * Grafikstufen – im Pausenmenü unter „⚙️ Optionen → 🖼️ Grafik“ umstellbar.
+ * Grafikstufen – im Pausenmenü unter „:settings: Optionen → :graphics: Grafik“ umstellbar.
  * Beim allerersten Start wählt das Spiel selbst (Geräte-Schätzung + kurzer Leistungstest, siehe BENCHMARK).
  *
  * Ziel: mindestens 30 FPS auf einem durchschnittlichen Handy (Niedrig), 60 FPS auf Tablet/PC (Mittel/Hoch).
@@ -30,7 +30,7 @@
  */
 export const GRAPHICS = {
   veryLow: {
-    name: '🐌 Sehr niedrig', pixelRatio: 0.75, shadows: 0, softShadows: false,
+    name: ':slow: Sehr niedrig', pixelRatio: 0.75, shadows: 0, softShadows: false,
     post: false, bloom: false, ao: false, distortion: false, msaa: 0, aa: null,
     grass: 0.25, grassDistance: 18, viewDistance: 42, impostorDistance: 22, lights: 0,
     particles: 0.35, animals: 0.4, fog: 'simple', godRays: false, water: 'simple',
@@ -38,7 +38,7 @@ export const GRAPHICS = {
     snow: 350, trails: 'decal', trailRes: 0, ice: 'simple', aurora: false,
   },
   low: {
-    name: '🐢 Niedrig', pixelRatio: 1, shadows: 1024, softShadows: false,
+    name: ':slow: Niedrig', pixelRatio: 1, shadows: 1024, softShadows: false,
     post: false, bloom: false, ao: false, distortion: false, msaa: 0, aa: null,
     grass: 0.5, grassDistance: 24, viewDistance: 55, impostorDistance: 28, lights: 2,
     particles: 0.6, animals: 0.7, fog: 'simple', godRays: false, water: 'simple',
@@ -46,7 +46,7 @@ export const GRAPHICS = {
     snow: 800, trails: 'map', trailRes: 384, ice: 'simple', aurora: false,
   },
   medium: {
-    name: '🙂 Mittel', pixelRatio: 1.25, shadows: 2048, softShadows: true,
+    name: ':face: Mittel', pixelRatio: 1.25, shadows: 2048, softShadows: true,
     post: true, bloom: true, ao: false, distortion: true, msaa: 0, aa: 'fxaa',
     grass: 0.8, grassDistance: 32, viewDistance: 75, impostorDistance: 36, lights: 4,
     particles: 0.85, animals: 1, fog: 'height', godRays: false, water: 'full',
@@ -54,7 +54,7 @@ export const GRAPHICS = {
     snow: 1600, trails: 'map', trailRes: 512, ice: 'full', aurora: true,
   },
   high: {
-    name: '✨ Hoch', pixelRatio: 1.5, shadows: 2048, softShadows: true,
+    name: ':sparkle: Hoch', pixelRatio: 1.5, shadows: 2048, softShadows: true,
     post: true, bloom: true, ao: 'half', distortion: true, msaa: 4, aa: null,
     grass: 1, grassDistance: 42, viewDistance: 100, impostorDistance: 48, lights: 8,
     particles: 1, animals: 1, fog: 'height', godRays: true, water: 'full',
@@ -62,7 +62,7 @@ export const GRAPHICS = {
     snow: 2600, trails: 'map', trailRes: 768, ice: 'full', aurora: true,
   },
   ultra: {
-    name: '💎 Ultra', pixelRatio: 2, shadows: 4096, softShadows: true,
+    name: ':el_frost: Ultra', pixelRatio: 2, shadows: 4096, softShadows: true,
     post: true, bloom: true, ao: 'full', distortion: true, msaa: 4, aa: null,
     grass: 1.3, grassDistance: 60, viewDistance: 140, impostorDistance: Infinity, lights: 16,
     particles: 1.25, animals: 1.2, fog: 'height', godRays: true, water: 'full',

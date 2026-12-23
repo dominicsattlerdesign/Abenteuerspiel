@@ -73,7 +73,7 @@ export const Stats = {
     if (!this.el) return;
     const s = this.summary();
     const row = (a, b) => `<tr><td>${a}</td><td style="text-align:right;padding-left:10px">${b}</td></tr>`;
-    let h = `<b>📊 Debug-Statistik</b> <button data-a="reset" style="float:right">Zurücksetzen</button>`;
+    let h = `<b>:stats: Debug-Statistik</b> <button data-a="reset" style="float:right">Zurücksetzen</button>`;
     h += `<div style="margin-top:6px"><b>Erfahrung</b> (gesamt ${s.xpTotal})</div><table>`;
     for (const [src, v] of Object.entries(s.xp)) {
       h += row(`<b>${src}</b> ×${v.n}`, v.total);

@@ -27,26 +27,26 @@ export const TOUCH = {
     skill1:       { r: 222, b: 80,  size: 62,  kind: 'skill' },
     skill2:       { r: 205, b: 148, size: 62,  kind: 'skill' },
     skill3:       { r: 156, b: 198, size: 62,  kind: 'skill' },
-    dodge:        { r: 90,  b: 216, size: 60,  kind: 'hold', icon: '💨' },
-    potionHealth: { r: 302, b: 40,  size: 50,  kind: 'hold', icon: '🧪' },
-    potionMana:   { r: 360, b: 40,  size: 50,  kind: 'hold', icon: '🫙' },
+    dodge:        { r: 90,  b: 216, size: 60,  kind: 'hold', icon: ':wind:' },
+    potionHealth: { r: 302, b: 40,  size: 50,  kind: 'hold', icon: ':potion_life:' },
+    potionMana:   { r: 360, b: 40,  size: 50,  kind: 'hold', icon: ':jar:' },
     interact:     { r: 300, b: 124, size: 66,  kind: 'hold' },
   },
   /** kleine Tasten oben (von rechts nach links) */
   top: {
     size: 48, gap: 8, top: 10, right: 10,
     items: [
-      { action: 'pause', icon: '⏸️', label: 'Pause' },
-      { action: 'map', icon: '🗺️', label: 'Karte' },
-      { action: 'questlog', icon: '📜', label: 'Aufträge' },
-      { action: 'skilltree', icon: '🌟', label: 'Fertigkeiten' },
-      { action: 'inventory', icon: '🎒', label: 'Rucksack' },
+      { action: 'pause', icon: ':pause:', label: 'Pause' },
+      { action: 'map', icon: ':map:', label: 'Karte' },
+      { action: 'questlog', icon: ':quest:', label: 'Aufträge' },
+      { action: 'skilltree', icon: ':skillpoint:', label: 'Fertigkeiten' },
+      { action: 'inventory', icon: ':backpack:', label: 'Rucksack' },
     ],
   },
   /** Symbol der Kontext-Taste nach dem Hinweistext (erster Treffer gilt) */
   interactIcons: [
-    [/halten/, '✋'], [/Sprechen/, '💬'], [/Betreten|Hinausgehen/, '🚪'], [/Öffnen/, '🧰'],
-    [/Aufheben/, '✋'], [/Wegstein|Weltkarte|Reisen/, '🗺️'], [/Auftragstafel/, '📋'], [/./, '👆'],
+    [/halten/, ':hand:'], [/Sprechen/, ':talk:'], [/Betreten|Hinausgehen/, ':door:'], [/Öffnen/, ':hammer:'],
+    [/Aufheben/, ':hand:'], [/Wegstein|Weltkarte|Reisen/, ':map:'], [/Auftragstafel/, ':board:'], [/./, ':touch_tap:'],
   ],
   lootTapRadius: 56,     // Beute direkt antippen: so nah (px) am Gegenstand auf dem Bildschirm
   /** Wischen / Zwei-Finger-Zoom / Antippen in Karten und Fertigkeitsbaum (src/ui/Gestures.js) */

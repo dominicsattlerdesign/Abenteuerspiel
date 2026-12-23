@@ -18,20 +18,20 @@ export const GLUTSAND = {
   width: 100,
   zMax: 12, zMin: -300,
   zones: [
-    { id: 'steppe', mood: 'wuestenmittag', bar: '#b8c06a99', name: 'Kaktussteppe', icon: '🌵', from: 12, to: -75, level: [8, 9], cap: 14,
+    { id: 'steppe', mood: 'wuestenmittag', bar: '#b8c06a99', name: 'Kaktussteppe', icon: ':cactus:', from: 12, to: -75, level: [8, 9], cap: 14,
       mix: { kaktus: 4, skorpion: 2, schlange: 1 },
       flora: { saguaro: 6.6, feige: 4.8, fass: 4.2, busch: 7.2, gras: 18, stein: 3.6 },
       light: { fog: 0xd9c49e, hemi: 1.25, sun: 2.9 } },
-    { id: 'duenen', mood: 'duenen', bar: '#e8c07899', name: 'Dünenmeer', icon: '🏜️', from: -75, to: -150, level: [10, 11], cap: 14,
+    { id: 'duenen', mood: 'duenen', bar: '#e8c07899', name: 'Dünenmeer', icon: ':desert:', from: -75, to: -150, level: [10, 11], cap: 14,
       eliteType: 'skorpion',   // der Wächter am Ende des Dünenmeers ist ein Elite-Skorpion (Auftrag von Ruben)
       mix: { schlange: 3, skorpion: 3, kaktus: 1, geier: 1 },
       flora: { saguaro: 1.2, feige: 1.5, fass: 1.8, busch: 2.7, gras: 6, stein: 4.8 },
       light: { fog: 0xe3c79a, hemi: 1.3, sun: 3.0 } },
-    { id: 'schlucht', mood: 'canyon', bar: '#d0705099', name: 'Geierschlucht', icon: '🦅', from: -150, to: -215, level: [12, 13], cap: 14,
+    { id: 'schlucht', mood: 'canyon', bar: '#d0705099', name: 'Geierschlucht', icon: ':bird:', from: -150, to: -215, level: [12, 13], cap: 14,
       mix: { geier: 3, skorpion: 2, schlange: 2, kaktus: 1 },
       flora: { saguaro: 2.1, feige: 2.4, fass: 2.4, busch: 6, gras: 9, stein: 7.8 },
       light: { fog: 0xcf9f80, hemi: 1.1, sun: 2.6 } },
-    { id: 'tempel', mood: 'wuestengold', bar: '#e8a040cc', name: 'Sonnentempel', icon: '☀️', from: -215, to: -300, level: [13, 14], cap: 14,
+    { id: 'tempel', mood: 'wuestengold', bar: '#e8a040cc', name: 'Sonnentempel', icon: ':sun:', from: -215, to: -300, level: [13, 14], cap: 14,
       mix: { skorpion: 3, geier: 2, schlange: 2, kaktus: 2 },
       flora: { saguaro: 1.8, feige: 1.8, fass: 1.8, busch: 3.6, gras: 7.5, stein: 4.2, palme: 0.9 },
       light: { fog: 0xe0b888, hemi: 1.2, sun: 2.9 } },
@@ -54,12 +54,12 @@ const px = glutsandPathX;
 
 /** Wegsteine (Sandstein-Obelisken). Der erste ist der Ankunftsort beim Reisen über die Weltkarte. */
 export const GLUTSAND_WAYPOINTS = [
-  { id: 'gs_tor', name: 'Glutsand-Tor', icon: '🌵', x: px(-4) + 4.5, z: -4, style: 'obelisk' },
-  { id: 'gs_posten', name: 'Handelsposten Staubkrug', icon: '🏪', x: px(-46) + 6.5, z: -40.5, style: 'obelisk' },
-  { id: 'gs_oase', name: 'Oase Palmenquell', icon: '🌴', x: -27, z: -101, style: 'obelisk' },
-  { id: 'gs_duenen', name: 'Dünenkamm', icon: '🏜️', x: px(-136) + 4.5, z: -136, style: 'obelisk' },
-  { id: 'gs_schlucht', name: 'Geierschlucht', icon: '🦅', x: px(-188) - 4.5, z: -188, style: 'obelisk' },
-  { id: 'gs_tempel', name: 'Tempelvorhof', icon: '☀️', x: px(-240) + 4.5, z: -240, style: 'obelisk' },
+  { id: 'gs_tor', name: 'Glutsand-Tor', icon: ':cactus:', x: px(-4) + 4.5, z: -4, style: 'obelisk' },
+  { id: 'gs_posten', name: 'Handelsposten Staubkrug', icon: ':merchant:', x: px(-46) + 6.5, z: -40.5, style: 'obelisk' },
+  { id: 'gs_oase', name: 'Oase Palmenquell', icon: ':palm:', x: -27, z: -101, style: 'obelisk' },
+  { id: 'gs_duenen', name: 'Dünenkamm', icon: ':desert:', x: px(-136) + 4.5, z: -136, style: 'obelisk' },
+  { id: 'gs_schlucht', name: 'Geierschlucht', icon: ':bird:', x: px(-188) - 4.5, z: -188, style: 'obelisk' },
+  { id: 'gs_tempel', name: 'Tempelvorhof', icon: ':sun:', x: px(-240) + 4.5, z: -240, style: 'obelisk' },
 ];
 
 /** Oase und Handelsposten (feste Orte; der Handelsposten ist eine Schutzzone ohne Gegner) */
@@ -73,8 +73,8 @@ export const TRADING_POST = { x: px(-46) + 15, z: -46, r: 11, name: 'Handelspost
  *   ruben   Kundschafter vor dem Haus (Hauptgeschichte, Elite-Skorpion)
  */
 export const POST_NPCS = [
-  { id: 'samira', icon: '🧺', dx: -2.1, dz: 3.5, face: 0.3 },
-  { id: 'ruben', icon: '🤠', dx: 1.6, dz: 3.6, face: -0.5 },
+  { id: 'samira', icon: ':basket:', dx: -2.1, dz: 3.5, face: 0.3 },
+  { id: 'ruben', icon: ':person:', dx: 1.6, dz: 3.6, face: -0.5 },
 ];
 
 /** Fundorte für Aufträge in den Glutsand-Weiten (quests.js) */

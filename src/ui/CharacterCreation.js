@@ -40,7 +40,7 @@ export class CharacterCreation {
       return `<button class="class-card" data-nav data-class="${id}">
         <div class="cc-icon">${c.icon}</div>
         <div class="cc-name">${CLASS_NAMES[id]?.[this.choice?.body || 'm'] || c.name}</div>
-        <div class="cc-stats">❤️ ${c.stats.maxHealth} &nbsp; 💧 ${c.stats.maxMana}</div>
+        <div class="cc-stats">:heart: ${c.stats.maxHealth} &nbsp; :mana: ${c.stats.maxMana}</div>
       </button>`;
     }).join('');
     const swatches = (kind, label) => `
@@ -53,11 +53,11 @@ export class CharacterCreation {
 
     this.el.innerHTML = `
       <div class="creation-panel">
-        <h1>✨ Erschaffe deine Heldenfigur ✨</h1>
+        <h1>:sparkle: Erschaffe deine Heldenfigur :sparkle:</h1>
         <div class="section-title">Name</div>
         <div class="name-row">
           <button class="name-field" data-nav data-act="name"><span class="name-text"></span></button>
-          <button class="small-btn" data-nav data-act="random" title="Zufallsname">🎲</button>
+          <button class="small-btn" data-nav data-act="random" title="Zufallsname">:dice:</button>
         </div>
         <div class="section-title">Klasse</div>
         <div class="class-grid">${classCards}</div>
@@ -71,7 +71,7 @@ export class CharacterCreation {
         ${swatches('skin', 'Haut')}
         ${swatches('hair', 'Haare')}
         ${swatches('cloth', 'Kleidung')}
-        <button class="start-btn" data-nav data-act="start">Los geht's! ▶</button>
+        <button class="start-btn" data-nav data-act="start">Los geht's! :arr_right:</button>
       </div>
       <div class="class-info"></div>
       <div class="creation-hint"></div>
@@ -81,11 +81,11 @@ export class CharacterCreation {
           <div class="osk-display"><span class="osk-text"></span><span class="caret">|</span></div>
           ${keys}
           <div class="osk-row">
-            <button class="osk-key wide" data-nav data-key="shift">⇧ Groß/klein</button>
+            <button class="osk-key wide" data-nav data-key="shift">:arr_up: Groß/klein</button>
             <button class="osk-key wide" data-nav data-key="-">-</button>
             <button class="osk-key wide" data-nav data-key="space">Leerzeichen</button>
-            <button class="osk-key wide" data-nav data-key="del">⌫ Löschen</button>
-            <button class="osk-key wide ok" data-nav data-key="ok">✓ Fertig</button>
+            <button class="osk-key wide" data-nav data-key="del">:erase: Löschen</button>
+            <button class="osk-key wide ok" data-nav data-key="ok">:confirm: Fertig</button>
           </div>
         </div>
       </div>`;

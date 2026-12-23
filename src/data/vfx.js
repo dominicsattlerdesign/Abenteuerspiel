@@ -11,7 +11,7 @@
  */
 
 /**
- * Effektstärke (Optionen → „✨ Effekte“). Wirkt zusätzlich zur Grafikstufe.
+ * Effektstärke (Optionen → „:sparkle: Effekte“). Wirkt zusätzlich zur Grafikstufe.
  *   particles  Anteil der Partikel
  *   distort    Stärke der Luftverzerrung (0 = aus)
  *   decal      Dauer der Bodenflecken (Faktor)

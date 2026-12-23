@@ -273,7 +273,7 @@ export class Gallery {
     const e = this.entry, s = this.stats(e);
     this.ui.innerHTML = `<b style="font-size:17px">${e.name}</b> · ${e.stufeName}<br>
       Ansicht: ${ANSICHT_NAME[this.view]}<br>
-      ❤️ ${s.leben} · ⚔️ ${s.schaden} · ✨ ${s.xp} XP<br>
+      :heart: ${s.leben} · :swords: ${s.schaden} · :sparkle: ${s.xp} XP<br>
       <span style="opacity:.7">←/→ Gegner · ↑/↓ Stufe · Q/E Ansicht · Esc zurück</span>`;
   }
 

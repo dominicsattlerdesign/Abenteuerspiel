@@ -8,15 +8,15 @@ import { AREAS, NODE_STAT_TEXT, TREE_RULES, TREE_RADIUS, INNER_RADIUS, pathTo, r
  * keys = Werte-Schlüssel (Anfang genügt), skills = Fähigkeiten/Verbesserungen/Startknoten
  */
 export const TREE_FILTERS = [
-  { id: 'all', name: 'Alle', icon: '🌳' },
-  { id: 'skills', name: 'Fähigkeiten', icon: '✨', skills: true },
-  { id: 'life', name: 'Leben & Schutz', icon: '❤️', keys: ['health', 'armor', 'block', 'healthRegen'] },
-  { id: 'attack', name: 'Angriff', icon: '💥', keys: ['damage', 'crit', 'attackSpeed', 'dualSpeed', 'arrowChance'] },
-  { id: 'mana', name: 'Mana & Tempo', icon: '💧', keys: ['mana', 'manaRegen', 'moveSpeed', 'dodgeRecharge'] },
-  { id: 'fire', name: 'Feuer', icon: '🔥', keys: ['fire'] },
-  { id: 'frost', name: 'Frost', icon: '❄️', keys: ['frost'] },
-  { id: 'lightning', name: 'Blitz', icon: '⚡', keys: ['lightning'] },
-  { id: 'nature', name: 'Natur', icon: '🌿', keys: ['nature'] },
+  { id: 'all', name: 'Alle', icon: ':tree:' },
+  { id: 'skills', name: 'Fähigkeiten', icon: ':sparkle:', skills: true },
+  { id: 'life', name: 'Leben & Schutz', icon: ':heart:', keys: ['health', 'armor', 'block', 'healthRegen'] },
+  { id: 'attack', name: 'Angriff', icon: ':impact:', keys: ['damage', 'crit', 'attackSpeed', 'dualSpeed', 'arrowChance'] },
+  { id: 'mana', name: 'Mana & Tempo', icon: ':mana:', keys: ['mana', 'manaRegen', 'moveSpeed', 'dodgeRecharge'] },
+  { id: 'fire', name: 'Feuer', icon: ':el_fire:', keys: ['fire'] },
+  { id: 'frost', name: 'Frost', icon: ':st_frozen:', keys: ['frost'] },
+  { id: 'lightning', name: 'Blitz', icon: ':el_lightning:', keys: ['lightning'] },
+  { id: 'nature', name: 'Natur', icon: ':el_nature:', keys: ['nature'] },
 ];
 const matchesFilter = (n, f) => {
   if (!f || f.id === 'all') return true;
@@ -38,8 +38,8 @@ export function tabsHtml(hud, active) {
   // Im Baum zoomen LB/RB – dort wechselt Select zum Inventar
   const [l, r] = active === 'skills' ? ['inventory', 'inventory'] : ['tabL', 'tabR'];
   return `<div class="menu-tabs">${hud.btn(l)}
-    <span class="tab ${active === 'inventory' ? 'active' : ''}" data-tab="inventory">🎒 Inventar</span>
-    <span class="tab ${active === 'skills' ? 'active' : ''}" data-tab="skills">🌳 Fertigkeiten</span>${hud.btn(r)}</div>`;
+    <span class="tab ${active === 'inventory' ? 'active' : ''}" data-tab="inventory">:backpack: Inventar</span>
+    <span class="tab ${active === 'skills' ? 'active' : ''}" data-tab="skills">:tree: Fertigkeiten</span>${hud.btn(r)}</div>`;
 }
 
 /**
@@ -178,9 +178,9 @@ export class SkillTreeScreen {
           <div class="tree-filters">${TREE_FILTERS.map((f, i) => `<button class="tf${i === this.filter ? ' on' : ''}" data-filter="${i}">${f.icon} ${f.name}</button>`).join('')}
             <span class="tf-key">${this.hud.btn('interact')} Filter</span></div>
           <div class="tree-legend">${this.input.mode === 'touch' ? `
-            <span>☝️ Wischen: verschieben</span><span>🤏 Zwei Finger: Zoom</span><span>👆 Antippen: ansehen · nochmal: lernen</span>
+            <span>:touch_tap: Wischen: verschieben</span><span>:pinch: Zwei Finger: Zoom</span><span>:touch_tap: Antippen: ansehen · nochmal: lernen</span>
             <span>${this.hud.btn('skill1')} Empfehlung</span><span>${this.hud.btn('skill2')} Start</span>` : `
-            <span>${this.hud.btn('nav')} Knoten</span><span>🕹️ rechts: verschieben</span>
+            <span>${this.hud.btn('nav')} Knoten</span><span>:touch_stick: rechts: verschieben</span>
             <span>${this.hud.btn('tabL')}${this.hud.btn('tabR')} Zoom</span>
             <span>${this.hud.btn('skill1')} Empfehlung</span><span>${this.hud.btn('skill2')} Start</span>`}
           </div>
@@ -224,7 +224,7 @@ export class SkillTreeScreen {
       el.setAttribute('class', ta && tb ? 'on' : pa && pb ? 'path'
         : this.showRec && (this.rec.has(a) || ta) && (this.rec.has(b) || tb) ? 'rec' : '');
     }
-    this.el.querySelector('.tree-points').innerHTML = `🌟 Skillpunkte: <b>${p.skillPoints}</b> <small>· Level ${p.level}</small>`;
+    this.el.querySelector('.tree-points').innerHTML = `:skillpoint: Skillpunkte: <b>${p.skillPoints}</b> <small>· Level ${p.level}</small>`;
     this.el.querySelector('.tree-keys').innerHTML = p.skillSlots.map((id, i) => {
       const s = id ? skillDef(id) : null;
       const bad = s && !meetsNeeds(s.needs, p.inventory.equipment);
@@ -312,7 +312,7 @@ export class SkillTreeScreen {
       html += `<div class="ti-name">${n.icon} ${n.name || 'Kleiner Knoten'}</div>${n.text ? `<div>${n.text}</div>` : ''}<div class="ti-stat">${lines}</div>`;
       if (n.weapon) {
         const fams = FAMILIARITY.byClass[n.area].filter((f) => WEAPON_FAMILIES[f].hands).map((f) => WEAPON_FAMILIES[f].name).join(', ');
-        html += `<div class="ti-weapon">⚔️ wirkt nur mit vertrauten Waffen: ${fams}</div>`;
+        html += `<div class="ti-weapon">:swords: wirkt nur mit vertrauten Waffen: ${fams}</div>`;
       }
     } else if (n.start) {
       const fams = FAMILIARITY.byClass[n.familiar].map((f) => WEAPON_FAMILIES[f].name).join(', ');
@@ -329,8 +329,8 @@ export class SkillTreeScreen {
     const need = this.preview.size;
     let state;
     if (p.allocated.has(n.id)) {
-      state = '<span class="ok">✔ gelernt</span>';
-      if (p.canRefund(n.id)) state += ` <span class="refund">· A: Punkt zurück (${TREE_RULES.refundGold} 🪙)</span>`;
+      state = '<span class="ok">:confirm: gelernt</span>';
+      if (p.canRefund(n.id)) state += ` <span class="refund">· A: Punkt zurück (${TREE_RULES.refundGold} :coin:)</span>`;
     } else if (!need) state = '<span class="no">Nicht erreichbar</span>';
     else if (need <= p.skillPoints) state = `<span class="can">A: ${need === 1 ? 'Lernen (1 Punkt)' : `Ganzen Weg lernen (${need} Punkte)`}</span>`;
     else state = `<span class="no">Weg: ${need} Punkte – du hast ${p.skillPoints}</span>`;
@@ -347,7 +347,7 @@ export class SkillTreeScreen {
     }
     if (s.manaCost !== undefined) parts.push(`${this.player.manaCost(s)} Mana`);
     if (s.cooldown) parts.push(`${s.cooldown.toFixed(1)} s Abklingzeit`);
-    const need = s.needs ? `<div class="ti-needs${meetsNeeds(s.needs, this.player.inventory.equipment) ? '' : ' bad'}">⚔️ ${s.name} – benötigt ${needsText(s.needs)}</div>` : '';
+    const need = s.needs ? `<div class="ti-needs${meetsNeeds(s.needs, this.player.inventory.equipment) ? '' : ' bad'}">:swords: ${s.name} – benötigt ${needsText(s.needs)}</div>` : '';
     return `<div class="ti-values">${parts.join(' · ')}</div>${need}`;
   }
 
@@ -357,7 +357,7 @@ export class SkillTreeScreen {
     if (p.allocated.has(id)) {
       const opts = [];
       if (n.unlock) opts.push(['assign', `${n.icon} Auf Taste legen`]);
-      if (p.canRefund(id)) opts.push(['refund', `↩️ Punkt zurück (${TREE_RULES.refundGold} 🪙)`]);
+      if (p.canRefund(id)) opts.push(['refund', `:back: Punkt zurück (${TREE_RULES.refundGold} :coin:)`]);
       if (!opts.length) { this.sound('error'); return; }
       this._openNodeMenu(n, opts);
       return;
@@ -389,7 +389,7 @@ export class SkillTreeScreen {
     const menu = this.el.querySelector('.tree-menu');
     menu.innerHTML = `<div class="menu-title">${n.icon} ${n.name || 'Knoten'}</div>` +
       opts.map(([k, t]) => `<button class="menu-btn" data-nav data-menu="${k}">${t}</button>`).join('') +
-      '<button class="menu-btn" data-nav data-menu="cancel">↩️ Zurück</button>';
+      '<button class="menu-btn" data-nav data-menu="cancel">:back: Zurück</button>';
     this._showMenu(menu);
   }
 
@@ -398,11 +398,11 @@ export class SkillTreeScreen {
     if (kind === 'cancel') { this._closeMenu(); return; }
     if (kind === 'assign') { this._openMenu(n.unlock); return; }
     if (kind === 'refund') {
-      if (p.inventory.gold < TREE_RULES.refundGold) { this.sound('error'); this.hud.toast('Nicht genug Gold! 🪙'); }
+      if (p.inventory.gold < TREE_RULES.refundGold) { this.sound('error'); this.hud.toast('Nicht genug Gold! :coin:'); }
       else if (p.refund(n.id)) {
         p.inventory.gold -= TREE_RULES.refundGold;
         this.sound('coin');
-        this.hud.toast('Punkt zurück! 🌟');
+        this.hud.toast('Punkt zurück! :skillpoint:');
         this.onChange();
       }
       this._closeMenu();
@@ -418,7 +418,7 @@ export class SkillTreeScreen {
       p.skillSlots.map((id, i) => {
         const cur = id ? skillDef(id) : null;
         return `<button class="menu-btn" data-nav data-assign="${i}">${this.hud.btn(SLOT_NAMES[i])} ${cur ? `${cur.icon} ${cur.name}` : 'frei'}</button>`;
-      }).join('') + '<button class="menu-btn" data-nav data-menu="cancel">↩️ Zurück</button>';
+      }).join('') + '<button class="menu-btn" data-nav data-menu="cancel">:back: Zurück</button>';
     this._showMenu(menu);
   }
 

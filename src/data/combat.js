@@ -10,14 +10,14 @@
  *   hold    Haltung/Animation der Figur (Idle_<hold>, Run_<hold> …)
  */
 export const WEAPON_FAMILIES = {
-  sword:  { name: 'Schwerter',    one: 'Schwert',      hands: 1, basic: 'knight',    hold: 'Sword', icon: '🗡️' },
-  axe:    { name: 'Äxte',         one: 'Axt',          hands: 1, basic: 'knight',    hold: 'Sword', icon: '🪓' },
-  mace:   { name: 'Streitkolben', one: 'Streitkolben', hands: 1, basic: 'knight',    hold: 'Sword', icon: '🔨' },
-  bow:    { name: 'Bögen',        one: 'Bogen',        hands: 2, basic: 'ranger',    hold: 'Bow',   icon: '🏹' },
-  staff:  { name: 'Zauberstäbe',  one: 'Zauberstab',   hands: 2, basic: 'sorceress', hold: 'Staff', icon: '🪄' },
-  nature: { name: 'Naturstäbe',   one: 'Naturstab',    hands: 2, basic: 'druid',     hold: 'Staff', icon: '🌿' },
-  shield: { name: 'Schilde',      one: 'Schild',       icon: '🛡️' },
-  quiver: { name: 'Köcher',       one: 'Köcher',       icon: '🎯' },
+  sword:  { name: 'Schwerter',    one: 'Schwert',      hands: 1, basic: 'knight',    hold: 'Sword', icon: ':dagger:' },
+  axe:    { name: 'Äxte',         one: 'Axt',          hands: 1, basic: 'knight',    hold: 'Sword', icon: ':axe:' },
+  mace:   { name: 'Streitkolben', one: 'Streitkolben', hands: 1, basic: 'knight',    hold: 'Sword', icon: ':hammer:' },
+  bow:    { name: 'Bögen',        one: 'Bogen',        hands: 2, basic: 'ranger',    hold: 'Bow',   icon: ':cls_ranger:' },
+  staff:  { name: 'Zauberstäbe',  one: 'Zauberstab',   hands: 2, basic: 'sorceress', hold: 'Staff', icon: ':wand:' },
+  nature: { name: 'Naturstäbe',   one: 'Naturstab',    hands: 2, basic: 'druid',     hold: 'Staff', icon: ':el_nature:' },
+  shield: { name: 'Schilde',      one: 'Schild',       icon: ':sk_shield:' },
+  quiver: { name: 'Köcher',       one: 'Köcher',       icon: ':target:' },
 };
 /** Waffengruppen, die Fähigkeiten verlangen können (classes.js → needs) */
 export const WEAPON_GROUPS = {
@@ -75,9 +75,9 @@ export const QUIVER = {
  * (fire → Feuer, frost → Frost, spark → Blitz); power aus QUIVER skaliert sie.
  */
 export const ARROWS = {
-  fire:  { name: 'Brandpfeile', short: 'Brand', icon: '🔥', color: 0xe8783a },
-  frost: { name: 'Frostpfeile', short: 'Frost', icon: '❄️', color: 0x9fd4e8 },
-  spark: { name: 'Blitzpfeile', short: 'Blitz', icon: '⚡', color: 0xf0d860 },
+  fire:  { name: 'Brandpfeile', short: 'Brand', icon: ':el_fire:', color: 0xe8783a },
+  frost: { name: 'Frostpfeile', short: 'Frost', icon: ':st_frozen:', color: 0x9fd4e8 },
+  spark: { name: 'Blitzpfeile', short: 'Blitz', icon: ':el_lightning:', color: 0xf0d860 },
 };
 
 /**

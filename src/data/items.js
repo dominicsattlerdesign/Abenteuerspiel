@@ -18,13 +18,13 @@ export const RARITY_ORDER = ['common', 'magic', 'rare', 'legendary'];
  * Schild und Köcher (und Einhandwaffen) kommen in die Nebenhand – siehe EQUIP_SLOTS.
  */
 export const SLOTS = {
-  weapon: { name: 'Waffe',         de: 'waffe',      icon: '⚔️' },
-  shield: { name: 'Schild',        de: 'schild',     icon: '🛡️' },
-  quiver: { name: 'Köcher',        de: 'koecher',    icon: '🎯' },
-  helm:   { name: 'Helm',          de: 'helm',       icon: '🪖' },
-  body:   { name: 'Körper',        de: 'koerper',    icon: '🧥' },
-  gloves: { name: 'Handschuhe',    de: 'handschuhe', icon: '🧤' },
-  boots:  { name: 'Schuhe',        de: 'schuhe',     icon: '👢' },
+  weapon: { name: 'Waffe',         de: 'waffe',      icon: ':swords:' },
+  shield: { name: 'Schild',        de: 'schild',     icon: ':sk_shield:' },
+  quiver: { name: 'Köcher',        de: 'koecher',    icon: ':target:' },
+  helm:   { name: 'Helm',          de: 'helm',       icon: ':helmet:' },
+  body:   { name: 'Körper',        de: 'koerper',    icon: ':coat:' },
+  gloves: { name: 'Handschuhe',    de: 'handschuhe', icon: ':gloves:' },
+  boots:  { name: 'Schuhe',        de: 'schuhe',     icon: ':boots:' },
 };
 export const SLOT_ORDER = ['weapon', 'shield', 'quiver', 'helm', 'body', 'gloves', 'boots'];
 
@@ -33,12 +33,12 @@ export const SLOT_ORDER = ['weapon', 'shield', 'quiver', 'helm', 'body', 'gloves
  * Zweihandwaffen (Bogen, Stäbe) belegen beide Hände.
  */
 export const EQUIP_SLOTS = {
-  weapon:  { name: 'Haupthand', icon: '⚔️' },
-  offhand: { name: 'Nebenhand', icon: '✋' },
-  helm:    { name: 'Helm',       icon: '🪖' },
-  body:    { name: 'Körper',     icon: '🧥' },
-  gloves:  { name: 'Handschuhe', icon: '🧤' },
-  boots:   { name: 'Schuhe',     icon: '👢' },
+  weapon:  { name: 'Haupthand', icon: ':swords:' },
+  offhand: { name: 'Nebenhand', icon: ':hand:' },
+  helm:    { name: 'Helm',       icon: ':helmet:' },
+  body:    { name: 'Körper',     icon: ':coat:' },
+  gloves:  { name: 'Handschuhe', icon: ':gloves:' },
+  boots:   { name: 'Schuhe',     icon: ':boots:' },
 };
 export const EQUIP_ORDER = ['weapon', 'offhand', 'helm', 'body', 'gloves', 'boots'];
 /** Waffen, Schilde und Köcher darf jede Klasse benutzen (Vertrautheit: src/data/combat.js) */
@@ -49,10 +49,10 @@ export const STUFEN = { common: 'gewoehnlich', magic: 'magisch', rare: 'selten',
 
 /** Waffenart je Klasse (Ersatz-Symbol, solange kein gerendertes Icon da ist) */
 export const WEAPON_KIND = {
-  knight:    { icon: '🗡️' },
-  sorceress: { icon: '🪄' },
-  ranger:    { icon: '🏹' },
-  druid:     { icon: '🌿' },
+  knight:    { icon: ':dagger:' },
+  sorceress: { icon: ':wand:' },
+  ranger:    { icon: ':cls_ranger:' },
+  druid:     { icon: ':el_nature:' },
 };
 
 /**

@@ -43,7 +43,7 @@ export const QUESTS = [
   // ---------- Hauptgeschichte (Oma Linde) ----------
   {
     id: 'wegstein', giver: 'elder', main: true, type: 'reach', count: 1,
-    title: 'Der erste Wegstein', icon: '🗿',
+    title: 'Der erste Wegstein', icon: ':waypoint:',
     target: { waypoint: 'lichtung' },
     where: { area: 'forest', waypoint: 'lichtung', hint: 'gleich hinter dem Portal im Funkelwald' },
     goal: 'Erreiche den Wegstein auf der Sonnenlichtung',
@@ -56,7 +56,7 @@ export const QUESTS = [
   },
   {
     id: 'kribbelbein', giver: 'elder', main: true, requires: ['wegstein'], type: 'boss', count: 1,
-    title: 'Königin Kribbelbein', icon: '🕷️',
+    title: 'Königin Kribbelbein', icon: ':spider:',
     where: { area: 'forest', x: forestPathX(FOREST.arena.z), z: FOREST.arena.z, hint: 'ganz am Ende des Funkelwalds' },
     goal: 'Besiege Königin Kribbelbein am Ende des Funkelwalds',
     text: {
@@ -70,8 +70,8 @@ export const QUESTS = [
   // ---------- Nebenaufträge ----------
   {
     id: 'eisen', giver: 'smith', requires: ['wegstein'], type: 'collect', count: 5,
-    title: 'Eisen für die Esse', icon: '⛓️',
-    thing: { name: 'Eisenbrocken', icon: '🪨' },
+    title: 'Eisen für die Esse', icon: ':chain:',
+    thing: { name: 'Eisenbrocken', icon: ':rock:' },
     target: { from: 'schnecke', chance: 0.5 },
     where: { area: 'forest', zone: 'lichtung', hint: 'Panzerschnecken auf der Sonnenlichtung und im Pilzhain' },
     goal: 'Sammle Eisenbrocken von Panzerschnecken',
@@ -84,8 +84,8 @@ export const QUESTS = [
   },
   {
     id: 'kraeuter', giver: 'witch', type: 'collect', count: 6,
-    title: 'Leuchtkräuter', icon: '🌿',
-    thing: { name: 'Leuchtkraut', icon: '🌿' },
+    title: 'Leuchtkräuter', icon: ':el_nature:',
+    thing: { name: 'Leuchtkraut', icon: ':el_nature:' },
     target: { from: 'herb', zone: 'pilzhain', spawn: 9 },
     where: { area: 'forest', zone: 'pilzhain', hint: 'leuchtende Kräuter im Pilzhain' },
     goal: 'Pflücke Leuchtkräuter im Pilzhain',
@@ -98,8 +98,8 @@ export const QUESTS = [
   },
   {
     id: 'paeckchen', giver: 'witch', requires: ['kraeuter'], type: 'deliver', count: 1,
-    title: 'Ein Päckchen für Konrad', icon: '📦',
-    thing: { name: 'Kräuterpäckchen', icon: '📦' },
+    title: 'Ein Päckchen für Konrad', icon: ':crate:',
+    thing: { name: 'Kräuterpäckchen', icon: ':crate:' },
     target: { npc: 'konrad' },
     where: { area: 'village', npc: 'konrad', hint: 'Wache Konrad am Portal' },
     goal: 'Bring Wache Konrad das Kräuterpäckchen',
@@ -112,8 +112,8 @@ export const QUESTS = [
   },
   {
     id: 'pilze', giver: 'host', type: 'kill', count: 10,
-    title: 'Grummelige Pilze', icon: '🍄',
-    thing: { name: 'Grummelpilz', icon: '🍄' },
+    title: 'Grummelige Pilze', icon: ':mushroom:',
+    thing: { name: 'Grummelpilz', icon: ':mushroom:' },
     target: { enemy: 'grummelpilz' },
     where: { area: 'forest', zone: 'lichtung', hint: 'Grummelpilze auf der Sonnenlichtung' },
     goal: 'Besiege grummelige Pilze',
@@ -126,8 +126,8 @@ export const QUESTS = [
   },
   {
     id: 'spielzeug', giver: 'paul', type: 'find', count: 1,
-    title: 'Pauls Holzschwert', icon: '🗡️',
-    thing: { name: 'Holzschwert', icon: '🗡️' },
+    title: 'Pauls Holzschwert', icon: ':dagger:',
+    thing: { name: 'Holzschwert', icon: ':dagger:' },
     target: { spot: { x: forestPathX(toyZ) + 8.5, z: toyZ } },
     where: { area: 'forest', x: forestPathX(toyZ) + 8.5, z: toyZ, hint: 'auf der Sonnenlichtung, neben dem Weg' },
     goal: 'Finde Pauls Holzschwert im Wald',
@@ -140,8 +140,8 @@ export const QUESTS = [
   },
   {
     id: 'elite', giver: 'konrad', type: 'kill', count: 1,
-    title: 'Ein starker Gegner', icon: '👑',
-    thing: { name: 'Elite-Gegner', icon: '👑' },
+    title: 'Ein starker Gegner', icon: ':crown:',
+    thing: { name: 'Elite-Gegner', icon: ':crown:' },
     target: { tier: 'elite', minLevel: 3 },
     where: { area: 'forest', zone: 'pilzhain', hint: 'Elite-Gegner (goldener Rand) ab dem Pilzhain' },
     goal: 'Besiege einen Elite-Gegner (ab Stufe 3)',
@@ -156,8 +156,8 @@ export const QUESTS = [
   // ---------- Glutsand-Weiten: Hauptgeschichte (Oma Linde → Kundschafter Ruben) ----------
   {
     id: 'gs_brief', giver: 'elder', area: 'glutsand', main: true, requires: ['kribbelbein'], type: 'deliver', count: 1,
-    title: 'Ein Brief für den Staubkrug', icon: '✉️',
-    thing: { name: 'Brief von Oma Linde', icon: '✉️' },
+    title: 'Ein Brief für den Staubkrug', icon: ':letter:',
+    thing: { name: 'Brief von Oma Linde', icon: ':letter:' },
     target: { npc: 'ruben' },
     where: { area: 'glutsand', npc: 'ruben', hint: 'Handelsposten „Staubkrug“ in den Glutsand-Weiten (Weltkarte am Dorfplatz)' },
     goal: 'Bring Kundschafter Ruben am Handelsposten Oma Lindes Brief',
@@ -170,8 +170,8 @@ export const QUESTS = [
   },
   {
     id: 'gs_spur', giver: 'ruben', area: 'glutsand', main: true, requires: ['gs_brief'], type: 'find', count: 3,
-    title: 'Spuren am Sonnentempel', icon: '🔍',
-    thing: { name: 'Riesenschuppe', icon: '🟠' },
+    title: 'Spuren am Sonnentempel', icon: ':search:',
+    thing: { name: 'Riesenschuppe', icon: ':flag:' },
     target: { spots: GLUTSAND_SPOTS.spuren },
     where: { area: 'glutsand', x: gpx(-244), z: -244, hint: 'vor dem Sonnentempel, ganz am Ende der Glutsand-Weiten' },
     goal: 'Finde Spuren des Riesenskorpions vor dem Sonnentempel',
@@ -184,7 +184,7 @@ export const QUESTS = [
   },
   {
     id: 'gs_sandtyrann', giver: 'ruben', area: 'glutsand', main: true, requires: ['gs_spur'], type: 'boss', count: 1,
-    title: 'Sandtyrann Glutstachel', icon: '🦂',
+    title: 'Sandtyrann Glutstachel', icon: ':scorpion:',
     target: { boss: 'glutsand' },
     where: { area: 'glutsand', x: gpx(GLUTSAND.arena.z), z: GLUTSAND.arena.z, hint: 'im Hof des Sonnentempels' },
     goal: 'Besiege den Sandtyrannen Glutstachel im Sonnentempel',
@@ -199,8 +199,8 @@ export const QUESTS = [
   // ---------- Glutsand-Weiten: Nebenaufträge am Handelsposten ----------
   {
     id: 'gs_federn', giver: 'samira', area: 'glutsand', requires: ['gs_brief'], type: 'collect', count: 6,
-    title: 'Geierfedern', icon: '🪶',
-    thing: { name: 'Geierfeder', icon: '🪶' },
+    title: 'Geierfedern', icon: ':feather:',
+    thing: { name: 'Geierfeder', icon: ':feather:' },
     target: { from: 'geier', chance: 0.55 },
     where: { area: 'glutsand', x: gpx(-180), z: -180, hint: 'Geier kreisen über dem Dünenmeer und der Geierschlucht' },
     goal: 'Sammle Geierfedern von Aasgeiern',
@@ -213,8 +213,8 @@ export const QUESTS = [
   },
   {
     id: 'gs_flaschen', giver: 'samira', area: 'glutsand', requires: ['gs_brief'], type: 'find', count: 4,
-    title: 'Verlorene Wasserflaschen', icon: '🫗',
-    thing: { name: 'Wasserflasche', icon: '🫗' },
+    title: 'Verlorene Wasserflaschen', icon: ':jar:',
+    thing: { name: 'Wasserflasche', icon: ':jar:' },
     target: { spots: GLUTSAND_SPOTS.flaschen },
     where: { area: 'glutsand', x: gpx(-112), z: -112, hint: 'im Dünenmeer, abseits des Wegs' },
     goal: 'Finde die verlorenen Wasserflaschen im Dünenmeer',
@@ -227,8 +227,8 @@ export const QUESTS = [
   },
   {
     id: 'gs_elite', giver: 'ruben', area: 'glutsand', requires: ['gs_brief'], type: 'kill', count: 1,
-    title: 'Der Wächter der Dünen', icon: '👑',
-    thing: { name: 'Elite-Skorpion', icon: '🦂' },
+    title: 'Der Wächter der Dünen', icon: ':crown:',
+    thing: { name: 'Elite-Skorpion', icon: ':scorpion:' },
     target: { enemy: 'skorpion', tier: 'elite' },
     where: { area: 'glutsand', x: gpx(-142), z: -142, hint: 'Wächterlager am Ende des Dünenmeers' },
     goal: 'Besiege den Elite-Skorpion am Ende des Dünenmeers',
@@ -242,8 +242,8 @@ export const QUESTS = [
   // ---------- Frostzinnen: Hauptgeschichte (Oma Linde → Kommandantin Hedda → Oma Linde) ----------
   {
     id: 'fz_ruf', giver: 'elder', area: 'frostzinnen', main: true, requires: ['gs_sandtyrann'], type: 'deliver', count: 1,
-    title: 'Der Ruf der Berge', icon: '🏔️',
-    thing: { name: 'Oma Lindes Nachricht', icon: '📜' },
+    title: 'Der Ruf der Berge', icon: ':mountain:',
+    thing: { name: 'Oma Lindes Nachricht', icon: ':quest:' },
     target: { npc: 'hedda' },
     where: { area: 'frostzinnen', npc: 'hedda', hint: 'Bergposten an der Passstraße in den Frostzinnen (Weltkarte am Dorfplatz)' },
     goal: 'Reise zum Bergposten und sprich mit Kommandantin Hedda',
@@ -256,7 +256,7 @@ export const QUESTS = [
   },
   {
     id: 'fz_spuren', giver: 'hedda', area: 'frostzinnen', main: true, requires: ['fz_ruf'], type: 'rescue', count: 1,
-    title: 'Spuren im Schnee', icon: '👣',
+    title: 'Spuren im Schnee', icon: ':footprints:',
     target: { rescue: 'bergfuehrerin' },
     where: { area: 'frostzinnen', x: FROST_RESCUE.frieda.x, z: FROST_RESCUE.frieda.z, hint: FROST_RESCUE.frieda.where },
     goal: 'Finde die vermisste Bergführerin Frieda',
@@ -269,8 +269,8 @@ export const QUESTS = [
   },
   {
     id: 'fz_tor', giver: 'hedda', area: 'frostzinnen', main: true, requires: ['fz_spuren'], type: 'find', count: 3,
-    title: 'Das Tor im Eis', icon: '🔷',
-    thing: { name: 'Runenstein', icon: '🔷' },
+    title: 'Das Tor im Eis', icon: ':el_frost:',
+    thing: { name: 'Runenstein', icon: ':el_frost:' },
     target: { spots: FROST_SPOTS.runen },
     where: { area: 'frostzinnen', x: fpx(-238), z: -238, hint: 'die drei Eishöhlen am Gletscher' },
     turnIn: { area: 'frostzinnen', x: ICE_GATE.x, z: ICE_GATE.z + 3, label: 'Tor im Eis', text: 'Bring die Runensteine zum Tor im Eis' },
@@ -284,8 +284,8 @@ export const QUESTS = [
   },
   {
     id: 'fz_herz', giver: 'hedda', area: 'frostzinnen', main: true, requires: ['fz_tor'], type: 'deliver', count: 1,
-    title: 'Das Herz des Gletschers', icon: '💎',
-    thing: { name: 'Herzsplitter', icon: '💎' },
+    title: 'Das Herz des Gletschers', icon: ':el_frost:',
+    thing: { name: 'Herzsplitter', icon: ':el_frost:' },
     target: { npc: 'elder', needs: 'heartShard' },
     where: { area: 'frostzinnen', x: fpx(FROST.arena.z), z: FROST.arena.z, hint: 'im Gletschertempel auf dem Gipfel' },
     goal: 'Besiege den Eiswächter und bring den Kristallsplitter zu Oma Linde',
@@ -300,8 +300,8 @@ export const QUESTS = [
   // ---------- Frostzinnen: Nebenaufträge am Bergposten (Kommandantin Hedda) ----------
   {
     id: 'fz_felle', giver: 'hedda', area: 'frostzinnen', requires: ['fz_ruf'], type: 'collect', count: 8,
-    title: 'Warme Felle', icon: '🐻‍❄️',
-    thing: { name: 'Frostbärenfell', icon: '🟫' },
+    title: 'Warme Felle', icon: ':bear:‍:st_frozen:',
+    thing: { name: 'Frostbärenfell', icon: ':flag:' },
     target: { from: 'frostbaer', chance: 0.75 },
     where: { area: 'frostzinnen', x: fpx(-240), z: -240, hint: 'Frostbären leben am Pass, auf dem Gletscher und am See' },
     goal: 'Sammle Frostbärenfelle',
@@ -314,8 +314,8 @@ export const QUESTS = [
   },
   {
     id: 'fz_vorraete', giver: 'hedda', area: 'frostzinnen', requires: ['fz_ruf'], type: 'find', count: 4,
-    title: 'Verlorene Vorräte', icon: '📦',
-    thing: { name: 'Vorratskiste', icon: '📦' },
+    title: 'Verlorene Vorräte', icon: ':crate:',
+    thing: { name: 'Vorratskiste', icon: ':crate:' },
     target: { spots: FROST_SPOTS.vorraete },
     where: { area: 'frostzinnen', x: fpx(-118), z: -118, hint: 'in den Schneewehen am Tannenwald und am Windigen Pass' },
     goal: 'Finde die verlorenen Vorratskisten in den Schneewehen',
@@ -328,8 +328,8 @@ export const QUESTS = [
   },
   {
     id: 'fz_geister', giver: 'hedda', area: 'frostzinnen', requires: ['fz_ruf'], type: 'kill', count: 12,
-    title: 'Die Geister am Pass', icon: '👻',
-    thing: { name: 'Frostgeist', icon: '👻' },
+    title: 'Die Geister am Pass', icon: ':ghost:',
+    thing: { name: 'Frostgeist', icon: ':ghost:' },
     target: { enemy: 'frostgeist' },
     where: { area: 'frostzinnen', x: fpx(-190), z: -190, hint: 'Frostgeister schweben am Windigen Pass und auf dem Gletscher' },
     goal: 'Besiege Frostgeister',
@@ -344,7 +344,7 @@ export const QUESTS = [
   // ---------- Begegnungen unterwegs (typ 'begegnung') ----------
   {
     id: 'kian_geier', giver: 'spaeher', area: 'glutsand', typ: 'begegnung', type: 'kill', count: 6,
-    title: 'Freie Sicht für Kian', icon: '🦅',
+    title: 'Freie Sicht für Kian', icon: ':bird:',
     target: { enemy: 'geier' },
     where: { area: 'glutsand', hint: 'Geierschlucht' },
     goal: 'Besiege Geier in der Geierschlucht',
@@ -357,8 +357,8 @@ export const QUESTS = [
   },
   {
     id: 'sepp_schneemaenner', giver: 'wanderer_sepp', area: 'frostzinnen', typ: 'begegnung', type: 'find', count: 5,
-    title: 'Sepps Schneemänner', icon: '⛄',
-    thing: { name: 'Schneemann', icon: '⛄' },
+    title: 'Sepps Schneemänner', icon: ':snowman:',
+    thing: { name: 'Schneemann', icon: ':snowman:' },
     target: { spots: FROST_SPOTS.schneemaenner, breakable: 'snowman' },
     where: { area: 'frostzinnen', x: fpx(-60), z: -60, hint: 'entlang des Wegs, vom Almboden bis zum Bergsee' },
     goal: 'Finde Sepps Schneemänner, ohne sie umzuhauen',
@@ -371,8 +371,8 @@ export const QUESTS = [
   },
   {
     id: 'anton_seil', giver: 'bergsteiger', area: 'frostzinnen', typ: 'begegnung', type: 'find', count: 1,
-    title: 'Antons Kletterseil', icon: '🪢',
-    thing: { name: 'Kletterseil', icon: '🪢' },
+    title: 'Antons Kletterseil', icon: ':rope:',
+    thing: { name: 'Kletterseil', icon: ':rope:' },
     target: { spots: [FROST_SPOTS.seil] },
     where: { area: 'frostzinnen', x: FROST_SPOTS.seil.x, z: FROST_SPOTS.seil.z, hint: 'am Anfang des Gletschers, östlich vom Weg' },
     goal: 'Finde Antons Kletterseil am Gletscher',
@@ -395,16 +395,16 @@ export function zoneCenter(id) {
 
 /** Auftraggeber: Name, Symbol und wo man sie findet (Haus = draußen an der Tür markieren) */
 export const QUEST_GIVERS = {
-  elder: { name: 'Oma Linde', icon: '👵', house: 'elder' },
-  smith: { name: 'Schmied Bruno', icon: '⚒️', house: 'smithy' },
-  witch: { name: 'Kräuterhexe Mathilda', icon: '🧪', house: 'witch' },
-  host: { name: 'Wirtin Greta', icon: '🍄', house: 'tavern' },
-  paul: { name: 'Dorfkind Paul', icon: '🧒' },
-  board: { name: 'Auftragstafel', icon: '📋' },   // Zettel am Dorfplatz (src/systems/Board.js)
+  elder: { name: 'Oma Linde', icon: ':person:', house: 'elder' },
+  smith: { name: 'Schmied Bruno', icon: ':hammer:', house: 'smithy' },
+  witch: { name: 'Kräuterhexe Mathilda', icon: ':potion_life:', house: 'witch' },
+  host: { name: 'Wirtin Greta', icon: ':mushroom:', house: 'tavern' },
+  paul: { name: 'Dorfkind Paul', icon: ':person:' },
+  board: { name: 'Auftragstafel', icon: ':board:' },   // Zettel am Dorfplatz (src/systems/Board.js)
   // Begegnungen unterwegs (src/data/npcs.js → ENCOUNTERS)
   ...Object.fromEntries(ENCOUNTERS.map((e) => [e.id, { name: e.name, icon: e.icon, area: e.area,
     at: encounterPos(e, { forest: forestPathX, glutsand: gpx, frostzinnen: fpx }[e.area]) }])),
-  konrad: { name: 'Wache Konrad', icon: '🛡️' },
+  konrad: { name: 'Wache Konrad', icon: ':sk_shield:' },
   // Glutsand-Weiten: stehen am Handelsposten (area + at = Ort im Gebiet)
   ...Object.fromEntries(POST_NPCS.map((n) => [n.id, { name: npcDef(n.id).name, icon: n.icon, area: 'glutsand',
     at: { x: TRADING_POST.x + n.dx, z: TRADING_POST.z + n.dz } }])),

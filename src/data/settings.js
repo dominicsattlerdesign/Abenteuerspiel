@@ -1,5 +1,5 @@
 /**
- * Schwierigkeitsstufen – jederzeit im Pausenmenü unter „⚙️ Optionen“ umstellbar.
+ * Schwierigkeitsstufen – jederzeit im Pausenmenü unter „:settings: Optionen“ umstellbar.
  *
  *   enemyDamage  Schaden, den Monster austeilen (1 = normal)
  *   enemyHealth  Lebenspunkte der Monster
@@ -9,15 +9,15 @@
  */
 export const DIFFICULTY = {
   cozy: {
-    name: '🌼 Gemütlich', note: 'Für kleine Abenteurer: Monster hauen sanft, Tränke heilen mehr.',
+    name: ':flower: Gemütlich', note: 'Für kleine Abenteurer: Monster hauen sanft, Tränke heilen mehr.',
     enemyDamage: 0.6, enemyHealth: 0.8, potionBonus: 0.5, goldLoss: 0, loot: 1,
   },
   adventure: {
-    name: '⚔️ Abenteuer', note: 'So ist das Spiel gedacht.',
+    name: ':swords: Abenteuer', note: 'So ist das Spiel gedacht.',
     enemyDamage: 1, enemyHealth: 1, potionBonus: 0, goldLoss: 0.1, loot: 1,
   },
   brave: {
-    name: '🔥 Mutig', note: 'Für Profis: stärkere Monster, dafür mehr Beute.',
+    name: ':el_fire: Mutig', note: 'Für Profis: stärkere Monster, dafür mehr Beute.',
     enemyDamage: 1.35, enemyHealth: 1.3, potionBonus: 0, goldLoss: 0.15, loot: 1.3,
   },
 };

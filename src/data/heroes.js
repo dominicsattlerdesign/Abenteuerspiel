@@ -16,8 +16,8 @@ export const BASE_PARTS = ['belt', 'collar', 'cuffs', 'boots'];
 
 /** Körperformen zur Auswahl */
 export const BODIES = [
-  { id: 'm', label: 'Mann', icon: '🧔' },
-  { id: 'w', label: 'Frau', icon: '👩' },
+  { id: 'm', label: 'Mann', icon: ':person:' },
+  { id: 'w', label: 'Frau', icon: ':person:' },
 ];
 
 /** Frisuren zur Auswahl (Reihenfolge = Auswahlreihe) */

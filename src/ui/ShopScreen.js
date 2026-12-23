@@ -43,7 +43,7 @@ export class ShopScreen {
   /**
    * @param mode   'smith' (Laden: kaufen/verkaufen) | 'stash'
    * @param list   Array mit dem Angebot (smith) bzw. Truhenfeldern (stash) – wird direkt verändert
-   * @param look   eigener Titel/Untertitel eines Ladens, z. B. { title: '🧺 Händlerin Samira', sub: '…' }
+   * @param look   eigener Titel/Untertitel eines Ladens, z. B. { title: ':basket: Händlerin Samira', sub: '…' }
    */
   open(mode, player, list, look = null) {
     this.mode = mode; this.player = player; this.list = list; this.look = look;
@@ -66,12 +66,12 @@ export class ShopScreen {
     if (!item) return `<button class="slot-btn empty" data-nav data-side="${side}" data-i="${i}"><span class="ic"></span></button>`;
     const p = this.player;
     let arrow = '';
-    if (!p.inventory.canEquip(item, p.classId)) arrow = '<span class="arrow no">🚫</span>';
-    else if (requiredLevel(item) > p.level) arrow = '<span class="arrow no">🔒</span>';
+    if (!p.inventory.canEquip(item, p.classId)) arrow = '<span class="arrow no">:no:</span>';
+    else if (requiredLevel(item) > p.level) arrow = '<span class="arrow no">:lock:</span>';
     else {
       const diff = itemScore(item) - itemScore(p.inventory.equipment[p.inventory.targetSlot(item)]);
-      if (diff > 0.5) arrow = '<span class="arrow up">▲</span>';
-      else if (diff < -0.5) arrow = '<span class="arrow down">▼</span>';
+      if (diff > 0.5) arrow = '<span class="arrow up">:arr_up:</span>';
+      else if (diff < -0.5) arrow = '<span class="arrow down">:arr_down:</span>';
     }
     const price = side === 'left' && this.mode === 'smith'
       ? `<span class="slot-price ${p.inventory.gold < this.price(item) ? 'poor' : ''}">${this.price(item)}</span>` : '';
@@ -86,13 +86,13 @@ export class ShopScreen {
     this.el.innerHTML = `
       <div class="inv-main">
         <div class="inv-left shop-left">
-          <h2>${this.look?.title || (smith ? '⚒️ Schmied Bruno' : '📦 Lagertruhe')}</h2>
+          <h2>${this.look?.title || (smith ? ':hammer: Schmied Bruno' : ':crate: Lagertruhe')}</h2>
           <div class="shop-sub">${this.look?.sub || (smith ? 'Neue Ware nach jedem Ausflug in den Wald!' : 'Hier ist alles sicher aufbewahrt.')}</div>
           <div class="bag-grid" style="grid-template-columns: repeat(${leftCols}, 1fr)">
             ${this.list.map((it, i) => this._slot(it, 'left', i)).join('')}</div>
         </div>
         <div class="inv-right">
-          <h2>🎒 Rucksack <span class="inv-gold">🪙 ${inv.gold}</span></h2>
+          <h2>:backpack: Rucksack <span class="inv-gold">:coin: ${inv.gold}</span></h2>
           <div class="bag-grid" style="grid-template-columns: repeat(${INVENTORY.columns}, 1fr)">
             ${inv.bag.map((it, i) => this._slot(it, 'bag', i)).join('')}</div>
           <div class="tooltip"></div>
@@ -114,8 +114,8 @@ export class ShopScreen {
     let extra = '';
     if (this.mode === 'smith') {
       extra = btn.dataset.side === 'left'
-        ? `<div class="tt-value">Preis: ${this.price(item)} 🪙</div>`
-        : `<div class="tt-value">Verkaufen für: ${item.value} 🪙</div>`;
+        ? `<div class="tt-value">Preis: ${this.price(item)} :coin:</div>`
+        : `<div class="tt-value">Verkaufen für: ${item.value} :coin:</div>`;
     }
     tip.innerHTML = itemTooltipHtml(item, { other: this.player.inventory.equipment[this.player.inventory.targetSlot(item)] }, this.player, extra);
   }
@@ -128,11 +128,11 @@ export class ShopScreen {
     if (this.mode === 'stash') {
       // Sofort verschieben
       if (side === 'left') {
-        if (!inv.add(item)) { this.hud.toast('Dein Rucksack ist voll! 🎒'); this.sound('error'); return; }
+        if (!inv.add(item)) { this.hud.toast('Dein Rucksack ist voll! :backpack:'); this.sound('error'); return; }
         this.list[i] = null;
       } else {
         const free = this.list.indexOf(null);
-        if (free < 0) { this.hud.toast('Die Truhe ist voll! 📦'); this.sound('error'); return; }
+        if (free < 0) { this.hud.toast('Die Truhe ist voll! :crate:'); this.sound('error'); return; }
         this.list[free] = item; inv.bag[i] = null;
       }
       this.sound('click');
@@ -142,8 +142,8 @@ export class ShopScreen {
     // Schmied: Bestätigungsmenü
     this.menuTarget = { side, i };
     const opts = side === 'left'
-      ? [['buy', `🪙 Kaufen (${this.price(item)})`], ['cancel', '↩️ Zurück']]
-      : [['sell', `🪙 Verkaufen (+${item.value})`], ['cancel', '↩️ Zurück']];
+      ? [['buy', `:coin: Kaufen (${this.price(item)})`], ['cancel', ':back: Zurück']]
+      : [['sell', `:coin: Verkaufen (+${item.value})`], ['cancel', ':back: Zurück']];
     const menu = this.el.querySelector('.inv-menu');
     menu.innerHTML = `<div class="menu-title" style="color:${RARITIES[item.rarity].color}">${item.name}</div>` +
       opts.map(([k, t]) => `<button class="menu-btn" data-nav data-menu="${k}">${t}</button>`).join('');
@@ -160,13 +160,13 @@ export class ShopScreen {
     const inv = this.player.inventory, item = this._itemOf(side, i);
     if (kind === 'buy') {
       const cost = this.price(item);
-      if (inv.gold < cost) { this.hud.toast('Nicht genug Gold! 🪙'); this.sound('error'); }
-      else if (!inv.add(item)) { this.hud.toast('Dein Rucksack ist voll! 🎒'); this.sound('error'); }
+      if (inv.gold < cost) { this.hud.toast('Nicht genug Gold! :coin:'); this.sound('error'); }
+      else if (!inv.add(item)) { this.hud.toast('Dein Rucksack ist voll! :backpack:'); this.sound('error'); }
       else { inv.gold -= cost; this.list[i] = null; this.hud.toast(`${item.name} gekauft!`); this.sound('coin'); }
     } else if (kind === 'sell') {
       inv.bag[i] = null; inv.gold += item.value;
       this.list.push(item); // Verkauftes kann man zurückkaufen
-      this.hud.toast(`Verkauft für ${item.value} 🪙`); this.sound('coin');
+      this.hud.toast(`Verkauft für ${item.value} :coin:`); this.sound('coin');
     }
     this._closeMenu();
   }

@@ -51,8 +51,8 @@ export class Services {
     if (st !== 'fertig') { g._say(r.icon, r.name, `„${r.dialoge.geruest}“`); return true; }
     const tip = r.dialoge.tipps[Math.floor(Math.random() * r.dialoge.tipps.length)];
     const opts = this.options(id);
-    opts.push({ label: '💡 Hast du einen Tipp?', action: () => { g._leaveMenu(); g._say(r.icon, r.name, `„${tip}“`); } });
-    opts.push({ label: '👋 Bis bald!', action: () => g.menu.close() });
+    opts.push({ label: ':hint: Hast du einen Tipp?', action: () => { g._leaveMenu(); g._say(r.icon, r.name, `„${tip}“`); } });
+    opts.push({ label: ':talk: Bis bald!', action: () => g.menu.close() });
     g._showMenu({ icon: r.icon, title: r.name, text: `„${r.dialoge.fertig}“`, options: opts });
     return true;
   }
@@ -62,21 +62,21 @@ export class Services {
     const back = () => this.talk(id);
     switch (id) {
       case 'jorin': {
-        const o = [{ label: '🏹 Bögen und Köcher ansehen', action: () => { g._leaveMenu(); this._shop('jorin'); } }];
+        const o = [{ label: ':cls_ranger: Bögen und Köcher ansehen', action: () => { g._leaveMenu(); this._shop('jorin'); } }];
         if (g.board) o.push(...g.board.bountyOptions('jorin'));
         return o;
       }
-      case 'wilma': return [{ label: '🧪 Elementtrank kaufen', action: () => { g._leaveMenu(); this._potions(); } }];
-      case 'tarek': return [{ label: '🐪 Wüstenwaren ansehen', action: () => { g._leaveMenu(); this._shop('tarek'); } }];
+      case 'wilma': return [{ label: ':potion_life: Elementtrank kaufen', action: () => { g._leaveMenu(); this._potions(); } }];
+      case 'tarek': return [{ label: ':camel: Wüstenwaren ansehen', action: () => { g._leaveMenu(); this._shop('tarek'); } }];
       case 'selma': return [
-        { label: '🌀 Fertigkeitsbaum zurücksetzen (günstiger)', action: () => { g._leaveMenu(); this._respec(); } },
-        { label: g.quest.chestMap ? '🗺️ Truhenkarte (hast du schon)' : `🗺️ Truhenkarte kaufen (${SERVICES.truhen_karte.price} 🪙)`,
+        { label: ':portal: Fertigkeitsbaum zurücksetzen (günstiger)', action: () => { g._leaveMenu(); this._respec(); } },
+        { label: g.quest.chestMap ? ':map: Truhenkarte (hast du schon)' : `:map: Truhenkarte kaufen (${SERVICES.truhen_karte.price} :coin:)`,
           disabled: !!g.quest.chestMap, action: () => this._chestMap(back) },
       ];
-      case 'ayla': return [{ label: '⚒️ Ausrüstung verbessern', action: () => { g._leaveMenu(); this._upgrade(); } }];
-      case 'bergfuehrerin': return [{ label: '🗺️ Gebietskarten ansehen', action: () => { g._leaveMenu(); this._maps(); } }];
-      case 'olaf': return [{ label: '🍲 Etwas zu essen bestellen', action: () => { g._leaveMenu(); this._meals(); } }];
-      case 'linus': return [{ label: '💎 Kristall in eine Waffe setzen', action: () => { g._leaveMenu(); this._crystals(); } }];
+      case 'ayla': return [{ label: ':hammer: Ausrüstung verbessern', action: () => { g._leaveMenu(); this._upgrade(); } }];
+      case 'bergfuehrerin': return [{ label: ':map: Gebietskarten ansehen', action: () => { g._leaveMenu(); this._maps(); } }];
+      case 'olaf': return [{ label: ':meal: Etwas zu essen bestellen', action: () => { g._leaveMenu(); this._meals(); } }];
+      case 'linus': return [{ label: ':el_frost: Kristall in eine Waffe setzen', action: () => { g._leaveMenu(); this._crystals(); } }];
       default: return [];
     }
   }
@@ -115,13 +115,13 @@ export class Services {
     const g = this.game, p = g.player, E = SERVICES.elementtraenke, price = this.potionPrice();
     const cur = p.buffs.elemPotion;
     g._showMenu({
-      icon: '🍄', title: 'Elementtränke',
-      text: `Ein Schluck, und <b>${E.time} Sekunden</b> lang macht dein Element <b>+${E.bonus} %</b> Schaden.<br>Preis: <b>${price} 🪙</b>`
+      icon: ':mushroom:', title: 'Elementtränke',
+      text: `Ein Schluck, und <b>${E.time} Sekunden</b> lang macht dein Element <b>+${E.bonus} %</b> Schaden.<br>Preis: <b>${price} :coin:</b>`
         + (cur ? `<br><small>Gerade aktiv: ${ELEMENTS[cur.el].icon} ${ELEMENTS[cur.el].name} (${Math.ceil(cur.time)} s)</small>` : ''),
       onBack: () => this.talk('wilma'),
       options: [
         ...ELEMENT_ORDER.map((el) => ({ label: `${ELEMENTS[el].icon} ${ELEMENTS[el].name}-Trank`, action: () => {
-          if (p.inventory.gold < price) { g.hud.toast('Nicht genug Gold! 🪙'); g.audio.play('error'); return; }
+          if (p.inventory.gold < price) { g.hud.toast('Nicht genug Gold! :coin:'); g.audio.play('error'); return; }
           p.inventory.gold -= price;
           p.buffs.elemPotion = { value: E.bonus, time: E.time, el, color: null };
           g.audio.play('drink');
@@ -130,7 +130,7 @@ export class Services {
           g.hud.setPlayer(p);
           g.menu.close();
         } })),
-        { label: '↩️ Zurück', action: () => this.talk('wilma') },
+        { label: ':back: Zurück', action: () => this.talk('wilma') },
       ],
     });
   }
@@ -140,17 +140,17 @@ export class Services {
     const g = this.game, p = g.player;
     const spent = p.allocated.size - 1;
     const cost = Math.round(spent * TREE_RULES.resetGoldPerPoint * SERVICES.skill_reset.factor);
-    if (!spent) { g._say('🔭', 'Sternguckerin Selma', '„Dein Fertigkeitsbaum ist noch ganz leer – da gibt es nichts zu vergessen!“'); return; }
+    if (!spent) { g._say(':telescope:', 'Sternguckerin Selma', '„Dein Fertigkeitsbaum ist noch ganz leer – da gibt es nichts zu vergessen!“'); return; }
     g._confirmRespec(cost, () => this.talk('selma'));
   }
 
   _chestMap(back) {
     const g = this.game, p = g.player, price = SERVICES.truhen_karte.price;
-    if (p.inventory.gold < price) { g.hud.toast('Nicht genug Gold! 🪙'); g.audio.play('error'); return; }
+    if (p.inventory.gold < price) { g.hud.toast('Nicht genug Gold! :coin:'); g.audio.play('error'); return; }
     p.inventory.gold -= price;
     g.quest.chestMap = true;
     g.audio.play('paper');
-    g.hud.toast('🗺️ Versteckte Truhen sind jetzt auf deiner Karte eingezeichnet!');
+    g.hud.toast(':map: Versteckte Truhen sind jetzt auf deiner Karte eingezeichnet!');
     g.hud.setPlayer(p);
     back();
   }
@@ -164,7 +164,7 @@ export class Services {
     return list.filter((c) => !opened.has(c.id) && c.x !== undefined)
       .map((c) => {
         const ice = c.frozen && !(g.quest.thawedChests || []).includes(c.id);
-        return { x: c.x, z: c.z, icon: ice ? '🧊' : '💰', label: `${ice ? 'Eingefrorene Truhe' : 'Truhe'}: ${c.where}`, ring: ice ? 'rgba(150,210,240,.9)' : 'rgba(240,200,90,.8)' };
+        return { x: c.x, z: c.z, icon: ice ? ':ice_block:' : ':gold_bag:', label: `${ice ? 'Eingefrorene Truhe' : 'Truhe'}: ${c.where}`, ring: ice ? 'rgba(150,210,240,.9)' : 'rgba(240,200,90,.8)' };
       });
   }
 
@@ -173,19 +173,19 @@ export class Services {
     const g = this.game, p = g.player, V = SERVICES.verbessern;
     const eq = p.inventory.equipment;
     const items = Object.entries(eq).filter(([, it]) => it && (it.damage || it.armor));
-    if (!items.length) { g._say('⚒️', 'Schmiedin Ayla', '„Du hast ja gar nichts an, was ich verbessern könnte!“'); return; }
+    if (!items.length) { g._say(':hammer:', 'Schmiedin Ayla', '„Du hast ja gar nichts an, was ich verbessern könnte!“'); return; }
     g._showMenu({
-      icon: '⚒️', title: 'Ausrüstung verbessern', focus,
-      text: `Jede Stufe: <b>+${V.percent} %</b> Schaden bzw. Rüstung (höchstens ${V.maxSteps}×).<br>Du hast <b>${p.inventory.gold} 🪙</b>.`,
+      icon: ':hammer:', title: 'Ausrüstung verbessern', focus,
+      text: `Jede Stufe: <b>+${V.percent} %</b> Schaden bzw. Rüstung (höchstens ${V.maxSteps}×).<br>Du hast <b>${p.inventory.gold} :coin:</b>.`,
       onBack: () => this.talk('ayla'),
       options: [
         ...items.map(([slot, it], i) => {
           const step = it.upg || 0, maxed = step >= V.maxSteps, cost = upgradeCost(it);
           const what = it.damage ? `${it.damage[0]}–${it.damage[1]} Schaden` : `${it.armor} Rüstung`;
-          return { label: `${SLOTS[it.slot]?.icon || '🛡️'} ${it.name} <small>(${what}${maxed ? ', ganz verbessert' : `, ${cost} 🪙`})</small>`,
+          return { label: `${SLOTS[it.slot]?.icon || ':sk_shield:'} ${it.name} <small>(${what}${maxed ? ', ganz verbessert' : `, ${cost} :coin:`})</small>`,
             disabled: maxed, action: () => this._doUpgrade(slot, i) };
         }),
-        { label: '↩️ Zurück', action: () => this.talk('ayla') },
+        { label: ':back: Zurück', action: () => this.talk('ayla') },
       ],
     });
   }
@@ -194,7 +194,7 @@ export class Services {
     const g = this.game, p = g.player, V = SERVICES.verbessern;
     const it = p.inventory.equipment[slot];
     const cost = upgradeCost(it);
-    if (p.inventory.gold < cost) { g.hud.toast('Nicht genug Gold! 🪙'); g.audio.play('error'); return; }
+    if (p.inventory.gold < cost) { g.hud.toast('Nicht genug Gold! :coin:'); g.audio.play('error'); return; }
     p.inventory.gold -= cost;
     const k = 1 + V.percent / 100;
     if (it.damage) it.damage = [Math.round(it.damage[0] * k) + 1, Math.round(it.damage[1] * k) + 1];
@@ -205,7 +205,7 @@ export class Services {
     g.audio.play('clank');
     g.effects.sparkleUp(p.position, 0xffb050);
     g._equipmentChanged();
-    g.hud.toast(`⚒️ ${it.name} ist jetzt stärker!`);
+    g.hud.toast(`:hammer: ${it.name} ist jetzt stärker!`);
     this._upgrade(focus);
   }
 
@@ -219,28 +219,28 @@ export class Services {
     const g = this.game, p = g.player, maps = (g.quest.maps ||= {});
     const list = GEBIETE.filter((G) => PATH_X[G.id] && (G.status === 'offen' || g.areasUnlocked?.has(G.id)));
     g._showMenu({
-      icon: '🧭', title: 'Friedas Gebietskarten', focus,
+      icon: ':compass:', title: 'Friedas Gebietskarten', focus,
       text: 'Auf meinen Karten stehen alle <b>Wegsteine</b>, die du noch nicht gefunden hast, und die <b>versteckten Orte</b> – '
-        + `wer dort wartet oder gefangen ist.<br>Du hast <b>${p.inventory.gold} 🪙</b>.`,
+        + `wer dort wartet oder gefangen ist.<br>Du hast <b>${p.inventory.gold} :coin:</b>.`,
       onBack: () => this.talk('bergfuehrerin'),
       options: [
         ...list.map((G, i) => {
           const has = !!maps[G.id], price = this.mapPrice(G.id);
-          return { label: has ? `✅ ${G.name} <small>(hast du schon)</small>` : `🗺️ ${G.name} <small>(${price} 🪙)</small>`,
+          return { label: has ? `:confirm: ${G.name} <small>(hast du schon)</small>` : `:map: ${G.name} <small>(${price} :coin:)</small>`,
             disabled: has, action: () => this._buyMap(G, price, i) };
         }),
-        { label: '↩️ Zurück', action: () => this.talk('bergfuehrerin') },
+        { label: ':back: Zurück', action: () => this.talk('bergfuehrerin') },
       ],
     });
   }
 
   _buyMap(G, price, focus) {
     const g = this.game, p = g.player;
-    if (p.inventory.gold < price) { g.hud.toast('Nicht genug Gold! 🪙'); g.audio.play('error'); return; }
+    if (p.inventory.gold < price) { g.hud.toast('Nicht genug Gold! :coin:'); g.audio.play('error'); return; }
     p.inventory.gold -= price;
     (g.quest.maps ||= {})[G.id] = true;
     g.audio.play('paper');
-    g.hud.toast(`🗺️ Karte der ${G.name}: Wegsteine und versteckte Orte sind jetzt eingezeichnet!`);
+    g.hud.toast(`:map: Karte der ${G.name}: Wegsteine und versteckte Orte sind jetzt eingezeichnet!`);
     g.hud.setPlayer(p);
     this._maps(focus);
   }
@@ -251,7 +251,7 @@ export class Services {
     if (!g.quest.maps?.[areaId]) return [];
     const out = [], pathX = PATH_X[areaId];
     for (const w of WAYPOINT_LIST) {
-      if (w.area === areaId && !g.waypoints.includes(w.id)) out.push({ x: w.x, z: w.z, icon: '🗿', wpId: w.id, ring: 'rgba(140,210,255,.95)', label: `${w.name} (noch nicht gefunden)` });
+      if (w.area === areaId && !g.waypoints.includes(w.id)) out.push({ x: w.x, z: w.z, icon: ':waypoint:', wpId: w.id, ring: 'rgba(140,210,255,.95)', label: `${w.name} (noch nicht gefunden)` });
     }
     for (const e of ENCOUNTERS) {
       if (e.area !== areaId || !pathX) continue;
@@ -270,24 +270,24 @@ export class Services {
   _meals() {
     const g = this.game, p = g.player, cur = p.buffs.meal;
     g._showMenu({
-      icon: '🎣', title: 'Olafs Fischerküche',
+      icon: ':fishing:', title: 'Olafs Fischerküche',
       text: 'Frisch aus dem Bergsee! Eine Mahlzeit wirkt eine Weile – <b>immer nur eine</b>, eine neue ersetzt die alte.'
         + (cur ? `<br><small>Gerade im Bauch: ${MEALS[cur.id].icon} ${MEALS[cur.id].name} (${Math.ceil(cur.time)} s)</small>` : '')
-        + `<br>Du hast <b>${p.inventory.gold} 🪙</b>.`,
+        + `<br>Du hast <b>${p.inventory.gold} :coin:</b>.`,
       onBack: () => this.talk('olaf'),
       options: [
         ...MEAL_ORDER.map((id) => {
           const M = MEALS[id], price = mealPrice(id, p.level);
-          return { label: `${M.icon} ${M.name} <small>(${M.text}, ${M.time} s, ${price} 🪙)</small>`, action: () => this._eat(id, price) };
+          return { label: `${M.icon} ${M.name} <small>(${M.text}, ${M.time} s, ${price} :coin:)</small>`, action: () => this._eat(id, price) };
         }),
-        { label: '↩️ Zurück', action: () => this.talk('olaf') },
+        { label: ':back: Zurück', action: () => this.talk('olaf') },
       ],
     });
   }
 
   _eat(id, price) {
     const g = this.game, p = g.player, M = MEALS[id];
-    if (p.inventory.gold < price) { g.hud.toast('Nicht genug Gold! 🪙'); g.audio.play('error'); return; }
+    if (p.inventory.gold < price) { g.hud.toast('Nicht genug Gold! :coin:'); g.audio.play('error'); return; }
     p.inventory.gold -= price;
     p.buffs.meal = { id, time: M.time, value: 1, regen: M.regen || 0, elem: M.elem || 0, warm: M.warm || 0, color: null };
     g.audio.play('drink');
@@ -302,21 +302,21 @@ export class Services {
     const g = this.game, p = g.player, eq = p.inventory.equipment;
     const weapons = ['weapon', 'offhand'].map((s) => [s, eq[s]]).filter(([, it]) => it?.damage);
     const have = CRYSTAL_ORDER.map((el) => `${CRYSTALS[el].icon} ${p.crystals[el] || 0}`).join(' · ');
-    if (!weapons.length) { g._say('💎', 'Kristallschleifer Linus', '„Ohne Waffe kann ich nichts fassen. Leg erst eine an!“'); return; }
+    if (!weapons.length) { g._say(':el_frost:', 'Kristallschleifer Linus', '„Ohne Waffe kann ich nichts fassen. Leg erst eine an!“'); return; }
     const opts = [];
     for (const [slot, it] of weapons) {
       const cur = it.crystal ? ` – hat ${CRYSTALS[it.crystal.el].icon} +${it.crystal.add} %` : '';
       for (const el of CRYSTAL_ORDER) {
         const n = p.crystals[el] || 0, cost = crystalCost(it.level), add = crystalAdd(it.level), idx = opts.length;
-        opts.push({ label: `${CRYSTALS[el].icon} → ${it.name}${cur} <small>(+${add} % ${ELEMENTS[el].name}, ${cost} 🪙)</small>`,
+        opts.push({ label: `${CRYSTALS[el].icon} → ${it.name}${cur} <small>(+${add} % ${ELEMENTS[el].name}, ${cost} :coin:)</small>`,
           disabled: n <= 0, action: () => this._socket(slot, el, idx) });
       }
     }
-    opts.push({ label: '↩️ Zurück', action: () => this.talk('linus') });
+    opts.push({ label: ':back: Zurück', action: () => this.talk('linus') });
     g._showMenu({
-      icon: '💎', title: 'Kristalle einsetzen', focus,
+      icon: ':el_frost:', title: 'Kristalle einsetzen', focus,
       text: 'Ich schleife dir einen Kristall in die Waffe: Jeder Treffer macht dann <b>zusätzlich Elementschaden</b>.<br>'
-        + `Ein neuer Kristall ersetzt den alten.<br>Deine Kristalle: <b>${have}</b> · <b>${p.inventory.gold} 🪙</b>`
+        + `Ein neuer Kristall ersetzt den alten.<br>Deine Kristalle: <b>${have}</b> · <b>${p.inventory.gold} :coin:</b>`
         + '<br><small>Kristalle findest du selten bei Gegnern und in Truhen – in allen Gebieten.</small>',
       onBack: () => this.talk('linus'),
       options: opts,
@@ -327,14 +327,14 @@ export class Services {
     const g = this.game, p = g.player, it = p.inventory.equipment[slot];
     if (!it || !(p.crystals[el] > 0)) return;
     const cost = crystalCost(it.level);
-    if (p.inventory.gold < cost) { g.hud.toast('Nicht genug Gold! 🪙'); g.audio.play('error'); return; }
+    if (p.inventory.gold < cost) { g.hud.toast('Nicht genug Gold! :coin:'); g.audio.play('error'); return; }
     p.inventory.gold -= cost;
     p.crystals[el]--;
     it.crystal = { el, add: crystalAdd(it.level) };
     g.audio.play('clank');
     g.effects.sparkleUp(p.position, CRYSTALS[el].color);
     g._equipmentChanged();
-    g.hud.toast(`💎 ${CRYSTALS[el].name} sitzt in ${it.name}: +${it.crystal.add} % ${ELEMENTS[el].name}schaden!`);
+    g.hud.toast(`:el_frost: ${CRYSTALS[el].name} sitzt in ${it.name}: +${it.crystal.add} % ${ELEMENTS[el].name}schaden!`);
     this._crystals(focus);
   }
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Bestandsaufnahme aller Emoji-/Unicode-Symbole im Spielcode (src/, index.html).
+Bestandsaufnahme der Emoji-/Unicode-Symbole im Spielcode (src/, index.html) und Liste des gemalten Icon-Satzes.
 
   python3 tools/icon_inventory.py            → schreibt ICONS.md neu
   python3 tools/icon_inventory.py --check    → nur zählen; Rückgabewert 1, wenn noch Symbole übrig sind
@@ -15,7 +15,7 @@ import sys
 import unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SYMBOL = re.compile('[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF\u2300-\u23FF\u25A0-\u25FF]')
+SYMBOL = re.compile('[\u2139\u29c9\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF\u2300-\u23FF\u25A0-\u25FF]')
 # typografische Zeichen, die bleiben dürfen (Teil der Schrift, keine Bildsymbole)
 ALLOWED = set('→←↑↓×·…')
 
@@ -63,43 +63,71 @@ def name_of(ch):
         return f'U+{ord(ch):04X}'
 
 
+STYLE = """## Stil
+
+- **Ein Satz für alles:** HUD, Menüs, Karte, Quests, Elemente/Zustände, Fertigkeiten, Tasten (Tastatur, Xbox, PlayStation, Touch).
+- **Vektor-Atlas** `public/icons/ui/icons.svg` (ein `<symbol id="i-…">` je Icon) plus Einzeldateien `public/icons/ui/single/<id>.svg`
+  (für Canvas-Karten und CSS), erzeugt von `node tools/build_icons.mjs` – dadurch auf jedem Bildschirm scharf.
+- **Raster** 64 × 64, ca. 4 px Rand. **Umriss** dunkle Tinte `#2e1d14`, runde Ecken und Enden.
+- **Gemalt:** jede Fläche mit Verlauf hell (Licht oben links) → Grundfarbe → dunkel (unten rechts);
+  cremefarbene Lichtkante oben links; leicht unregelmäßige Pinselkante und feine Farbkörnung (SVG-Filter `paint`).
+  Auf Grafikstufen ohne Nachbearbeitung wird der Filter abgeschaltet (glatte Icons, weniger Rechenlast).
+- **Weicher Schlagschatten** nach unten rechts: lesbar auf dunklem Leder und auf Pergament.
+- **Farben** nur aus gedämpften Rampen (Rot, Blau, Gold, Eisen, Holz, Leder, Grün, Feuer, Frost, Lila, Pergament …),
+  passend zu `ART_STYLE.md` – keine Neon- oder Signalfarben.
+- **Tasten:** Controller-Tasten (Xbox, PlayStation) und Touch als Icon, Tastatur als Tastenkappe mit Text (`src/ui/Hud.js` → `BUTTON_LABELS`).
+
+## Verwendung im Code
+
+- Im Text steht statt eines Emojis ein Kürzel `:id:`, z. B. `':coin: 25 Gold'` oder `icon: ':mushroom:'`.
+- `src/ui/UiIcons.js`: `uiText(str)` → HTML mit Icons, `icon(id)` → ein Icon, `uiStrip(str)` → Text ohne Kürzel,
+  `setIconText(el, str)` → Text sicher in ein Element schreiben, `drawUiIcon(ctx, id, x, y, size)` → Icon auf ein Canvas.
+- Sicherheitsnetz: `watchUiIcons()` wandelt Kürzel, die als reiner Text im Bildschirm landen, automatisch um
+  (Attribute wie `title` bekommen den Text ohne Kürzel).
+- **Neues Icon:** Eintrag in `tools/build_icons.mjs` (Musterbogen) oder `tools/icons_more.mjs` ergänzen und
+  `node tools/build_icons.mjs` laufen lassen. Emojis gehören nicht mehr in den Code: `python3 tools/icon_inventory.py --check` muss 0 melden.
+"""
+
+
 def write_md(hits):
-    by_group = collections.defaultdict(lambda: collections.defaultdict(list))
-    for rel, n, ch, text in hits:
-        by_group[group_of(rel)][ch].append((rel, n, text))
-    total = collections.Counter(ch for _, _, ch, _ in hits)
-    out = ['# Icons – Bestandsaufnahme',
+    import json
+    icons = json.load(open(os.path.join(ROOT, 'src/data/iconList.json'), encoding='utf8'))
+    code = ''
+    for r, _, fs in os.walk(os.path.join(ROOT, 'src')):
+        for f in fs:
+            if f.endswith('.js'):
+                code += open(os.path.join(r, f), encoding='utf8').read()
+    used = collections.Counter(re.findall(r':([a-z][a-z0-9_]*):', code))
+    out = ['# Icons',
            '',
            'Automatisch erzeugt mit `python3 tools/icon_inventory.py` (neu erzeugen nach Änderungen).',
            '`--check` meldet, ob noch Emoji-/Unicode-Symbole im Code stehen (Ziel: 0).',
            '',
-           f'**Stand:** {len(total)} verschiedene Symbole an {len(hits)} Stellen in '
-           f'{len({h[0] for h in hits})} Dateien.',
+           f'**Stand:** {len(icons)} gemalte Icons. Emoji-/Unicode-Symbole im Code: **{len(hits)}**.',
            '',
-           'Ersatz: einheitlicher, handgemalt wirkender Icon-Satz in einem Atlas (`public/icons/ui/`), '
-           'eingebunden über `src/ui/Icons.js` (`icon(id)`); Tasten-Glyphen je Eingabegerät '
-           '(Tastatur, Xbox, PlayStation, Touch).',
+           STYLE,
+           '## Icon-Liste',
            '',
-           '## Übersicht (häufigste zuerst)',
-           '',
-           '| Symbol | Name | Stellen |',
-           '|---|---|---|']
-    for ch, c in total.most_common():
-        out.append(f'| {ch} | {name_of(ch)} | {c} |')
-    for name, _ in GROUPS:
-        g = by_group.get(name)
-        if not g:
-            continue
-        out += ['', f'## {name}', '', '| Symbol | Stellen | Beispiel |', '|---|---|---|']
-        for ch, rows in sorted(g.items(), key=lambda kv: -len(kv[1])):
-            rel, n, text = rows[0]
-            sample = text.replace('|', '\\|')
-            if len(sample) > 90:
-                i = max(0, sample.find(ch) - 40)
-                sample = ('…' if i else '') + sample[i:i + 90] + '…'
-            files = sorted({f'{r}:{k}' for r, k, _ in rows})
-            where = ', '.join(f'`{f}`' for f in files[:4]) + (f' (+{len(files) - 4})' if len(files) > 4 else '')
-            out.append(f'| {ch} | {len(rows)} – {where} | `{sample}` |')
+           'Vorschau aller Icons: `node tools/build_icons.mjs <ordner>` schreibt zusätzlich `<ordner>/icons_preview.html`.']
+    groups = collections.OrderedDict()
+    for k, v in icons.items():
+        groups.setdefault(v['group'], []).append((k, v['name']))
+    for g, rows in groups.items():
+        out += ['', f'### {g}', '', '| Kürzel | Name | Stellen im Code |', '|---|---|---|']
+        out += [f'| `:{k}:` | {n} | {used.get(k, 0)} |' for k, n in rows]
+    if hits:
+        by_group = collections.defaultdict(lambda: collections.defaultdict(list))
+        for rel, n, ch, text in hits:
+            by_group[group_of(rel)][ch].append((rel, n, text))
+        out += ['', '## Noch zu ersetzen', '']
+        for name, _ in GROUPS:
+            g = by_group.get(name)
+            if not g:
+                continue
+            out += ['', f'### {name}', '', '| Symbol | Stellen |', '|---|---|']
+            for ch, rows in sorted(g.items(), key=lambda kv: -len(kv[1])):
+                files = sorted({f'{r}:{k}' for r, k, _ in rows})
+                out.append(f'| {ch} | ' + ', '.join(f'`{f}`' for f in files[:6]) + ' |')
     with open(os.path.join(ROOT, 'ICONS.md'), 'w', encoding='utf8') as f:
         f.write('\n'.join(out) + '\n')
 
@@ -112,4 +140,4 @@ if __name__ == '__main__':
             print(f'  {rel}:{n}  {ch}')
         sys.exit(1 if found else 0)
     write_md(found)
-    print(f'ICONS.md geschrieben: {len(set(h[2] for h in found))} Symbole, {len(found)} Stellen')
+    print(f'ICONS.md geschrieben: noch {len(found)} Symbole im Code')

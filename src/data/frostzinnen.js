@@ -14,26 +14,26 @@ export const FROST = {
   width: 110,
   zMax: 12, zMin: -425,
   zones: [
-    { id: 'alm', mood: 'bergwiese', bar: '#a8b88099', name: 'Bergwiesen', icon: '🌼', from: 12, to: -62, level: [16, 17], cap: 22,
+    { id: 'alm', mood: 'bergwiese', bar: '#a8b88099', name: 'Bergwiesen', icon: ':flower:', from: 12, to: -62, level: [16, 17], cap: 22,
       mix: { schneebestie: 2, splitterling: 2, frostgeist: 1 },
       light: { fog: 0xc4ccd0, hemi: 1.2, sun: 2.6 } },
-    { id: 'tannen', mood: 'schneewald', bar: '#7c947c99', name: 'Verschneiter Tannenwald', icon: '🌲', from: -62, to: -132, level: [17, 18], cap: 22,
+    { id: 'tannen', mood: 'schneewald', bar: '#7c947c99', name: 'Verschneiter Tannenwald', icon: ':tree_fir:', from: -62, to: -132, level: [17, 18], cap: 22,
       eliteType: 'schneebestie',
       mix: { schneebestie: 3, frostgeist: 2, splitterling: 1 },
       light: { fog: 0xa8b8c4, hemi: 1.1, sun: 2.3 } },
-    { id: 'pass', mood: 'pass', bar: '#9a948c99', name: 'Passstraße', icon: '🪨', from: -132, to: -200, level: [18, 19], cap: 22, storm: true,
+    { id: 'pass', mood: 'pass', bar: '#9a948c99', name: 'Passstraße', icon: ':rock:', from: -132, to: -200, level: [18, 19], cap: 22, storm: true,
       eliteType: 'frostbaer',
       mix: { frostbaer: 2, schneebestie: 2, frostgeist: 2 },
       light: { fog: 0xb4bcc8, hemi: 1.15, sun: 2.4 } },
-    { id: 'gletscher', mood: 'gletscher', bar: '#8cc8e899', name: 'Gletscher & Eishöhlen', icon: '🧊', from: -200, to: -272, level: [19, 20], cap: 22, storm: true,
+    { id: 'gletscher', mood: 'gletscher', bar: '#8cc8e899', name: 'Gletscher & Eishöhlen', icon: ':ice_block:', from: -200, to: -272, level: [19, 20], cap: 22, storm: true,
       eliteType: 'splitterling',
       mix: { splitterling: 3, frostgeist: 2, frostbaer: 1 },
       light: { fog: 0xb0c8dc, hemi: 1.25, sun: 2.5 } },
-    { id: 'see', mood: 'bergsee', bar: '#6a9cc099', name: 'Zugefrorener Bergsee', icon: '🎣', from: -272, to: -335, level: [20, 21], cap: 22,
+    { id: 'see', mood: 'bergsee', bar: '#6a9cc099', name: 'Zugefrorener Bergsee', icon: ':fishing:', from: -272, to: -335, level: [20, 21], cap: 22,
       eliteType: 'frostgeist',
       mix: { frostgeist: 3, frostbaer: 2, splitterling: 1 },
       light: { fog: 0xa4b8cc, hemi: 1.2, sun: 2.4 } },
-    { id: 'gipfel', mood: 'alpengluehen', bar: '#e0a0a0cc', name: 'Gipfel & Gletschertempel', icon: '🏔️', from: -335, to: -425, level: [21, 22], cap: 22, storm: true,
+    { id: 'gipfel', mood: 'alpengluehen', bar: '#e0a0a0cc', name: 'Gipfel & Gletschertempel', icon: ':mountain:', from: -335, to: -425, level: [21, 22], cap: 22, storm: true,
       eliteType: 'frostbaer',
       mix: { frostbaer: 2, schneebestie: 2, splitterling: 2, frostgeist: 1 },
       light: { fog: 0xd8c0c4, hemi: 1.2, sun: 2.6 } },
@@ -57,11 +57,11 @@ const px = frostPathX;
 
 /** Wegpunkte: Steinsäulen mit Runen und schwebendem Eiskristall. Der erste ist der Ankunftsort. */
 export const FROST_WAYPOINTS = [
-  { id: 'fz_alm', name: 'Almwiese', icon: '🌼', x: px(-4) + 4.5, z: -4, style: 'runensaeule' },
-  { id: 'fz_posten', name: 'Bergposten', icon: '🛡️', x: px(-150) + 5, z: -150, style: 'runensaeule' },
-  { id: 'fz_gletscher', name: 'Gletscherzunge', icon: '🧊', x: px(-224) - 5, z: -224, style: 'runensaeule' },
-  { id: 'fz_see', name: 'Seeufer', icon: '🎣', x: px(-286) + 5, z: -286, style: 'runensaeule' },
-  { id: 'fz_tempel', name: 'Tempeltreppe', icon: '🏔️', x: px(-352) - 4.5, z: -352, style: 'runensaeule' },
+  { id: 'fz_alm', name: 'Almwiese', icon: ':flower:', x: px(-4) + 4.5, z: -4, style: 'runensaeule' },
+  { id: 'fz_posten', name: 'Bergposten', icon: ':sk_shield:', x: px(-150) + 5, z: -150, style: 'runensaeule' },
+  { id: 'fz_gletscher', name: 'Gletscherzunge', icon: ':ice_block:', x: px(-224) - 5, z: -224, style: 'runensaeule' },
+  { id: 'fz_see', name: 'Seeufer', icon: ':fishing:', x: px(-286) + 5, z: -286, style: 'runensaeule' },
+  { id: 'fz_tempel', name: 'Tempeltreppe', icon: ':mountain:', x: px(-352) - 4.5, z: -352, style: 'runensaeule' },
 ];
 
 /** Feste Orte */
@@ -73,8 +73,8 @@ export const MOUNTAIN_POST = { x: px(-158) + 15, z: -158, r: 12, name: 'Bergpost
  *   gunnar  Händler hinter seinem Fellstand (Pelzware mit Wärme, heißer Kräutertee)
  */
 export const FROST_POST_NPCS = [
-  { id: 'hedda', icon: '🛡️', dx: -2.6, dz: -0.6, face: 0.35 },
-  { id: 'gunnar', icon: '🧣', dx: 0.8, dz: 5.5, face: 0 },
+  { id: 'hedda', icon: ':sk_shield:', dx: -2.6, dz: -0.6, face: 0.35 },
+  { id: 'gunnar', icon: ':scarf:', dx: 0.8, dz: 5.5, face: 0 },
 ];
 export const LAKE = { x: px(-305) - 22.5, z: -305, rx: 21, rz: 17 };      // Eisfläche (Ellipse); der Weg läuft am Ostufer
 export const BROOK = { from: { x: -55, z: -58 }, to: { x: 55, z: -84 } };  // Bergbach mit Eisrändern, Holzsteg am Weg

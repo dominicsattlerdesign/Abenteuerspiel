@@ -51,18 +51,18 @@ export class Encounters {
     const options = [];
     if (e.tausch) {
       const T = e.tausch;
-      options.push({ label: `🔄 ${T.text}`, action: () => {
-        if (p.inventory.gold < T.nimmt.gold) { g.hud.toast('Nicht genug Gold! 🪙'); g.audio.play('error'); return; }
+      options.push({ label: `:refresh: ${T.text}`, action: () => {
+        if (p.inventory.gold < T.nimmt.gold) { g.hud.toast('Nicht genug Gold! :coin:'); g.audio.play('error'); return; }
         if (T.gibt.potions?.health && p.potions.health >= INVENTORY.maxPotions) { g.hud.toast('Mehr Tränke passen nicht in deine Tasche!'); g.audio.play('error'); return; }
         p.inventory.gold -= T.nimmt.gold;
         for (const k of ['health', 'mana']) p.potions[k] = Math.min(INVENTORY.maxPotions, p.potions[k] + (T.gibt.potions?.[k] || 0));
         g.audio.play('coin');
         g.hud.setPlayer(p);
-        g.hud.toast('Getauscht! 🤝');
+        g.hud.toast('Getauscht! :merchant:');
         g.menu.close();
       } });
     }
-    options.push({ label: '👋 Mach’s gut!', action: () => g.menu.close() });
+    options.push({ label: ':talk: Mach’s gut!', action: () => g.menu.close() });
     g._showMenu({ icon: e.icon, title: e.name, text: `„${tip}“`, options });
     return true;
   }
@@ -116,7 +116,7 @@ export class Encounters {
     const R = ME.reward, gold = R.goldBase + R.goldPerLevel * c.level;
     p.inventory.gold += gold;
     p.potions.health = Math.min(INVENTORY.maxPotions, p.potions.health + R.potions);
-    const lines = [`+${gold} 🪙`, `+${R.potions} 🧪`];
+    const lines = [`+${gold} :coin:`, `+${R.potions} :potion_life:`];
     if (Math.random() < R.itemChance) {
       const it = generateItem({ level: Math.max(c.level, p.level), rarity: 'magic', classId: p.classId });
       Stats.item('händlerwagen', it.rarity);
@@ -127,7 +127,7 @@ export class Encounters {
     g.hud.setPlayer(p);
     g._refreshLabels();
     g._showMenu({ icon: ME.icon, title: ME.name, text: `„${ME.text.thanks}“<br><small>${lines.join(' · ')}</small>`,
-      options: [{ label: '🎉 Danke!', action: () => g.menu.close() }] });
+      options: [{ label: ':celebrate: Danke!', action: () => g.menu.close() }] });
     g._save(false);
   }
 

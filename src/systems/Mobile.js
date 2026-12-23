@@ -36,8 +36,8 @@ export const Mobile = {
     const el = document.createElement('div');
     el.className = 'tap-start';
     el.innerHTML = `<div class="ts-box"><img class="ts-logo" src="${BRAND.logo}" alt="${BRAND.name}">
-      <div class="ts-go">${touch ? '👆 Zum Starten tippen' : '👆 Zum Starten klicken oder eine Taste drücken'}</div>
-      <div class="ts-small">🔊 Mit Ton spielen macht mehr Spaß</div></div>`;
+      <div class="ts-go">${touch ? ':touch_tap: Zum Starten tippen' : ':touch_tap: Zum Starten klicken oder eine Taste drücken'}</div>
+      <div class="ts-small">:sound: Mit Ton spielen macht mehr Spaß</div></div>`;
     root.appendChild(el);
     let done = false;
     const go = (e) => {
@@ -90,7 +90,7 @@ export const Mobile = {
     // --- Hochformat ---
     const hint = document.createElement('div');
     hint.className = 'rotate-hint';
-    hint.innerHTML = `<div class="rh-phone">📱</div><div class="rh-title">Bitte Gerät drehen</div>
+    hint.innerHTML = `<div class="rh-phone">:mobile:</div><div class="rh-title">Bitte Gerät drehen</div>
       <div class="rh-text">Das Abenteuer spielt im Querformat.</div>`;
     document.body.appendChild(hint);
     const check = () => {

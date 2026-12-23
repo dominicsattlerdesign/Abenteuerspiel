@@ -201,7 +201,7 @@ export class EnemyManager {
   damage(e, def, owner, fromPos, quiet = false) {
     if (e.dead || e.untargetable) return;
     if (e.invulnerable > 0) { // Boss beim Brüllen: kein Schaden
-      if (Math.random() < 0.15) this.effects.number(e.position, '🛡️', 'info');
+      if (Math.random() < 0.15) this.effects.number(e.position, ':sk_shield:', 'info');
       return;
     }
     const st = owner.stats;
@@ -224,7 +224,7 @@ export class EnemyManager {
     if (e.inShell && el !== e.def.shell.pierce) {
       dmg = Math.max(1, Math.round(dmg * (1 - e.def.shell.guard)));
       const now = performance.now() / 1000;
-      if (now - (e.shellHintAt || -9) > ELEMENT_RULES.hintGap) { e.shellHintAt = now; this.effects.number(e.position, '🐚 Im Haus!', 'resist'); }
+      if (now - (e.shellHintAt || -9) > ELEMENT_RULES.hintGap) { e.shellHintAt = now; this.effects.number(e.position, ':shell: Im Haus!', 'resist'); }
     }
     // Schlagstärke (src/data/attacks.js → FEEL): bestimmt Rückstoß, Taumeln, Funken, Hit Stop
     const feelId = def.feel || (def.type === 'projectile' || def.arrow ? 'ranged' : 'skill');
@@ -233,13 +233,13 @@ export class EnemyManager {
     // Elite-Frostbär im Eispanzer: wenig Schaden, bis die Betäubungsleiste voll ist (dann bricht der Panzer)
     if (e.shellUp) {
       dmg = Math.max(1, Math.round(dmg * (1 - e.def.iceShell.guard)));
-      if (now - (e.shellHintAt || -9) > ELEMENT_RULES.hintGap) { e.shellHintAt = now; this.effects.number(e.position, '🧊 Eispanzer!', 'resist'); }
+      if (now - (e.shellHintAt || -9) > ELEMENT_RULES.hintGap) { e.shellHintAt = now; this.effects.number(e.position, ':ice_block: Eispanzer!', 'resist'); }
     }
     // Splitterling: schwere Treffer (Wucht) zerschlagen ihn schneller
     const brittle = e.def?.brittle && e.def.brittle.feels.includes(feelId);
     if (brittle) {
       dmg = Math.round(dmg * e.def.brittle.damage);
-      if (now - (e.hintAt || -9) > ELEMENT_RULES.hintGap) { e.hintAt = now; this.effects.number(e.position, '🔨 Wucht!', 'weak'); }
+      if (now - (e.hintAt || -9) > ELEMENT_RULES.hintGap) { e.hintAt = now; this.effects.number(e.position, ':hammer: Wucht!', 'weak'); }
     }
     // Schwer betäubt: nimmt mehr Schaden (src/data/combat.js → STUN_BAR.vulnerable)
     if (e.isBroken) dmg = Math.round(dmg * (STUN_BAR.vulnerable[e.heavy ? 'boss' : e.tierId] ?? 1.3));
@@ -254,7 +254,7 @@ export class EnemyManager {
         if (e.shellUp) this._breakShell(e);
         const top = (e.top || 1) * (e.scale || 1);
         this.effects.stunBurst({ x: e.position.x, y: top, z: e.position.z }, e.radius);
-        this.effects.number(e.position, e.heavy ? '💫 Am Boden!' : '💫 Betäubt!', 'info');
+        this.effects.number(e.position, e.heavy ? ':st_stun: Am Boden!' : ':st_stun: Betäubt!', 'info');
         this.sound?.('stunBreak', e.heavy ? 1 : 0.7);
         this.stunBreak = e.heavy ? 'boss' : 'enemy';   // für Hit Stop / Kamerawackeln im Spiel
         if (!quiet) this.hitFeel = 'finisher';
@@ -310,7 +310,7 @@ export class EnemyManager {
     const top = (e.top || 1) * e.scale;
     this.effects.shatter?.({ x: e.position.x, y: top * 0.75, z: e.position.z }, 30, ICE_COLS, 1.2 * e.scale);
     this.effects.ring(e.position, 2.6, 0xbfe8ff);
-    this.effects.number(e.position, '💥 Panzer gebrochen!', 'weak');
+    this.effects.number(e.position, ':impact: Panzer gebrochen!', 'weak');
     this.sound?.('shatter', 1);
   }
 
@@ -350,7 +350,7 @@ export class EnemyManager {
       const dps = Math.min(A.maxDps * more, Math.max(1, dmg * A.dps * power * more));
       const had = !!e.burn;
       e.burn = { time: A.time, dps: Math.max(dps, e.burn?.dps || 0), acc: e.burn?.acc || 0, owner, smoke: 0 };
-      if (!had) this.effects.number(e.position, '🔥', 'info');
+      if (!had) this.effects.number(e.position, ':el_fire:', 'info');
     } else if (el === 'frost') {
       e.applySlow(A.slow, A.time * Math.min(1.5, power));
       e.frostT = A.time * Math.min(1.5, power);   // Reif-Anzeige
@@ -406,7 +406,7 @@ export class EnemyManager {
     e.ice.scale.set(r, r * 1.3, r);
     e.ice.visible = true;
     this.effects.puff(e.position, [0xffffff, 0xbfe6f2, 0x9fd4e8]);
-    this.effects.number(e.position, '❄️ Eingefroren!', 'info');
+    this.effects.number(e.position, ':st_frozen: Eingefroren!', 'info');
   }
 
   /** Nachbrennen und Eisblöcke (pro Frame für alle aktiven Gegner) */

@@ -53,8 +53,8 @@ export default function vorlage(gebiet) {
   // --- Wegsteine (der erste ist der Ankunftsort beim Reisen über die Weltkarte) ---
   const wp = (suffix, name, icon, z) => ({ id: `${gebiet.id}_${suffix}`, name, icon, x: pathX(z) + 4, z });
   const waypoints = [
-    wp('start', `${gebiet.name} – Ankunft`, gebiet.symbol || '🗿', 1),
-    wp('mitte', `${gebiet.name} – Wegmitte`, '🗿', -70),
+    wp('start', `${gebiet.name} – Ankunft`, gebiet.symbol || ':waypoint:', 1),
+    wp('mitte', `${gebiet.name} – Wegmitte`, ':waypoint:', -70),
   ];
 
   // --- Gegner-Lager, Truhen ----------------------------------------------
@@ -96,7 +96,7 @@ export default function vorlage(gebiet) {
     build(game, world) {
       game.enemies.spawnCamps(world, camps);
       game.loot.placeForestChests(world, chests);
-      game._addPortal(scene.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
+      game._addPortal(scene.portal, 0x6fe0ff, ':home: Dorf', 'Reisen: Dorf Sonnental',
         () => game.travel('village', AREAS.village.arrive));
       buildArena(world, pathX(ARENA.z), ARENA.z, ARENA.radius);
     },

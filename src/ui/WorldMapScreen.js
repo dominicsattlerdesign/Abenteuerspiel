@@ -1,6 +1,7 @@
 import { MAP_W, MAP_H, INK, drawBase, rng, smoothPath, inkCloud } from './WorldMapArt.js';
 import { attachGestures } from './Gestures.js';
 import { GEBIETE, WORLD_HOME } from '../data/areas.js';
+import { setIconText, drawUiIcon, firstIcon, uiStrip } from './UiIcons.js';
 
 /**
  * Weltkarte des Reichs (Pergament): Sonnental in der Mitte, offene Gebiete farbig,
@@ -176,8 +177,8 @@ export class WorldMapScreen {
   _confirm() {
     const a = this.areas.find((x) => x.id === this.sel);
     if (!a) return;
-    if (!a.open) { this.opts.sound?.('error'); this.hud.toast('Dieses Gebiet ist noch unerforscht. 🌫️'); return; }
-    if (!this.opts.travel) { this.opts.sound?.('error'); this.hud.toast('Reisen kannst du an der Reisestation auf dem Dorfplatz 🗺️'); return; }
+    if (!a.open) { this.opts.sound?.('error'); this.hud.toast('Dieses Gebiet ist noch unerforscht. :wind:'); return; }
+    if (!this.opts.travel) { this.opts.sound?.('error'); this.hud.toast('Reisen kannst du an der Reisestation auf dem Dorfplatz :map:'); return; }
     if (a.id === this.opts.current) { this.hud.toast(`Du bist schon im ${a.name}`); return; }
     const go = this.opts.onTravel;
     this.close();
@@ -192,9 +193,9 @@ export class WorldMapScreen {
     const a = this._shownOpen(a0) === a0.open ? a0 : { ...a0, open: false };
     const fresh = this.reveal?.popped && this.reveal.ids.has(a.id);
     const inf = this.opts.info(a.id);
-    this.q('.wm-symbol').textContent = a.open ? a.symbol : '🔒';
+    setIconText(this.q('.wm-symbol'), a.open ? a.symbol : ':lock:');
     this.q('.wm-name').textContent = a.open ? a.name : '???';
-    this.q('.wm-status').innerHTML = a.open ? (a.id === this.opts.current ? '📍 Hier bist du' : fresh ? '✨ Neu entdeckt!' : '✨ Offen') : '🌫️ Unerforscht';
+    this.q('.wm-status').innerHTML = a.open ? (a.id === this.opts.current ? ':pin: Hier bist du' : fresh ? ':sparkle: Neu entdeckt!' : ':sparkle: Offen') : ':wind: Unerforscht';
     const prev = this.q('.wm-preview');
     prev.innerHTML = '';
     const img = new Image();
@@ -202,32 +203,32 @@ export class WorldMapScreen {
     prev.appendChild(img);
     if (!a.open) {
       this.q('.wm-rows').innerHTML = `<p class="wm-unknown">Dieses Gebiet ist noch unerforscht.</p>
-        <div class="wm-row"><span>⚔️ Empfohlenes Level</span><b>${a.empfohlenesLevel[0]}–${a.empfohlenesLevel[1]}</b></div>
-        ${inf.unlock ? `<p class="wm-hint">🔑 ${inf.unlock}</p>` : ''}`;
+        <div class="wm-row"><span>:swords: Empfohlenes Level</span><b>${a.empfohlenesLevel[0]}–${a.empfohlenesLevel[1]}</b></div>
+        ${inf.unlock ? `<p class="wm-hint">:key_item: ${inf.unlock}</p>` : ''}`;
     } else {
       const row = (icon, label, val) => `<div class="wm-row"><span>${icon} ${label}</span><b>${val}</b></div>`;
       const qs = inf.quests || [];
       this.q('.wm-rows').innerHTML =
-        row('⚔️', 'Empfohlenes Level', `${a.empfohlenesLevel[0]}–${a.empfohlenesLevel[1]}`) +
-        row('🗿', 'Wegsteine entdeckt', `${inf.waypoints[0]} / ${inf.waypoints[1]}`) +
-        row('📜', 'Offene Aufträge', qs.length || '–') +
+        row(':swords:', 'Empfohlenes Level', `${a.empfohlenesLevel[0]}–${a.empfohlenesLevel[1]}`) +
+        row(':waypoint:', 'Wegsteine entdeckt', `${inf.waypoints[0]} / ${inf.waypoints[1]}`) +
+        row(':quest:', 'Offene Aufträge', qs.length || '–') +
         (qs.length ? `<ul class="wm-quests">${qs.map((t) => `<li>${t}</li>`).join('')}</ul>` : '') +
-        (inf.rescue ? row('🏡', 'Bewohner zu retten', inf.rescue.length ? inf.rescue.length : 'alle gerettet ✅')
+        (inf.rescue ? row(':home:', 'Bewohner zu retten', inf.rescue.length ? inf.rescue.length : 'alle gerettet :confirm:')
           + (inf.rescue.length ? `<ul class="wm-quests">${inf.rescue.map((t) => `<li>${t}</li>`).join('')}</ul>` : '') : '') +
-        row('👑', 'Boss', inf.boss === null ? '–' : inf.boss ? `${inf.bossName || ''} besiegt ✅` : `${inf.bossName || ''} wartet`);
+        row(':crown:', 'Boss', inf.boss === null ? '–' : inf.boss ? `${inf.bossName || ''} besiegt :confirm:` : `${inf.bossName || ''} wartet`);
     }
     const act = this.q('.wm-action');
     const b = (x) => this.hud.btn(x);
-    if (!a.open) act.innerHTML = '<div class="wm-locked">🔒 Noch nicht bereisbar</div>';
-    else if (!this.opts.travel) act.innerHTML = '<div class="wm-locked">🗺️ Reisen kannst du an der Reisestation auf dem Dorfplatz</div>';
-    else if (a.id === this.opts.current) act.innerHTML = '<div class="wm-locked">📍 Du bist hier</div>';
+    if (!a.open) act.innerHTML = '<div class="wm-locked">:lock: Noch nicht bereisbar</div>';
+    else if (!this.opts.travel) act.innerHTML = '<div class="wm-locked">:map: Reisen kannst du an der Reisestation auf dem Dorfplatz</div>';
+    else if (a.id === this.opts.current) act.innerHTML = '<div class="wm-locked">:pin: Du bist hier</div>';
     else act.innerHTML = `<button class="wm-go">${b('confirm')} Hinreisen</button>`;
   }
 
   _renderHelp() {
     const b = (x) => this.hud.btn(x);
     this.q('.wm-help').innerHTML = this.input.mode === 'touch'
-      ? `<span>👆 Gebiet antippen${this.opts.travel ? ' · nochmal tippen: reisen' : ''}</span><span>🤏 Zwei Finger: Zoom</span><span class="wm-close">✖ Schließen</span>`
+      ? `<span>:touch_tap: Gebiet antippen${this.opts.travel ? ' · nochmal tippen: reisen' : ''}</span><span>:pinch: Zwei Finger: Zoom</span><span class="wm-close">:close: Schließen</span>`
       : `<span>${b('nav')} Gebiet wählen</span><span>${b('tabL')}${b('tabR')} Zoom</span>
       ${this.opts.travel ? `<span>${b('confirm')} Reisen</span>` : ''}<span class="wm-close">${b('back')} Schließen</span>`;
   }
@@ -372,7 +373,7 @@ export class WorldMapScreen {
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(190,140,50,.8)'; ctx.stroke();
     ctx.beginPath(); ctx.arc(home.x, home.y, 49 * pulse, 0, Math.PI * 2);
     ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(190,140,50,.5)'; ctx.stroke();
-    this._label(ctx, home.x, home.y + 62, '🏡 Sonnental', true, true);
+    this._label(ctx, home.x, home.y + 62, ':home: Sonnental', true, true);
     if (this.opts.current === 'village') this._pin(ctx, home.x + 30, home.y - 40);
 
     // Gebiets-Plaketten (die gewählte hebt sich an)
@@ -395,10 +396,10 @@ export class WorldMapScreen {
       ctx.lineWidth = 3; ctx.strokeStyle = a.open ? '#a07a36' : '#6e6252'; ctx.stroke();
       ctx.beginPath(); ctx.arc(x, ty, r - 5, 0, Math.PI * 2); ctx.lineWidth = 1; ctx.strokeStyle = INK; ctx.stroke();
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      if (a.open) { ctx.font = `${r * 1.05}px "Segoe UI Emoji", "Noto Color Emoji", sans-serif`; ctx.fillText(a.symbol, x, ty + 1); }
+      if (a.open) drawUiIcon(ctx, firstIcon(a.symbol) || 'map', x, ty, r * 1.4);
       else {
         ctx.fillStyle = INK; ctx.font = `bold ${r * 1.05}px Alegreya, Georgia, serif`; ctx.fillText('?', x, ty + 2);
-        ctx.font = `${r * 0.6}px "Segoe UI Emoji", "Noto Color Emoji", sans-serif`; ctx.fillText('🔒', x + r * 0.72, ty + r * 0.62);
+        drawUiIcon(ctx, 'lock', x + r * 0.72, ty + r * 0.62, r * 0.8);
       }
       this._label(ctx, x, ty + r + 17, a.open ? a.name : '???', sel, a.open);
       if (a.empfohlenesLevel) this._levelTag(ctx, x, ty + r + 17 + (sel ? 21 : 19), a.empfohlenesLevel, a.open);
@@ -433,27 +434,30 @@ export class WorldMapScreen {
     return pts;
   }
 
-  _label(ctx, x, y, text, strong, open) {
+  _label(ctx, x, y, label, strong, open) {
+    const ic = firstIcon(label), text = uiStrip(label), isz = strong ? 18 : 16;
     ctx.font = `${strong ? 'bold ' : ''}${strong ? 17 : 15}px Alegreya, Georgia, serif`;
-    const w = ctx.measureText(text).width + 16, h = strong ? 24 : 21;
+    const w = ctx.measureText(text).width + 16 + (ic ? isz + 4 : 0), h = strong ? 24 : 21;
     ctx.beginPath();
     ctx.roundRect ? ctx.roundRect(x - w / 2, y - h / 2, w, h, 5) : ctx.rect(x - w / 2, y - h / 2, w, h);
     ctx.fillStyle = open ? 'rgba(244,232,204,.92)' : 'rgba(220,210,190,.85)'; ctx.fill();
     ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(74,56,38,.7)'; ctx.stroke();
     ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, x, y + 1);
+    if (ic) drawUiIcon(ctx, ic, x - w / 2 + 8 + isz / 2, y, isz);
+    ctx.fillText(text, x + (ic ? (isz + 4) / 2 : 0), y + 1);
   }
 
   /** Kleines Schild unter dem Namen: empfohlenes Level des Gebiets */
   _levelTag(ctx, x, y, [from, to], open) {
-    const text = `⚔️ Level ${from}–${to}`;
+    const text = `Level ${from}–${to}`;
     ctx.font = '13px Alegreya, Georgia, serif';
-    const w = ctx.measureText(text).width + 12, h = 17;
+    const w = ctx.measureText(text).width + 28, h = 17;
     ctx.beginPath();
     ctx.roundRect ? ctx.roundRect(x - w / 2, y - h / 2, w, h, 4) : ctx.rect(x - w / 2, y - h / 2, w, h);
     ctx.fillStyle = open ? 'rgba(120,70,40,.85)' : 'rgba(96,86,74,.75)'; ctx.fill();
     ctx.fillStyle = '#f6ead0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, x, y + 1);
+    drawUiIcon(ctx, 'swords', x - w / 2 + 11, y, 13);
+    ctx.fillText(text, x + 8, y + 1);
   }
 
   /** „Du bist hier“-Nadel */

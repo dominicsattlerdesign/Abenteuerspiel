@@ -129,7 +129,7 @@ export class Loot {
     const k = Math.max(0.3, chest.iceHp / 7);
     chest.ice.scale.set(1, k, 1);
     if (chest.iceHp > 0) {
-      if (!chest.thawHint) { chest.thawHint = true; g.hud.toast(fire ? '🔥 Das Eis schmilzt!' : '🧊 Knack! Noch ein paar Schläge – Feuer taut schneller.'); }
+      if (!chest.thawHint) { chest.thawHint = true; g.hud.toast(fire ? ':el_fire: Das Eis schmilzt!' : ':ice_block: Knack! Noch ein paar Schläge – Feuer taut schneller.'); }
       return;
     }
     // aufgetaut!
@@ -139,7 +139,7 @@ export class Loot {
     if (chest.obstacle) chest.obstacle.r = 0.6;
     g.effects.impact?.chunks?.(p, 14, 1.3);
     g.audio.play('shatter');
-    g.hud.toast('🧊 Die Truhe ist aufgetaut – jetzt kannst du sie öffnen!');
+    g.hud.toast(':ice_block: Die Truhe ist aufgetaut – jetzt kannst du sie öffnen!');
     if (chest.id) { const q = g.quest; (q.thawedChests ||= []).includes(chest.id) || q.thawedChests.push(chest.id); }
     g.quests?.onThaw?.(g.world?.areaId);
   }
@@ -408,7 +408,7 @@ export class Loot {
           if (dist < 0.5) {
             inv.gold += d.amount;
             this.game.audio.play('coins');
-            this.game.effects.number(p.position, `+${d.amount} 🪙`, 'gold');
+            this.game.effects.number(p.position, `+${d.amount} :coin:`, 'gold');
             this._remove(d);
           }
         }
@@ -495,10 +495,10 @@ export class Loot {
   interact() {
     const f = this.focus;
     if (!f) return null;
-    if (f.type === 'chest' && f.chest.ice) return { msg: '🧊 Eingefroren! Schlag das Eis kaputt – mit Feuer taut es schneller.', full: true };
-    if (f.type === 'chest') return { msg: `${this.openChest(f.chest)} geöffnet! ✨` };
+    if (f.type === 'chest' && f.chest.ice) return { msg: ':ice_block: Eingefroren! Schlag das Eis kaputt – mit Feuer taut es schneller.', full: true };
+    if (f.type === 'chest') return { msg: `${this.openChest(f.chest)} geöffnet! :sparkle:` };
     const inv = this.game.player.inventory;
-    if (!inv.add(f.drop.item)) return { msg: 'Dein Rucksack ist voll! 🎒', full: true };
+    if (!inv.add(f.drop.item)) return { msg: 'Dein Rucksack ist voll! :backpack:', full: true };
     const item = f.drop.item;
     this._remove(f.drop);
     return { item };

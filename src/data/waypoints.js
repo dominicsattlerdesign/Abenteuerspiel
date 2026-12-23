@@ -9,7 +9,7 @@ import { FROST_WAYPOINTS } from './frostzinnen.js';
  * Aktiviert wird ein Wegstein, wenn man daran vorbeiläuft. Der Dorf-Wegstein ist von Anfang an aktiv.
  */
 export const WAYPOINT_LIST = [
-  { id: 'dorf', area: 'village', name: 'Dorf Sonnental', icon: '🏡', x: -6.5, z: 9.5 },
+  { id: 'dorf', area: 'village', name: 'Dorf Sonnental', icon: ':home:', x: -6.5, z: 9.5 },
   ...WAYPOINTS.map((w) => ({ ...w, area: 'forest' })),
   { ...ARENA_WAYPOINT, area: 'forest', boss: true },
 ];

@@ -67,8 +67,8 @@ export class IceGate {
     if (d < 9 && !this.hinted) {
       this.hinted = true;
       g.hud.toast(st === 'active'
-        ? `🔷 Das Tor ist zugefroren. Bring die drei Runensteine aus den Eishöhlen her! (${g.quests.n(QID)}/3)`
-        : '🧊 Dickes Eis versperrt das Tor. Vielleicht weiß man am Bergposten, wie man es öffnet.');
+        ? `:el_frost: Das Tor ist zugefroren. Bring die drei Runensteine aus den Eishöhlen her! (${g.quests.n(QID)}/3)`
+        : ':ice_block: Dickes Eis versperrt das Tor. Vielleicht weiß man am Bergposten, wie man es öffnet.');
     }
     if (d > 16) this.hinted = false;
   }
@@ -79,7 +79,7 @@ export class IceGate {
     this.anim = { t: 0, from: g.player.position.clone().setY(1.2), melted: false };
     for (const s of this.stones) { s.userData.rest = s.position.y; s.visible = true; s.position.copy(this.anim.from); }
     g.audio.play('questReady');
-    g.hud.showBanner('🔷 Die Runensteine erwachen!', 'Sie fliegen zu ihren Fassungen …', 2.2);
+    g.hud.showBanner(':el_frost: Die Runensteine erwachen!', 'Sie fliegen zu ihren Fassungen …', 2.2);
   }
 
   _animate(dt) {
@@ -114,7 +114,7 @@ export class IceGate {
     if (A.t > 4.0) {
       this.anim = null;
       this._setOpen(false);
-      g.hud.showBanner('⛩️ Das Tor im Eis ist offen!', 'Der Weg zum Gletschertempel ist frei', 3);
+      g.hud.showBanner(':temple: Das Tor im Eis ist offen!', 'Der Weg zum Gletschertempel ist frei', 3);
       g.audio.play('questDone');
       const q = questById(QID);
       if (q && g.quests.st(QID) === 'ready') g._questReward(q);

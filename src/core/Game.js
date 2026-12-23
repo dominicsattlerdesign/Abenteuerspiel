@@ -70,10 +70,10 @@ const NO_INPUT = { move: { x: 0, y: 0 }, pressed: () => false, held: () => false
 
 /** Schilder über den Haustüren (nur Häuser, in denen jemand etwas anbietet) */
 const DOOR_SIGNS = {
-  smithy: '⚒️ Schmiede', witch: '🧪 Hexenhütte', tavern: '🍄 Taverne',
-  elder: '👵 Oma Linde', barn: '📦 Lagerhaus',
-  forester: '🏹 Försterhaus', herbal: '🍄 Kräuterhütte', bazaar: '🐪 Basar', observatory: '🔭 Sternwarte', desertforge: '⚒️ Wüstenschmiede',
-  berghuette: '🧭 Berghütte', kristall: '💎 Kristallwerkstatt', fischer: '🎣 Fischerhütte',
+  smithy: ':smith: Schmiede', witch: ':potion_life: Hexenhütte', tavern: ':tavern: Taverne',
+  elder: ':person: Oma Linde', barn: ':crate: Lagerhaus',
+  forester: ':cls_ranger: Försterhaus', herbal: ':mushroom: Kräuterhütte', bazaar: ':camel: Basar', observatory: ':telescope: Sternwarte', desertforge: ':hammer: Wüstenschmiede',
+  berghuette: ':compass: Berghütte', kristall: ':el_frost: Kristallwerkstatt', fischer: ':fishing: Fischerhütte',
 };
 import { Portal } from '../entities/Portal.js';
 import { Chest } from '../entities/Chest.js';
@@ -307,7 +307,7 @@ export class Game {
         this._refreshLabels();
         this._startPlaying();
         this.effects.puff(this.player.position, [0xffe14d, 0xffffff, 0xff9ad0]);
-        this.hud.showBanner(`Willkommen, ${this.player.name}! ✨`, '🏡 Dorf Sonnental – sprich zuerst mit Oma Linde ❗', 3.5);
+        this.hud.showBanner(`Willkommen, ${this.player.name}! :sparkle:`, ':home: Dorf Sonnental – sprich zuerst mit Oma Linde :quest_new:', 3.5);
         this._save(false);
       },
     });
@@ -583,7 +583,7 @@ export class Game {
     const p = this.player;
     const xp = Math.round(enemyXp(e.tierId, e.level, p.level) * (e.minion ? ENEMY_XP.minionFactor : 1));
     if (e.tierId === 'elite') {
-      this.hud.toast(`👑 ${e.name} besiegt!`);
+      this.hud.toast(`:crown: ${e.name} besiegt!`);
       this.input.rumble(0.7, 300);
       this.rig.shake(0.28);
     }
@@ -605,7 +605,7 @@ export class Game {
     this.effects.levelUp(p.position);
     this.audio.play('levelUp');
     this.input.rumble(0.6, 400);
-    this.hud.showBanner(`⭐ Level ${p.level}! ⭐`,
+    this.hud.showBanner(`:xp: Level ${p.level}! :xp:`,
       `+1 Skillpunkt – drücke ${this.hud.btn('inventory')} für den Skilltree`, 3.2);
   }
 
@@ -636,7 +636,7 @@ export class Game {
       return;
     }
     if (!f || p.fainted) { h.setPrompt(null); return; }
-    if (f.type === 'chest') h.setPrompt(f.chest.ice ? `🧊 Eingefroren: ${f.chest.def.name} (Eis zerschlagen – Feuer taut schneller)` : `${h.btn('interact')} Öffnen: ${f.chest.def.name}`);
+    if (f.type === 'chest') h.setPrompt(f.chest.ice ? `:ice_block: Eingefroren: ${f.chest.def.name} (Eis zerschlagen – Feuer taut schneller)` : `${h.btn('interact')} Öffnen: ${f.chest.def.name}`);
     else {
       const it = f.drop.item;
       h.setPrompt(`${h.btn('interact')} Aufheben: <span style="color:${RARITIES[it.rarity].color}">${it.name}</span>`);
@@ -648,7 +648,7 @@ export class Game {
       if (res?.item) {
         this.audio.play('pickup');
         this.effects.number(this.player.position, `+ ${res.item.name}`, 'info');
-        if (res.item.rarity === 'legendary') { h.toast('Legendär! 🌟'); this.input.rumble(0.6, 300); }
+        if (res.item.rarity === 'legendary') { h.toast('Legendär! :skillpoint:'); this.input.rumble(0.6, 300); }
       }
     }
   }
@@ -710,22 +710,22 @@ export class Game {
         this.effects.sparkleUp(p.position, heal ? 0x7dff8a : 0x6fb8ff);
         this.audio.play('drink');
         this.effects.number(p.position, `+${ev.amount}`, heal ? 'heal' : 'mana');
-      } else if (ev.type === 'noMana') this.hud.toast('Nicht genug Mana! 💧');
+      } else if (ev.type === 'noMana') this.hud.toast('Nicht genug Mana! :mana:');
       else if (ev.type === 'noPotion') this.hud.toast(ev.kind === 'health' ? 'Keine Lebenstränke mehr!' : 'Keine Manatränke mehr!');
       else if (ev.type === 'dodge') this._dodgeFx(ev);
       else if (ev.type === 'block') {   // Schild hat geblockt: Klonk, Funken, „Geblockt!“
         const f = p.facing, at = p.position.clone().add(new THREE.Vector3(Math.sin(f - 0.6) * 0.5, 0, Math.cos(f - 0.6) * 0.5));
         this.audio.play('block');
         this.effects.blockSpark(at);
-        this.effects.number(p.position, '🛡️ Geblockt!', 'block');
+        this.effects.number(p.position, ':sk_shield: Geblockt!', 'block');
         this.input.rumble(0.4, 80);
       } else if (ev.type === 'needsWeapon') {
         this.audio.play('nope');
         this.hud.toast(`${ev.name} – benötigt ${needsText(ev.needs)}`);
       }
-      else if (ev.type === 'sticky') this.effects.number(p.position, ev.kind === 'frost' ? '❄️ Steifgefroren!' : '🕸️ Klebrig!', 'info');
-      else if (ev.type === 'held') this.effects.number(p.position, '🦂 Gepackt!', 'info');
-      else if (ev.type === 'full') this.hud.toast(ev.kind === 'health' ? 'Leben ist schon voll ❤️' : 'Mana ist schon voll 💧');
+      else if (ev.type === 'sticky') this.effects.number(p.position, ev.kind === 'frost' ? ':st_frozen: Steifgefroren!' : ':web: Klebrig!', 'info');
+      else if (ev.type === 'held') this.effects.number(p.position, ':scorpion: Gepackt!', 'info');
+      else if (ev.type === 'full') this.hud.toast(ev.kind === 'health' ? 'Leben ist schon voll :heart:' : 'Mana ist schon voll :mana:');
     }
     p.events.length = 0;
   }
@@ -773,8 +773,8 @@ export class Game {
       this.lastWaypoint = w.id;
       this.travel(w.area, arrivalAt(w), () => {
         this.effects.sparkleUp(p.position, 0xfff3b0);
-        const goldTxt = lost > 0 ? ` Leider sind ${lost} 🪙 aus der Tasche gefallen.` : '';
-        this.hud.showBanner('☀️ Ausgeschlafen!', `${w.icon} ${w.name}`, 2.4);
+        const goldTxt = lost > 0 ? ` Leider sind ${lost} :coin: aus der Tasche gefallen.` : '';
+        this.hud.showBanner(':sun: Ausgeschlafen!', `${w.icon} ${w.name}`, 2.4);
         const rec = boss && boss !== BOSS ? boss.text.recovered : 'Kribbelbein hat sich erholt – versuch’s nochmal!';
         this.hud.toast(boss ? `${rec}${goldTxt}` : `Wieder ganz fit!${goldTxt}`);
       });
@@ -856,7 +856,7 @@ export class Game {
       this.areasUnlocked.add(g.id);
       loadArea(g.id).catch(() => {});
       if (!quiet) {
-        this.hud.showBanner('🗺️ Ein neuer Weg hat sich geöffnet!', `${g.symbol} ${g.name} – reise über die Weltkarte am Dorfplatz dorthin`, 4.5);
+        this.hud.showBanner(':map: Ein neuer Weg hat sich geöffnet!', `${g.symbol} ${g.name} – reise über die Weltkarte am Dorfplatz dorthin`, 4.5);
         this.audio.play('unlock');
         this.input.rumble(0.4, 300);
       }
@@ -898,7 +898,7 @@ export class Game {
         tr.cardShown = true;
         const g = gebietById(tr.areaId);
         this.hud.showTravelCard({ name: tr.areaId === 'village' ? AREAS.village.name : AREAS[tr.areaId]?.name || g?.name,
-          icon: tr.areaId === 'village' ? '🏡' : g?.symbol || '🗺️', tip: this._travelTip(), level: g?.empfohlenesLevel });
+          icon: tr.areaId === 'village' ? ':home:' : g?.symbol || ':map:', tip: this._travelTip(), level: g?.empfohlenesLevel });
       }
       const hold = tr.cardShown ? 1.7 : 0;
       if (tr.t >= half + hold && tr.ready) {
@@ -912,7 +912,7 @@ export class Game {
         this._buildArea(tr.areaId, first ? arrivalAt(first) : tr.arrive === 'start' ? AREAS[tr.areaId].arrive : tr.arrive);
         this._arrived(from, tr.areaId);
         this.hud.hideTravelCard();
-        if (tr.failed) this.hud.toast('Dieses Gebiet konnte nicht geladen werden – zurück ins Dorf 🏡');
+        if (tr.failed) this.hud.toast('Dieses Gebiet konnte nicht geladen werden – zurück ins Dorf :home:');
       }
     } else {
       const back = tr.slow ? 1.4 : half;   // nach Ohnmacht langsam aufblenden
@@ -946,7 +946,7 @@ export class Game {
   /** Nach der Ankunft: Im Dorf neue Ware & automatisch speichern */
   _arrived(from, to) {
     const A = AREAS[to], g = gebietById(to);
-    this.hud.showBanner(to === 'village' ? `🏡 ${A.name}` : `${g?.symbol || '🌲'} ${A.name}`,
+    this.hud.showBanner(to === 'village' ? `:home: ${A.name}` : `${g?.symbol || ':tree_fir:'} ${A.name}`,
       to === 'village' ? 'Hier bist du sicher.' : 'Pass gut auf dich auf!', 2.2);
     if (to === 'village') {
       if (from !== 'village') { this._restockShop(); this.services.restock(); this.board.refresh(); }
@@ -994,7 +994,7 @@ export class Game {
       this.settlement.build(this.world, this.village);
       // Auftragstafel am Dorfplatz
       this.interactables.push({ pos: new THREE.Vector3(JOB_BOARD.x + Math.sin(JOB_BOARD.rot) * 1.3, 0, JOB_BOARD.z + Math.cos(JOB_BOARD.rot) * 1.3),
-        range: 2.2, label: 'Auftragstafel lesen 📋', board: true, action: () => this.board.open() });
+        range: 2.2, label: 'Auftragstafel lesen :board:', board: true, action: () => this.board.open() });
       this.villageLife = new VillageLife(this, this.world, this.village);
       // Bewohner: mit RT/F ansprechen
       for (const n of this.village.npcs) {
@@ -1014,15 +1014,15 @@ export class Game {
       const ts = VILLAGE.travelStation;
       this.travelStation = buildTravelStation(root, ts.x, ts.z, worldAreas((id) => this.areaOpen(id)), ts.rot);
       this.world.obstacles.push({ x: ts.x, z: ts.z, r: 1.3 });
-      this.interactables.push({ pos: new THREE.Vector3(ts.x - 0.9, 0, ts.z + 1.1), range: 2.4, label: 'Weltkarte: Reisen 🗺️',
+      this.interactables.push({ pos: new THREE.Vector3(ts.x - 0.9, 0, ts.z + 1.1), range: 2.4, label: 'Weltkarte: Reisen :map:',
         action: () => this._openWorldMap(true) });
       // Portal in den Funkelwald (Anfang)
-      this._addPortal(A.portal, 0x8a6bff, '🌲 Funkelwald', 'Reisen: Funkelwald',
+      this._addPortal(A.portal, 0x8a6bff, ':tree_fir: Funkelwald', 'Reisen: Funkelwald',
         () => this.travel('forest', AREAS.forest.arrive));
       // Dein eigenes Portal zurück zu der Stelle, an der du es geöffnet hast
       if (this.townPortalPos) {
         const tp = this.townPortalPos;
-        this._addPortal(VILLAGE.townPortal, 0x6fe0ff, '✨ Dein Portal', 'Reisen: zurück zu deinem Portal',
+        this._addPortal(VILLAGE.townPortal, 0x6fe0ff, ':sparkle: Dein Portal', 'Reisen: zurück zu deinem Portal',
           () => this.travel('forest', { x: tp.x, z: tp.z + 1.6 }));
       }
     } else {
@@ -1063,13 +1063,13 @@ export class Game {
 
   _addTownPortalInForest() {
     const tp = this.townPortalPos;
-    this.townPortalIt = this._addPortal(tp, 0x6fe0ff, '✨ Dein Portal', 'Reisen: Dorf Sonnental',
+    this.townPortalIt = this._addPortal(tp, 0x6fe0ff, ':sparkle: Dein Portal', 'Reisen: Dorf Sonnental',
       () => this.travel('village', AREAS.village.arrive));
   }
 
   /** Steuerkreuz unten / T: Portal ins Dorf öffnen (nur im Wald) */
   _openTownPortal() {
-    if (this.world.areaId === 'village') { this.hud.toast('Du bist schon im Dorf 🏡'); return; }
+    if (this.world.areaId === 'village') { this.hud.toast('Du bist schon im Dorf :home:'); return; }
     const p = this.player;
     // Altes Portal entfernen
     if (this.townPortalIt) {
@@ -1086,7 +1086,7 @@ export class Game {
     this.effects.puff(new THREE.Vector3(this.townPortalPos.x, 0.5, this.townPortalPos.z), [0x6fe0ff, 0xffffff, 0xb08aff]);
     this.audio.play('unlock');
     this.input.rumble(0.3, 150);
-    this.hud.toast('Portal ins Dorf geöffnet ✨');
+    this.hud.toast('Portal ins Dorf geöffnet :sparkle:');
     this._refreshLabels();
   }
 
@@ -1107,9 +1107,9 @@ export class Game {
         const mark = this._npcMark(it.npc.talk || it.npc.id);
         list.push({ pos: it.npc.position, height: it.npc.id === 'paul' ? 2.2 : 2.9, html: `${mark}${it.npc.icon} ${it.npc.name}` });
       } else if (it.portal) list.push({ pos: it.portal.position, height: 3.6, html: it.portal.label });
-      else if (it.wp) list.push({ pos: it.wp.pos, height: 3.6, html: it.wp.active ? `🗿 ${it.wp.icon} ${it.wp.name}` : '🗿 Wegstein' });
-      else if (it.gate) list.push({ pos: it.pos, height: 5.6, html: '🕷️ Kribbelbeins Reich' });
-      else if (it.board) list.push({ pos: it.pos, height: 3.0, html: `${this._npcMark('board')}📋 Auftragstafel` });
+      else if (it.wp) list.push({ pos: it.wp.pos, height: 3.6, html: it.wp.active ? `:waypoint: ${it.wp.icon} ${it.wp.name}` : ':waypoint: Wegstein' });
+      else if (it.gate) list.push({ pos: it.pos, height: 5.6, html: ':spider: Kribbelbeins Reich' });
+      else if (it.board) list.push({ pos: it.pos, height: 3.0, html: `${this._npcMark('board')}:board: Auftragstafel` });
     }
     for (const it of this.interactables) {
       if (it.door) {
@@ -1118,30 +1118,30 @@ export class Game {
         const giver = Object.keys(QUEST_GIVERS).find((g) => QUEST_GIVERS[g].house === it.door.def.id);
         const mark = giver ? this._npcMark(giver) : '';
         list.push({ pos: it.pos, height: 3.2, html: mark + sign });
-      } else if (it.exit) list.push({ pos: it.pos, height: 1.4, html: '🚪 Ausgang' });
+      } else if (it.exit) list.push({ pos: it.pos, height: 1.4, html: ':door: Ausgang' });
     }
-    if (this.stashChest) list.push({ pos: this.stashChest.position, height: 1.6, html: '📦 Lagertruhe' });
+    if (this.stashChest) list.push({ pos: this.stashChest.position, height: 1.6, html: ':chest: Lagertruhe' });
     this.hud.setWorldLabels(list);
     this._updateQuestHud();
   }
 
-  /** Symbol über Auftraggebern: ❗ (Oma Linde am Anfang), 📜 neuer Auftrag, ✅ abgeben */
+  /** Symbol über Auftraggebern: :quest_new: (Oma Linde am Anfang), :quest: neuer Auftrag, :quest_done: abgeben */
   _npcMark(id) {
-    if (id === 'elder' && !this.quest.talkedToElder) return '<span class="mark">❗</span>';
-    if (this.rescue.isCaged(id)) return '<span class="mark">❗</span>';
-    if (this.encounters.isWaiting(id)) return '<span class="mark ready">✅</span>';
+    if (id === 'elder' && !this.quest.talkedToElder) return '<span class="mark">:quest_new:</span>';
+    if (this.rescue.isCaged(id)) return '<span class="mark">:quest_new:</span>';
+    if (this.encounters.isWaiting(id)) return '<span class="mark ready">:quest_done:</span>';
     const m = this.quests.markFor(id);
-    return m ? `<span class="mark ${m === '✅' ? 'ready' : 'new'}">${m}</span>` : '';
+    return m ? `<span class="mark ${m === ':quest_done:' ? 'ready' : 'new'}">${m}</span>` : '';
   }
 
   _updateQuestHud() {
     const q = this.quest;
-    if (!q.talkedToElder) { this.hud.setQuest('📜 <b>Aufgabe:</b> Besuche Oma Linde im Haus mit dem Uhrturm 🕰️'); return; }
+    if (!q.talkedToElder) { this.hud.setQuest(':quest: <b>Aufgabe:</b> Besuche Oma Linde im Haus mit dem Uhrturm :time:'); return; }
     const list = this.quests.tracked(3);
-    if (q.bossDefeated && q.rewardClaimed && !list.length) { this.hud.setQuest('🏆 <b>Geschafft!</b> Der Funkelwald ist gerettet!'); return; }
-    if (q.bossDefeated && !q.rewardClaimed && !list.length) { this.hud.setQuest('🏆 <b>Geschafft!</b> Hol dir deine Belohnung bei Oma Linde 👵'); return; }
+    if (q.bossDefeated && q.rewardClaimed && !list.length) { this.hud.setQuest(':trophy: <b>Geschafft!</b> Der Funkelwald ist gerettet!'); return; }
+    if (q.bossDefeated && !q.rewardClaimed && !list.length) { this.hud.setQuest(':trophy: <b>Geschafft!</b> Hol dir deine Belohnung bei Oma Linde :person:'); return; }
     const html = list.map((t) => `<div class="qt ${t.main ? 'main' : ''} ${this.quests.st(t.id)}">${t.icon} <b>${t.title}</b><br><small>${this.quests.progressText(t)}</small></div>`).join('');
-    this.hud.setQuest(html || '📜 Neue Aufträge gibt es im Dorf – achte auf 📜!');
+    this.hud.setQuest(html || ':quest: Neue Aufträge gibt es im Dorf – achte auf :quest:!');
   }
 
   /**
@@ -1263,7 +1263,7 @@ export class Game {
       this.audio.play('waypoint');
       this.input.rumble(0.4, 250);
       this.quests.onWaypoint(w.id);
-      this.hud.showBanner('🗿 Wegstein aktiviert!', `${w.icon} ${w.name} – hierher kannst du jetzt reisen`, 2.8);
+      this.hud.showBanner(':waypoint: Wegstein aktiviert!', `${w.icon} ${w.name} – hierher kannst du jetzt reisen`, 2.8);
       this._refreshLabels();
       this._save(false);
     }
@@ -1312,7 +1312,7 @@ export class Game {
       unlock: g?.status === 'gesperrt' ? bedingungText(g.freischaltBedingung) : null,
       // noch nicht gerettete Leute: gefundene mit Namen, unentdeckte als „?“
       rescue: RESCUE_NPCS.some((r) => r.herkunft === id) ? RESCUE_NPCS.filter((r) => r.herkunft === id && !this.settlement.rescued(r.id))
-        .map((r) => (this.settlement.npc[r.id].found ? `${r.icon} ${r.name}` : '❔')) : null,
+        .map((r) => (this.settlement.npc[r.id].found ? `${r.icon} ${r.name}` : ':quest_done:')) : null,
     };
   }
 
@@ -1355,28 +1355,28 @@ export class Game {
     for (const w of WAYPOINT_LIST) {
       if (w.area !== areaId) continue;
       const on = this.waypoints.includes(w.id);
-      out.push({ x: w.x, z: w.z, icon: '🗿', wpId: w.id, dim: !on, ring: on ? 'rgba(255,200,110,.95)' : null,
+      out.push({ x: w.x, z: w.z, icon: ':waypoint:', wpId: w.id, dim: !on, ring: on ? 'rgba(255,200,110,.95)' : null,
         label: on ? w.name : 'Wegstein' });
     }
     if (areaId === this.world.areaId) {
-      for (const pt of this.portals) out.push({ x: pt.position.x, z: pt.position.z, icon: '🌀', label: (pt.label || '').replace(/^\S+\s/, '') });
+      for (const pt of this.portals) out.push({ x: pt.position.x, z: pt.position.z, icon: ':portal:', label: (pt.label || '').replace(/^\S+\s/, '') });
     } else if (areaId === 'village') {
-      out.push({ x: AREAS.village.portal.x, z: AREAS.village.portal.z, icon: '🌀', label: 'Funkelwald' });
+      out.push({ x: AREAS.village.portal.x, z: AREAS.village.portal.z, icon: ':portal:', label: 'Funkelwald' });
     }
     if (areaId === 'village') {
       const ts = VILLAGE.travelStation;
-      out.push({ x: ts.x, z: ts.z, icon: '🗺️', label: 'Reisestation (Weltkarte)' });
+      out.push({ x: ts.x, z: ts.z, icon: ':map:', label: 'Reisestation (Weltkarte)' });
       out.push(...this.settlement.mapSymbols(mini));
     }
     if (areaId === 'village' && !mini) {
       for (const b of VILLAGE.buildings) {
         const sign = DOOR_SIGNS[b.id];
-        out.push({ x: b.x, z: b.z, icon: sign ? sign.split(' ')[0] : '🏠', label: b.name.replace(/„.*“/, '').trim() });
+        out.push({ x: b.x, z: b.z, icon: sign ? sign.split(' ')[0] : ':home:', label: b.name.replace(/„.*“/, '').trim() });
       }
     }
     if (areaId === 'forest') {
       const a = FOREST.arena;
-      out.push({ x: forestPathX(a.z), z: a.z, icon: '🕷️', label: 'Kribbelbeins Reich' });
+      out.push({ x: forestPathX(a.z), z: a.z, icon: ':boss:', label: 'Kribbelbeins Reich' });
     } else if (areaId !== 'village') out.push(...(loadedArea(areaId)?.mapSymbols?.(mini) || []));
     if (areaId !== 'village') out.push(...this.rescue.mapSymbols(areaId, mini), ...this.services.chestSymbols(areaId), ...this.services.mapSymbols(areaId), ...this.encounters.mapSymbols(areaId));
     out.push(...this._questSymbols(areaId, mini));
@@ -1410,15 +1410,15 @@ export class Game {
   _gateMenu() {
     const again = this.quest.bossDefeated;
     this._showMenu({
-      icon: '🕷️', title: 'Kribbelbeins Reich',
+      icon: ':spider:', title: 'Kribbelbeins Reich',
       text: again
         ? 'Die Königin ist zurück und will eine Revanche! Noch einmal kämpfen? (wieder mit toller Beute)'
         : `Hinter dem Netz wartet <b>Königin Kribbelbein</b>.<br>Rote Flächen am Boden zeigen ihre Angriffe – raus da oder ${this.hud.btn('dodge')} ausweichen!<br>
            <small>Tipp: Nimm genug Tränke mit. Empfohlen ab Level ${BOSS.recommended}, du bist Level ${this.player.level}.</small>`,
       focus: 0,
       options: [
-        { label: '⚔️ Netz zerreißen – los geht’s!', action: () => { this.menu.close(); this._openGate(); } },
-        { label: '↩️ Noch nicht', action: () => this.menu.close() },
+        { label: ':swords: Netz zerreißen – los geht’s!', action: () => { this.menu.close(); this._openGate(); } },
+        { label: ':back: Noch nicht', action: () => this.menu.close() },
       ],
     });
   }
@@ -1538,7 +1538,7 @@ export class Game {
       case 'introName':
         bf.showBar = true;
         if (bf.cfg) this.hud.showBanner(`${bf.cfg.icon} ${bf.cfg.name}`, bf.cfg.title, 2.6);
-        else this.hud.showBanner('🕷️ Königin Kribbelbein', 'Herrin des Spinnenwegs', 2.6);
+        else this.hud.showBanner(':spider: Königin Kribbelbein', 'Herrin des Spinnenwegs', 2.6);
         this.audio.play('rumble');
         break;
       case 'hiss': this.audio.play('hiss'); this.audio.play('click'); if (ev.big) { this.rig.shake(0.35); this.input.rumble(0.6, 400); } break;
@@ -1569,7 +1569,7 @@ export class Game {
         }
         this.audio.play('thump'); this.rig.shake(0.28);
         break;
-      case 'summon': this.hud.toast(bf.cfg?.text.summon || 'Spinnchen, zu Hilfe! 🕷️'); break;
+      case 'summon': this.hud.toast(bf.cfg?.text.summon || 'Spinnchen, zu Hilfe! :spider:'); break;
       // --- Sandtyrann ---
       case 'sting':
         this.audio.play('thump'); this.audio.play('splat', 0.7);
@@ -1583,7 +1583,7 @@ export class Game {
       case 'spines': this.audio.play('whooshHeavy'); break;
       case 'phase': {
         const txt = (bf.cfg?.text.phase || { 2: ['Phase 2!', 'Ihre Augen glühen – sie ruft ihre Spinnchen!'], 3: ['Phase 3!', 'Es wird dunkel – die Netze ziehen sich zusammen!'] })[ev.phase];
-        this.hud.showBanner(`⚠️ ${txt[0]}`, txt[1], 2.6);
+        this.hud.showBanner(`:warning: ${txt[0]}`, txt[1], 2.6);
         this.audio.play('rumble'); this.rig.shake(0.84); this.input.rumble(1, 600);
         break;
       }
@@ -1701,10 +1701,10 @@ export class Game {
     setTimeout(() => this._checkAreaUnlocks(), 6000);
     this.quests.onBossDefeated();
     setGate(this.world, f.gate, true);
-    this._addPortal({ x: f.arenaCenter.x, z: f.arenaCenter.z - 5 }, 0xffd23a, '🏡 Heimreise', 'Reisen: Dorf Sonnental',
+    this._addPortal({ x: f.arenaCenter.x, z: f.arenaCenter.z - 5 }, 0xffd23a, ':home: Heimreise', 'Reisen: Dorf Sonnental',
       () => this.travel('village', AREAS.village.arrive));
     this._refreshLabels();
-    setTimeout(() => this.hud.showBanner('🏆 Gewonnen! 🏆',
+    setTimeout(() => this.hud.showBanner(':trophy: Gewonnen! :trophy:',
       first ? 'Kribbelbein ist zu Staub zerfallen, ihre Netze lösen sich auf. Der Funkelwald ist gerettet!' : 'Revanche gewonnen! Wieder tolle Beute!', 5), 900);
     this._save(false);
   }
@@ -1727,7 +1727,7 @@ export class Game {
       this.loot.dropQuestItem(at.clone().add(new THREE.Vector3(0, 0, 2)), { color: 0x6fd0ff, onPick: () => {
         this.quest[cfg.shardKey || 'heartShard'] = true;
         const q = this.quests.deliveriesFor('elder').find((x) => x.target.needs === (cfg.shardKey || 'heartShard'));
-        this.hud.showBanner(`💎 ${cfg.text.shard}`, q ? `Bring ihn zu Oma Linde nach Sonnental` : 'Quest-Gegenstand erhalten', 3);
+        this.hud.showBanner(`:el_frost: ${cfg.text.shard}`, q ? `Bring ihn zu Oma Linde nach Sonnental` : 'Quest-Gegenstand erhalten', 3);
         this.audio.play('questReady');
         this._refreshLabels();
         this._save(false);
@@ -1739,12 +1739,12 @@ export class Game {
     if (p.gainXp(bossXp) > 0) this._levelUp();
     this.quest[bf.doneKey] = true;
     this.quests.onBossDefeated(bf.area);
-    if (first) { p.inventory.gold += cfg.reward.gold; this.effects.number(at.clone().setY(2), `+${cfg.reward.gold} 🪙`, 'gold'); }
+    if (first) { p.inventory.gold += cfg.reward.gold; this.effects.number(at.clone().setY(2), `+${cfg.reward.gold} :coin:`, 'gold'); }
     setTimeout(() => this._checkAreaUnlocks(), 6000);
-    this._addPortal({ x: bf.center.x, z: bf.center.z - 5 }, 0xffd23a, '🏡 Heimreise', 'Reisen: Dorf Sonnental',
+    this._addPortal({ x: bf.center.x, z: bf.center.z - 5 }, 0xffd23a, ':home: Heimreise', 'Reisen: Dorf Sonnental',
       () => this.travel('village', AREAS.village.arrive));
     this._refreshLabels();
-    setTimeout(() => this.hud.showBanner('🏆 Gewonnen! 🏆', first ? cfg.text.win : cfg.text.rematch, 5), 900);
+    setTimeout(() => this.hud.showBanner(':trophy: Gewonnen! :trophy:', first ? cfg.text.win : cfg.text.rematch, 5), 900);
     this._save(false);
   }
 
@@ -1752,10 +1752,10 @@ export class Game {
   _elderReward() {
     const p = this.player, R = BOSS.reward;
     this._showMenu({
-      icon: '👵', title: 'Oma Linde',
+      icon: ':person:', title: 'Oma Linde',
       text: `„${p.name}, du hast es geschafft! Königin Kribbelbein ist weg und alle Tiere im Funkelwald sind wieder fröhlich.
-        Das ganze Dorf feiert dich! Hier, das ist für dich:“<br><b>🪙 ${R.gold} Gold</b> und <b style="color:#ff9a2a">ein legendärer Helm</b>`,
-      options: [{ label: '🎉 Danke, Oma Linde!', action: () => {
+        Das ganze Dorf feiert dich! Hier, das ist für dich:“<br><b>:coin: ${R.gold} Gold</b> und <b style="color:#ff9a2a">ein legendärer Helm</b>`,
+      options: [{ label: ':celebrate: Danke, Oma Linde!', action: () => {
         this.quest.rewardClaimed = true;
         if (this.quests.st('kribbelbein') !== 'done') this.quests.finish('kribbelbein');
         p.inventory.gold += R.gold;
@@ -1764,7 +1764,7 @@ export class Game {
         this.menu.close();
         this.effects.levelUp(p.position);
         this.audio.play('victory');
-        this.hud.showBanner('🎁 Belohnung!', `+${R.gold} 🪙 · ${helm.name}`, 3);
+        this.hud.showBanner(':gift: Belohnung!', `+${R.gold} :coin: · ${helm.name}`, 3);
         this._refreshLabels();
         this._save(false);
       } }],
@@ -1813,16 +1813,16 @@ export class Game {
       text = q.text.offer;
       extra = `<b>Belohnung:</b> ${this._rewardPreview(q)}`;
       buttons = [
-        { label: '✅ Annehmen', primary: true, action: () => { close(); this._acceptQuest(q); } },
-        { label: '🕐 Später', action: later },
+        { label: ':confirm: Annehmen', primary: true, action: () => { close(); this._acceptQuest(q); } },
+        { label: ':time: Später', action: later },
       ];
     } else if (mode === 'active') {
       text = q.text.active;
       extra = `<b>Ziel:</b> ${this.quests.progressText(q)}`;
-      buttons = [{ label: '👍 Mach ich!', primary: true, action: close }];
+      buttons = [{ label: ':confirm: Mach ich!', primary: true, action: close }];
     } else {
       text = q.text.done;
-      buttons = [{ label: mode === 'deliver' ? `${q.thing.icon} Übergeben` : '🎁 Belohnung annehmen', primary: true,
+      buttons = [{ label: mode === 'deliver' ? `${q.thing.icon} Übergeben` : ':gift: Belohnung annehmen', primary: true,
         action: () => { this.questDialog.close(); this._questReward(q); } }];
     }
     this.questDialog.open({ name: G.name, icon: G.icon, portrait: this._portrait(npcId), questTitle: q.title,
@@ -1831,20 +1831,20 @@ export class Game {
 
   _rewardPreview(q) {
     const r = q.reward || {}, out = [];
-    if (r.gold) out.push(`🪙 ${r.gold}`);
-    if (r.xp) out.push(`⭐ ${r.xp} XP`);
-    if (r.skillPoint) out.push(`🌟 ${r.skillPoint} Skillpunkt`);
-    if (r.potions?.health) out.push(`🧪 ${r.potions.health}× Leben`);
-    if (r.potions?.mana) out.push(`🫙 ${r.potions.mana}× Mana`);
+    if (r.gold) out.push(`:coin: ${r.gold}`);
+    if (r.xp) out.push(`:xp: ${r.xp} XP`);
+    if (r.skillPoint) out.push(`:skillpoint: ${r.skillPoint} Skillpunkt`);
+    if (r.potions?.health) out.push(`:potion_life: ${r.potions.health}× Leben`);
+    if (r.potions?.mana) out.push(`:jar: ${r.potions.mana}× Mana`);
     if (r.item) out.push(`<span class="r-${r.item.rarity}">${RARITIES[r.item.rarity].name}${r.item.slot === 'weapon' ? 'e Waffe' : 'es Ausrüstungsteil'}</span>`);
-    if (r.luck) out.push('🍀 Glücksstein');
+    if (r.luck) out.push(':clover: Glücksstein');
     return out.join(' · ') || 'Ein großes Dankeschön!';
   }
 
   _acceptQuest(q) {
     this.quests.accept(q.id);
     this.audio.play('questNew');
-    this.hud.showBanner(`📜 Neuer Auftrag: ${q.title}`, q.where?.hint ? `${q.goal} – ${q.where.hint}` : q.goal, 3.2);
+    this.hud.showBanner(`:quest: Neuer Auftrag: ${q.title}`, q.where?.hint ? `${q.goal} – ${q.where.hint}` : q.goal, 3.2);
     this._refreshLabels();
     this._save(false);
   }
@@ -1853,7 +1853,7 @@ export class Game {
   _questReady(q) {
     this.audio.play('questReady');
     this.input.rumble(0.4, 200);
-    if (q.type !== 'boss') this.hud.showBanner(`✅ ${q.title}`, q.turnIn ? `Geschafft! ${q.turnIn.text}` : `Geschafft! Zurück zu ${QUEST_GIVERS[q.giver].name}`, 2.8);
+    if (q.type !== 'boss') this.hud.showBanner(`:confirm: ${q.title}`, q.turnIn ? `Geschafft! ${q.turnIn.text}` : `Geschafft! Zurück zu ${QUEST_GIVERS[q.giver].name}`, 2.8);
     this._refreshLabels();
   }
 
@@ -1876,17 +1876,17 @@ export class Game {
     this.effects.levelUp(p.position);
     this.input.rumble(0.6, 350);
     const lines = [];
-    if (r.gold) lines.push(`<div class="rw-line">🪙 <b>${r.gold}</b> Gold</div>`);
-    if (r.xp) lines.push(`<div class="rw-line">⭐ <b>${r.xp}</b> Erfahrung</div>`);
-    if (r.skillPoint) lines.push(`<div class="rw-line">🌟 <b>${r.skillPoint}</b> Skillpunkt <small>für den Fertigkeitsbaum</small></div>`);
-    if (r.potions?.health) lines.push(`<div class="rw-line">🧪 <b>${r.potions.health}</b> Lebenstränke</div>`);
-    if (r.potions?.mana) lines.push(`<div class="rw-line">🫙 <b>${r.potions.mana}</b> Manatränke</div>`);
+    if (r.gold) lines.push(`<div class="rw-line">:coin: <b>${r.gold}</b> Gold</div>`);
+    if (r.xp) lines.push(`<div class="rw-line">:xp: <b>${r.xp}</b> Erfahrung</div>`);
+    if (r.skillPoint) lines.push(`<div class="rw-line">:skillpoint: <b>${r.skillPoint}</b> Skillpunkt <small>für den Fertigkeitsbaum</small></div>`);
+    if (r.potions?.health) lines.push(`<div class="rw-line">:potion_life: <b>${r.potions.health}</b> Lebenstränke</div>`);
+    if (r.potions?.mana) lines.push(`<div class="rw-line">:jar: <b>${r.potions.mana}</b> Manatränke</div>`);
     for (const it of r.items) lines.push(`<div class="rw-line rw-item">${iconHtml(it, 56)} <span class="r-${it.rarity}">${it.name}</span></div>`);
-    if (r.luck) lines.push('<div class="rw-line">🍀 <b>Glücksstein</b> <small>– du findest ab jetzt mehr Schätze!</small></div>');
+    if (r.luck) lines.push('<div class="rw-line">:clover: <b>Glücksstein</b> <small>– du findest ab jetzt mehr Schätze!</small></div>');
     this._showMenu({
-      icon: '🏆', title: `Auftrag erfüllt: ${q.title}`,
-      text: `<div class="rw-list">${lines.join('') || '<div class="rw-line">💛 Ein dickes Dankeschön!</div>'}</div>`,
-      options: [{ label: '🎉 Super!', action: () => { this.menu.close(); if (ups > 0) this._levelUp('only'); } }],
+      icon: ':trophy:', title: `Auftrag erfüllt: ${q.title}`,
+      text: `<div class="rw-list">${lines.join('') || '<div class="rw-line">:heart: Ein dickes Dankeschön!</div>'}</div>`,
+      options: [{ label: ':celebrate: Super!', action: () => { this.menu.close(); if (ups > 0) this._levelUp('only'); } }],
     });
     this._refreshLabels();
     this._save(false);
@@ -1933,15 +1933,15 @@ export class Game {
 
   /** Pausenmenü → Aufträge */
   _showQuestLog(fromPause = true) {
-    const Q = this.quests, row = (q) => `<div class="ql-row ${q.main ? 'main' : ''}">${q.icon} <b>${q.title}</b>${q.main ? ' <small>⭐ Hauptgeschichte</small>' : ''}${
-      q.typ === 'auftragstafel' ? ' <small>📋 Tafel</small>' : q.typ === 'kopfgeld' ? ' <small>🎯 Kopfgeld</small>' : ''}<br><small>${Q.progressText(q)}${
-      Q.st(q.id) === 'active' && q.where?.hint ? ` · 📍 ${q.where.hint}` : ''}</small></div>`;
+    const Q = this.quests, row = (q) => `<div class="ql-row ${q.main ? 'main' : ''}">${q.icon} <b>${q.title}</b>${q.main ? ' <small>:xp: Hauptgeschichte</small>' : ''}${
+      q.typ === 'auftragstafel' ? ' <small>:board: Tafel</small>' : q.typ === 'kopfgeld' ? ' <small>:target: Kopfgeld</small>' : ''}<br><small>${Q.progressText(q)}${
+      Q.st(q.id) === 'active' && q.where?.hint ? ` · :pin: ${q.where.hint}` : ''}</small></div>`;
     const areaOf = (q) => q.area || q.where?.area || 'forest';
     const open = QUESTS.filter((q) => ['active', 'ready'].includes(Q.st(q.id)));
     const done = QUESTS.filter((q) => Q.st(q.id) === 'done' && !q.board);
     const givers = [...new Set(QUESTS.filter((q) => !q.board && Q.available(q) && (q.giver !== 'elder' || this.quest.talkedToElder)).map((q) => q.giver))];
     const S = this.settlement;
-    let html = `<div class="ql-sub">🏡 <b>Bewohner von Sonnental: ${S.rescuedCount()} / ${S.total} gerettet</b></div>`;
+    let html = `<div class="ql-sub">:home: <b>Bewohner von Sonnental: ${S.rescuedCount()} / ${S.total} gerettet</b></div>`;
     // nach Gebiet gruppiert (Funkelwald, Glutsand-Weiten …)
     const ids = ['forest', ...GEBIETE.map((g) => g.id).filter((id) => id !== 'forest')];
     let any = false;
@@ -1952,18 +1952,18 @@ export class Game {
       if (!list.length && !caught.length) continue;
       any = true;
       const g = gebietById(id);
-      html += `<div class="ql-area">${g?.symbol || '🗺️'} ${AREAS[id]?.name || g?.name || id}</div>` + list.map(row).join('');
-      for (const r of caught) html += `<div class="ql-row">❗ <b>${r.icon} ${r.name}</b> <small>ist gefangen – befreie sie/ihn!</small></div>`;
-      if (res.unknown) html += `<div class="ql-row"><small>❔ Hier ruft noch jemand um Hilfe …</small></div>`;
+      html += `<div class="ql-area">${g?.symbol || ':map:'} ${AREAS[id]?.name || g?.name || id}</div>` + list.map(row).join('');
+      for (const r of caught) html += `<div class="ql-row">:quest_new: <b>${r.icon} ${r.name}</b> <small>ist gefangen – befreie sie/ihn!</small></div>`;
+      if (res.unknown) html += `<div class="ql-row"><small>:quest_done: Hier ruft noch jemand um Hilfe …</small></div>`;
     }
-    if (!any) html += '<div class="ql-row">Gerade keine Aufträge. Schau nach 📜 im Dorf und an der 📋 Auftragstafel!</div>';
-    if (givers.length) html += `<div class="ql-sub">📜 Neue Aufträge bei: ${givers.map((g) => QUEST_GIVERS[g].name).join(', ')}</div>`;
-    if (done.length) html += `<div class="ql-sub">✔️ Erledigt: ${done.map((q) => q.title).join(' · ')}</div>`;
+    if (!any) html += '<div class="ql-row">Gerade keine Aufträge. Schau nach :quest: im Dorf und an der :board: Auftragstafel!</div>';
+    if (givers.length) html += `<div class="ql-sub">:quest: Neue Aufträge bei: ${givers.map((g) => QUEST_GIVERS[g].name).join(', ')}</div>`;
+    if (done.length) html += `<div class="ql-sub">:confirm: Erledigt: ${done.map((q) => q.title).join(' · ')}</div>`;
     this._showMenu({
-      icon: '📜', title: 'Aufträge', text: `<div class="ql">${html}</div>`,
+      icon: ':quest:', title: 'Aufträge', text: `<div class="ql">${html}</div>`,
       onBack: () => (fromPause ? this._openPause(1) : this.menu.close()),
       closeOn: fromPause ? [] : ['questlog'],
-      options: [{ label: '↩️ Zurück', action: () => (fromPause ? this._openPause(1) : this.menu.close()) }],
+      options: [{ label: ':back: Zurück', action: () => (fromPause ? this._openPause(1) : this.menu.close()) }],
     });
   }
 
@@ -1989,12 +1989,12 @@ export class Game {
     this.hud.setPrompt(null);
     if (mode === 'mountain') {
       this.shopScreen.open('smith', this.player, this._mountWares(),
-        { title: '🧣 Händler Gunnar', sub: 'Pelzware mit Wärme für die Berge – neue Ware nach jedem Besuch im Dorf!' });
+        { title: ':scarf: Händler Gunnar', sub: 'Pelzware mit Wärme für die Berge – neue Ware nach jedem Besuch im Dorf!' });
       return;
     }
     if (mode === 'trader') {
       this.shopScreen.open('smith', this.player, this._postWares(),
-        { title: '🧺 Händlerin Samira', sub: 'Seltene Ware aus der Wüste – neue Kisten nach jedem Besuch im Dorf!' });
+        { title: ':basket: Händlerin Samira', sub: 'Seltene Ware aus der Wüste – neue Kisten nach jedem Besuch im Dorf!' });
       return;
     }
     this.shopScreen.open(mode, this.player, mode === 'smith' ? this.shopStock : this.stash);
@@ -2010,25 +2010,25 @@ export class Game {
     if (id === 'ruben') { this._talkRuben(); return; }
     if (id === 'hedda') { this._talkHedda(); return; }
     if (id === 'gunnar') { this._talkGunnar(); return; }
-    if (id === 'paul') { this._say('🧒', 'Dorfkind Paul', '„Peng! Zack! Ich bin ein Ritter! … Na gut, ein kleiner Ritter. Aber bald ein großer!“'); return; }
-    if (id === 'konrad') { this._say('🛡️', 'Wache Konrad', '„Ich passe auf, dass nichts aus dem Funkelwald ins Dorf krabbelt. Pass du im Wald gut auf dich auf!“'); return; }
+    if (id === 'paul') { this._say(':person:', 'Dorfkind Paul', '„Peng! Zack! Ich bin ein Ritter! … Na gut, ein kleiner Ritter. Aber bald ein großer!“'); return; }
+    if (id === 'konrad') { this._say(':sk_shield:', 'Wache Konrad', '„Ich passe auf, dass nichts aus dem Funkelwald ins Dorf krabbelt. Pass du im Wald gut auf dich auf!“'); return; }
     if (id === 'smith') this._openShop('smith');
     else if (id === 'witch') this._openWitch();
     else if (id === 'elder') this._talkElder();
-    else if (id === 'apprentice') this._say('🔨', 'Geselle Kurt', '„Ich übe hier draußen am Amboss! Meister Bruno ist drinnen in der Schmiede und verkauft Ausrüstung. Geh einfach durch die Tür!“');
+    else if (id === 'apprentice') this._say(':hammer:', 'Geselle Kurt', '„Ich übe hier draußen am Amboss! Meister Bruno ist drinnen in der Schmiede und verkauft Ausrüstung. Geh einfach durch die Tür!“');
     else if (id === 'host') this._showMenu({
-      icon: '🍄', title: 'Wirtin Greta',
+      icon: ':mushroom:', title: 'Wirtin Greta',
       text: '„Willkommen im <b>Fröhlichen Pilz</b>! Setz dich, wärm dich am Kamin. Meine Gäste wissen viel über den Funkelwald – frag sie ruhig!“',
       options: [
-        { label: '🥛 Einen Pilzkakao, bitte! <small>(+Leben)</small>', action: () => {
+        { label: ':jar: Einen Pilzkakao, bitte! <small>(+Leben)</small>', action: () => {
           const p = this.player; p.health = p.stats.maxHealth; this.effects.sparkleUp?.(p.position, 0xff7fae);
-          this.audio.play('drink'); this.hud.toast('Mmmh! Du fühlst dich topfit ❤️'); this.menu.close(); } },
-        { label: '💡 Hast du einen Tipp?', action: () => { this._leaveMenu(); this._say('🍄', 'Wirtin Greta', this._tip()); } },
-        { label: '👋 Tschüss!', action: () => this.menu.close() },
+          this.audio.play('drink'); this.hud.toast('Mmmh! Du fühlst dich topfit :heart:'); this.menu.close(); } },
+        { label: ':hint: Hast du einen Tipp?', action: () => { this._leaveMenu(); this._say(':mushroom:', 'Wirtin Greta', this._tip()); } },
+        { label: ':talk: Tschüss!', action: () => this.menu.close() },
       ] });
     else {
       const n = this.interior?.npcs.find((q) => q.id === id);
-      this._say(n?.icon || '🙂', n?.name || 'Gast', this._tip());
+      this._say(n?.icon || ':face:', n?.name || 'Gast', this._tip());
     }
   }
 
@@ -2041,12 +2041,12 @@ export class Game {
       'Bei Hitze hilft Frost – die Wüstentiere mögen Kälte gar nicht.',
     ];
     this._showMenu({
-      icon: '🧺', title: 'Händlerin Samira',
+      icon: ':basket:', title: 'Händlerin Samira',
       text: '„Willkommen im <b>Staubkrug</b>! Hier draußen gibt es Dinge, die du in Sonnental nicht findest. Schau dich ruhig um!“',
       options: [
-        { label: '🛒 Waren ansehen', action: () => { this._leaveMenu(); this._openShop('trader'); } },
-        { label: '💡 Hast du einen Tipp?', action: () => { this._leaveMenu(); this._say('🧺', 'Händlerin Samira', `„${tips[Math.floor(Math.random() * tips.length)]}“`); } },
-        { label: '👋 Bis später!', action: () => this.menu.close() },
+        { label: ':merchant: Waren ansehen', action: () => { this._leaveMenu(); this._openShop('trader'); } },
+        { label: ':hint: Hast du einen Tipp?', action: () => { this._leaveMenu(); this._say(':basket:', 'Händlerin Samira', `„${tips[Math.floor(Math.random() * tips.length)]}“`); } },
+        { label: ':talk: Bis später!', action: () => this.menu.close() },
       ] });
   }
 
@@ -2058,7 +2058,7 @@ export class Game {
       : this.quests.st('gs_brief') === 'done'
         ? '„Der Weg nach Norden führt durchs Dünenmeer, dann durch die Geierschlucht bis zum Sonnentempel. Aktiviere unterwegs die Obelisken – dann kannst du zurückreisen, wenn es brenzlig wird.“'
         : '„Na, ein neues Gesicht! Ich bin Ruben, Kundschafter hier im Staubkrug. Weiter nördlich wird es gefährlich – sei vorsichtig.“';
-    this._say('🤠', 'Kundschafter Ruben', text);
+    this._say(':person:', 'Kundschafter Ruben', text);
   }
 
   /** Kommandantin Hedda am Bergposten: Lage am Berg, Kopfgeld „Weißfang“ */
@@ -2070,10 +2070,10 @@ export class Game {
         ? '„Der Weg zum Gipfel führt über den Windigen Pass, den Gletscher und am Bergsee vorbei. Wärm dich an Feuern und Wegsteinen auf – und kauf bei Gunnar etwas Warmes!“'
         : '„Halt! Wer da? … Ach, ein Reisender. Ich bin Hedda, Kommandantin vom Bergposten. Oben am Gipfel geht etwas Unheimliches vor. Pass auf dich auf!“';
     this._showMenu({
-      icon: '🛡️', title: 'Kommandantin Hedda', text,
+      icon: ':sk_shield:', title: 'Kommandantin Hedda', text,
       options: [
         ...this.board.bountyOptions('hedda'),
-        { label: '👋 Bis später!', action: () => this.menu.close() },
+        { label: ':talk: Bis später!', action: () => this.menu.close() },
       ] });
   }
 
@@ -2087,22 +2087,22 @@ export class Game {
       'Feuer ist hier oben dein bester Freund. Gegen Frost sind die Biester alle gefeit.',
     ];
     this._showMenu({
-      icon: '🧣', title: 'Händler Gunnar',
+      icon: ':scarf:', title: 'Händler Gunnar',
       text: '„Na, kalte Nase? Komm näher, am Kessel ist es warm! Felle, Mützen, Handschuhe – alles mit echter Bergwärme. Und mein Kräutertee weckt Tote … na ja, fast.“',
       options: [
-        { label: '🛒 Pelzware ansehen', action: () => { this._leaveMenu(); this._openShop('mountain'); } },
-        { label: `🍵 Heißer Kräutertee <small>(${T.price} 🪙 · ${Math.round(T.time / 60)} min weniger Kälte)</small>`, action: () => {
-          if (p.inventory.gold < T.price) { this.hud.toast('Nicht genug Gold! 🪙'); this.audio.play('error'); return; }
+        { label: ':merchant: Pelzware ansehen', action: () => { this._leaveMenu(); this._openShop('mountain'); } },
+        { label: `:tea: Heißer Kräutertee <small>(${T.price} :coin: · ${Math.round(T.time / 60)} min weniger Kälte)</small>`, action: () => {
+          if (p.inventory.gold < T.price) { this.hud.toast('Nicht genug Gold! :coin:'); this.audio.play('error'); return; }
           p.inventory.gold -= T.price;
           p.cold = 0; p.teaT = T.time;
           this.audio.play('drink');
           this.effects.sparkleUp?.(p.position, 0xffb070);
           this.hud.setPlayer(p);
-          this.hud.toast('🍵 Mmmh, heiß! Dir wird warm bis in die Zehen.');
+          this.hud.toast(':tea: Mmmh, heiß! Dir wird warm bis in die Zehen.');
           this.menu.close();
         } },
-        { label: '💡 Hast du einen Tipp?', action: () => { this._leaveMenu(); this._say('🧣', 'Händler Gunnar', `„${tips[Math.floor(Math.random() * tips.length)]}“`); } },
-        { label: '👋 Bis später!', action: () => this.menu.close() },
+        { label: ':hint: Hast du einen Tipp?', action: () => { this._leaveMenu(); this._say(':scarf:', 'Händler Gunnar', `„${tips[Math.floor(Math.random() * tips.length)]}“`); } },
+        { label: ':talk: Bis später!', action: () => this.menu.close() },
       ] });
   }
 
@@ -2229,7 +2229,7 @@ export class Game {
       if (stash.glow) stash.glow.visible = false; // Lagertruhe leuchtet nicht wie eine Schatztruhe
       interior.obstacles.push({ x: cs.pos.x, z: cs.pos.z, r: 0.6 });
       this.stashChest = stash;
-      this.interactables.push({ pos: stash.position, range: 2.2, label: 'Öffnen: Lagertruhe 📦', action: () => this._openShop('stash') });
+      this.interactables.push({ pos: stash.position, range: 2.2, label: 'Öffnen: Lagertruhe :chest:', action: () => this._openShop('stash') });
     } else if (cs && !this.quest.hiddenChest) {
       const chest = new Chest(interior.root, 'gold', 0, 0);
       chest.position.copy(cs.pos); chest.mesh.position.copy(interior.root.worldToLocal(cs.pos.clone()));
@@ -2247,7 +2247,7 @@ export class Game {
     this.rig.zoomTarget = 0.62; this.rig.zoom = 0.62;
     this.rig.snapTo(p.position);
     this.music.setBirds(null);
-    this.hud.setArea(`🏠 ${b.def.name}`);
+    this.hud.setArea(`:home: ${b.def.name}`);
     this._refreshLabels();
   }
 
@@ -2298,7 +2298,7 @@ export class Game {
     const it = this.interior;
     if (this.hiddenChest?.opened && !this.quest.hiddenChest) {
       this.quest.hiddenChest = true;
-      this.hud.toast('Eine versteckte Schatztruhe! 🌟');
+      this.hud.toast('Eine versteckte Schatztruhe! :skillpoint:');
     }
     if (this.state === 'play' && this.player.position.z > it.exit.z + 0.4) this._exitHouse();
   }
@@ -2307,7 +2307,7 @@ export class Game {
 
   /** Einfache Sprechblase mit „Tschüss“ */
   _say(icon, title, text) {
-    this._showMenu({ icon, title, text, options: [{ label: '👋 Tschüss!', action: () => this.menu.close() }] });
+    this._showMenu({ icon, title, text, options: [{ label: ':talk: Tschüss!', action: () => this.menu.close() }] });
   }
 
   /** Kräuterhexe Mathilda: Tränke und Vergessenstrank (Skilltree zurücksetzen) */
@@ -2316,18 +2316,18 @@ export class Game {
     const buyPotion = (kind) => {
       const cost = SHOP.potionPrice[kind];
       if (p.potions[kind] >= INVENTORY.maxPotions) { h.toast('Mehr passen nicht in deine Tasche!'); this.audio.play('error'); }
-      else if (inv.gold < cost) { h.toast('Nicht genug Gold! 🪙'); this.audio.play('error'); }
+      else if (inv.gold < cost) { h.toast('Nicht genug Gold! :coin:'); this.audio.play('error'); }
       else { inv.gold -= cost; p.potions[kind]++; this.audio.play('coin'); }
       this._openWitch(kind === 'health' ? 0 : 1);
     };
     this._showMenu({
-      icon: '🧪', title: 'Kräuterhexe Mathilda', focus,
+      icon: ':potion_life:', title: 'Kräuterhexe Mathilda', focus,
       text: `„Hihi! Frische Tränke aus meinem Kessel, mein Schatz!“<br>
-        <small>Du hast 🪙 <b>${inv.gold}</b> · ❤️ ${p.potions.health}/${INVENTORY.maxPotions} · 💧 ${p.potions.mana}/${INVENTORY.maxPotions}</small>`,
+        <small>Du hast :coin: <b>${inv.gold}</b> · :heart: ${p.potions.health}/${INVENTORY.maxPotions} · :mana: ${p.potions.mana}/${INVENTORY.maxPotions}</small>`,
       options: [
-        { label: '🧪 Lebenstrank', note: `${SHOP.potionPrice.health} 🪙`, action: () => buyPotion('health') },
-        { label: '🫙 Manatrank', note: `${SHOP.potionPrice.mana} 🪙`, action: () => buyPotion('mana') },
-        { label: '👋 Tschüss!', action: () => this.menu.close() },
+        { label: ':potion_life: Lebenstrank', note: `${SHOP.potionPrice.health} :coin:`, action: () => buyPotion('health') },
+        { label: ':potion_mana: Manatrank', note: `${SHOP.potionPrice.mana} :coin:`, action: () => buyPotion('mana') },
+        { label: ':talk: Tschüss!', action: () => this.menu.close() },
       ],
     });
   }
@@ -2335,13 +2335,13 @@ export class Game {
   _confirmRespec(cost, back = () => this._talkElder()) {
     const p = this.player;
     this._showMenu({
-      icon: '🌀', title: 'Vergessenstrank',
-      text: `„Trink diesen Vergessens-Tee, dann kannst du alle Punkte im Fertigkeitsbaum neu verteilen.“<br>Das kostet <b>${cost} 🪙</b>. Sicher?`,
+      icon: ':portal:', title: 'Vergessenstrank',
+      text: `„Trink diesen Vergessens-Tee, dann kannst du alle Punkte im Fertigkeitsbaum neu verteilen.“<br>Das kostet <b>${cost} :coin:</b>. Sicher?`,
       focus: 1,
       onBack: back,
       options: [
-        { label: '✅ Ja, trinken!', action: () => {
-          if (p.inventory.gold < cost) { this.hud.toast('Nicht genug Gold! 🪙'); this.audio.play('error'); back(); return; }
+        { label: ':confirm: Ja, trinken!', action: () => {
+          if (p.inventory.gold < cost) { this.hud.toast('Nicht genug Gold! :coin:'); this.audio.play('error'); back(); return; }
           p.inventory.gold -= cost;
           const n = p.resetTree();
           this._equipmentChanged();
@@ -2349,9 +2349,9 @@ export class Game {
           this.audio.play('levelUp');
           this._leaveMenu();
           this._openMenu('skills');
-          this.hud.toast(`${n} Skillpunkte zurück! ✨`);
+          this.hud.toast(`${n} Skillpunkte zurück! :sparkle:`);
         } },
-        { label: '↩️ Lieber nicht', action: back },
+        { label: ':back: Lieber nicht', action: back },
       ],
     });
   }
@@ -2363,17 +2363,17 @@ export class Game {
     const spent = this.player.allocated.size - 1;
     const respec = spent * TREE_RULES.resetGoldPerPoint;
     this._showMenu({
-      icon: '👵', title: 'Oma Linde',
+      icon: ':person:', title: 'Oma Linde',
       text: this.quest.sandBossDefeated
         ? '„Kribbelbein und jetzt auch noch der Sandtyrann! Ruben hat mir geschrieben – das ganze Dorf ist stolz auf dich!“'
         : this.quest.bossDefeated
         ? '„Du hast Königin Kribbelbein besiegt! Das ganze Dorf ist stolz auf dich! Jetzt brauchen sie dich in den Glutsand-Weiten – die Weltkarte am Dorfplatz bringt dich hin.“'
         : '„Schön, dich zu sehen! Königin Kribbelbein wartet am Ende des Funkelwalds. Werde stärker und sammle gute Ausrüstung!“',
       options: [
-        { label: '📖 Erklär mir alles nochmal', action: () => this._tutorial(0) },
-        { label: '🍵 Fertigkeitsbaum zurücksetzen', note: spent ? `${respec} 🪙` : '—',
+        { label: ':book: Erklär mir alles nochmal', action: () => this._tutorial(0) },
+        { label: ':tea: Fertigkeitsbaum zurücksetzen', note: spent ? `${respec} :coin:` : '—',
           disabled: spent === 0, action: () => this._confirmRespec(respec) },
-        { label: '👋 Bis bald!', action: () => this.menu.close() },
+        { label: ':talk: Bis bald!', action: () => this.menu.close() },
       ],
     });
   }
@@ -2381,13 +2381,13 @@ export class Game {
   _tutorial(page) {
     const h = this.hud, b = (a) => h.btn(a);
     const pages = [
-      ['👵', 'Willkommen!', `„Hallo ${this.player.name}! Ich bin Oma Linde. Willkommen in Sonnental, dem friedlichsten Dorf in ganz ${BRAND.realm} … zumindest bisher. Schön, dass du da bist! Lass mich dir zeigen, wie alles funktioniert.“`],
-      ['🏃', 'Laufen & Kämpfen', `${b('move')} Laufen<br>${b('attack')} Angreifen – du zielst automatisch auf das nächste Monster!<br>${b('dodge')} Ausweichen – ein schneller Schritt aus der Gefahr (2 Ladungen)!`],
-      ['✨', 'Fähigkeiten', `${b('skill1')} ${b('skill2')} ${b('skill3')} Fähigkeiten (kosten Mana 💧)<br>Bei jedem Level bekommst du einen Skillpunkt.<br>${b('inventory')} öffnet Rucksack & Skilltree.`],
-      ['🧪', 'Tränke', `${b('potionHealth')} Lebenstrank ❤️ · ${b('potionMana')} Manatrank 💧<br>Neue Tränke verkauft Kräuterhexe Mathilda 🧪.`],
-      ['💎', 'Beute', `Gold sammelst du einfach ein. Gegenstände hebst du mit ${b('interact')} auf.<br>Farben: <span class="r-common">weiß</span> · <span class="r-magic">blau</span> · <span class="r-rare">gelb</span> · <span class="r-legendary">orange (legendär!)</span><br>Schmied Bruno ⚒️ in der Schmiede kauft und verkauft Ausrüstung. Die Lagertruhe 📦 im Lagerhaus hebt Sachen auf. Häuser betrittst du einfach an der Tür.`],
-      ['🗺️', 'Reisen', `An der <b>Reisestation</b> 🗺️ auf dem Dorfplatz öffnest du die Weltkarte und reist in andere Gebiete – oder du nimmst das große Portal in den Funkelwald.<br>${b('townPortal')} öffnet jederzeit ein Portal zurück ins Dorf.<br>${b('pause')} Pausenmenü – dort kannst du auch speichern. Im Dorf wird automatisch gespeichert.`],
-      ['🕷️', 'Deine Aufgabe', '„Am Ende des Funkelwalds hat sich <b>Königin Kribbelbein</b> eingenistet und erschreckt alle Tiere. Bitte hilf uns und vertreibe sie! Aber werde erst stark genug.“'],
+      [':person:', 'Willkommen!', `„Hallo ${this.player.name}! Ich bin Oma Linde. Willkommen in Sonnental, dem friedlichsten Dorf in ganz ${BRAND.realm} … zumindest bisher. Schön, dass du da bist! Lass mich dir zeigen, wie alles funktioniert.“`],
+      [':sk_dodge:', 'Laufen & Kämpfen', `${b('move')} Laufen<br>${b('attack')} Angreifen – du zielst automatisch auf das nächste Monster!<br>${b('dodge')} Ausweichen – ein schneller Schritt aus der Gefahr (2 Ladungen)!`],
+      [':sparkle:', 'Fähigkeiten', `${b('skill1')} ${b('skill2')} ${b('skill3')} Fähigkeiten (kosten Mana :mana:)<br>Bei jedem Level bekommst du einen Skillpunkt.<br>${b('inventory')} öffnet Rucksack & Skilltree.`],
+      [':potion_life:', 'Tränke', `${b('potionHealth')} Lebenstrank :heart: · ${b('potionMana')} Manatrank :mana:<br>Neue Tränke verkauft Kräuterhexe Mathilda :potion_life:.`],
+      [':el_frost:', 'Beute', `Gold sammelst du einfach ein. Gegenstände hebst du mit ${b('interact')} auf.<br>Farben: <span class="r-common">weiß</span> · <span class="r-magic">blau</span> · <span class="r-rare">gelb</span> · <span class="r-legendary">orange (legendär!)</span><br>Schmied Bruno :hammer: in der Schmiede kauft und verkauft Ausrüstung. Die Lagertruhe :crate: im Lagerhaus hebt Sachen auf. Häuser betrittst du einfach an der Tür.`],
+      [':map:', 'Reisen', `An der <b>Reisestation</b> :map: auf dem Dorfplatz öffnest du die Weltkarte und reist in andere Gebiete – oder du nimmst das große Portal in den Funkelwald.<br>${b('townPortal')} öffnet jederzeit ein Portal zurück ins Dorf.<br>${b('pause')} Pausenmenü – dort kannst du auch speichern. Im Dorf wird automatisch gespeichert.`],
+      [':spider:', 'Deine Aufgabe', '„Am Ende des Funkelwalds hat sich <b>Königin Kribbelbein</b> eingenistet und erschreckt alle Tiere. Bitte hilf uns und vertreibe sie! Aber werde erst stark genug.“'],
     ];
     const [icon, title, text] = pages[page];
     const last = page === pages.length - 1;
@@ -2395,14 +2395,14 @@ export class Game {
       icon, title: `${title} <small style="opacity:.6;font-size:18px">(${page + 1}/${pages.length})</small>`, text,
       onBack: () => (page > 0 ? this._tutorial(page - 1) : this.menu.close()),
       options: [
-        last ? { label: '⚔️ Ich mache mich auf den Weg!', action: () => {
+        last ? { label: ':swords: Ich mache mich auf den Weg!', action: () => {
           const first = !this.quest.talkedToElder;
           this.quest.talkedToElder = true;
           this.menu.close();
           this._refreshLabels();
           if (first) this._questTalk('elder');   // gleich den ersten Auftrag anbieten
-        } } : { label: 'Weiter ▶', action: () => this._tutorial(page + 1) },
-        ...(page > 0 ? [{ label: '◀ Zurück', action: () => this._tutorial(page - 1) }] : []),
+        } } : { label: 'Weiter :arr_right:', action: () => this._tutorial(page + 1) },
+        ...(page > 0 ? [{ label: ':arr_left: Zurück', action: () => this._tutorial(page - 1) }] : []),
       ],
     });
   }
@@ -2411,19 +2411,19 @@ export class Game {
   _openPause(focus = 0) {
     const inVillage = this.world.areaId === 'village';
     this._showMenu({
-      icon: '⏸️', title: 'Pause', focus, closeOn: ['pause'],
+      icon: ':pause:', title: 'Pause', focus, closeOn: ['pause'],
       options: [
-        { label: '▶️ Weiterspielen', action: () => this.menu.close() },
-        { label: '📜 Aufträge', action: () => this._showQuestLog() },
-        { label: '🎒 Rucksack', action: () => { this._leaveMenu(); this._openMenu('inventory'); } },
-        { label: '🌟 Skilltree', action: () => { this._leaveMenu(); this._openMenu('skills'); } },
-        { label: '🗺️ Weltkarte', note: 'ansehen', action: () => { this._leaveMenu(); this._openWorldMap(false, () => this._openPause(4)); } },
-        { label: '💾 Speichern', action: () => { this._save(true); this._openPause(5); } },
-        { label: '🌀 Portal ins Dorf', disabled: inVillage, note: inVillage ? '' : this.hud.btn('townPortal'),
+        { label: ':arr_right: Weiterspielen', action: () => this.menu.close() },
+        { label: ':quest: Aufträge', action: () => this._showQuestLog() },
+        { label: ':backpack: Rucksack', action: () => { this._leaveMenu(); this._openMenu('inventory'); } },
+        { label: ':skillpoint: Skilltree', action: () => { this._leaveMenu(); this._openMenu('skills'); } },
+        { label: ':map: Weltkarte', note: 'ansehen', action: () => { this._leaveMenu(); this._openWorldMap(false, () => this._openPause(4)); } },
+        { label: ':save: Speichern', action: () => { this._save(true); this._openPause(5); } },
+        { label: ':portal: Portal ins Dorf', disabled: inVillage, note: inVillage ? '' : this.hud.btn('townPortal'),
           action: () => { this.menu.close(); this._openTownPortal(); } },
-        { label: '⚙️ Optionen', note: DIFFICULTY[Settings.get('difficulty')].name, action: () => this._showOptions() },
-        { label: '🎮 Steuerung', action: () => this._showControls() },
-        { label: '🏠 Hauptmenü', note: 'speichert', action: () => { this._save(false); location.reload(); } },
+        { label: ':settings: Optionen', note: DIFFICULTY[Settings.get('difficulty')].name, action: () => this._showOptions() },
+        { label: ':gamepad: Steuerung', action: () => this._showControls() },
+        { label: ':home: Hauptmenü', note: 'speichert', action: () => { this._save(false); location.reload(); } },
       ],
     });
   }
@@ -2433,27 +2433,27 @@ export class Game {
    * weitergeschaltet (Lautstärke in 20-%-Schritten). Gespeichert wird sofort.
    */
   _showOptions(focus = 0) {
-    const S = Settings, bars = (v) => '●'.repeat(Math.round(v * 5)) + '○'.repeat(5 - Math.round(v * 5));
+    const S = Settings, bars = (v) => ':dot_full:'.repeat(Math.round(v * 5)) + ':dot_empty:'.repeat(5 - Math.round(v * 5));
     const stepVol = (k) => { const v = Math.round(S.get(k) * 5); S.set(k, ((v + 1) % 6) / 5); this.audio.applyVolumes(); };
     const diff = DIFFICULTY[S.get('difficulty')];
     this._showMenu({
-      icon: '⚙️', title: 'Optionen', focus,
+      icon: ':settings:', title: 'Optionen', focus,
       text: `<small>${diff.note}</small>`,
       onBack: () => this._openPause(7),
       options: [
-        { label: '🎵 Musik', note: bars(S.get('music')), action: () => { stepVol('music'); this._showOptions(0); } },
-        { label: '🔊 Geräusche', note: bars(S.get('sfx')), action: () => { stepVol('sfx'); this.audio.play('coin'); this._showOptions(1); } },
-        { label: '📳 Vibration', note: S.get('rumble') ? 'an' : 'aus', action: () => {
+        { label: ':sound: Musik', note: bars(S.get('music')), action: () => { stepVol('music'); this._showOptions(0); } },
+        { label: ':sound: Geräusche', note: bars(S.get('sfx')), action: () => { stepVol('sfx'); this.audio.play('coin'); this._showOptions(1); } },
+        { label: ':mobile: Vibration', note: S.get('rumble') ? 'an' : 'aus', action: () => {
           S.set('rumble', !S.get('rumble')); this.input.rumble(0.6, 200); this._showOptions(2); } },
-        { label: '📷 Kamerawackeln', note: SHAKE_LEVELS[S.get('shake') ?? 2].name, action: () => {
+        { label: ':camera: Kamerawackeln', note: SHAKE_LEVELS[S.get('shake') ?? 2].name, action: () => {
           S.set('shake', ((S.get('shake') ?? 2) + 1) % SHAKE_LEVELS.length); this._showOptions(3); } },
         // Effektstärke (src/data/vfx.js → FX_LEVELS) und Schadenszahlen
-        { label: '✨ Effekte', note: FX_LEVELS[S.get('fx') ?? 1].name, action: () => {
+        { label: ':sparkle: Effekte', note: FX_LEVELS[S.get('fx') ?? 1].name, action: () => {
           S.set('fx', ((S.get('fx') ?? 1) + 1) % FX_LEVELS.length); this._showOptions(4); } },
-        { label: '🔢 Schadenszahlen', note: S.get('numbers') === false ? 'aus' : 'an', action: () => {
+        { label: ':keyboard: Schadenszahlen', note: S.get('numbers') === false ? 'aus' : 'an', action: () => {
           S.set('numbers', S.get('numbers') === false); this._showOptions(5); } },
         // Reihenfolge: Automatisch → Sehr niedrig → … → Ultra → Automatisch
-        { label: '🖼️ Grafik', note: S.get('autoGraphics') ? `🤖 Auto: ${Quality.g.name}` : Quality.g.name, action: () => {
+        { label: ':graphics: Grafik', note: S.get('autoGraphics') ? `:settings: Auto: ${Quality.g.name}` : Quality.g.name, action: () => {
           if (S.get('autoGraphics')) { S.set('autoGraphics', false); this._setGraphics(GRAPHICS_ORDER[0]); }
           else {
             const i = GRAPHICS_ORDER.indexOf(Quality.id);
@@ -2462,22 +2462,22 @@ export class Game {
           }
           if (!S.get('autoGraphics')) this.bench = null;   // selbst gewählt: nicht mehr automatisch ändern
           this._showOptions(6); } },
-        { label: '🔋 Akku sparen', note: S.get('batterySaver') ? 'an (30 FPS)' : 'aus', action: () => {
+        { label: ':battery: Akku sparen', note: S.get('batterySaver') ? 'an (30 FPS)' : 'aus', action: () => {
           S.set('batterySaver', !S.get('batterySaver')); this._showOptions(7); } },
-        { label: '🎯 Schwierigkeit', note: diff.name, action: () => {
+        { label: ':target: Schwierigkeit', note: diff.name, action: () => {
           const i = DIFFICULTY_ORDER.indexOf(S.get('difficulty'));
           S.set('difficulty', DIFFICULTY_ORDER[(i + 1) % DIFFICULTY_ORDER.length]);
           this._showOptions(8); } },
-        { label: '🕹️ Steuerung mit', note: this._inputModeName(), action: () => {
+        { label: ':touch_stick: Steuerung mit', note: this._inputModeName(), action: () => {
           this._cycleInputMode(); this._showOptions(9); } },
-        { label: '📱 Touch-Tasten anpassen', note: 'verschieben, Größe, Linkshänder', action: () => this._editTouch() },
-        { label: '🔠 Schrift & Anzeige', note: this._uiScaleName(), action: () => {
+        { label: ':mobile: Touch-Tasten anpassen', note: 'verschieben, Größe, Linkshänder', action: () => this._editTouch() },
+        { label: ':keyboard: Schrift & Anzeige', note: this._uiScaleName(), action: () => {
           const steps = UI_SCALE.steps, cur = S.get('uiScale');
           S.set('uiScale', steps[(steps.indexOf(cur) + 1) % steps.length]);
           UiScale.apply(); this._showOptions(11); } },
-        { label: '📺 Vollbild', note: Mobile.isFullscreen ? 'an' : 'aus', disabled: !document.fullscreenEnabled, action: () => {
+        { label: ':graphics: Vollbild', note: Mobile.isFullscreen ? 'an' : 'aus', disabled: !document.fullscreenEnabled, action: () => {
           Mobile.toggleFullscreen(); setTimeout(() => this.state === 'menu' && this._showOptions(12), 300); } },
-        { label: '↩️ Zurück', action: () => this._openPause(7) },
+        { label: ':back: Zurück', action: () => this._openPause(7) },
       ],
     });
   }
@@ -2584,7 +2584,7 @@ export class Game {
     // fertig: Stufe merken
     this.bench = null;
     this._setGraphics(GRAPHICS_ORDER[i]);
-    this.hud.toast(`🖼️ Grafik automatisch eingestellt: ${GRAPHICS[GRAPHICS_ORDER[i]].name} (änderbar in den Optionen)`);
+    this.hud.toast(`:graphics: Grafik automatisch eingestellt: ${GRAPHICS[GRAPHICS_ORDER[i]].name} (änderbar in den Optionen)`);
   }
 
   /**
@@ -2629,11 +2629,11 @@ export class Game {
       [b('inventory'), 'Rucksack & Skilltree'], [b('pause'), 'Pause'],
     ];
     this._showMenu({
-      icon: '🎮', title: 'Steuerung', variant: 'wide',
+      icon: ':gamepad:', title: 'Steuerung', variant: 'wide',
       text: `<div class="ctrl-grid">${rows.map(([k, t]) => `<div>${k}</div><div>${t}</div>`).join('')}</div>
         <small>Gezielt wird automatisch. Der rechte Stick hat keine Funktion.</small>`,
       onBack: () => this._openPause(7),
-      options: [{ label: '↩️ Zurück', action: () => this._openPause(7) }],
+      options: [{ label: ':back: Zurück', action: () => this._openPause(7) }],
     });
   }
 
@@ -2654,9 +2654,9 @@ export class Game {
 >`,
       onBack: () => {},
       options: [
-        ...(info ? [{ label: '▶️ Weiterspielen', note: `${info.name} · ${cls} · Lv ${info.level}`, action: () => this._continueGame() }] : []),
-        { label: '🌟 Neues Spiel', action: () => this._newGameFromTitle() },
-        { label: '🕹️ Steuerung mit', note: this._inputModeName(), action: () => {
+        ...(info ? [{ label: ':arr_right: Weiterspielen', note: `${info.name} · ${cls} · Lv ${info.level}`, action: () => this._continueGame() }] : []),
+        { label: ':skillpoint: Neues Spiel', action: () => this._newGameFromTitle() },
+        { label: ':touch_stick: Steuerung mit', note: this._inputModeName(), action: () => {
           this._cycleInputMode(); this._showTitle(true);
           const btns = this.menu.el.querySelectorAll('button[data-opt]'); this.menu.nav.focus(btns[btns.length - 1]);
         } },
@@ -2699,12 +2699,12 @@ export class Game {
     const suggest = this.input.suggest();
     this.menu.onClose = null;
     this.menu.show({
-      variant: 'title', icon: '🕹️', title: 'Wie möchtest du spielen?',
+      variant: 'title', icon: ':touch_stick:', title: 'Wie möchtest du spielen?',
       text: '<small>Das kannst du später jederzeit in den Optionen ändern.</small>',
       focus: INPUT_MODE_ORDER.indexOf(suggest), onBack: () => {},
       options: INPUT_MODE_ORDER.map((m) => ({
         label: `${INPUT_MODES[m].icon} ${INPUT_MODES[m].name}`,
-        note: m === suggest ? '⭐ empfohlen' : INPUT_MODES[m].note,
+        note: m === suggest ? ':xp: empfohlen' : INPUT_MODES[m].note,
         action: () => { this.input.setPreferred(m); this.audio.unlock?.(); this.menu.close(); this.player.mesh.visible = true; then(); },
       })),
     });
@@ -2760,11 +2760,11 @@ export class Game {
     this._refreshLabels();
     this._startPlaying();
     this.effects.sparkleUp(p.position, 0xfff3b0);
-    this.hud.toast(`Willkommen zurück, ${p.name}! ✨`);
+    this.hud.toast(`Willkommen zurück, ${p.name}! :sparkle:`);
     if (p.treeRefunded !== undefined) {   // alter Spielstand: neuer großer Baum, alle Punkte zurück
       const n = p.treeRefunded + 0;
       delete p.treeRefunded;
-      setTimeout(() => this.hud.showBanner('🌳 Neuer verwobener Fertigkeitsbaum – mit Elementen!',
+      setTimeout(() => this.hud.showBanner(':tree: Neuer verwobener Fertigkeitsbaum – mit Elementen!',
         `Alle Skillpunkte sind zurück (${p.skillPoints} frei) – verteile sie neu mit ${this.hud.btn('inventory')}`, 6), 2200);
       if (n >= 0) SaveGame.save(this);
     }
@@ -2788,7 +2788,7 @@ export class Game {
   /** Speichern (localStorage). `loud` zeigt eine Meldung. */
   _save(loud) {
     const ok = SaveGame.save(this);
-    if (loud) this.hud.toast(ok ? 'Spiel gespeichert 💾' : 'Speichern hat nicht geklappt 😕');
+    if (loud) this.hud.toast(ok ? 'Spiel gespeichert :save:' : 'Speichern hat nicht geklappt :face:');
     return ok;
   }
 

@@ -119,7 +119,7 @@ export function buildVillage(world) {
     return n;
   };
   // Draußen am Amboss übt Geselle Kurt; Bruno, Mathilda und Oma Linde sind in ihren Häusern
-  npc('apprentice', 'Geselle Kurt', '🔨', { hat: null, weapon: null, shield: false, model: { npc: 'apprentice' } },
+  npc('apprentice', 'Geselle Kurt', ':hammer:', { hat: null, weapon: null, shield: false, model: { npc: 'apprentice' } },
     { skin: 0xf0b98a, hair: 0xc8642c, cloth: 0x5c7fa8 }, V.smith, (p) => {
       if (p.custom) return;   // Blender-Figur bringt Schürze und Hammer mit (npcs.json)
       const apron = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.1), lam(0x5a3a22));
@@ -135,9 +135,9 @@ export function buildVillage(world) {
     });
 
   // Auftraggeber draußen: Dorfkind Paul am Bach, Wache Konrad am Portal in den Funkelwald
-  npc('paul', 'Dorfkind Paul', '🧒', { hat: null, weapon: null, shield: false, model: { npc: 'paul' } },
+  npc('paul', 'Dorfkind Paul', ':person:', { hat: null, weapon: null, shield: false, model: { npc: 'paul' } },
     { skin: 0xf2c29b, hair: 0xc8642c, cloth: 0xe8d8b0 }, V.paul);
-  npc('konrad', 'Wache Konrad', '🛡️', { hat: null, weapon: null, shield: false, model: { npc: 'konrad' } },
+  npc('konrad', 'Wache Konrad', ':sk_shield:', { hat: null, weapon: null, shield: false, model: { npc: 'konrad' } },
     { skin: 0xe0a47a, hair: 0x4a3020, cloth: 0x4a5a78 }, V.konrad, (p) => {
       // Wachspeer in der rechten Hand (steht senkrecht neben ihm)
       attachTool(p, (g) => {

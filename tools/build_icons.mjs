@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import more from './icons_more.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const INK = '#2e1d14';
@@ -40,6 +41,7 @@ const C = {
   rust: ['#e0a27e', '#a85e3c', '#62341f'],
   teal: ['#a6dcd0', '#5aa596', '#2c5f56'],
   rose: ['#f0b8c8', '#c47890', '#7c4258'],
+  skin: ['#f8dcc0', '#dca880', '#8a5a3c'],
 };
 
 // ---------- Formen-Helfer ----------
@@ -194,8 +196,9 @@ const ICONS = {
     { s: 'M22 24V52M30 24V52M38 24V52', c: 'wood', w: 0.1, ink: 1.6 },
     { d: 'M12 22C10 12 22 8 26 12C30 6 42 8 44 14C50 14 48 24 44 22Z', c: 'cream' } ] },
   merchant: { group: 'Quests & Karte', name: 'Händler', p: [
-    { d: 'M16 30C16 22 22 18 26 18L22 10H42L38 18C42 18 48 22 48 30V48C48 54 44 58 38 58H26C20 58 16 54 16 48Z', c: 'leather' },
-    { s: 'M24 18H40', c: 'gold', w: 3 }, { d: circ(32, 40, 8), c: 'gold', w: 2.5 } ] },
+    { d: rr(20, 52, 24, 6, 2), c: 'wood' }, { s: 'M32 10V54', c: 'wood', w: 4.5 }, { s: 'M10 18H54', c: 'gold', w: 4 },
+    { s: 'M14 18L8 36M14 18L20 36M50 18L44 36M50 18L56 36', c: 'parch', w: 0.1, ink: 1.6 },
+    { d: 'M5 36C5 44 23 44 23 36Z', c: 'gold', w: 2.5 }, { d: 'M41 36C41 44 59 44 59 36Z', c: 'gold', w: 2.5 }, { d: circ(32, 10, 4), c: 'gold', w: 2 } ] },
 
   // ---- Elemente & Zustände ----
   el_nature: { group: 'Elemente & Zustände', name: 'Natur', p: [
@@ -247,8 +250,9 @@ const ICONS = {
     { d: 'M46 6L58 6L58 18L26 46L18 38Z', c: 'iron' }, { s: 'M10 34L30 54', c: 'gold', w: 5 },
     { s: 'M20 44L10 54', c: 'leather', w: 5.5 }, { d: circ(8.5, 55.5, 4), c: 'gold', w: 2 }, { hl: 'M50 10L28 30', w: 2.5 } ] },
   sk_whirl: { group: 'Klassen & Fertigkeiten', name: 'Wirbelschlag', p: [
-    { s: 'M32 32C36 32 38 28 36 25C33 20 25 22 24 28C22 37 31 42 38 40C48 37 50 24 44 17C36 8 20 10 14 20C7 32 12 48 26 53', c: 'blue', w: 4.5 },
-    { d: 'M46 6L56 6V16L40 30L34 24Z', c: 'iron', w: 2.5 } ] },
+    { d: 'M32 6C47 6 58 17 58 32C56 20 45 13 34 16C22 19 18 34 28 42C16 40 8 30 10 20C13 12 22 6 32 6Z', c: 'blue' },
+    { d: 'M32 58C17 58 6 47 6 32C8 44 19 51 30 48C42 45 46 30 36 22C48 24 56 34 54 44C51 52 42 58 32 58Z', c: 'frost' },
+    { d: 'M40 24L52 12L56 16L44 28Z', c: 'iron', w: 2.5 } ] },
   sk_dodge: { group: 'Klassen & Fertigkeiten', name: 'Ausweichen', p: [
     { d: 'M30 14H44V38L56 46C58 48 58 54 54 54H26C24 54 22 52 22 50V40Z', c: 'leather' },
     { s: 'M26 46H56', c: 'wood', w: 0.1, ink: 2 }, { s: 'M4 24H18M8 34H20M4 44H16', c: 'parch', w: 3.5 } ] },
@@ -261,29 +265,31 @@ const ICONS = {
     { d: circ(32, 33, 8), c: 'iron', w: 2.5 }, { s: 'M32 9V25M32 41V57M8 33H24M40 33H56', c: 'iron', w: 3 } ] },
 
   // ---- Controller & Tasten ----
-  pad_a: { group: 'Tasten', name: 'Xbox A', p: [{ d: circ(32, 32, 26), c: 'dark' }, { s: wordC('A', 32, 32, 26), c: 'green', w: 5.5 }] },
-  pad_b: { group: 'Tasten', name: 'Xbox B', p: [{ d: circ(32, 32, 26), c: 'dark' }, { s: wordC('B', 32, 32, 26), c: 'red', w: 5.5 }] },
-  pad_x: { group: 'Tasten', name: 'Xbox X', p: [{ d: circ(32, 32, 26), c: 'dark' }, { s: wordC('X', 32, 32, 26), c: 'blue', w: 5.5 }] },
-  pad_y: { group: 'Tasten', name: 'Xbox Y', p: [{ d: circ(32, 32, 26), c: 'dark' }, { s: wordC('Y', 32, 32, 26), c: 'gold', w: 5.5 }] },
-  pad_lb: { group: 'Tasten', name: 'LB', p: [{ d: 'M6 44V30C6 22 14 18 22 18H42C50 18 58 22 58 30V44Z', c: 'dark' }, { s: wordC('LB', 32, 32, 16), c: 'cream', w: 4 }] },
-  pad_rt: { group: 'Tasten', name: 'RT', p: [{ d: 'M14 58V22C14 10 22 6 32 6C42 6 50 10 50 22V58Z', c: 'dark' }, { s: wordC('RT', 32, 34, 16), c: 'cream', w: 4 }] },
-  ps_cross: { group: 'Tasten', name: 'PS Kreuz', p: [{ d: circ(32, 32, 26), c: 'dark' }, { s: 'M22 22L42 42M42 22L22 42', c: 'blue', w: 4.5 }] },
-  ps_circle: { group: 'Tasten', name: 'PS Kreis', p: [{ d: circ(32, 32, 26), c: 'dark' }, { s: circ(32, 32, 11), c: 'red', w: 4.5 }] },
-  ps_square: { group: 'Tasten', name: 'PS Quadrat', p: [{ d: circ(32, 32, 26), c: 'dark' }, { s: 'M21 21H43V43H21Z', c: 'rose', w: 4.5 }] },
-  ps_triangle: { group: 'Tasten', name: 'PS Dreieck', p: [{ d: circ(32, 32, 26), c: 'dark' }, { s: 'M32 19L45 41H19Z', c: 'teal', w: 4.5 }] },
-  ps_r2: { group: 'Tasten', name: 'R2', p: [{ d: 'M14 58V22C14 10 22 6 32 6C42 6 50 10 50 22V58Z', c: 'dark' }, { s: wordC('R2', 32, 34, 16), c: 'cream', w: 4 }] },
+  pad_a: { group: 'Tasten', name: 'Xbox A', p: [{ d: circ(32, 32, 26), c: 'dark' }, { hl: circ(32, 32, 23), w: 1.6, o: 0.45 }, { s: wordC('A', 32, 32, 26), c: 'green', w: 5.5 }] },
+  pad_b: { group: 'Tasten', name: 'Xbox B', p: [{ d: circ(32, 32, 26), c: 'dark' }, { hl: circ(32, 32, 23), w: 1.6, o: 0.45 }, { s: wordC('B', 32, 32, 26), c: 'red', w: 5.5 }] },
+  pad_x: { group: 'Tasten', name: 'Xbox X', p: [{ d: circ(32, 32, 26), c: 'dark' }, { hl: circ(32, 32, 23), w: 1.6, o: 0.45 }, { s: wordC('X', 32, 32, 26), c: 'blue', w: 5.5 }] },
+  pad_y: { group: 'Tasten', name: 'Xbox Y', p: [{ d: circ(32, 32, 26), c: 'dark' }, { hl: circ(32, 32, 23), w: 1.6, o: 0.45 }, { s: wordC('Y', 32, 32, 26), c: 'gold', w: 5.5 }] },
+  pad_lb: { group: 'Tasten', name: 'LB', p: [{ d: 'M6 44V30C6 22 14 18 22 18H42C50 18 58 22 58 30V44Z', c: 'dark' }, { hl: 'M9 42V30C9 24 15 21 22 21H42C49 21 55 24 55 30V42Z', w: 1.6, o: 0.45 }, { s: wordC('LB', 32, 32, 16), c: 'cream', w: 4 }] },
+  pad_rt: { group: 'Tasten', name: 'RT', p: [{ d: 'M14 58V22C14 10 22 6 32 6C42 6 50 10 50 22V58Z', c: 'dark' }, { hl: 'M17 55V22C17 13 23 9 32 9C41 9 47 13 47 22V55Z', w: 1.6, o: 0.45 }, { s: wordC('RT', 32, 34, 16), c: 'cream', w: 4 }] },
+  ps_cross: { group: 'Tasten', name: 'PS Kreuz', p: [{ d: circ(32, 32, 26), c: 'dark' }, { hl: circ(32, 32, 23), w: 1.6, o: 0.45 }, { s: 'M22 22L42 42M42 22L22 42', c: 'blue', w: 4.5 }] },
+  ps_circle: { group: 'Tasten', name: 'PS Kreis', p: [{ d: circ(32, 32, 26), c: 'dark' }, { hl: circ(32, 32, 23), w: 1.6, o: 0.45 }, { s: circ(32, 32, 11), c: 'red', w: 4.5 }] },
+  ps_square: { group: 'Tasten', name: 'PS Quadrat', p: [{ d: circ(32, 32, 26), c: 'dark' }, { hl: circ(32, 32, 23), w: 1.6, o: 0.45 }, { s: 'M21 21H43V43H21Z', c: 'rose', w: 4.5 }] },
+  ps_triangle: { group: 'Tasten', name: 'PS Dreieck', p: [{ d: circ(32, 32, 26), c: 'dark' }, { hl: circ(32, 32, 23), w: 1.6, o: 0.45 }, { s: 'M32 19L45 41H19Z', c: 'teal', w: 4.5 }] },
+  ps_r2: { group: 'Tasten', name: 'R2', p: [{ d: 'M14 58V22C14 10 22 6 32 6C42 6 50 10 50 22V58Z', c: 'dark' }, { hl: 'M17 55V22C17 13 23 9 32 9C41 9 47 13 47 22V55Z', w: 1.6, o: 0.45 }, { s: wordC('R2', 32, 34, 16), c: 'cream', w: 4 }] },
   key: { group: 'Tasten', name: 'Taste (Beschriftung per Text)', p: [
     { d: rr(6, 8, 52, 50, 9), c: 'stone' }, { d: rr(11, 10, 42, 38, 7), c: 'cream', w: 2.5 }, { hl: 'M15 16V38', w: 2.5 } ] },
   mouse_l: { group: 'Tasten', name: 'Linke Maustaste', p: [
     { d: 'M14 26C14 12 22 6 32 6C42 6 50 12 50 26V40C50 52 42 58 32 58C22 58 14 52 14 40Z', c: 'cream' },
     { d: 'M14 26C14 12 22 6 32 6V28H14Z', c: 'gold', w: 2.5 }, { s: 'M32 6V28M14 28H50', c: 'cream', w: 0.1, ink: 2 } ] },
   touch_stick: { group: 'Tasten', name: 'Touch-Stick', p: [
-    { d: circ(32, 32, 26), c: 'dark', o: 0.85 }, { d: circ(32, 32, 12), c: 'parch' }, { hl: 'M24 28C25 24 28 22 31 21', w: 2.5 },
+    { d: circ(32, 32, 26), c: 'dark', o: 0.85 }, { hl: circ(32, 32, 23), w: 1.6, o: 0.45 }, { d: circ(32, 32, 12), c: 'parch' }, { hl: 'M24 28C25 24 28 22 31 21', w: 2.5 },
     { s: 'M32 4V9M32 55V60M4 32H9M55 32H60', c: 'parch', w: 2.6 } ] },
   touch_tap: { group: 'Tasten', name: 'Tippen', p: [
     { s: circ(30, 18, 11), c: 'parch', w: 2.4 },
     { d: 'M26 20C26 14 34 14 34 20V34L44 36C50 37 52 40 51 46L48 58H28L18 44C16 40 20 37 24 40L26 42Z', c: 'bone' } ] },
 };
+
+Object.assign(ICONS, more({ circ, ell, rr, star, wordC }));
 
 // ---------- Ausgabe ----------
 function grad(id, [a, b, c]) {
@@ -336,6 +342,15 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs>\n${sym
 const outDir = path.join(ROOT, 'public/icons/ui');
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, 'icons.svg'), svg);
+// Einzeldateien für CSS-Hintergründe und Canvas (Karten): gleiches Bild, eigenständiges SVG
+const single = path.join(outDir, 'single');
+fs.rmSync(single, { recursive: true, force: true });
+fs.mkdirSync(single, { recursive: true });
+for (const [id, ic] of Object.entries(ICONS)) {
+  const used = new Set([...render(ic.p).matchAll(/url\(#(g[fs]?-[a-z]+|paint)\)/g)].map((m) => m[1]));
+  const d = PAINT + Object.entries(C).map(([k, v]) => grad(k, v)).join('').split(/(?=<linearGradient)/).filter((g) => used.has(g.match(/id="([^"]+)"/)?.[1])).join('');
+  fs.writeFileSync(path.join(single, `${id}.svg`), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs>${d}</defs>${render(ic.p)}</svg>\n`);
+}
 fs.writeFileSync(path.join(ROOT, 'src/data/iconList.json'), JSON.stringify(Object.fromEntries(Object.entries(ICONS).map(([id, ic]) => [id, { group: ic.group, name: ic.name }])), null, 1) + '\n');
 console.log(`icons.svg: ${Object.keys(ICONS).length} Icons, ${(svg.length / 1024).toFixed(1)} KB`);
 

@@ -122,7 +122,7 @@ export class Board {
     const g = this.game, Q = g.quests;
     const line = (q) => {
       const st = Q.st(q.id);
-      const tag = st === 'ready' ? '✅ abgeben' : st === 'active' ? `⏳ ${Q.n(q.id)}/${q.count}` : '📜 neu';
+      const tag = st === 'ready' ? ':quest_done: abgeben' : st === 'active' ? `:time: ${Q.n(q.id)}/${q.count}` : ':quest: neu';
       const where = AREA_NAME[q.gebiet] || '';
       return { label: `${q.icon} ${q.title} <small>(${where} · ${tag})</small>`,
         disabled: st === 'done',
@@ -131,10 +131,10 @@ export class Board {
     const jobs = this.state.jobs.map((j) => QUESTS.find((q) => q.id === j.qid)).filter(Boolean);
     const bounties = this.bounties().map((b) => QUESTS.find((q) => q.id === `kg_${b.id}`)).filter(Boolean);
     g._showMenu({
-      icon: '📋', title: 'Auftragstafel',
+      icon: ':board:', title: 'Auftragstafel',
       text: 'Zettel von den Leuten aus Sonnental. Nach jedem Ausflug hängen neue an der Tafel!'
         + `<br><small>Bewohner von Sonnental: ${g.settlement.rescuedCount()} / ${g.settlement.total} gerettet</small>`,
-      options: [...jobs.map(line), ...bounties.map(line), { label: '👋 Weggehen', action: () => g.menu.close() }],
+      options: [...jobs.map(line), ...bounties.map(line), { label: ':talk: Weggehen', action: () => g.menu.close() }],
     });
   }
 
@@ -143,7 +143,7 @@ export class Board {
     const g = this.game;
     return this.bounties().filter((b) => b.giver === npcId).map((b) => {
       const q = QUESTS.find((x) => x.id === `kg_${b.id}`), st = g.quests.st(q.id);
-      return { label: `${b.icon} Kopfgeld: ${b.name} <small>(${st === 'ready' ? '✅ abgeben' : st === 'active' ? 'läuft' : 'neu'})</small>`,
+      return { label: `${b.icon} Kopfgeld: ${b.name} <small>(${st === 'ready' ? ':quest_done: abgeben' : st === 'active' ? 'läuft' : 'neu'})</small>`,
         action: () => { g._leaveMenu(); g._questDialog('board', q, st === 'ready' ? 'done' : st === 'active' ? 'active' : 'offer'); } };
     });
   }

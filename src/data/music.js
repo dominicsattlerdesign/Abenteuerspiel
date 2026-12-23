@@ -14,7 +14,7 @@
  *   drums    kick/snare/hat: x = Schlag, . = Pause
  *   combat   Zusatz-Spur, die nur bei Kämpfen in der Nähe einblendet (Trommeln & schnelleres Arpeggio)
  *
- * Lautstärken: Musik und Geräusche getrennt im Pausenmenü (⚙️ Optionen).
+ * Lautstärken: Musik und Geräusche getrennt im Pausenmenü (:settings: Optionen).
  */
 export const MUSIC = {
   volume: 0.32,       // Grundlautstärke der Musik (wird mit der Optionen-Lautstärke multipliziert)

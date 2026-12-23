@@ -5,9 +5,9 @@ import { ELEMENTS } from './elements.js';
  * Der verwobene Fertigkeitsbaum: EIN Baum für alle Klassen, aufgebaut aus Ringen und Speichen.
  *
  *                       Ritter (oben)
- *          ⚡ Blitz                     🔥 Feuer
+ *          :el_lightning: Blitz                     :el_fire: Feuer
  *   Waldläufer (links)   Elementar-Herz   Zauberin (rechts)
- *          🌿 Natur                     ❄️ Frost
+ *          :el_nature: Natur                     :st_frozen: Frost
  *                       Druidin (unten)
  *
  * Aufbau von innen nach außen:
@@ -79,24 +79,24 @@ const SMALL = {
 /** Meister-Knoten der Klassen (ganz außen an den drei Ästen) */
 const MASTERS = {
   knight: [
-    { name: 'Bollwerk', icon: '🏰', stats: { block: 10, armor: 20 }, text: 'Mit Schild: viel öfter blocken, mehr Rüstung' },
-    { name: 'Heldenherz', icon: '❤️', stats: { health: 60, healthRegen: 1 }, text: 'Viel mehr Leben' },
-    { name: 'Klingentanz', icon: '⚔️', stats: { dualSpeed: 12, damage: 10 }, text: 'Beidhändig noch schneller, mehr Schaden' },
+    { name: 'Bollwerk', icon: ':castle:', stats: { block: 10, armor: 20 }, text: 'Mit Schild: viel öfter blocken, mehr Rüstung' },
+    { name: 'Heldenherz', icon: ':heart:', stats: { health: 60, healthRegen: 1 }, text: 'Viel mehr Leben' },
+    { name: 'Klingentanz', icon: ':swords:', stats: { dualSpeed: 12, damage: 10 }, text: 'Beidhändig noch schneller, mehr Schaden' },
   ],
   sorceress: [
-    { name: 'Sternenquelle', icon: '🌟', stats: { mana: 60, manaRegen: 3 }, text: 'Viel mehr Mana, schnell wieder voll' },
-    { name: 'Zauberkraft', icon: '🔮', stats: { damage: 15 }, text: '+15 % Schaden' },
-    { name: 'Funkenglück', icon: '✨', stats: { crit: 8 }, text: 'Viel öfter kritische Treffer' },
+    { name: 'Sternenquelle', icon: ':skillpoint:', stats: { mana: 60, manaRegen: 3 }, text: 'Viel mehr Mana, schnell wieder voll' },
+    { name: 'Zauberkraft', icon: ':cls_mage:', stats: { damage: 15 }, text: '+15 % Schaden' },
+    { name: 'Funkenglück', icon: ':sparkle:', stats: { crit: 8 }, text: 'Viel öfter kritische Treffer' },
   ],
   druid: [
-    { name: 'Waldherz', icon: '🌳', stats: { health: 50, healthRegen: 2 }, text: 'Viel mehr Leben, heilt sich selbst' },
-    { name: 'Naturkraft', icon: '🍃', stats: { damage: 12, mana: 30 }, text: 'Mehr Schaden und Mana' },
-    { name: 'Rindenhaut', icon: '🪵', stats: { armor: 25, health: 30 }, text: 'Harte Rinde: Rüstung und Leben' },
+    { name: 'Waldherz', icon: ':tree:', stats: { health: 50, healthRegen: 2 }, text: 'Viel mehr Leben, heilt sich selbst' },
+    { name: 'Naturkraft', icon: ':el_nature:', stats: { damage: 12, mana: 30 }, text: 'Mehr Schaden und Mana' },
+    { name: 'Rindenhaut', icon: ':log:', stats: { armor: 25, health: 30 }, text: 'Harte Rinde: Rüstung und Leben' },
   ],
   ranger: [
-    { name: 'Falkenblick', icon: '🦅', stats: { crit: 6, damage: 8 }, text: 'Mehr kritische Treffer und Schaden' },
-    { name: 'Pfeilmeister', icon: '🎯', stats: { arrowChance: 15 }, text: 'Köcher-Pfeile wirken viel öfter' },
-    { name: 'Windläufer', icon: '🌬️', stats: { moveSpeed: 10, attackSpeed: 10, dodgeRecharge: 25 }, text: 'Schneller laufen, schießen und ausweichen' },
+    { name: 'Falkenblick', icon: ':bird:', stats: { crit: 6, damage: 8 }, text: 'Mehr kritische Treffer und Schaden' },
+    { name: 'Pfeilmeister', icon: ':target:', stats: { arrowChance: 15 }, text: 'Köcher-Pfeile wirken viel öfter' },
+    { name: 'Windläufer', icon: ':wind:', stats: { moveSpeed: 10, attackSpeed: 10, dodgeRecharge: 25 }, text: 'Schneller laufen, schießen und ausweichen' },
   ],
 };
 
@@ -148,9 +148,9 @@ NODE_STAT_TEXT.lightningJumps = (v) => `Blitz springt ${v}× öfter über`;
 NODE_STAT_TEXT.natureRoot = (v) => `Ranken halten ${v} % länger`;
 NODE_STAT_TEXT.frostFreeze = (v) => `Gegner frieren ${v} Treffer früher ein`;
 NODE_STAT_TEXT.fireBurn = (v) => `Brand ${v} % stärker`;
-const STAT_ICON = { damage: '💥', crit: '🎯', health: '❤️', armor: '🛡️', mana: '💧', manaRegen: '🔹', moveSpeed: '👟',
-  attackSpeed: '⚡', block: '🔰', arrowChance: '🏹', dualSpeed: '⚔️', healthRegen: '💗', dodgeRecharge: '💨' };
-const iconOf = (key) => STAT_ICON[key] || ELEMENTS[key.replace(/(Add|Chance|More|Jumps|Root|Freeze|Burn)$/, '')]?.icon || '⭐';
+const STAT_ICON = { damage: ':impact:', crit: ':target:', health: ':heart:', armor: ':sk_shield:', mana: ':mana:', manaRegen: ':el_frost:', moveSpeed: ':boots:',
+  attackSpeed: ':el_lightning:', block: ':badge:', arrowChance: ':cls_ranger:', dualSpeed: ':swords:', healthRegen: ':heart:', dodgeRecharge: ':wind:' };
+const iconOf = (key) => STAT_ICON[key] || ELEMENTS[key.replace(/(Add|Chance|More|Jumps|Root|Freeze|Burn)$/, '')]?.icon || ':xp:';
 
 /** Element-Herzen: je eine besondere Wirkung zusätzlich */
 const HEART_EXTRA = { fire: { fireBurn: 30 }, frost: { frostFreeze: 1 }, lightning: { lightningJumps: 1 }, nature: { natureRoot: 40 } };
@@ -181,7 +181,7 @@ export function buildTree() {
   const el = (k, add, chance = 0, more = 0) => ({ ...(add && { [`${k}Add`]: add }), ...(chance && { [`${k}Chance`]: chance }), ...(more && { [`${k}More`]: more }) });
 
   // --- Elementar-Herz und Ring 1 ---
-  const heart = add({ id: 'heart', kind: 'large', area: 'center', x: 0, y: 0, name: 'Elementar-Herz', icon: '💠',
+  const heart = add({ id: 'heart', kind: 'large', area: 'center', x: 0, y: 0, name: 'Elementar-Herz', icon: ':el_frost:',
     stats: { health: 20, mana: 15, fireAdd: 2, frostAdd: 2, lightningAdd: 2, natureAdd: 2 },
     text: 'Etwas von allem: Leben, Mana und ein Hauch aller vier Elemente' });
   const ring1 = [];
@@ -278,7 +278,7 @@ export function buildTree() {
           recommended[cls].push({ id, rank: it.rank });
         } else {
           const s = C.skills.find((x) => x.id === it.u.skill);
-          n = add({ id, kind: 'medium', area: cls, ...pos, upgrade: { cls, index: it.ui }, name: it.u.name, icon: s?.icon || '⬆️', text: it.u.text });
+          n = add({ id, kind: 'medium', area: cls, ...pos, upgrade: { cls, index: it.ui }, name: it.u.name, icon: s?.icon || ':arr_up:', text: it.u.text });
         }
         link(last, n); last = n;
         if (WEAVE.includes(k)) weave[k].push({ deg, n });

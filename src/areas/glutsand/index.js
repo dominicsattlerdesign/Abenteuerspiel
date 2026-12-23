@@ -35,7 +35,7 @@ function rng(seed) {
 
 const B = { minX: -GLUTSAND.width / 2, maxX: GLUTSAND.width / 2, minZ: GLUTSAND.zMin, maxZ: GLUTSAND.zMax };
 const ARENA = { x: pathX(GLUTSAND.arena.z), z: GLUTSAND.arena.z, r: GLUTSAND.arena.radius };
-const PROGRESS = { key: 'glutsand', zones: GLUTSAND.zones, start: 4, end: ARENA.z, boss: '🦂' };
+const PROGRESS = { key: 'glutsand', zones: GLUTSAND.zones, start: 4, end: ARENA.z, boss: ':scorpion:' };
 
 // Zonen fürs Licht (World.zoneAt erwartet .light und .crowns)
 for (const z of GLUTSAND.zones) z.crowns ||= [P.cactus, P.cactusDark];
@@ -182,7 +182,7 @@ export default function glutsand(gebiet) {
       game.loot.placeForestChests(world, GLUTSAND_CHESTS);
       game.enemies.spawnCamps(world, CAMPS);
       world.camps = CAMPS;            // für Karte und Tests
-      game._addPortal(scene.portal, 0x6fe0ff, '🏡 Dorf', 'Reisen: Dorf Sonnental',
+      game._addPortal(scene.portal, 0x6fe0ff, ':home: Dorf', 'Reisen: Dorf Sonnental',
         () => game.travel('village', AREAS.village.arrive));
       // Leute am Handelsposten „Staubkrug“: Händlerin Samira (Laden) und Kundschafter Ruben (Aufträge)
       for (const n of POST_NPCS) game.spawnAreaNpc(n.id, n.icon, TRADING_POST.x + n.dx, TRADING_POST.z + n.dz, n.face);
@@ -229,15 +229,15 @@ export default function glutsand(gebiet) {
 
     mapSymbols(mini) {
       const out = [
-        { x: TRADING_POST.x, z: TRADING_POST.z, icon: '🏪', label: 'Handelsposten „Staubkrug“' },
-        { x: OASIS.x, z: OASIS.z, icon: '🌴', label: 'Oase Palmenquell' },
-        { x: ARENA.x, z: ARENA.z, icon: '🦂', label: 'Sonnentempel' },
+        { x: TRADING_POST.x, z: TRADING_POST.z, icon: ':merchant:', label: 'Handelsposten „Staubkrug“' },
+        { x: OASIS.x, z: OASIS.z, icon: ':palm:', label: 'Oase Palmenquell' },
+        { x: ARENA.x, z: ARENA.z, icon: ':scorpion:', label: 'Sonnentempel' },
       ];
       if (!mini) {
-        out.push({ x: pathX(-168), z: -168, icon: '🪨', label: 'Felsbogen' });
+        out.push({ x: pathX(-168), z: -168, icon: ':rock:', label: 'Felsbogen' });
         for (const id of ['gs_ruine_saeulen', 'gs_ruine_mauer', 'gs_ruine_schrein']) {
           const l = GLUTSAND_LANDMARKS.find((q) => q.id === id);
-          out.push({ x: l.x, z: l.z, icon: '🏛️', label: 'Alte Ruine' });
+          out.push({ x: l.x, z: l.z, icon: ':temple:', label: 'Alte Ruine' });
         }
       }
       return out;
