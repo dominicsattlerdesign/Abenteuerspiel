@@ -327,7 +327,7 @@
     "benno": {
       "name": "Bäcker Benno",
       "body": "mann_stark",
-      "hair": "kurz",
+      "hair": null,
       "beard": "schnurr",
       "pieces": [
         "apron_bib",
@@ -798,7 +798,8 @@
         "pants": "#3e3a48"
       },
       "face": {
-        "soot": 0.3
+        "soot": 0.3,
+        "age": 0.5
       }
     }
   },

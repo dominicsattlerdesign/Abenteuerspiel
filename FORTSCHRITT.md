@@ -13,7 +13,7 @@ Frühere Aufträge: `docs/fortschritt/FROSTZINNEN.md`, `docs/fortschritt/MEGA_UP
 | 2 | Wimpelkette weg, Porträt-Kamera in der Charaktererstellung, Durchsicht-Effekt | erledigt |
 | 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | erledigt (Stil OK) |
 | 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | Ritter OK; Klassen, Ausrüstung, Erstellung erledigt |
-| 5 | NPCs: Oma Linde + Schmied, dann alle | Oma + Schmied ⏸ (Bilder gezeigt) |
+| 5 | NPCs: Oma Linde + Schmied, dann alle | erledigt (alle 31 Bewohner) |
 | 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | offen |
 | 7 | Dorf Sonnental ⏸ vorher/nachher, dann ganzes Dorf | offen |
 | 8 | Regionswaffen + Boss-Waffen ⏸, Effekte, Icons, Beute, Händler | offen |
@@ -168,5 +168,13 @@ Regionen von Kaladronien.
   Farben/Stärken in `src/data/heroDetail.js` (`FACE.wrinkleDark`, `FACE.sootColor`).
 - **Gespräch**: angesprochene Bewohner reden (Mund), lächeln und schauen die Figur an (`NPC_TALK`).
 - `models.js`: `lodFile` für alle Bewohner-Körper (fehlt die Datei, nimmt das Spiel die volle).
-- Noch nicht neu gebaut: die anderen Körper (mann, frau, frau_rund, opa, kind_m/w) – folgt nach dem OK.
+- Oma + Schmied: OK vom Nutzer.
+
+## 5. NPCs – Teil 2: alle Bewohner
+- Alle 8 Körperformen neu gebaut (volle Fassung + `_lod` für Handys): mann, mann_stark, frau, frau_rund, opa, oma, kind_m, kind_w.
+- Jeder der 31 Bewohner hat eigene Gesichtsdetails in `npcs.json` („face“): Kinder Sommersprossen und Stupsnase,
+  Kurt/Ayla/Linus Ruß, Konrad/Hannes/Hedda Narben, Frostzinnen-Leute rote Wangen, Ältere Falten und Altersflecken.
+- Bäcker Benno: kein Haar unter der Bäckermütze (die volleren Haare stachen durch).
+- Übersicht aller Bewohner (Gesicht + Ganzkörper) im Spiel gerendert, keine Fehler.
+- Offen: Westen haben vorne zackige Ränder; Haare wirken noch etwas wie ein Helm.
 
