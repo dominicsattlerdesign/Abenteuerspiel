@@ -248,6 +248,18 @@ Regionen von Kaladronien.
 - Wege (src/systems/VillagePaths.js, Werte village.js PATH_LOOK): Hauptwege (Nord, Süd, Wald- und Wüstenviertel) aus einzelnen
   Pflastersteinen (eine InstancedMesh), ausgefranste Ränder mit Moos, dunkle Fugen-Erde; Erdwege mit Wagenspuren und Pfützen;
   Erdwege-Farbe im Dorf weniger orange (areas.js ground).
+- Umgebung (blender/build_dorfland.py → dorfland.glb + _lod; Plätze in src/data/villageCountry.js, Logik src/systems/VillageCountry.js):
+  Windmühle mit drehenden Flügeln und Weizenfeldern, Vogelscheuche, Heuhaufen; eingezäunte Kuhweide mit Tränke und Gatter;
+  Pferdekoppel mit Unterstand (Sattel, Trog, Laterne); Obstwiese (Apfel-, Birnbäume, Bienenkörbe, Beeren); Gemüse- und Kräuterbeete;
+  Holzstapel, Hecken. Je Gegend und Material zusammengefügt (wenige Draw-Calls), Zäune und Gebäude mit Kollision, keine Zufallsbäume darin.
+- Tiere (blender/animal_kit.py: Kuh, Pferd, Hund, Gans): Kühe grasen und schlendern, Pferde in der Koppel, Gänse im Gänsemarsch
+  (weichen aus und schnattern), Hofhund steht auf und begleitet die Figur, Katzen sitzen/liegen und schnurren, Vögel auf den Dachfirsten
+  fliegen auf und kommen zurück, mehr Schmetterlinge über Gärten und Wiesen. Laute nach Entfernung (Muhen, Wiehern, Schnauben, Bellen, Schnattern).
+- Bewohner (npcs.json: Marga, Hinrich, Erna, Oskar, Rosa, Ole, Ida, Finn): Tagesabläufe mit Stationen (Markt einkaufen, Arbeit im
+  Garten und Stall, Pausen, Gesprächsgruppen, die sich zueinander drehen und gestikulieren), winken beim Vorbeigehen; Kinder spielen Fangen.
+- Geräusche: Marktgemurmel nahe den Ständen, Glocke (3 Schläge), leiser Wind mit Böen. Kaminrauch im Abendlicht warm getönt.
+- Grün an Kanten: Grasbüschel, Blumen und kleine Büsche an Wegrändern, Hauswänden (Lücke vor Türen) und Zäunen (EDGE_GREEN).
+- Getestet: Hoch und Sehr niedrig ohne Fehler. Offen: Innenräume (mehr Details und Licht).
 
 ## 7. Dorf Sonnental (Teil 1: Dorfplatz ⏸)
 

@@ -10,8 +10,12 @@ import { npcColors } from '../data/npcs.js';
 import { ANIMALS } from '../data/animals.js';
 import { VILLAGE } from '../data/areas.js';
 import {
-  COUNTRY_AREAS, COUNTRY_DECOR, MILL, FARM_ANIMALS, DOG, CATS, ROOF_BIRDS, DAILY, SOUNDSCAPE,
+  COUNTRY_AREAS, COUNTRY_DECOR, MILL, FARM_ANIMALS, DOG, CATS, ROOF_BIRDS, DAILY, SOUNDSCAPE, EDGE_GREEN,
 } from '../data/villageCountry.js';
+import { DECOR } from '../data/villageLife.js';
+import { tuftGeometry, flowerGeometries, windMaterial, gradientColors } from './Vegetation.js';
+import { ToonMaterial } from './Materials.js';
+import { PALETTE as P } from '../data/palette.js';
 
 /**
  * Dorf Sonnental – Umgebung und Leben (Kaladronien Schritt 7):
@@ -37,6 +41,7 @@ export class VillageCountry {
     this.cats = [];
     this.people = [];
     this._buildDecor();
+    this._buildEdgeGreen();
     this._buildPeople();
     this._loadAnimals();
     this._startSounds();
@@ -85,6 +90,88 @@ export class VillageCountry {
       }
     }
     this.root.remove(temp);
+  }
+
+  // ---------------------------------------------------------------------------
+  //  Grün an Kanten: Wegränder, Hauswände, Zäune (instanziert, 4 Draw-Calls)
+  // ---------------------------------------------------------------------------
+  _buildEdgeGreen() {
+    const W = this.world, T = W.terrain, E = EDGE_GREEN;
+    const k = Math.min(1, Quality.g.grass ?? 1);
+    const tufts = [], flowers = [], bushes = [];
+    const ok = (x, z, pathPad = 0.15) => W._insideDist(x, z) > 0.3 && T.pathDist(x, z) > pathPad && !T.isWet(x, z)
+      && !T.inField(x, z, 0.2) && Math.hypot(x - VILLAGE.plaza.x, z - VILLAGE.plaza.z) > VILLAGE.plaza.r + 0.6;
+    // Kante von a nach b: Dinge links/rechts mit Abstand off, Streuung spread
+    const edge = (ax, az, bx, bz, cfg, off, sides, pad) => {
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 0.3) return;
+      const nx = -(bz - az) / len, nz = (bx - ax) / len;
+      const put = (arr, rate) => {
+        const n = Math.round(len * rate * k);
+        for (let i = 0; i < n; i++) {
+          const t = Math.random(), s = sides[Math.floor(Math.random() * sides.length)];
+          const o = (off + Math.random() * cfg.spread) * s;
+          const x = ax + (bx - ax) * t + nx * o, z = az + (bz - az) * t + nz * o;
+          if (cfg.skip && cfg.skip(x, z)) continue;
+          if (ok(x, z, pad)) arr.push([x, z]);
+        }
+      };
+      put(tufts, cfg.tufts); if (cfg.flowers) put(flowers, cfg.flowers); if (cfg.bushes) put(bushes, cfg.bushes);
+    };
+    // Wegränder
+    for (const s of T.segments || []) edge(s.a.x, s.a.z, s.b.x, s.b.z, E.path, s.w + E.path.offset, [-1, 1], 0.05);
+    // Hauswände (Grundriss aus der Bounding-Box, Tür-Seite mit Lücke)
+    const box = new THREE.Box3();
+    for (const b of this.life.village.buildings) {
+      const obj = b.object;
+      if (!obj) continue;
+      box.setFromObject(obj);
+      if (!isFinite(box.min.x) || box.max.x - box.min.x > 20) continue;
+      const x0 = box.min.x + 0.35, x1 = box.max.x - 0.35, z0 = box.min.z + 0.35, z1 = box.max.z - 0.35;
+      const door = (b.marks?.door_spot || [])[0]?.getWorldPosition(new THREE.Vector3());
+      const cfg = { ...E.wall, skip: door ? (x, z) => Math.hypot(x - door.x, z - door.z) < E.wall.doorGap : null };
+      for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]]) {
+        // Außenseite: links vom Umlauf (Umlauf im Uhrzeigersinn von oben gesehen)
+        edge(ax, az, bx, bz, cfg, E.wall.offset - 0.5, [-1], 0.3);
+      }
+    }
+    // Zäune (Weide, Koppel, Dorf-Feld)
+    const fences = [...COUNTRY_DECOR.filter((d) => /fence|gate/.test(d.part)).map((d) => ({ ...d, half: 1.5 * (d.sx || 1) })),
+      ...DECOR.filter((d) => d.part === 'fence').map((d) => ({ ...d, half: 1.0 }))];
+    for (const f of fences) {
+      const c = Math.cos(f.rot || 0), s = Math.sin(f.rot || 0);
+      edge(f.x - c * f.half, f.z + s * f.half, f.x + c * f.half, f.z - s * f.half, E.fence, 0, [-1, 1], 0.2);
+    }
+    this._edgeMeshes(tufts, flowers, bushes);
+  }
+
+  _edgeMeshes(tufts, flowers, bushes) {
+    const W = this.world, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
+    const place = (mesh, i, x, z, sc, sy = sc, ry = Math.random() * 6) => {
+      mesh.setMatrixAt(i, m.compose(p.set(x, W.heightAt(x, z) - 0.02, z), q.setFromEuler(e.set((Math.random() - 0.5) * 0.15, ry, 0)), s.set(sc, sy, sc)));
+    };
+    const tints = [P.grass, P.grassLight, 0x7a944a, 0x8a9a56, 0x6a8442];
+    const tm = new THREE.InstancedMesh(tuftGeometry(), windMaterial({ vertexColors: true }, 0.14), Math.max(1, tufts.length));
+    tufts.forEach(([x, z], i) => { place(tm, i, x, z, 0.9 + Math.random() * 0.9, 1.0 + Math.random() * 1.1); tm.setColorAt(i, c.setHex(tints[i % tints.length])); });
+    tm.count = tufts.length;
+    const g = flowerGeometries();
+    const fm = [g.stems, g.heads, g.centre].map((geo, j) => new THREE.InstancedMesh(geo, windMaterial(j === 0 ? { vertexColors: true } : { color: j === 1 ? 0xffffff : P.gold }, 0.2), Math.max(1, flowers.length)));
+    flowers.forEach(([x, z], i) => {
+      const sc = 0.8 + Math.random() * 0.5, ry = Math.random() * 6;
+      for (const mm of fm) place(mm, i, x, z, sc, sc, ry);
+      fm[1].setColorAt(i, c.setHex(EDGE_GREEN.flowerColors[Math.floor(i / 3) % EDGE_GREEN.flowerColors.length]));
+    });
+    for (const mm of fm) mm.count = flowers.length;
+    const parts = [[0, 0.3, 0, 0.42], [0.32, 0.22, 0.08, 0.32], [-0.3, 0.22, -0.05, 0.34]].map(([x, y, z, r]) => {
+      const gg = new THREE.IcosahedronGeometry(r, 1); gg.scale(1, 0.85, 1); gg.translate(x, y, z); return gg;
+    });
+    const bm = new THREE.InstancedMesh(gradientColors(mergeGeometries(parts), 0x6f8670, 0xffffff, 0.7), new ToonMaterial({ vertexColors: true, flatShading: true }), Math.max(1, bushes.length));
+    const bc = [P.leaf, P.grassDark, P.grass, 0x63804a];
+    bushes.forEach(([x, z], i) => { place(bm, i, x, z, 0.7 + Math.random() * 0.5); bm.setColorAt(i, c.setHex(bc[i % bc.length])); });
+    bm.count = bushes.length;
+    bm.castShadow = true;
+    tm.receiveShadow = true;
+    for (const mesh of [tm, ...fm, bm]) { mesh.userData.edgeGreen = true; this.root.add(mesh); }
   }
 
   /** Flügelkreuz an die Nabe der Mühle setzen (dreht sich in update) */

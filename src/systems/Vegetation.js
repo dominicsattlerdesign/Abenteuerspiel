@@ -100,7 +100,7 @@ export function tuftGeometry() {
 }
 
 /** Blume: Stiel (grün, Vertex-Farbe) + Blütenkopf (Farbe pro Blume) */
-function flowerGeometries() {
+export function flowerGeometries() {
   const stem = new THREE.CylinderGeometry(0.015, 0.02, 0.32, 3);
   stem.translate(0, 0.16, 0);
   const leaf = new THREE.ConeGeometry(0.05, 0.14, 3);

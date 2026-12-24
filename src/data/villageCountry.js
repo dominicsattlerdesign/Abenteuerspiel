@@ -147,3 +147,14 @@ export const SOUNDSCAPE = {
   bell: { x: 11, z: -16.5, every: 75, hear: 90 },
   wind: { gain: 0.035, gust: [10, 24] },
 };
+
+/**
+ * Grün an Kanten: Grasbüschel, Blumen und kleine Büsche entlang von Wegrändern, Hauswänden und Zäunen.
+ * Mengen je Meter Kante bei voller Grafikstufe (werden mit der Grasdichte der Stufe skaliert).
+ */
+export const EDGE_GREEN = {
+  path: { tufts: 1.6, flowers: 0.25, offset: 0.25, spread: 0.6 },
+  wall: { tufts: 2.2, flowers: 0.45, bushes: 0.12, offset: 0.25, spread: 0.45, doorGap: 1.4 },
+  fence: { tufts: 2.6, flowers: 0.35, spread: 0.35 },
+  flowerColors: [0xe8a6b4, 0xf1d27a, 0xf2ead8, 0x9a86b0, 0xd88a5a, 0x8aaabc],
+};
