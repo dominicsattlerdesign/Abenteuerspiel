@@ -116,6 +116,13 @@ export function snowAmount(x, z) {
   return Math.max(0, Math.min(1, (d + 3) / 7));
 }
 
+/** Lichtstimmung im Dorf (src/data/lighting.js): eigene Stimmung je Viertel, sonst goldene Stunde */
+const QUARTER_MOOD = { wald: 'dorfwald', wueste: 'dorfwueste', berg: 'dorfberg' };
+export function villageMoodAt(x, z) { return QUARTER_MOOD[quarterAt(x, z, 4)?.ground] || 'dorf'; }
+
+/** Dorfplatz (blender/build_dorfplatz.py): Aussehen der Pfützen */
+export const PLAZA_LOOK = { puddle: 0x7f939a, puddleSky: 0x9fb8c4, puddleGlow: 0.22, puddleOpacity: 0.72 };
+
 /** Auftragstafel am Dorfplatz (rot = Drehung, Vorderseite zur Kamera) */
 export const JOB_BOARD = { x: -6.4, z: 7.4, rot: 0.55 };
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clearAtmosphere } from '../systems/Atmosphere.js';
 import { Input } from './Input.js';
 import { CameraRig } from './CameraRig.js';
 import { World } from '../systems/World.js';
@@ -2261,6 +2262,7 @@ export class Game {
     const interior = new Interior(this.scene, this, b);
     this.villageWorld = this.world;
     this.villageWorld.root.visible = false;
+    if (this.villageWorld.atmosphere) clearAtmosphere();   // Dorf-Lichtstimmung gilt drinnen nicht
     this.world = interior;
     this.interior = interior;
     this.enemies.world = interior;
@@ -2319,6 +2321,7 @@ export class Game {
     this.world = this.villageWorld;
     this.villageWorld = null;
     this.world.root.visible = true;
+    this.world.atmosphere?.apply(true);
     this.enemies.world = this.world;
     this.interactables = this.villageInteractables || [];
     this.villageInteractables = null;

@@ -104,6 +104,8 @@ export const MODELS = {
   house_fischer:     { file: 'house_fischer.glb', scale: 1 },
   bergviertel:       { file: 'bergviertel.glb', scale: 1 },
   fountain:     { file: 'fountain.glb',     scale: 1 },
+  // Dorfplatz aus einzelnen Pflastersteinen, Moos, Pfützen (blender/build_dorfplatz.py); Handy: flache Steine
+  dorfplatz:    { file: 'dorfplatz.glb', lodFile: 'dorfplatz_lod.glb', scale: 1 },
   // Requisiten + Bäume in einer Datei (blender/build_props.py); einzelne Teile per Models.part('props', name)
   props:        { file: 'props.glb',        scale: 1 },
 

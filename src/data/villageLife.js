@@ -17,6 +17,11 @@ export const DECOR = [
   { part: 'lantern_post', ...ring(120, 9.3), rot: 'center', id: 'L3' },
   { part: 'bench', ...ring(167, 7.6), rot: 'center' },
   { part: 'bench', ...ring(47, 7.6), rot: 'center' },
+  { part: 'flower_tub', ...ring(177, 7.7), rot: 0 },
+  { part: 'flower_tub', ...ring(37, 7.7), rot: 0 },
+  { part: 'flower_tub', ...ring(-58, 7.9), rot: 0 },
+  // Dorflinde mit Rundbank am Nordwestrand des Platzes (trägt eine Wimpelkette)
+  { part: 'linde', ...ring(-152, 6.7), rot: 0.3, id: 'LINDE' },
   { part: 'flower_bed', x: -2.9, z: -11.5, rot: 0 },
   { part: 'flower_bed', x: 2.9, z: -11.5, rot: 0 },
   { part: 'signpost', x: 1.9, z: 10.8, rot: 0.2 },
@@ -31,7 +36,7 @@ export const DECOR = [
 ];
 
 /** Wimpelketten zwischen Laternenpfählen (ids aus DECOR) */
-export const BUNTING = [['L0', 'L1'], ['L1', 'L2'], ['L2', 'L3'], ['L3', 'L0']];
+export const BUNTING = [['LINDE', 'L1'], ['L1', 'L2'], ['L3', 'L0']];   // hängen ab ~4.4 m (Masten), nie vor der Figur
 export const BUNTING_COLORS = [P.roofRed, P.gold, P.roofBlue, P.pink, P.grassLight, P.roofPurple, P.roofOrange];
 
 /** Wäscheleine: zwei Pfähle + bunte Wäschestücke */
@@ -50,7 +55,7 @@ export const VILLAGERS = [
   { id: 'tim', name: 'Tim', scale: 0.8, look: { hat: null, weapon: null }, colors: { skin: 0x8d5a3c, hair: 0x1e1410, cloth: P.cream }, speed: 2.0,
     route: [{ x: 0.6, z: 12 }, { x: 0.5, z: 20.5 }, { x: -4, z: 19.2 }, { x: 0.5, z: 20.5 }, { x: 0.6, z: 12 }, { x: 1, z: 5 }] },
   { id: 'jakob', name: 'Jakob', look: { hat: 'hood', weapon: null }, colors: { skin: 0xc98d62, hair: 0x2b1d36, cloth: P.roofGreen }, speed: 1.5,
-    route: [{ x: -3.5, z: -2.8 }, { x: -6.3, z: -7.2 }, { x: -9.6, z: -11 }, { x: -6.3, z: -7.2 }] },
+    route: [{ x: -3.5, z: -2.8 }, { x: -4.0, z: -5.0 }, { x: -6.3, z: -7.2 }, { x: -9.6, z: -11 }, { x: -6.3, z: -7.2 }, { x: -4.0, z: -5.0 }] },   // um die Linde herum
   { id: 'frieda', name: 'Frieda', look: { hat: 'wreath', weapon: null, longHair: true }, colors: { skin: 0xf5c49c, hair: 0x9b6a3e, cloth: P.roofBlue }, speed: 1.3,
     route: [{ x: 3.5, z: -3 }, { x: 8.6, z: -9.6 }, { x: 3.5, z: -3 }, { x: 7.5, z: 3.6 }, { x: 12.4, z: 7.2 }, { x: 7.5, z: 3.6 }] },
   { id: 'lotte', name: 'Lotte', look: { hat: null, weapon: null, longHair: true }, colors: { skin: 0xe0a47a, hair: 0xd4553f, cloth: P.roofOrange },

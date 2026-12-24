@@ -36,7 +36,8 @@ export class Atmosphere {
     this.world = world;
     this.group = new THREE.Group();
     world.root.add(this.group);
-    const first = LIGHT_MOODS[world.zoneAt(world.area.spawn?.z ?? 0).mood] || LIGHT_MOODS.morgen;
+    const sp = world.area.spawn || { x: 0, z: 0 };
+    const first = LIGHT_MOODS[world.area.moodAt?.(sp.x, sp.z) ?? world.zoneAt(sp.z).mood] || LIGHT_MOODS.morgen;
     this.state = this._copy(first);
     this.target = first;
     this.focus = new THREE.Vector3();

@@ -36,24 +36,89 @@ def stall(name, cloth, cloth2, goods):
 
 
 def fruit_goods(b, W, D):
-    for k, (col, x) in enumerate((('roofRed', -0.85), ('gold', -0.2), ('grassLight', 0.45), ('roofOrange', 1.0))):
-        b.box('wood', 0.55, 0.45, 0.2, x, -0.1, 1.07, bev=0.03)
-        for i in range(6):
-            b.ico(col, 0.1, x - 0.15 + (i % 3) * 0.15, -0.2 + (i // 3) * 0.18, 1.22, sub=1)
-    barrel(b, -W / 2 - 0.4, 0.45, s=0.7)
+    """Obst- und Gemüsestand: schräge Auslage-Kisten voller Äpfel, Birnen, Pflaumen, Kohl und Möhren,
+    Kürbisse und Kartoffelkörbe davor, Zwiebelzöpfe unter dem Dach, Waage und Kreidetafel"""
+    rnd = random.Random(3)
+    for k, (col, x, r) in enumerate((('roofRed', -0.92, 0.075), ('cactusLight', -0.32, 0.07), ('roofPurple', 0.28, 0.055), ('grassLight', 0.9, 0.12))):
+        b.push(x, -0.12, 1.02, rx=0.28)
+        b.box('wood', 0.56, 0.62, 0.16, 0, 0, 0.05, bev=0.02)
+        b.box('woodDark', 0.58, 0.04, 0.2, 0, -0.31, 0.07, bev=0.01)
+        n = 3 if r > 0.1 else 5
+        for i in range(n):
+            for j in range(4 if r < 0.1 else 3):
+                b.ico(col, r * rnd.uniform(0.9, 1.1), -0.21 + i * (0.42 / (n - 1)), -0.22 + j * (0.44 / (3 if r < 0.1 else 2)), 0.15 + rnd.uniform(0, 0.03), sub=1)
+        b.pop()
+    # Möhrenbund auf dem Tresen
+    for i in range(6):
+        b.cyl('roofOrange', 0.03, 0.005, 0.22, 5, 1.2 - i * 0.03, -0.5 + i * 0.02, 0.98, rx=1.5, rz=0.3 + i * 0.1)
+    b.box('grass', 0.08, 0.14, 0.05, 1.21, -0.38, 0.98, bev=0)
+    # Waage + Gewichte
+    b.cyl('gold', 0.12, 0.1, 0.03, 10, 0.0, 0.42, 0.98)
+    b.box('woodDark', 0.03, 0.03, 0.3, 0.0, 0.5, 1.12, bev=0)
+    b.box('gold', 0.4, 0.02, 0.02, 0.0, 0.5, 1.27, bev=0)
+    for sx in (-1, 1):
+        b.cyl('gold', 0.07, 0.04, 0.03, 8, sx * 0.18, 0.5, 1.16)
+    # Zwiebel- und Knoblauchzöpfe unter dem Dach
+    for k, x in enumerate((-1.05, -0.35, 0.45, 1.1)):
+        for i in range(5):
+            b.ico('cream' if k % 2 else 'leafWarm', 0.05, x + rnd.uniform(-0.02, 0.02), -D / 2 + 0.05, 1.95 - i * 0.09, sub=1)
+        b.box('dryGrass', 0.02, 0.02, 0.5, x, -D / 2 + 0.05, 1.85, bev=0)
+    # Kürbisse und Körbe vor dem Stand
+    for (x, y, r) in ((-1.0, -1.05, 0.22), (-0.62, -1.15, 0.17), (1.05, -1.0, 0.2)):
+        b.ico('roofOrange', r, x, y, r * 0.75, sz=0.72, sub=2)
+        b.cyl('woodDark', 0.025, 0.02, 0.07, 5, x, y, r * 1.45)
+    for (x, y, col) in ((0.2, -1.05, 'dirt'), (0.62, -1.1, 'roofRed')):
+        b.cyl('wood', 0.24, 0.19, 0.26, 10, x, y, 0.13, bev=0.02)
+        b.cyl('woodDark', 0.25, 0.25, 0.04, 10, x, y, 0.25)
+        for i in range(7):
+            a = i * 0.9
+            b.ico(col, 0.07, x + math.cos(a) * 0.12 * (i % 2 + 0.3), y + math.sin(a) * 0.12 * (i % 2 + 0.3), 0.29, sub=1)
+    # Kreidetafel
+    b.box('woodDark', 0.42, 0.04, 0.55, -W / 2 - 0.2, -0.95, 0.3, rx=-0.25, bev=0.01)
+    b.box('ink', 0.34, 0.02, 0.42, -W / 2 - 0.2, -0.98, 0.32, rx=-0.25, bev=0)
+    for i in range(3):
+        b.box('cream', 0.2 - i * 0.04, 0.01, 0.02, -W / 2 - 0.2, -1.0, 0.45 - i * 0.1, rx=-0.25, bev=0)
+    barrel(b, -W / 2 - 0.45, 0.45, s=0.7)
+    for i in range(5):
+        b.ico('roofRed', 0.07, -W / 2 - 0.45 + (i % 3 - 1) * 0.12, 0.45 + (i // 3 - 0.5) * 0.12, 0.64, sub=1)
     crate(b, -W / 2 - 0.4, -0.3, s=0.55, rz=0.2)
 
 
 def craft_goods(b, W, D):
-    for i, col in enumerate(('pink', 'roofBlue', 'gold', 'roofPurple')):
-        b.box(col, 0.45, 0.35, 0.12, -0.9 + i * 0.6, -0.15, 1.04 + (i % 2) * 0.03, rz=0.1 * i, bev=0.03)   # Stoffballen
-    for i in range(3):
-        b.cyl('cream', 0.09, 0.07, 0.2, 8, -0.6 + i * 0.5, 0.35, 1.07)                                     # Krüge
-        b.cyl('roofBlue', 0.095, 0.095, 0.04, 8, -0.6 + i * 0.5, 0.35, 1.11)
-    b.box('cream', 0.6, 0.04, 0.35, 0, -D / 2 - 0.03, 1.55, bev=0.01)                                    # Schild
+    """Stoff- und Töpferstand: Stoffballen, Krüge und Töpfe, Kräuterbündel und Bänder unter dem Dach,
+    ein Teppich lehnt am Stand, Körbe"""
+    rnd = random.Random(8)
+    cols = ('pink', 'roofBlue', 'gold', 'roofPurple', 'clothTeal', 'cream')
+    for i in range(5):                                                       # gestapelte Stoffballen
+        for j in range(2 if i % 2 == 0 else 1):
+            b.box(cols[(i + j * 2) % 6], 0.42, 0.3, 0.11, -1.0 + i * 0.36, -0.28, 1.03 + j * 0.115, rz=rnd.uniform(-0.15, 0.15), bev=0.03)
+    for i in range(4):                                                       # Krüge und Töpfe hinten
+        x = -0.95 + i * 0.6
+        h = 0.18 + (i % 2) * 0.1
+        b.cyl('cream' if i % 2 else 'leafWarm', 0.1, 0.07, h, 10, x, 0.3, 0.97 + h / 2, bev=0.01)
+        b.cyl('cream' if i % 2 else 'leafWarm', 0.06, 0.08, 0.06, 10, x, 0.3, 0.98 + h + 0.03)
+        b.cyl('roofBlue', 0.105, 0.105, 0.03, 10, x, 0.3, 0.97 + h * 0.6)
+    b.cyl('leafWarm', 0.2, 0.14, 0.16, 12, 0.85, 0.0, 1.05, bev=0.02)        # Schüssel
+    b.cyl('dirtDark', 0.17, 0.17, 0.01, 12, 0.85, 0.0, 1.13)
+    # Kräuterbündel und Bänder unter dem Dach
+    for k, x in enumerate((-1.1, -0.7, -0.3, 0.1, 0.5, 0.9, 1.2)):
+        if k % 2:
+            b.cyl('grass' if k % 4 == 1 else 'sage', 0.05, 0.02, 0.28, 6, x, -D / 2 + 0.05, 1.82, rx=math.pi)
+            b.box('roofRed', 0.06, 0.06, 0.03, x, -D / 2 + 0.05, 1.97, bev=0)
+        else:
+            b.box(cols[k % 6], 0.04, 0.01, 0.55, x, -D / 2 + 0.05, 1.72, rz=0.1, bev=0)
+    # Schild
+    b.box('cream', 0.6, 0.04, 0.35, 0, -D / 2 - 0.03, 1.55, bev=0.01)
     b.box('roofRed', 0.4, 0.05, 0.08, 0, -D / 2 - 0.05, 1.6, bev=0)
-    crate(b, W / 2 + 0.4, 0.0, s=0.5, rz=-0.2)
-    crate(b, W / 2 + 0.4, 0.0, z=0.5, s=0.4, rz=0.3)
+    # Teppich-Rolle lehnt am Stand, Körbe, Kisten
+    b.cyl('clothRed', 0.11, 0.11, 1.5, 10, W / 2 + 0.25, -0.55, 0.72, rx=0.22, ry=-0.1)
+    b.cyl('gold', 0.115, 0.115, 0.06, 10, W / 2 + 0.25, -0.55 - 0.16, 1.4, rx=0.22, ry=-0.1)
+    for (x, y) in ((-0.6, -1.0), (-0.15, -1.12)):
+        b.cyl('wood', 0.2, 0.16, 0.22, 10, x, y, 0.11, bev=0.02)
+        b.box('wood', 0.03, 0.34, 0.03, x, y, 0.33, rx=0, bev=0)
+        b.ico(cols[int(x * 10) % 6], 0.12, x, y, 0.22, sz=0.5)
+    crate(b, W / 2 + 0.4, 0.3, s=0.5, rz=-0.2)
+    crate(b, W / 2 + 0.4, 0.3, z=0.5, s=0.4, rz=0.3)
 
 
 def lantern_post():
@@ -67,19 +132,99 @@ def lantern_post():
     b.cyl('woodDark', 0.22, 0.02, 0.15, 4, 0, -0.5, 2.68, rz=math.pi / 4)
     b.box('woodDark', 0.26, 0.26, 0.04, 0, -0.5, 2.25, bev=0.01)
     b.empty('fx_light', 0, -0.5, 2.42, (0.2, 0.2, 0.2))
-    b.empty('bunting', 0, 0, 2.85, (0.1, 0.1, 0.1))
+    # Mast für die Wimpelkette: hoch genug, dass sie nie die Figur verdeckt (Seil hängt bis ~3.6 m durch)
+    b.box('woodDark', 0.1, 0.1, 1.75, 0, 0.02, 3.7, bev=0.02)
+    b.cyl('gold', 0.07, 0.07, 0.1, 8, 0, 0.02, 4.6)
+    b.ico('gold', 0.06, 0, 0.02, 4.7)
+    b.empty('bunting', 0, 0.02, 4.45, (0.1, 0.1, 0.1))
     collider(b, 'col_main', 0, 0, 0.5, 0.5)
     return b
 
 
 def bench():
+    """Bank mit Rückenlehne aus Latten, Armlehnen und abgesessener Sitzfläche"""
     b = Builder('bench')
-    b.box('wood', 1.5, 0.45, 0.08, 0, 0, 0.48, bev=0.02)
-    for k in (-0.6, 0.6):
-        b.box('woodDark', 0.1, 0.42, 0.46, k, 0, 0.23, bev=0)
-        b.box('woodDark', 0.08, 0.08, 0.5, k, 0.2, 0.7, bev=0)
-    b.box('wood', 1.5, 0.08, 0.28, 0, 0.21, 0.82, rx=0.15, bev=0.02)
+    for i in range(3):
+        b.box('wood', 1.5, 0.15, 0.06, 0, -0.16 + i * 0.16, 0.47, bev=0.015)
+    for k in (-0.66, 0.66):
+        b.box('woodDark', 0.09, 0.5, 0.08, k, 0, 0.42, bev=0.01)
+        b.box('woodDark', 0.08, 0.08, 0.44, k, -0.2, 0.22, bev=0)
+        b.box('woodDark', 0.08, 0.08, 0.95, k, 0.2, 0.47, rx=0.12, bev=0)
+        b.box('wood', 0.1, 0.45, 0.06, k, -0.02, 0.68, bev=0.015)          # Armlehne
+        b.box('woodDark', 0.06, 0.06, 0.2, k, -0.2, 0.58, bev=0)
+    for i in range(2):
+        b.box('wood', 1.46, 0.05, 0.12, 0, 0.25 + i * 0.03, 0.72 + i * 0.17, rx=0.15, bev=0.015)
+    b.box('woodDark', 1.3, 0.05, 0.05, 0, -0.05, 0.12, bev=0)
     collider(b, 'col_main', 0, 0, 1.5, 0.5)
+    return b
+
+
+def flower_tub():
+    """Blumenkübel: halbes Fass mit Erde, Blüten und herabhängendem Grün"""
+    b = Builder('flower_tub')
+    b.cyl('wood', 0.34, 0.28, 0.42, 12, 0, 0, 0.21, bev=0.02)
+    for z in (0.08, 0.34):
+        b.cyl('woodDark', 0.35 - (0.34 - z) * 0.1, 0.35 - (0.34 - z) * 0.1, 0.05, 12, 0, 0, z)
+    b.cyl('dirtDark', 0.3, 0.3, 0.04, 12, 0, 0, 0.42)
+    rnd = random.Random(4)
+    for i in range(16):
+        a, rr = rnd.uniform(0, 6.28), rnd.uniform(0, 0.25)
+        b.ico('leaf' if i % 3 else 'grass', 0.09, math.cos(a) * rr, math.sin(a) * rr, 0.5 + rnd.uniform(0, 0.12), sz=0.8)
+        if i % 2 == 0:
+            b.ico(('pink', 'gold', 'cream', 'roofPurple')[i % 4], 0.06, math.cos(a) * rr, math.sin(a) * rr, 0.62 + rnd.uniform(0, 0.08))
+    for i in range(5):
+        a = i * 1.25
+        b.ico('leaf', 0.07, math.cos(a) * 0.33, math.sin(a) * 0.33, 0.36, sz=1.5)
+    collider(b, 'col_main', 0, 0, 0.7, 0.7)
+    return b
+
+
+def linde():
+    """Dorflinde: dicker Stamm mit Wurzelanläufen und Rinde, ausladende Krone aus Laub-Wolken,
+    Rundbank um den Stamm, Blumen zwischen den Wurzeln"""
+    b = Builder('linde')
+    rnd = random.Random(21)
+    b.cyl('wood', 0.38, 0.5, 3.0, 9, 0, 0, 1.5, bev=0.03)
+    for i in range(7):                                    # Rinde: dunkle Furchen
+        a = i / 7 * 6.28 + 0.2
+        b.box('woodDark', 0.07, 0.05, rnd.uniform(1.4, 2.4), math.cos(a) * 0.42, math.sin(a) * 0.42, rnd.uniform(1.2, 1.8), rz=a, ry=0.04, bev=0)
+    for i in range(6):                                    # Wurzelanläufe
+        a = i / 6 * 6.28 + rnd.uniform(-0.2, 0.2)
+        b.cyl('wood', 0.2, 0.04, 0.9, 6, math.cos(a) * 0.55, math.sin(a) * 0.55, 0.12, ry=math.cos(a) * 1.25, rx=-math.sin(a) * 1.25)
+    for i in range(5):                                    # Hauptäste
+        a = i / 5 * 6.28 + 0.5
+        b.cyl('wood', 0.09, 0.18, 2.0, 6, math.cos(a) * 0.65, math.sin(a) * 0.65, 3.55, ry=math.cos(a) * 0.75, rx=-math.sin(a) * 0.75)
+    # Krone: Laubwolken, oben sonniger, unten dunkler
+    blobs = [(0, 0, 5.6, 1.7, 'grass')]
+    for i in range(9):
+        a = i / 9 * 6.28 + rnd.uniform(-0.2, 0.2)
+        rr = rnd.uniform(2.0, 2.6)
+        blobs.append((math.cos(a) * rr, math.sin(a) * rr, rnd.uniform(4.3, 4.9), rnd.uniform(1.15, 1.45), 'leaf' if i % 3 else 'grassDark'))
+    for i in range(6):
+        a = i / 6 * 6.28 + 0.4
+        rr = rnd.uniform(1.0, 1.5)
+        blobs.append((math.cos(a) * rr, math.sin(a) * rr, rnd.uniform(5.8, 6.4), rnd.uniform(1.0, 1.3), 'grassLight' if i % 2 else 'grass'))
+    for (x, y, z, r, col) in blobs:
+        b.ico(col, r, x, y, z, sz=0.78, sub=1, rz=rnd.uniform(0, 6))
+    for i in range(14):                                   # kleine Büschel am Kronenrand (lockere Silhouette)
+        a = rnd.uniform(0, 6.28)
+        rr = rnd.uniform(2.8, 3.4)
+        b.ico('leaf' if i % 2 else 'grass', rnd.uniform(0.45, 0.65), math.cos(a) * rr, math.sin(a) * rr, rnd.uniform(4.0, 5.2), sz=0.8, sub=1)
+    # Rundbank (achteckig) mit Beinen
+    n = 8
+    for i in range(n):
+        a = (i + 0.5) / n * 6.28
+        b.push(math.cos(a) * 1.08, math.sin(a) * 1.08, 0, rz=a + math.pi / 2)
+        b.box('wood', 0.86, 0.42, 0.06, 0, 0, 0.47, bev=0.015)
+        b.box('woodDark', 0.07, 0.36, 0.44, -0.36, 0, 0.22, bev=0)
+        b.pop()
+    for i in range(10):                                   # Blumen zwischen den Wurzeln
+        a = rnd.uniform(0, 6.28)
+        rr = rnd.uniform(0.6, 0.78)
+        b.ico('leaf', 0.08, math.cos(a) * rr, math.sin(a) * rr, 0.1, sz=0.7)
+        b.ico(('pink', 'cream', 'gold')[i % 3], 0.05, math.cos(a) * rr, math.sin(a) * rr, 0.17)
+    b.empty('bunting', 1.6, 0.0, 4.2, (0.1, 0.1, 0.1))
+    collider(b, 'col_main', 0, 0, 2.7, 2.7)
     return b
 
 
@@ -209,7 +354,7 @@ def bush():
 
 PROPS = [lambda: stall('stall_a', 'roofRed', 'cream', fruit_goods),
          lambda: stall('stall_b', 'roofBlue', 'gold', craft_goods),
-         lantern_post, bench, wheelbarrow, signpost, fence, laundry_post, crates, barrels, flower_bed,
+         lantern_post, bench, flower_tub, linde, wheelbarrow, signpost, fence, laundry_post, crates, barrels, flower_bed,
          tree_round, tree_fruit, tree_tall, tree_pine, bush]
 
 

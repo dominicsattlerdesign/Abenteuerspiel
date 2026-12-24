@@ -70,7 +70,7 @@ export class World {
       const V = VILLAGE;
       for (const b of V.buildings) this.reserve(b.x, b.z, Math.max(b.w, b.d) * 0.75 + 1);
       for (const q of [V.smith, V.witch, V.elder, V.stash, V.townPortal, V.travelStation]) this.reserve(q.x, q.z, 2.5);
-      this.reserve(0, 0, V.plaza.r + 1);
+      this.reserve(0, 0, V.plaza.r + 0.5);   // Gras wächst bis an die Randsteine
     }
     this.terrain = new Terrain(this);
     this.heightAt = (x, z) => this.terrain.heightAt(x, z);

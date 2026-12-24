@@ -14,8 +14,8 @@ Frühere Aufträge: `docs/fortschritt/FROSTZINNEN.md`, `docs/fortschritt/MEGA_UP
 | 3 | Icons: Bestandsaufnahme `ICONS.md`, Stil ⏸, überall einbauen | erledigt (Stil OK) |
 | 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | Ritter OK; Klassen, Ausrüstung, Erstellung erledigt |
 | 5 | NPCs: Oma Linde + Schmied, dann alle | erledigt (alle 31 Bewohner) |
-| 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | alle 19 Tiere fertig und eingebaut, wartet auf OK ⏸ |
-| 7 | Dorf Sonnental ⏸ vorher/nachher, dann ganzes Dorf | offen |
+| 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | erledigt (OK) |
+| 7 | Dorf Sonnental ⏸ vorher/nachher, dann ganzes Dorf | Dorfplatz fertig, wartet auf OK ⏸ |
 | 8 | Regionswaffen + Boss-Waffen ⏸, Effekte, Icons, Beute, Händler | offen |
 | 9 | Abschluss-Test | offen |
 
@@ -238,3 +238,26 @@ Regionen von Kaladronien.
     mit eigenen Animationen. Sein Modell wird für die Druidin vorab geladen.
 - **Tier-Galerie**: Die Reihe zeigt die Tiere des Gebiets, in dem das gewählte Tier lebt.
   Vögel schweben beim Fliegen und Gleiten in der Luft.
+
+## 7. Dorf Sonnental (Teil 1: Dorfplatz ⏸)
+
+Aufbau, Gebäude, Händler und Quests bleiben gleich. Zuerst der Dorfplatz als Muster für das ganze Dorf:
+
+- **Pflaster aus einzelnen Steinen** (`blender/build_dorfplatz.py` → `assets/models/dorfplatz.glb`, Handy:
+  `dorfplatz_lod.glb` mit flachen Steinen): Ringe um den Brunnen („Bogenpflaster“), jeder Stein mit abgerundeten
+  Ecken, leicht schief verlegt und eigener Farbe; ausgetretene, hellere Laufspuren zu Häusern, Portal und Brücke;
+  Moos und Gras in den Fugen (am Rand und unter der Linde mehr); Pfützen in Mulden mit nassen, dunkleren Steinen
+  drumherum; Randsteine und Grasbüschel mit kleinen Blüten am Rand. Werte oben in der Datei (`PLATZ`), Aussehen der
+  Pfützen in `src/data/village.js → PLAZA_LOOK`. Gras der Wiese wächst jetzt bis an die Randsteine.
+- **Dorflinde mit Rundbank** am Nordwestrand des Platzes (`build_props.py → linde`): dicker Stamm mit Rinde und
+  Wurzelanläufen, ausladende Krone, Blumen zwischen den Wurzeln. Bewohner Jakob läuft um sie herum.
+- **Marktstände voller Waren:** Obststand mit schrägen Auslagen (Äpfel, Birnen, Pflaumen, Kohl), Möhrenbund, Waage,
+  Zwiebelzöpfe unter dem Dach, Kürbisse, Kartoffelkörbe, Kreidetafel; Stoff- und Töpferstand mit gestapelten
+  Stoffballen, Krügen, Kräuterbündeln und Bändern, Teppichrolle und Körben.
+- **Bänke mit Lehne und Armlehnen**, **Blumenkübel** daneben.
+- **Wimpelketten an hohen Masten** (hängen ab ~4,4 m, tiefster Punkt ~3,7 m); die Kette im Süden (immer im
+  Vordergrund) ist weg, eine neue führt von der Linde zur Laterne im Osten.
+- **Licht der goldenen Stunde** (`src/data/lighting.js → dorf`): tiefe warme Sonne, goldener Dunst in der Ferne,
+  Lichtstrahlen, Staub im Licht, Kantenlicht. Eigene Stimmung je Viertel: `dorfwald` (Lichtflecken unter Bäumen,
+  Dunst), `dorfwueste` (heller, wärmer, harte Schatten), `dorfberg` (kühler, bläulich) – beim Gehen weich überblendet
+  (`village.js → villageMoodAt`). In Innenräumen ist die Dorf-Stimmung aus.

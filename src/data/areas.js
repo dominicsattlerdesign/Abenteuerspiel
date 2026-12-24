@@ -1,7 +1,7 @@
 import { FOREST, forestPathX } from './forest.js';
 import { FOREST_DETAIL } from './forestDetail.js';
 import { PALETTE as P } from './palette.js';
-import { VILLAGE_BOUNDS, villageDecorAllowed, inPlot, desertAmount, snowAmount, BERG_DECOR } from './village.js';
+import { VILLAGE_BOUNDS, villageDecorAllowed, inPlot, desertAmount, snowAmount, BERG_DECOR, villageMoodAt } from './village.js';
 
 /**
  * Gebiete des Spiels: das sichere Dorf und der Funkelwald.
@@ -18,6 +18,10 @@ export const AREAS = {
     // Späte Nachmittagssonne + bläuliches Himmelslicht (ART_STYLE.md)
     light: { sky: P.skyFill, ground: P.grassDark, hemi: 0.95, sun: P.sunlight, sunPower: 2.4, fog: P.skyHorizon, skyTop: P.skyTop, fogNear: 40, fogFar: 95 },
     decor: { trees: 115, pines: 40, bushes: 80, flowers: 1100, grass: 8000, rocks: 26, fireflies: 0 },
+    // Licht & Atmosphäre wie in den Gebieten: goldene Stunde, je Viertel eigene Stimmung (lighting.js: dorf …)
+    moods: true,
+    moodAt: villageMoodAt,
+    foreground: false,              // keine dunklen Äste am Bildrand
     // Bäume/Büsche: im alten Dorf nur am Rand, nie auf Bauplätzen; Kleinzeug nicht auf Bauplätzen, im Wüstenviertel karg
     decorAllowed: villageDecorAllowed,
     smallDecorAllowed: (x, z, kind) => !inPlot(x, z, kind === 'bush' ? 1.8 : 0.4) && (kind === 'stone' || desertAmount(x, z) < (kind === 'grass' ? 0.75 : 0.35))

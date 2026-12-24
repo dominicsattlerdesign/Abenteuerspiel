@@ -4,7 +4,8 @@ import { ToonMaterial, toon } from './Materials.js';
 import { PALETTE as P } from '../data/palette.js';
 import { VILLAGE, doorOf, streamZ } from '../data/areas.js';
 import { forestPathX } from '../data/forest.js';
-import { VILLAGE_PATHS } from '../data/village.js';
+import { VILLAGE_PATHS, PLAZA_LOOK } from '../data/village.js';
+import { Models } from './Models.js';
 
 /**
  * Boden eines Gebiets:
@@ -256,6 +257,7 @@ export class Terrain {
   // ---------------------------------------------------------------------------
 
   _buildPlaza() {
+    if (Models.has('dorfplatz')) return this._buildPlazaModel();
     const R = VILLAGE.plaza.r;
     const tex = cobbleTexture();
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -282,6 +284,25 @@ export class Terrain {
     }
     curb.receiveShadow = true;
     this.root.add(curb);
+  }
+
+  /** Dorfplatz aus Blender: einzelne Steine, Fugen mit Moos, Randsteine, Pfützen, Grasbüschel (ohne Kontur) */
+  _buildPlazaModel() {
+    const m = Models.create('dorfplatz');
+    const P = VILLAGE.plaza;
+    m.object.position.set(P.x, 0, P.z);
+    m.object.traverse((o) => {
+      if (!o.isMesh) return;
+      o.receiveShadow = true;
+      o.castShadow = false;
+      if (/puddle/.test(o.material.name)) {
+        // Pfütze: spiegelt den hellen Himmel, leicht durchscheinend
+        o.material = new ToonMaterial({ color: PLAZA_LOOK.puddle, emissive: PLAZA_LOOK.puddleSky, emissiveIntensity: PLAZA_LOOK.puddleGlow,
+          transparent: true, opacity: PLAZA_LOOK.puddleOpacity, depthWrite: false });
+        o.renderOrder = 1;
+      }
+    });
+    this.root.add(m.object);   // 5 Meshes (Steine, Fugen, Rand, Pfützen, Gras) – Farben pro Ecke bleiben erhalten
   }
 
   // ---------------------------------------------------------------------------
