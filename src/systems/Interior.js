@@ -47,6 +47,7 @@ export class Interior {
       addOutline(m.object, { width: 0.03 });
     } else this.marks = {};
     this._lights();
+    this._shafts();
     this._spots();
     // Nebel/Hintergrund fürs Innere (wird beim Verlassen zurückgesetzt)
     this._fog = scene.fog; this._bg = scene.background;
@@ -75,9 +76,21 @@ export class Interior {
     const list = [...(this.marks.fx_light || []), ...(this.marks.fx_fire || [])];
     // Wie viele davon gleichzeitig leuchten, regelt das Lichtbudget der Grafikstufe (src/systems/LightBudget.js)
     this.points = [];
-    list.slice(0, 4).forEach((o, i) => {
+    this.halos = [];
+    list.forEach((o) => {
+      // weicher Schein um jede Lampe/Kerze und um das Feuer (billig, auch auf schwachen Geräten)
       const fire = (o.name || '').startsWith('fx_fire');
-      const l = new THREE.PointLight(fire ? P.ember : P.glow, fire ? 3.6 : 2, fire ? 7 : 5, 1.8);
+      const h = new THREE.Sprite(haloMaterial());
+      h.scale.setScalar(fire ? L.halo.fire : L.halo.lamp);
+      h.position.copy(this.root.worldToLocal(o.getWorldPosition(new THREE.Vector3())));
+      h.renderOrder = 5;
+      this.root.add(h);
+      this.halos.push({ h, base: h.scale.x, seed: Math.random() * 9 });
+    });
+    list.slice(0, L.maxPoints).forEach((o, i) => {
+      const fire = (o.name || '').startsWith('fx_fire');
+      const C = fire ? L.fire : L.lamp;
+      const l = new THREE.PointLight(C.color, C.power, C.range, 1.8);
       l.position.copy(this.root.worldToLocal(o.getWorldPosition(new THREE.Vector3())));
       if (!fire) l.position.y = Math.max(l.position.y, 2.7); // nicht direkt neben Köpfen (überstrahlt)
       this.root.add(l);
@@ -85,6 +98,58 @@ export class Interior {
     });
     for (const f of this.marks.fx_fire || []) this.flames.push(f.getWorldPosition(new THREE.Vector3()));
     this.steam = (this.marks.fx_steam || []).map((o) => o.getWorldPosition(new THREE.Vector3()));
+  }
+
+  /** Abendsonne durch die Fenster: Lichtstrahl, Lichtfleck am Boden, tanzender Staub */
+  _shafts() {
+    this.dust = [];
+    const S = INTERIOR_LIGHT.shaft;
+    const col = new THREE.Color(S.color);
+    for (const o of this.marks.fx_shaft || []) {
+      const c = this.root.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
+      const s = o.getWorldScale(new THREE.Vector3());
+      const w = s.x * 2, h = s.z * 2;      // Fensterbreite (x) und -höhe (Blender z → Spiel y)
+      const top = c.y + h / 2, bot = c.y - h / 2;
+      // Strahl: vom Fenster schräg nach vorne auf den Boden (Fenster in der Rückwand, Raum-Vorderseite = +z)
+      const z0 = c.z, z1 = c.z + S.reach, z2 = c.z + S.reach * (top / Math.max(0.5, bot) * 0.55);
+      const pos = [], cols = [];
+      const quad = (a, b, cc, d, ka, kb) => {
+        pos.push(...a, ...b, ...cc, ...a, ...cc, ...d);
+        const A = col.clone().multiplyScalar(S.power * ka), B = col.clone().multiplyScalar(S.power * kb);
+        for (const k of [A, B, B, A, B, A]) cols.push(k.r, k.g, k.b);
+      };
+      for (const dx of [-w / 2, w / 2]) {        // zwei Seitenflächen + obere/untere Fläche
+        quad([c.x + dx, top, z0], [c.x + dx * 1.15, 0.02, z2], [c.x + dx * 1.15, 0.02, z1], [c.x + dx, bot, z0], 1, 0.15);
+      }
+      quad([c.x - w / 2, top, z0], [c.x - w / 2 * 1.15, 0.02, z2], [c.x + w / 2 * 1.15, 0.02, z2], [c.x + w / 2, top, z0], 0.8, 0.1);
+      quad([c.x - w / 2, bot, z0], [c.x - w / 2 * 1.15, 0.02, z1], [c.x + w / 2 * 1.15, 0.02, z1], [c.x + w / 2, bot, z0], 0.8, 0.1);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      const beam = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending,
+        depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      beam.renderOrder = 4;
+      // Lichtfleck am Boden (weiches Rechteck)
+      const patch = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.2, z2 - z1 + 0.3), new THREE.MeshBasicMaterial({
+        map: softRect(), color: col.clone().multiplyScalar(S.floor), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      patch.rotation.x = -Math.PI / 2;
+      patch.position.set(c.x, 0.025, (z1 + z2) / 2);
+      patch.renderOrder = 3;
+      this.root.add(beam, patch);
+      // Staub im Licht
+      const n = Quality.count(S.dust, 'particles');
+      if (n > 0) {
+        const dp = new Float32Array(n * 3), seeds = [];
+        for (let i = 0; i < n; i++) seeds.push({ k: Math.random(), u: Math.random() - 0.5, ph: Math.random() * 6, sp: 0.03 + Math.random() * 0.05 });
+        const dg = new THREE.BufferGeometry();
+        dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+        const pts = new THREE.Points(dg, new THREE.PointsMaterial({ color: 0xffe0b0, size: 0.035, transparent: true, opacity: 0.8,
+          blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+        pts.frustumCulled = false;
+        this.root.add(pts);
+        this.dust.push({ pts, seeds, c, w, top, bot, z0, z1, z2 });
+      }
+    }
   }
 
   /** Bewohner, Katze, Truhe auf ihre Plätze */
@@ -147,6 +212,18 @@ export class Interior {
 
   update(dt, t) {
     for (const p of this.points) p.l.intensity = p.base * (0.85 + Math.sin(t * 11 + p.seed) * 0.06 + Math.sin(t * 6.7 + p.seed) * 0.07 + Math.random() * 0.04);
+    for (const h of this.halos) h.h.scale.setScalar(h.base * (0.94 + Math.sin(t * 9 + h.seed) * 0.04 + Math.sin(t * 5.3 + h.seed) * 0.03));
+    // Staub: schwebt langsam im Strahl auf und ab
+    for (const d of this.dust) {
+      const a = d.pts.geometry.attributes.position;
+      d.seeds.forEach((s, i) => {
+        const k = (s.k + t * s.sp * 0.25) % 1;                   // wandert langsam vom Fenster Richtung Boden
+        const y = d.bot + (d.top - d.bot) * (0.5 + Math.sin(t * 0.4 + s.ph) * 0.4);
+        const yy = y * (1 - k) + 0.1 * k;
+        a.setXYZ(i, d.c.x + s.u * d.w * (1 + k * 0.15) + Math.sin(t * 0.7 + s.ph) * 0.05, yy, d.z0 + ((d.z1 + d.z2) / 2 - d.z0) * k);
+      });
+      a.needsUpdate = true;
+    }
     const fx = this.game.effects;
     for (const f of this.flames) if (Math.random() < dt * 9) {
       fx._emit(f.x + (Math.random() - 0.5) * 0.4, f.y, f.z + (Math.random() - 0.5) * 0.2,
@@ -222,4 +299,35 @@ export function buildCat() {
   addOutline(g, { width: 0.02 });
   g.userData = { tail, body };
   return g;
+}
+
+/** Weicher, warmer Schein (Sprite-Textur, einmal erzeugt) */
+let _halo = null;
+function haloMaterial() {
+  if (_halo) return _halo;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const H = INTERIOR_LIGHT.halo;
+  _halo = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: H.color, opacity: H.opacity, transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  return _halo;
+}
+
+/** Weiches Rechteck (für den Lichtfleck am Boden) */
+let _rect = null;
+function softRect() {
+  if (_rect) return _rect;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), img = g.createImageData(64, 64);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const e = (v) => Math.min(1, Math.min(v, 63 - v) / 18);
+    const a = e(x) * e(y);
+    const i = (y * 64 + x) * 4;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = 255 * a * a * (3 - 2 * a); img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  _rect = new THREE.CanvasTexture(c);
+  return _rect;
 }

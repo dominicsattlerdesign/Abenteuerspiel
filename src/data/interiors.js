@@ -5,9 +5,16 @@ import { attachTool } from '../entities/PlayerModel.js';
 
 /** Licht in den Häusern: warm und gemütlich, etwas dunkler als draußen (Lampen & Kamin leuchten) */
 export const INTERIOR_LIGHT = {
-  sky: 0xffe2b8, ground: 0x6e4126, hemi: 0.75,
-  sun: P.sunlight, sunPower: 1.1,      // Licht, das durch die offene Vorderseite fällt
+  sky: 0xffe2b8, ground: 0x5e3822, hemi: 0.62,
+  sun: P.sunlight, sunPower: 0.95,     // Licht, das durch die offene Vorderseite fällt
   fog: 0x2e2233,                       // Hintergrund rund um das „Puppenhaus“
+  maxPoints: 6,                        // höchstens so viele Lampen/Feuer als echtes Licht (Lichtbudget der Stufe regelt den Rest)
+  lamp: { color: 0xffc27a, power: 2.5, range: 5.5 },
+  fire: { color: 0xff8a3c, power: 4.2, range: 7.5 },
+  // Abendsonne durchs Fenster: Strahl (schräg nach vorne unten), Lichtfleck am Boden, Staub im Licht
+  shaft: { color: 0xffc98a, power: 0.17, reach: 2.4, floor: 0.75, dust: 18 },
+  // weicher Schein um Lampen und Kerzen (Größe in m)
+  halo: { lamp: 0.9, fire: 1.6, color: 0xffb562, opacity: 0.5 },
 };
 
 /** Hand mit Gegenstand an den Arm hängen (statt der festen Hand) */

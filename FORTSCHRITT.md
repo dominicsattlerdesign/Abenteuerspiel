@@ -239,7 +239,7 @@ Regionen von Kaladronien.
 - **Tier-Galerie**: Die Reihe zeigt die Tiere des Gebiets, in dem das gewählte Tier lebt.
   Vögel schweben beim Fliegen und Gleiten in der Luft.
 
-## 7. Dorf Sonnental – Teil 2: ganzes Dorf (in Arbeit)
+## 7. Dorf Sonnental – Teil 2: ganzes Dorf ⏸
 - Hausbaukasten (blender/kit.py): Sockel aus einzelnen Bruchsteinen mit Moos, Fachwerkbalken in wechselnden Holztönen mit Maserung,
   einzelne Dachziegel (versetzt, leicht schief) mit Moos und geflickten Stellen, Regenrinnen + Fallrohr, schiefe Fensterläden,
   Efeu an Wänden, verwitterter Putz (Feuchte am Sockel), Ruß über Esse und Schornstein der Schmiede.
@@ -259,7 +259,14 @@ Regionen von Kaladronien.
   Garten und Stall, Pausen, Gesprächsgruppen, die sich zueinander drehen und gestikulieren), winken beim Vorbeigehen; Kinder spielen Fangen.
 - Geräusche: Marktgemurmel nahe den Ständen, Glocke (3 Schläge), leiser Wind mit Böen. Kaminrauch im Abendlicht warm getönt.
 - Grün an Kanten: Grasbüschel, Blumen und kleine Büsche an Wegrändern, Hauswänden (Lücke vor Türen) und Zäunen (EDGE_GREEN).
-- Getestet: Hoch und Sehr niedrig ohne Fehler. Offen: Innenräume (mehr Details und Licht).
+- Getestet: Hoch und Sehr niedrig ohne Fehler.
+- Innenräume (blender/build_interiors.py → room(), auch für Viertel-Häuser aus build_settlement/build_bergviertel neu gebaut):
+  Dielen in versetzten Längen mit Nagelköpfen, unregelmäßige Steinplatten mit Fugen und Moos, Holzvertäfelung mit Leiste,
+  Fußleisten, Fachwerk-Ständer und Streben an den Seitenwänden, Deckenbalken-Köpfe, Putzflecken, Fußabtreter.
+  Kleinkram: Feuerholz am Kamin, Ruß und Schürhaken, Vorhänge, Pfannen an Haken, Körbe, Säcke, Besen, Töpfe, Bilder,
+  Kräuterbündel; Schmiede mit Amboss und Löschfass, Lagerhaus mit Fenster und Heugabel, Bücherstapel bei Oma Linde.
+  Licht (src/systems/Interior.js, Werte interiors.js INTERIOR_LIGHT): leuchtende Fenster mit Abendsonnen-Strahl, Lichtfleck
+  am Boden und tanzendem Staub; weicher Schein um Lampen, Kerzen und Kamin; wärmere, kräftigere Lampen, dunklere Ecken.
 
 ## 7. Dorf Sonnental (Teil 1: Dorfplatz ⏸)
 

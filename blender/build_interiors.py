@@ -25,19 +25,39 @@ H = 3.0   # Wandhöhe
 #  Raum
 # ---------------------------------------------------------------------------
 def room(b, W, D, floor='planks', wall='plaster', beams=True, door_w=1.6):
-    # Boden
+    rnd = random.Random(int(W * 13 + D * 7))
+    # Boden: Dielen in versetzten Längen mit Holzton-Wechsel, oder unregelmäßige Steinplatten mit Fugen
     if floor == 'planks':
-        n = int(W / 0.5)
+        n = int(W / 0.42)
         for i in range(n):
             x = -W / 2 + (i + 0.5) * W / n
-            b.box('wood' if i % 2 else 'woodDark' if i % 5 == 0 else 'wood', W / n - 0.03, D, 0.1, x, 0, -0.05, bev=0.02)
+            y = -D / 2 + (rnd.uniform(0.6, 2.4) if i % 2 else 0.0)
+            first = True
+            while y < D / 2 - 0.05:
+                L = min(rnd.uniform(1.6, 3.2) if not first or i % 2 == 0 else y + D / 2, D / 2 - y)
+                if L > 0.15:
+                    col = rnd.choice(('wood', 'wood', 'wood', 'timberC', 'woodWeathered', 'wood'))
+                    b.box(col, W / n - 0.02, L - 0.02, 0.1, x, y + L / 2, -0.05 + rnd.uniform(-0.006, 0.006), bev=0.015)
+                    if DETAIL and L > 1.0:     # Nagelköpfe an den Enden
+                        for yy in (y + 0.08, y + L - 0.08):
+                            b.box('ink', 0.025, 0.025, 0.01, x, yy, 0.002, bev=0)
+                y += L
+                first = False
+        b.box('timberC', W, D, 0.06, 0, 0, -0.08, bev=0)        # Fugen
     else:
-        rnd = random.Random(int(W * 10))
-        for i in range(int(W / 0.8)):
-            for j in range(int(D / 0.8)):
-                x = -W / 2 + 0.4 + i * 0.8 + (j % 2) * 0.0
-                y = -D / 2 + 0.4 + j * 0.8
-                b.box(rnd.choice(['stone', 'stone', 'stoneDark']), 0.76, 0.76, 0.1, x, y, -0.05, bev=0.03)
+        y = -D / 2
+        while y < D / 2 - 0.05:
+            h = min(rnd.uniform(0.55, 0.9), D / 2 - y)
+            x = -W / 2
+            while x < W / 2 - 0.05:
+                w = min(rnd.uniform(0.5, 1.0), W / 2 - x)
+                col = rnd.choice(('stone', 'stone', 'stoneMid', 'stoneDark', 'stoneMid'))
+                b.box(col, w - 0.06, h - 0.06, 0.1, x + w / 2, y + h / 2, -0.05 + rnd.uniform(-0.01, 0.01), rz=rnd.uniform(-0.02, 0.02), bev=0.03)
+                if DETAIL and rnd.random() < 0.12:
+                    b.box('mossDark', 0.12, h - 0.1, 0.02, x + 0.03, y + h / 2, -0.0, bev=0)
+                x += w
+            y += h
+        b.box('soot', W, D, 0.06, 0, 0, -0.09, bev=0)            # Fugen
     # Sockel unter dem Raum (verdeckt Ränder)
     b.box('stoneDark', W + 0.8, D + 0.8, 0.3, 0, 0, -0.26, bev=0.04)
     t = 0.3
@@ -45,21 +65,28 @@ def room(b, W, D, floor='planks', wall='plaster', beams=True, door_w=1.6):
     b.box(wall, W + t * 2, t, H, 0, D / 2 + t / 2, H / 2, bev=0.04)
     for sx in (-1, 1):
         b.box(wall, t, D + t, H, sx * (W / 2 + t / 2), t / 2, H / 2, bev=0.04)
+    wall_detail(b, W, D, wall, rnd)
     # Vordere Wand: kniehoch, mit Öffnung für die Tür
     seg = (W + t * 2 - door_w) / 2
     for sx in (-1, 1):
         b.box(wall, seg, t, 0.55, sx * (door_w / 2 + seg / 2), -D / 2 - t / 2, 0.275, bev=0.04)
         b.box('woodDark', seg + 0.04, t + 0.06, 0.1, sx * (door_w / 2 + seg / 2), -D / 2 - t / 2, 0.58, bev=0.03)
     b.box('stone', door_w, 0.5, 0.06, 0, -D / 2 - 0.1, 0.0, bev=0.02)        # Türschwelle
+    b.box('roofRed', door_w * 0.7, 0.8, 0.025, 0, -D / 2 + 0.45, 0.012, bev=0)  # Fußabtreter
+    b.box('gold', door_w * 0.7 - 0.12, 0.68, 0.028, 0, -D / 2 + 0.45, 0.013, bev=0)
     b.empty('door_exit', 0, -D / 2 + 0.6, 0, (0.3, 0.3, 0.3))
     if beams:
         for x in (-W / 2 + 0.05, W / 2 - 0.05):
             for y in (D / 2 - 0.05,):
-                b.box('woodDark', 0.24, 0.24, H, x, y, H / 2, bev=0.03)
-        b.box('woodDark', W, 0.2, 0.22, 0, D / 2 - 0.05, H - 0.1, bev=0.03)
-        b.box('woodDark', W, 0.2, 0.18, 0, D / 2 - 0.05, 1.0, bev=0.03)
+                beam(b, 0.24, 0.24, H, x, y, H / 2, bev=0.03, seed=int(x * 10))
+        beam(b, W, 0.2, 0.22, 0, D / 2 - 0.05, H - 0.1, bev=0.03, seed=3)
         for sx in (-1, 1):
-            b.box('woodDark', 0.2, D, 0.22, sx * (W / 2 - 0.05), 0, H - 0.1, bev=0.03)
+            beam(b, 0.2, D, 0.22, sx * (W / 2 - 0.05), 0, H - 0.1, bev=0.03, seed=5 + sx)
+            # Deckenbalken-Köpfe an den Seitenwänden (die Balken selbst würden den Blick verdecken)
+            for k in range(3):
+                y = -D / 2 + D * (k + 1) / 4
+                b.box('woodDark', 0.35, 0.26, 0.26, sx * (W / 2 - 0.17), y, H - 0.13, bev=0.03)
+                b.box('woodDark', 0.16, 0.2, 0.4, sx * (W / 2 - 0.08), y, H - 0.45, bev=0.02)     # Kopfband
     # Kollision: Wände
     collider(b, 'col_back', 0, D / 2 + 0.3, W + 1, 0.8)
     collider(b, 'col_left', -W / 2 - 0.3, 0, 0.8, D + 1)
@@ -68,15 +95,168 @@ def room(b, W, D, floor='planks', wall='plaster', beams=True, door_w=1.6):
     collider(b, 'col_frontr', (door_w / 2 + seg / 2) + 0.1, -D / 2 - 0.3, seg + 0.2, 0.8)
 
 
+def wall_detail(b, W, D, wall, rnd):
+    """Wände: Holzvertäfelung unten, Fußleiste, Putzflecken, Fachwerk an den Seitenwänden"""
+    wood_wall = wall in ('roofRed', 'wood', 'woodDark')
+    stone_wall = wall in ('stone', 'stoneDark')
+    # Rückwand innen bei y = D/2, Seitenwände bei x = ±W/2
+    if not wood_wall and not stone_wall:
+        # Vertäfelung (senkrechte Bretter) bis 0.95 m mit Abschlussleiste
+        n = int(W / 0.3)
+        for i in range(n):
+            x = -W / 2 + (i + 0.5) * W / n
+            b.box(rnd.choice(('wood', 'timberC', 'wood')), W / n - 0.02, 0.05, 0.92, x, D / 2 - 0.025, 0.46, bev=0.01)
+        for sx in (-1, 1):
+            n2 = int(D / 0.3)
+            for i in range(n2):
+                y = -D / 2 + (i + 0.5) * D / n2
+                b.box(rnd.choice(('wood', 'timberC', 'wood')), 0.05, D / n2 - 0.02, 0.92, sx * (W / 2 - 0.025), y, 0.46, bev=0.01)
+            b.box('woodDark', 0.09, D, 0.08, sx * (W / 2 - 0.045), 0, 0.95, bev=0.02)
+        b.box('woodDark', W, 0.09, 0.08, 0, D / 2 - 0.045, 0.95, bev=0.02)
+        # Fachwerk an den Seitenwänden: Ständer + Streben
+        for sx in (-1, 1):
+            for k in (0, 1):
+                y0 = -D / 2 + D * (0.2 + 0.45 * k)
+                beam(b, 0.07, 0.2, H - 1.0, sx * (W / 2 - 0.035), y0, 1.0 + (H - 1.0) / 2, bev=0.02, seed=k + sx * 4)
+                ln = math.hypot(D * 0.3, H - 1.25)
+                ang = math.atan2(H - 1.25, D * 0.3)
+                beam(b, 0.06, 0.16, ln, sx * (W / 2 - 0.03), y0 + D * 0.15, 1.0 + (H - 1.25) / 2 + 0.05,
+                     rx=(math.pi / 2 - ang) * (1 if k else -1), bev=0.02, seed=k + 9)
+        # Putz mit Schatten-Flecken
+        if DETAIL:
+            for i in range(8):
+                x = rnd.uniform(-W / 2 + 0.5, W / 2 - 0.5)
+                b.box('plasterShade', rnd.uniform(0.3, 0.8), 0.02, rnd.uniform(0.15, 0.4), x, D / 2 - 0.01, rnd.uniform(1.2, 2.7), bev=0)
+    else:
+        # Steinwand: einzelne vorstehende Steine; Holzwand: Bretterfugen
+        for i in range(int(W * 2.2) if DETAIL else 0):
+            x = rnd.uniform(-W / 2 + 0.2, W / 2 - 0.2)
+            z = rnd.uniform(0.2, H - 0.3)
+            if stone_wall:
+                b.box(rnd.choice(('stoneMid', 'stoneDark', 'stone')), rnd.uniform(0.3, 0.55), 0.05, rnd.uniform(0.18, 0.3), x, D / 2 - 0.02, z, bev=0.02)
+        if wood_wall:
+            for i in range(int(W / 0.35)):
+                b.box('woodDark', 0.03, 0.02, H, -W / 2 + i * 0.35, D / 2 - 0.01, H / 2, bev=0)
+            for sx in (-1, 1):
+                for i in range(int(D / 0.35)):
+                    b.box('woodDark', 0.02, 0.03, H, sx * (W / 2 - 0.01), -D / 2 + i * 0.35, H / 2, bev=0)
+    # Fußleiste
+    if not wood_wall:
+        b.box('woodDark', W, 0.06, 0.12, 0, D / 2 - 0.06, 0.06, bev=0.01)
+        for sx in (-1, 1):
+            b.box('woodDark', 0.06, D, 0.12, sx * (W / 2 - 0.06), 0, 0.06, bev=0.01)
+
+
+# ---------------------------------------------------------------------------
+#  Kleinkram (macht die Räume wohnlich)
+# ---------------------------------------------------------------------------
+def firewood(b, x, y, n=9):
+    rnd = random.Random(int(x * 10 + y))
+    for i in range(n):
+        row, k = divmod(i, 4)
+        b.cyl(rnd.choice(('woodDark', 'wood', 'timberC')), 0.07, 0.07, 0.55, 6, x - 0.24 + k * 0.16 + row * 0.08, y, 0.07 + row * 0.13, rx=math.pi / 2, bev=0)
+        b.cyl('grain', 0.05, 0.05, 0.56, 6, x - 0.24 + k * 0.16 + row * 0.08, y, 0.07 + row * 0.13, rx=math.pi / 2, bev=0)
+    collider(b, 'col_wood', x, y, 0.8, 0.7)
+
+
+def basket(b, x, y, fruit='roofRed', s=1.0):
+    b.cyl('leafWarm', 0.22 * s, 0.17 * s, 0.22 * s, 10, x, y, 0.11 * s, bev=0.02)
+    b.cyl('timberC', 0.225 * s, 0.225 * s, 0.04 * s, 10, x, y, 0.22 * s)
+    rnd = random.Random(int(x * 5 + y * 3))
+    for i in range(5):
+        a = i * 1.3
+        b.ico(fruit, 0.07 * s, x + math.cos(a) * 0.09 * s, y + math.sin(a) * 0.09 * s, 0.25 * s + rnd.uniform(0, 0.03))
+    collider(b, 'col_basket', x, y, 0.45 * s, 0.45 * s)
+
+
+def sack(b, x, y, rz=0):
+    b.ico('canvas', 0.28, x, y, 0.28, sx=0.9, sz=1.15, rz=rz, sub=2)
+    b.cyl('canvas', 0.09, 0.12, 0.14, 8, x, y, 0.62)
+    b.cyl('woodDark', 0.095, 0.095, 0.03, 8, x, y, 0.58)
+    collider(b, 'col_sack', x, y, 0.55, 0.55)
+
+
+def broom(b, x, y, lean=0.25):
+    b.push(x, y, 0, rx=lean)
+    b.cyl('wood', 0.025, 0.025, 1.3, 5, 0, 0, 0.85)
+    b.cyl('hay', 0.06, 0.14, 0.35, 8, 0, 0, 0.18)
+    b.pop()
+
+
+def pots_on_hooks(b, x, D, z=2.0, n=3):
+    """Pfannen und Kellen an einer Hakenleiste (Rückwand)"""
+    y = D / 2 - 0.06
+    b.box('woodDark', 0.5 * n + 0.2, 0.06, 0.1, x, y, z + 0.12, bev=0.01)
+    for i in range(n):
+        xx = x - 0.25 * (n - 1) + i * 0.5
+        if i % 2 == 0:
+            b.cyl('iron', 0.17, 0.15, 0.06, 12, xx, y - 0.06, z - 0.2, rx=math.pi / 2)
+            b.box('iron', 0.04, 0.03, 0.26, xx, y - 0.04, z, bev=0)
+        else:
+            b.box('wood', 0.035, 0.03, 0.4, xx, y - 0.04, z - 0.1, bev=0)
+            b.ico('wood', 0.07, xx, y - 0.06, z - 0.32, sy=0.5)
+
+
+def picture(b, x, D, z=1.9, w=0.6, h=0.45, col='leaf'):
+    y = D / 2 - 0.03
+    b.box('timberC', w + 0.08, 0.04, h + 0.08, x, y, z, bev=0.01)
+    b.box('skyHorizon', w, 0.045, h, x, y - 0.005, z, bev=0)
+    b.box(col, w, 0.05, h * 0.45, x, y - 0.01, z - h * 0.27, bev=0)
+    b.ico('cream', 0.05, x + w * 0.25, y - 0.03, z + h * 0.2)
+
+
+def herbs_hanging(b, x0, x1, y, z=H - 0.35, n=5, seed=1):
+    rnd = random.Random(seed)
+    b.cyl('woodDark', 0.015, 0.015, x1 - x0, 4, (x0 + x1) / 2, y, z, ry=math.pi / 2)
+    for i in range(n):
+        x = x0 + (i + 0.5) * (x1 - x0) / n
+        b.cyl(rnd.choice(('leaf', 'grassLight', 'leafWarm', 'hay', 'sage')), 0.03, 0.12, 0.35, 6, x, y, z - 0.22, rx=math.pi)
+
+
+def curtains(b, D, x, z=1.8, w=1.0, h=1.0, col='roofRed'):
+    y = D / 2 - 0.12
+    b.cyl('woodDark', 0.02, 0.02, w + 0.6, 5, x, y, z + h / 2 + 0.15, ry=math.pi / 2)
+    for sx in (-1, 1):
+        for k in range(3):
+            b.box(col, 0.11, 0.05, h + 0.25, x + sx * (w / 2 + 0.05 + k * 0.09), y - 0.02 * (k % 2), z + 0.02, bev=0.02)
+
+
+def wall_pegs(b, x, D, things=('hat', 'cloak')):
+    y = D / 2 - 0.06
+    b.box('woodDark', 0.9, 0.05, 0.1, x, y, 1.7, bev=0.01)
+    for i, t in enumerate(things):
+        xx = x - 0.2 + i * 0.4
+        b.cyl('woodDark', 0.02, 0.02, 0.12, 4, xx, y - 0.06, 1.7, rx=math.pi / 2)
+        if t == 'hat':
+            b.cyl('leafWarm', 0.2, 0.2, 0.03, 10, xx, y - 0.12, 1.62, rx=math.pi / 2 - 0.2)
+            b.cyl('leafWarm', 0.11, 0.1, 0.14, 8, xx, y - 0.16, 1.66, rx=math.pi / 2 - 0.2)
+        else:
+            b.box('roofGreen', 0.32, 0.06, 0.85, xx, y - 0.08, 1.25, bev=0.04)
+            b.box('roofGreen', 0.36, 0.08, 0.12, xx, y - 0.08, 1.64, bev=0.04)
+
+
+def floor_pots(b, x, y):
+    b.cyl('roofOrange', 0.16, 0.12, 0.32, 10, x, y, 0.16, bev=0.02)
+    b.cyl('roofOrange', 0.12, 0.1, 0.22, 10, x + 0.28, y + 0.05, 0.11, bev=0.02)
+    b.cyl('cream', 0.13, 0.13, 0.03, 10, x + 0.28, y + 0.05, 0.23)
+    collider(b, 'col_pots', x + 0.14, y, 0.7, 0.5)
+
+
+def window_light(b, D, x, z, w, h):
+    """Markierung für Lichtstrahl durchs Fenster (Spiel: fx_shaft → Strahl + Lichtfleck + Staub)"""
+    b.empty('fx_shaft', x, D / 2 - 0.1, z, (w / 2, 0.1, h / 2))
+
+
 def back_window(b, D, x, z=1.8, w=1.0, h=1.0):
     y = D / 2 - 0.02
     b.box('woodDark', w + 0.2, 0.12, h + 0.2, x, y, z, bev=0.03)
-    b.box('skyHorizon', w, 0.1, h, x, y - 0.02, z, bev=0)
+    b.box('glowWindow', w, 0.1, h, x, y - 0.02, z, bev=0)
     b.box('woodDark', 0.07, 0.06, h, x, y - 0.08, z, bev=0)
     b.box('woodDark', w, 0.06, 0.07, x, y - 0.08, z, bev=0)
     b.box('wood', w + 0.3, 0.25, 0.08, x, y - 0.12, z - h / 2 - 0.08, bev=0.02)
     b.ico('pink', 0.1, x - 0.25, y - 0.15, z - h / 2 + 0.03)
     b.ico('leaf', 0.12, x + 0.2, y - 0.15, z - h / 2 + 0.03, sz=0.8)
+    window_light(b, D, x, z, w, h)
 
 
 def fireplace(b, x, D, w=1.8):
@@ -90,9 +270,13 @@ def fireplace(b, x, D, w=1.8):
         b.cyl('woodDark', 0.08, 0.08, 0.7, 6, x - 0.15 + i * 0.15, y - 0.25, 0.25, ry=math.pi / 2, rz=0.4 * (i - 1))
     b.ico('glowEmber', 0.22, x, y - 0.25, 0.42, sx=1.5, sz=1.2)
     b.ico('glowGold', 0.15, x + 0.12, y - 0.3, 0.62, sz=1.5)
+    b.box('soot', w - 0.7, 0.05, 0.6, x, y - 0.38, 1.05, bev=0)          # Ruß über der Öffnung
+    b.box('iron', 0.04, 0.04, 0.7, x + w / 2 + 0.15, y - 0.45, 0.35, rx=0.15, bev=0)   # Schürhaken
     b.empty('fx_fire', x, y - 0.3, 0.55, (0.3, 0.3, 0.3))
     b.empty('fx_light', x, y - 0.9, 1.0, (0.3, 0.3, 0.3))
     collider(b, 'col_fire', x, y, w + 0.2, 1.0)
+    side = -1 if x > 0 else 1                     # Feuerholz auf der Seite zur Raummitte
+    firewood(b, x + side * (w / 2 + 0.45), y - 0.1)
 
 
 def table(b, x, y, w=1.4, d=0.9, stools=True, things=True):
@@ -277,6 +461,19 @@ def i_smithy():
     collider(b, 'col_barrel', -3.4, 2.7, 1.6, 0.9)
     rug(b, 0, -1.7, 2.4, 1.4, 'roofRed', 'gold')
     hanging_lamp(b, -0.6, 0.0)
+    # Amboss mit Klotz, Löschfass, Zangen an der Wand, Kohlesäcke
+    b.cyl('woodDark', 0.32, 0.36, 0.5, 10, 1.3, 1.5, 0.25, bev=0.03)
+    b.box('iron', 0.7, 0.3, 0.22, 1.3, 1.5, 0.62, bev=0.03)
+    b.box('iron', 0.4, 0.22, 0.12, 1.3, 1.5, 0.45, bev=0.02)
+    b.cyl('iron', 0.12, 0.02, 0.35, 8, 1.78, 1.5, 0.66, ry=math.pi / 2)
+    collider(b, 'col_anvil', 1.3, 1.5, 0.9, 0.7)
+    b.cyl('woodDark', 0.38, 0.34, 0.6, 12, 2.3, 0.3, 0.3, bev=0.03)
+    b.cyl('water', 0.34, 0.34, 0.03, 12, 2.3, 0.3, 0.56)
+    b.cyl('iron', 0.385, 0.385, 0.05, 12, 2.3, 0.3, 0.45)
+    collider(b, 'col_tub', 2.3, 0.3, 0.85, 0.85)
+    pots_on_hooks(b, -1.6, D, z=2.2, n=2)
+    sack(b, -2.2, 2.95, rz=0.4)
+    b.box('charcoal', 0.4, 0.3, 0.12, -2.2, 2.5, 0.06, bev=0.04)
     return b
 
 
@@ -316,6 +513,12 @@ def i_witch():
     hanging_lamp(b, -0.5, 0.2)
     candle(b, -0.6, 0.9, 1.1)
     b.empty('fx_light', 1.9, 0.6, 1.1, (0.2, 0.2, 0.2))
+    curtains(b, D, 2.2, w=0.8, col='roofPurple')
+    broom(b, -3.6, 3.15, lean=-0.25)
+    basket(b, -3.5, -1.2, fruit='roofRed')
+    floor_pots(b, 3.0, -2.6)
+    for i in range(3):
+        b.box(['roofGreen', 'roofPurple', 'leafWarm'][i], 0.4, 0.28, 0.08, -0.5, 0.9, 1.15 + i * 0.08, rz=0.3 * i, bev=0.01)
     return b
 
 
@@ -348,6 +551,14 @@ def i_tavern():
     # Pilz-Deko über der Theke
     b.cyl('cream', 0.12, 0.15, 0.35, 8, -3.8, D / 2 - 0.15, 2.4, rx=math.pi / 2)
     b.ico('roofRed', 0.4, -3.8, D / 2 - 0.15, 2.6, sz=0.6, sub=2)
+    curtains(b, D, -1.0, w=1.2, col='roofRed')
+    curtains(b, D, 1.5, w=1.2, col='roofRed')
+    sack(b, -5.3, -3.6, rz=0.2)
+    sack(b, -4.7, -3.9, rz=-0.5)
+    floor_pots(b, -5.5, -0.5)
+    basket(b, 5.4, -3.6, fruit='gold')
+    broom(b, 5.7, 3.95, lean=-0.2)
+    herbs_hanging(b, 3.0, 5.6, D / 2 - 1.2, n=6, seed=5)
     return b
 
 
@@ -355,7 +566,8 @@ def i_elder():
     b = Builder('interior_elder')
     W, D = 10, 8
     room(b, W, D, floor='planks', wall='plaster')
-    back_window(b, D, 3.2)
+    back_window(b, D, 4.3, w=0.8)
+    curtains(b, D, 4.3, w=0.8, col='roofGreen')
     bookcase(b, -3.6, D)
     bookcase(b, -1.9, D)
     wall_map(b, 0.6, D, w=2.0, h=1.3)
@@ -384,6 +596,10 @@ def i_elder():
     b.cyl('gold', 0.06, 0.06, 0.5, 6, 4.4, -2.42, 0.8)
     collider(b, 'col_clock', 4.4, -2.2, 0.6, 0.5)
     hanging_lamp(b, 0.5, -0.6)
+    basket(b, -4.2, -1.6, fruit='gold')
+    for i in range(4):        # Bücherstapel neben dem Sessel
+        b.box(['roofRed', 'roofBlue', 'cream', 'roofGreen'][i], 0.42, 0.3, 0.09, 2.3, 0.2, 0.05 + i * 0.09, rz=0.25 * i, bev=0.01)
+    collider(b, 'col_books', 2.3, 0.2, 0.5, 0.5)
     return b
 
 
@@ -411,6 +627,13 @@ def i_barn():
     for i in range(3):
         b.box('woodDark', 0.05, 0.05, 1.5, 1.0 + i * 0.35, D / 2 - 0.15, 0.9, rx=0.1, bev=0)
     spot(b, 'spot_chest', 0.8, 1.6)
+    back_window(b, D, 2.6, w=0.9)
+    sack(b, -1.8, 3.25, rz=0.3)
+    sack(b, -1.25, 3.4, rz=-0.4)
+    basket(b, 2.0, -2.6, fruit='roofRed')
+    broom(b, 4.6, -2.9, lean=0.2)
+    b.cyl('wood', 0.025, 0.025, 1.6, 5, -4.6, -0.8, 0.8, rx=0.18)       # Heugabel
+    b.box('iron', 0.3, 0.03, 0.25, -4.6, -0.95, 1.65, rx=0.18, bev=0)
     hanging_lamp(b, 0.5, 0.5)
     b.empty('fx_light', -0.5, -1.5, 2.0, (0.2, 0.2, 0.2))
     return b
@@ -424,7 +647,12 @@ def i_home(name, blanket, rugcol, hidden=False):
     fireplace(b, 2.2, D, w=1.5)
     bed(b, -2.8, 1.8, blanket)
     table(b, 0.6, -0.6, w=1.2)
-    shelf(b, -0.6, D, w=1.6, rows=2, items='jars', z0=1.4)
+    shelf(b, -2.6, D, w=1.4, rows=2, items='jars', z0=1.5)
+    curtains(b, D, -0.6, w=1.0, col=blanket)
+    picture(b, 0.75, D, z=2.0, w=0.5, h=0.4)
+    broom(b, -3.6, -2.8, lean=0.2)
+    basket(b, -2.1, -2.6, fruit='roofRed')
+    herbs_hanging(b, -1.0, 0.0, D / 2 - 0.25, z=2.55, n=3, seed=int(len(name)))
     rug(b, -0.6, -1.6, 2.0, 1.2, rugcol, 'gold')
     hanging_lamp(b, 0.6, -0.6)
     b.cyl('roofOrange', 0.22, 0.18, 0.35, 8, 3.4, -2.6, 0.17)
