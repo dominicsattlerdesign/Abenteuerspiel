@@ -13,6 +13,8 @@ import bpy, bmesh, math, re, os, random
 from mathutils import Matrix, Vector, Euler
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Detailstufe: HERO_LOD=1 baut die Handy-Fassung (_lod.glb) ohne Einzelsteine, Ziegel, Moos und Efeu
+DETAIL = os.environ.get('HERO_LOD') != '1'
 
 # ---------------------------------------------------------------------------
 #  Palette aus palette.js lesen
@@ -288,7 +290,81 @@ def face(b, W, D, side, u, z):
 
 
 def plinth(b, W, D, h=0.35):
-    b.box('stoneDark', W + 0.3, D + 0.3, h, 0, 0, h / 2, bev=0.06)
+    """Sockel: einzelne Bruchsteine in zwei Lagen, Moos am Fuß (Handy: ein Block)"""
+    if not DETAIL:
+        b.box('stoneDark', W + 0.3, D + 0.3, h, 0, 0, h / 2, bev=0.06)
+        return
+    b.box('stoneDark', W + 0.2, D + 0.2, h, 0, 0, h / 2, bev=0.03)
+    rnd = random.Random(int(W * 37 + D * 11))
+    rows = 2
+    rh = h / rows
+    for side, L in (('front', W + 0.3), ('back', W + 0.3), ('left', D + 0.3), ('right', D + 0.3)):
+        for r in range(rows):
+            u = -L / 2 + (rnd.uniform(0, 0.2) if r else 0)
+            while u < L / 2 - 0.05:
+                ln = min(rnd.uniform(0.26, 0.5), L / 2 - u)
+                face(b, W + 0.3, D + 0.3, side, u + ln / 2, rh * (r + 0.5))
+                b.box(rnd.choice(('stone', 'stoneMid', 'stoneMid', 'stoneDark')), ln - 0.035, 0.1, rh - 0.035,
+                      0, -0.02 + rnd.uniform(-0.015, 0.015), 0, rz=rnd.uniform(-0.03, 0.03), bev=0.025)
+                b.pop()
+                u += ln
+        for i in range(int(L * 1.2)):
+            if rnd.random() < 0.55:
+                face(b, W + 0.3, D + 0.3, side, rnd.uniform(-L / 2 + 0.2, L / 2 - 0.2), 0.03)
+                b.ico(rnd.choice(('moss', 'mossDark')), rnd.uniform(0.08, 0.15), 0, -0.07, 0, sx=1.6, sy=0.6, sz=0.6)
+                b.pop()
+
+
+def beam(b, sx, sy, sz, x=0, y=0, z=0, rx=0, ry=0, rz=0, bev=0.03, seed=0):
+    """Fachwerkbalken in leicht wechselnder Holzfarbe, mit Maserung (Rillen) auf der Außenseite (−y)"""
+    rnd = random.Random(seed)
+    mat = rnd.choice(('woodDark', 'woodDark', 'timberB', 'timberC')) if DETAIL else 'woodDark'
+    b.push(x, y, z, rz=rz, rx=rx, ry=ry)
+    b.box(mat, sx, sy, sz, 0, 0, 0, bev=bev)
+    if DETAIL:
+        long_x = sx >= sz
+        for k in range(2):
+            off = rnd.uniform(-0.3, 0.3) * (sz if long_x else sx)
+            if long_x:
+                b.box('grain', sx * rnd.uniform(0.35, 0.75), 0.012, 0.012, rnd.uniform(-0.15, 0.15) * sx, -sy / 2 - 0.004, off, bev=0)
+            else:
+                b.box('grain', 0.012, 0.012, sz * rnd.uniform(0.35, 0.75), off, -sy / 2 - 0.004, rnd.uniform(-0.15, 0.15) * sz, bev=0)
+    b.pop()
+
+
+def ivy(b, W, D, side, u, z0, height, seed=0):
+    """Efeu: rankt von unten an der Wand hoch (Blätter-Büschel entlang eines Zufallswegs)"""
+    if not DETAIL:
+        return
+    rnd = random.Random(seed)
+    for strand in range(3):
+        x, z = u + rnd.uniform(-0.25, 0.25), z0
+        while z < z0 + height:
+            face(b, W, D, side, x, z)
+            b.ico(rnd.choice(('ivy', 'ivy', 'ivyLight')), rnd.uniform(0.09, 0.15), 0, -0.07, 0, sx=1.3, sy=0.45, sz=1.0, sub=1)
+            b.pop()
+            x += rnd.uniform(-0.14, 0.14)
+            z += rnd.uniform(0.08, 0.16)
+        for k in range(4):   # Ausläufer oben
+            face(b, W, D, side, x + rnd.uniform(-0.4, 0.4), z - rnd.uniform(0, 0.4))
+            b.ico('ivyLight', 0.08, 0, -0.07, 0, sx=1.3, sy=0.45, sz=1.0, sub=1)
+            b.pop()
+
+
+def weathering(b, W, D, H, z0, wall, seed=0):
+    """Verwitterter Putz: dunklere Feuchte am Sockel, einzelne abgeplatzte Stellen"""
+    if not DETAIL or wall not in ('plaster', 'plasterPink'):
+        return
+    rnd = random.Random(seed)
+    for side, L in (('front', W), ('back', W), ('left', D), ('right', D)):
+        for i in range(int(L / 0.7)):
+            face(b, W, D, side, -L / 2 + (i + 0.5) * L / int(L / 0.7), z0 + 0.12)
+            b.box('plasterShade', L / int(L / 0.7) + 0.02, 0.02, rnd.uniform(0.15, 0.32), 0, -0.012, 0, bev=0)
+            b.pop()
+        for i in range(2):
+            face(b, W, D, side, rnd.uniform(-L / 2 + 0.4, L / 2 - 0.4), rnd.uniform(z0 + 0.6, z0 + H - 0.4))
+            b.box('stoneMid', rnd.uniform(0.15, 0.3), 0.02, rnd.uniform(0.1, 0.18), 0, -0.012, 0, rz=0, bev=0)
+            b.pop()
 
 
 def walls(b, W, D, H, z0, style, wall='plaster'):
@@ -327,31 +403,39 @@ def walls(b, W, D, H, z0, style, wall='plaster'):
                 b.pop()
     if style == 'timber':
         t = 0.17
+        sd = int(W * 13 + D * 7 + z0 * 5)
         for cx in (-1, 1):
             for cy in (-1, 1):
                 b.box('woodDark', t + 0.04, t + 0.04, H, cx * W / 2, cy * D / 2, zc, bev=0.03)
         for side, L in (('front', W), ('back', W), ('left', D), ('right', D)):
-            for zz in (z0 + 0.08, z0 + H - 0.08, z0 + H * 0.52):
+            for k, zz in enumerate((z0 + 0.08, z0 + H - 0.08, z0 + H * 0.52)):
                 face(b, W, D, side, 0, zz)
-                b.box('woodDark', L, t, t * 0.9, 0, -0.02, 0, bev=0.03)
+                beam(b, L, t, t * 0.9, 0, -0.02, 0, seed=sd + k)
                 b.pop()
             # Ständer + Streben (Andreaskreuz-artig)
             n = max(2, int(L / 1.6))
             for i in range(1, n):
                 u = -L / 2 + i * L / n
                 face(b, W, D, side, u, zc)
-                b.box('woodDark', t * 0.9, t, H, 0, -0.02, 0, bev=0.03)
+                beam(b, t * 0.9, t, H, 0, -0.02, 0, seed=sd + 10 + i)
                 b.pop()
             for i in (0, n - 1):
                 u = -L / 2 + (i + 0.5) * L / n
                 hh = H * 0.48
                 ang = math.atan2(hh, L / n) * (1 if i == 0 else -1)
                 face(b, W, D, side, u, z0 + H * 0.26)
-                b.box('woodDark', math.hypot(L / n, hh) * 0.9, t * 0.9, t * 0.8, 0, -0.02, 0, ry=-ang, bev=0.02)
+                beam(b, math.hypot(L / n, hh) * 0.9, t * 0.9, t * 0.8, 0, -0.02, 0, ry=-ang, bev=0.02, seed=sd + 20 + i)
                 b.pop()
+            sd += 31
+    weathering(b, W, D, H, z0, wall, seed=int(W * 3 + D))
+    if DETAIL and style in ('stone', 'timber', 'plaster'):
+        rnd = random.Random(int(W * 17 + D * 3 + H))
+        for side, L in (('back', W), ('left', D), ('right', D)):
+            if rnd.random() < 0.45:
+                ivy(b, W, D, side, rnd.choice((-1, 1)) * (L / 2 - 0.4), z0 - 0.1, rnd.uniform(1.2, H * 0.9), seed=rnd.randint(0, 999))
 
 
-def gable_roof(b, W, D, z0, rh, roof, wall='plaster', over=0.45, tiles=True, gable_style='timber'):
+def gable_roof(b, W, D, z0, rh, roof, wall='plaster', over=0.45, tiles=True, gable_style='timber', gutter=True):
     """Satteldach, First entlang X. z0 = Traufhöhe (Oberkante Wand)."""
     half = D / 2 + over
     ang = math.atan2(rh, D / 2)
@@ -372,12 +456,27 @@ def gable_roof(b, W, D, z0, rh, roof, wall='plaster', over=0.45, tiles=True, gab
             yy = sy * half * (1 - t0)
             zz = z0 + rh - (rh / (D / 2)) * half * (1 - t0) + 0.12
             b.push(0, yy, zz, rx=-sy * ang)
-            if tiles:
+            if tiles and DETAIL:
+                # Einzelne Ziegel, versetzt verlegt, leicht unregelmäßig; Flicken und Moos
+                rnd = random.Random(int(W * 100 + r * 7 + sy * 3))
+                full = W + over * 2 + (r % 2) * 0.05
+                n = max(3, int(full / 0.36))
+                tw = full / n
+                for i in range(n):
+                    x = -full / 2 + (i + 0.5 + (0.5 if r % 2 else 0)) * tw
+                    if x > full / 2:
+                        continue
+                    patch = rnd.random() < 0.022
+                    b.box('roofPatch' if patch else roof, tw - 0.025, slope / rows + 0.08, 0.12 + rnd.uniform(-0.01, 0.015), x,
+                          rnd.uniform(-0.01, 0.01), rnd.uniform(-0.008, 0.008), rx=sy * 0.07 + rnd.uniform(-0.03, 0.03),
+                          ry=rnd.uniform(-0.02, 0.02), bev=0)
+                    # Moos: vor allem in den unteren Reihen
+                    if rnd.random() < 0.065 * (1.4 - t0):
+                        b.ico(rnd.choice(('moss', 'mossDark')), rnd.uniform(0.09, 0.17), x + rnd.uniform(-0.1, 0.1), 0, 0.07,
+                              sx=1.4, sy=1.0, sz=0.35, sub=1)
+            elif tiles:
                 # Ziegelreihe: leicht nach außen gekippt -> gestufte Kanten
                 b.box(roof, W + over * 2 + (r % 2) * 0.05, slope / rows + 0.08, 0.13, 0, 0, 0, rx=sy * 0.07, bev=0.04)
-                # Ziegel-Fugen als kleine Kerben
-                if r % 2 == 0:
-                    pass
             else:
                 b.box(roof, W + over * 2, slope / rows + 0.02, 0.12, 0, 0, 0, bev=0.03)
             b.pop()
@@ -385,6 +484,14 @@ def gable_roof(b, W, D, z0, rh, roof, wall='plaster', over=0.45, tiles=True, gab
         b.push(0, sy * half / 2, z0 + rh / 2 - (rh / (D / 2)) * over / 2 + 0.02, rx=-sy * ang)
         b.box('woodDark', W + over * 2 - 0.1, slope - 0.05, 0.06, 0, 0, -0.04, bev=0.0)
         b.pop()
+    # Regenrinnen an der Traufe + ein Fallrohr an der Ecke
+    if gutter:
+        ze = z0 + rh - (rh / (D / 2)) * half + 0.02
+        for sy in (-1, 1):
+            b.cyl('gutter', 0.075, 0.075, W + over * 2 - 0.1, 8, 0, sy * (half + 0.04), ze, ry=math.pi / 2)
+        px = (W / 2 + over - 0.25) * (1 if (int(W * 10) % 2) else -1)
+        b.cyl('gutter', 0.05, 0.05, ze - 0.35, 6, px, -(half + 0.04), (ze + 0.35) / 2)
+        b.box('gutter', 0.12, 0.12, 0.08, px, -(half + 0.04), 0.4, bev=0.02)
     # First
     b.box('woodDark', W + over * 2 + 0.15, 0.24, 0.22, 0, 0, z0 + rh + 0.18, bev=0.05)
 
@@ -428,7 +535,8 @@ def window(b, side, W, D, u, z, w=0.85, h=0.95, shutter='roofBlue', box=True, fl
     b.box('stone', w + 0.35, 0.22, 0.1, 0, -0.1, -h / 2 - 0.08, bev=0.03)    # Sims
     if shutter:
         for sx in (-1, 1):
-            b.push(sx * (w / 2 + 0.1), -0.08, 0, rz=sx * -1.15)
+            crook = random.Random(int(u * 53 + z * 11 + sx)).uniform(-0.18, 0.18) if DETAIL else 0
+            b.push(sx * (w / 2 + 0.1), -0.08, 0, rz=sx * -1.15 + crook, ry=crook * 0.3)
             b.box(shutter, w / 2 + 0.05, 0.06, h + 0.05, sx * (w / 4 + 0.03), -0.02, 0, bev=0.02)
             b.box('woodDark', w / 2 - 0.05, 0.03, 0.08, sx * (w / 4 + 0.03), -0.06, h * 0.25, bev=0)
             b.box('woodDark', w / 2 - 0.05, 0.03, 0.08, sx * (w / 4 + 0.03), -0.06, -h * 0.25, bev=0)

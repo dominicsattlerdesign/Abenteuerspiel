@@ -84,19 +84,19 @@ export const MODELS = {
   gletscherarena: { file: 'gletscherarena.glb', scale: 1, lazy: true },     // Säulen, Eisblock, Eisspitze, Lawinenbrocken
 
   // --- Dorfgebäude (aus blender/build_village.py, 1 Einheit = 1 m, daher feste Skalierung) ---
-  house_smithy: { file: 'house_smithy.glb', scale: 1 },
-  house_witch:  { file: 'house_witch.glb',  scale: 1 },
-  house_tavern: { file: 'house_tavern.glb', scale: 1 },
-  house_elder:  { file: 'house_elder.glb',  scale: 1 },
-  house_barn:   { file: 'house_barn.glb',   scale: 1 },
-  house_home_a: { file: 'house_home_a.glb', scale: 1 },
-  house_home_b: { file: 'house_home_b.glb', scale: 1 },
+  house_smithy: { file: 'house_smithy.glb', lodFile: 'house_smithy_lod.glb', scale: 1 },
+  house_witch:  { file: 'house_witch.glb', lodFile: 'house_witch_lod.glb',  scale: 1 },
+  house_tavern: { file: 'house_tavern.glb', lodFile: 'house_tavern_lod.glb', scale: 1 },
+  house_elder:  { file: 'house_elder.glb', lodFile: 'house_elder_lod.glb',  scale: 1 },
+  house_barn:   { file: 'house_barn.glb', lodFile: 'house_barn_lod.glb',   scale: 1 },
+  house_home_a: { file: 'house_home_a.glb', lodFile: 'house_home_a_lod.glb', scale: 1 },
+  house_home_b: { file: 'house_home_b.glb', lodFile: 'house_home_b_lod.glb', scale: 1 },
   // Neue Bewohner (blender/build_settlement.py): Häuser, dazu Gerüste/Käfige/Tafel in settlement.glb
-  house_forester:    { file: 'house_forester.glb', scale: 1 },
-  house_herbal:      { file: 'house_herbal.glb', scale: 1 },
+  house_forester:    { file: 'house_forester.glb', lodFile: 'house_forester_lod.glb', scale: 1 },
+  house_herbal:      { file: 'house_herbal.glb', lodFile: 'house_herbal_lod.glb', scale: 1 },
   house_bazaar:      { file: 'house_bazaar.glb', scale: 1 },
   house_observatory: { file: 'house_observatory.glb', scale: 1 },
-  house_desertforge: { file: 'house_desertforge.glb', scale: 1 },
+  house_desertforge: { file: 'house_desertforge.glb', lodFile: 'house_desertforge_lod.glb', scale: 1 },
   settlement:        { file: 'settlement.glb', scale: 1 },
   // Bergviertel (blender/build_bergviertel.py, Frostzinnen Schritt 8): Häuser, Gerüste, Käfige, Deko
   house_berghuette:  { file: 'house_berghuette.glb', scale: 1 },

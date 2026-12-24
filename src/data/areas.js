@@ -16,6 +16,7 @@ export const AREAS = {
     arrive: { x: 0, z: -15 },       // Ankunft durch das Portal
     portal: { x: 0, z: -20 },       // Portal in den Funkelwald
     // Späte Nachmittagssonne + bläuliches Himmelslicht (ART_STYLE.md)
+    ground: { path: 0x9c8668, pathDark: 0x735e48 },   // Erdwege: weniger orange als im Wald (goldenes Licht färbt schon warm)
     light: { sky: P.skyFill, ground: P.grassDark, hemi: 0.95, sun: P.sunlight, sunPower: 2.4, fog: P.skyHorizon, skyTop: P.skyTop, fogNear: 40, fogFar: 95 },
     decor: { trees: 115, pines: 40, bushes: 80, flowers: 1100, grass: 8000, rocks: 26, fireflies: 0 },
     // Licht & Atmosphäre wie in den Gebieten: goldene Stunde, je Viertel eigene Stimmung (lighting.js: dorf …)

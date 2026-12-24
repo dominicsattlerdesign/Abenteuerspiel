@@ -15,7 +15,7 @@ Frühere Aufträge: `docs/fortschritt/FROSTZINNEN.md`, `docs/fortschritt/MEGA_UP
 | 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | Ritter OK; Klassen, Ausrüstung, Erstellung erledigt |
 | 5 | NPCs: Oma Linde + Schmied, dann alle | erledigt (alle 31 Bewohner) |
 | 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | erledigt (OK) |
-| 7 | Dorf Sonnental ⏸ vorher/nachher, dann ganzes Dorf | Dorfplatz fertig, wartet auf OK ⏸ |
+| 7 | Dorf Sonnental ⏸ vorher/nachher, dann ganzes Dorf | Dorfplatz OK; ganzes Dorf in Arbeit |
 | 8 | Regionswaffen + Boss-Waffen ⏸, Effekte, Icons, Beute, Händler | offen |
 | 9 | Abschluss-Test | offen |
 
@@ -238,6 +238,16 @@ Regionen von Kaladronien.
     mit eigenen Animationen. Sein Modell wird für die Druidin vorab geladen.
 - **Tier-Galerie**: Die Reihe zeigt die Tiere des Gebiets, in dem das gewählte Tier lebt.
   Vögel schweben beim Fliegen und Gleiten in der Luft.
+
+## 7. Dorf Sonnental – Teil 2: ganzes Dorf (in Arbeit)
+- Hausbaukasten (blender/kit.py): Sockel aus einzelnen Bruchsteinen mit Moos, Fachwerkbalken in wechselnden Holztönen mit Maserung,
+  einzelne Dachziegel (versetzt, leicht schief) mit Moos und geflickten Stellen, Regenrinnen + Fallrohr, schiefe Fensterläden,
+  Efeu an Wänden, verwitterter Putz (Feuchte am Sockel), Ruß über Esse und Schornstein der Schmiede.
+  Alle Häuser (Dorfkern, Wald-/Wüsten-/Bergviertel) neu gebaut; 15–31 Tsd. Dreiecke je Haus.
+  Handy-Fassung: `HERO_LOD=1` baut `*_lod.glb` ohne Einzelteile (5–13 Tsd.), genutzt auf „Sehr niedrig“/„Niedrig“ (models.js lodFile).
+- Wege (src/systems/VillagePaths.js, Werte village.js PATH_LOOK): Hauptwege (Nord, Süd, Wald- und Wüstenviertel) aus einzelnen
+  Pflastersteinen (eine InstancedMesh), ausgefranste Ränder mit Moos, dunkle Fugen-Erde; Erdwege mit Wagenspuren und Pfützen;
+  Erdwege-Farbe im Dorf weniger orange (areas.js ground).
 
 ## 7. Dorf Sonnental (Teil 1: Dorfplatz ⏸)
 

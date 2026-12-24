@@ -107,6 +107,19 @@ export const PALETTE = {
   lizard:      0x9c8a5c,
   hawk:        0x7a5a40,
   oasisGreen:  0x5f8f4a, // üppiges Grün an der Oase
+  // --- Dorf Sonnental, Details (blender/kit.py: Sockelsteine, Fachwerk-Maserung, Moos, Efeu, Ruß) ---
+  stoneMid:    0x9e9280, // Sockelsteine (zwischen stone und stoneDark)
+  timberB:     0x4e3a2d, // Fachwerkbalken, dunkler
+  timberC:     0x684f3b, // Fachwerkbalken, heller/verwittert
+  grain:       0x3f2f25, // Holzmaserung (Rillen)
+  moss:        0x6a7a44, // Moos auf Dächern und Steinen
+  mossDark:    0x56653a,
+  ivy:         0x4f6b3a, // Efeu
+  ivyLight:    0x6b8748,
+  soot:        0x51463e, // Ruß über Esse und Schornstein
+  plasterShade: 0xd2c4a8, // verwitterter Putz, Feuchtigkeit am Sockel
+  roofPatch:   0x8a6a50, // geflickte Dachstellen (Holzschindeln)
+  gutter:      0x7a6650, // Regenrinne (Holz/Kupfer gealtert)
   // --- Frostzinnen (blender/build_frostzinnen.py, build_frostlife.py): kühl, gedämpft, warme Akzente nur an Feuer/Fenstern ---
   snow:        0xeef1f4, // frischer Schnee (leicht bläulich, nie reinweiß)
   snowShade:   0xc6d2de, // Schnee im Schatten, Wehen-Unterseiten

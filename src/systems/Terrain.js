@@ -4,7 +4,8 @@ import { ToonMaterial, toon } from './Materials.js';
 import { PALETTE as P } from '../data/palette.js';
 import { VILLAGE, doorOf, streamZ } from '../data/areas.js';
 import { forestPathX } from '../data/forest.js';
-import { VILLAGE_PATHS, PLAZA_LOOK } from '../data/village.js';
+import { VILLAGE_PATHS, PLAZA_LOOK, PATH_LOOK } from '../data/village.js';
+import { buildVillagePaths } from './VillagePaths.js';
 import { Models } from './Models.js';
 
 /**
@@ -25,6 +26,7 @@ export class Terrain {
     this._buildGround();
     if (this.village) {
       this._buildPlaza();
+      buildVillagePaths(this);     // Pflastersteine auf den Hauptwegen, Pfützen in den Wagenspuren
       this._buildStream();
       this._buildBridge();
     }
@@ -97,7 +99,7 @@ export class Terrain {
   _buildPathGraph() {
     this.segments = [];
     if (!this.village) return;
-    const seg = (a, b, w = 1.5) => this.segments.push({ a, b, w });
+    const seg = (a, b, w = 1.5, paved = false) => this.segments.push({ a, b, w, paved });
     const V = VILLAGE, portal = this.world.area.portal;
     for (const b of V.buildings) {
       const d = doorOf(b, 0.3), out = doorOf(b, 2.2);
@@ -107,17 +109,17 @@ export class Terrain {
       const edge = { x: (out.x / dir) * (V.plaza.r - 0.5), z: (out.z / dir) * (V.plaza.r - 0.5) };
       seg(out, edge, 1.3);
     }
-    seg({ x: 0, z: -V.plaza.r + 0.5 }, { x: portal.x, z: portal.z }, 1.6);   // Nordweg zum Portal
-    seg({ x: 0, z: V.plaza.r - 0.5 }, { x: V.stream.bridgeX, z: streamZ(0) - 2 }, 1.6); // Südweg zur Brücke
+    seg({ x: 0, z: -V.plaza.r + 0.5 }, { x: portal.x, z: portal.z }, 1.6, true);   // Nordweg zum Portal (gepflastert)
+    seg({ x: 0, z: V.plaza.r - 0.5 }, { x: V.stream.bridgeX, z: streamZ(0) - 2 }, 1.6, true); // Südweg zur Brücke
     const fz = V.fields.z, south = streamZ(0) + 2;
-    seg({ x: V.stream.bridgeX, z: south }, { x: 0, z: 26 }, 1.4);
+    seg({ x: V.stream.bridgeX, z: south }, { x: 0, z: 26 }, 1.4, true);
     seg({ x: 0, z: fz - V.fields.d / 2 - 1 }, { x: V.fields.x + V.fields.w / 2, z: fz - V.fields.d / 2 - 1 }, 1.1);
     seg({ x: 0, z: 22 }, { x: 14, z: 23 }, 1.1);
     // Wege in die neuen Viertel (src/data/village.js)
     for (const p of VILLAGE_PATHS) {
       for (let i = 1; i < p.pts.length; i++) {
         const [ax, az] = p.pts[i - 1], [bx, bz] = p.pts[i];
-        seg({ x: ax, z: az }, { x: bx, z: bz }, p.w);
+        seg({ x: ax, z: az }, { x: bx, z: bz }, p.w, !!p.paved);
       }
     }
   }
@@ -136,6 +138,22 @@ export class Terrain {
     // Nebenwege eines Gebiets (area.paths: [{ a: {x, z}, b: {x, z}, w }], z. B. zur Oase)
     for (const s of this.world.area.paths || []) d = Math.min(d, segDist(x, z, s.a, s.b) - s.w);
     return d;
+  }
+
+  /** Dorf: liegt (x, z) auf einem gepflasterten Weg? Wie stark in einer Wagenspur (0…1)? */
+  _wayInfo(x, z) {
+    let best = 99, paved = false, rut = 0;
+    for (const s of this.segments) {
+      const dx = s.b.x - s.a.x, dz = s.b.z - s.a.z, L = Math.hypot(dx, dz) || 1;
+      const t = ((x - s.a.x) * dx + (z - s.a.z) * dz) / L;
+      const side = ((x - s.a.x) * dz - (z - s.a.z) * dx) / L;
+      const d = segDist(x, z, s.a, s.b) - s.w;
+      if (d < best) { best = d; paved = s.paved; }
+      if (!s.paved && s.w >= PATH_LOOK.rutMinWidth && t > 0 && t < L) {
+        rut = Math.max(rut, 1 - smooth(0.05, 0.17, Math.abs(Math.abs(side) - s.w * PATH_LOOK.rutOffset)));
+      }
+    }
+    return { paved: paved && best < 0.1, rut };
   }
 
   /** Abstand zur Mitte des Bachs (nur Dorf) */
@@ -203,6 +221,7 @@ export class Terrain {
     const G = w.area.ground || {};
     const gLight = C(G.light ?? P.grassLight), gMid = C(G.mid ?? P.grass), gDark = C(G.dark ?? P.grassDark);
     const dirt = C(G.path ?? P.dirt), dirtDark = C(G.pathDark ?? P.dirtDark), mud = G.mud != null ? C(G.mud) : C(P.dirtDark).lerp(C(P.stoneDark), 0.4);
+    const joint = C(PATH_LOOK.joint);
     const furrowA = C(P.dirtDark), furrowB = C(P.dirt).lerp(C(P.dirtDark), 0.4);
     const c = new THREE.Color(), t = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
@@ -218,6 +237,12 @@ export class Terrain {
       const p = 1 - smooth(-0.2 - soft, 0.6 + soft, pd);
       if (p > 0) {
         t.copy(dirt).lerp(dirtDark, smooth(0.3, 0.8, fbm(x * 0.5, z * 0.5)) * 0.45);
+        if (this.village) {
+          // Wagenspuren in Erdwegen, dunkle Fugen-Erde unter Pflaster
+          const W = this._wayInfo(x, z);
+          if (W.paved) t.lerp(joint, 0.75);
+          else t.lerp(dirtDark, W.rut * 0.6);
+        }
         c.lerp(t, p);
       }
       if (this.village) {

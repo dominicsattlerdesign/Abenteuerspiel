@@ -74,12 +74,12 @@ export const PLOTS = [
 /** Neue Wege (Linienzüge, Breite w) – an die alten Dorfwege angeschlossen */
 export const VILLAGE_PATHS = [
   // Waldviertel: vom Platz zwischen Taverne und Schmiede nach Westen
-  { pts: [[-8, -6.5], [-14, -9], [-24, -9], [-36, -8.5], [-50, -8.5]], w: 1.4 },
+  { pts: [[-8, -6.5], [-14, -9], [-24, -9], [-36, -8.5], [-50, -8.5]], w: 1.4, paved: true },
   { pts: [[-40, -12], [-40, -8.5]], w: 1.0 },                       // zum Försterhaus
   { pts: [[-44.5, -8.5], [-44.5, 3]], w: 1.0 },                     // zur Kräuterhütte
   { pts: [[-36, -8.5], [-36, 1.5]], w: 0.9 },                       // zum freien Bauplatz
   // Wüstenviertel: zwischen Hexenhütte und Lagerhaus nach Osten
-  { pts: [[8.2, 2], [14, 1.8], [24, 2.2], [36, 2], [60, 2]], w: 1.4 },
+  { pts: [[8.2, 2], [14, 1.8], [24, 2.2], [36, 2], [60, 2]], w: 1.4, paved: true },
   { pts: [[40, -4.5], [40, 2]], w: 1.0 },                           // zum Basar
   { pts: [[56, -4], [56, 2]], w: 1.0 },                             // zur Sternwarte
   { pts: [[41, 2], [41, 9.8], [43.3, 9.8]], w: 1.0 },                // zur Wüstenschmiede (Tür im Westen)
@@ -119,6 +119,22 @@ export function snowAmount(x, z) {
 /** Lichtstimmung im Dorf (src/data/lighting.js): eigene Stimmung je Viertel, sonst goldene Stunde */
 const QUARTER_MOOD = { wald: 'dorfwald', wueste: 'dorfwueste', berg: 'dorfberg' };
 export function villageMoodAt(x, z) { return QUARTER_MOOD[quarterAt(x, z, 4)?.ground] || 'dorf'; }
+
+/**
+ * Wege im Dorf (src/systems/VillagePaths.js): Hauptwege gepflastert (VILLAGE_PATHS paved / Nord-, Südweg),
+ * Nebenwege aus Erde mit Wagenspuren und Pfützen.
+ *   stone: Größe eines Pflastersteins entlang/quer (m), Höhe; rows: Abstand der Reihen
+ *   colors: Steinfarben, joint: Erde in den Fugen, moss: Moos am Wegrand
+ *   rutOffset: Spuren bei ±Anteil der halben Wegbreite, rutMinWidth: erst ab dieser halben Breite
+ *   puddles: Anzahl Pfützen auf Erdwegen; minLevel: ab dieser Grafikstufe Steine (sonst nur Farbe)
+ */
+export const PATH_LOOK = {
+  stone: [0.3, 0.26, 0.07], rows: 0.3,
+  colors: [0xb4a68d, 0xa89a83, 0xbfb299, 0x9d907c, 0xaea089, 0xb9a688],
+  joint: 0x5a4f40, moss: 0x6a7a44,
+  rutOffset: 0.42, rutMinWidth: 1.0,
+  puddles: 14, minLevel: 'low',
+};
 
 /** Dorfplatz (blender/build_dorfplatz.py): Aussehen der Pfützen */
 export const PLAZA_LOOK = { puddle: 0x7f939a, puddleSky: 0x9fb8c4, puddleGlow: 0.22, puddleOpacity: 0.72 };

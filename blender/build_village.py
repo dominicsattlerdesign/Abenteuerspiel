@@ -47,6 +47,13 @@ def smithy():
     b.box('stoneDark', 0.75, 0.75, 0.14, ex, ey + 0.1, 4.3, bev=0.03)
     b.empty('fx_smoke', ex, ey + 0.1, 4.45)
     b.empty('fx_forge', ex, ey, 1.2, (0.3, 0.3, 0.3))
+    # Ruß: dunkle Schwaden an Esse, Kaminhaube und um den Schornstein, Gebrauchsspuren an der Wand
+    if DETAIL:
+        rnd = random.Random(5)
+        for i in range(7):
+            b.ico('soot', rnd.uniform(0.08, 0.14), ex + rnd.uniform(-0.25, 0.25), ey + 0.1 - 0.3, rnd.uniform(3.6, 4.2), sx=1.4, sy=0.15, sz=1.2, sub=1)
+        for i in range(5):
+            b.ico('soot', rnd.uniform(0.07, 0.12), 1.6 + rnd.uniform(-0.3, 0.3), 1.2 - 0.35, 0.35 + H + 0.6 + rnd.uniform(1.9, 2.15), sx=1.3, sy=0.15, sz=1.0, sub=1)
     # Blasebalg
     b.box('woodDark', 0.7, 0.5, 0.12, ex - 0.95, ey - 0.1, 0.8, rz=-0.3, bev=0.02)
     b.box('wood', 0.6, 0.45, 0.18, ex - 0.95, ey - 0.1, 0.92, rz=-0.3, bev=0.04)
@@ -352,6 +359,8 @@ def clear():
 
 
 def export(root, path):
+    if not DETAIL and path.endswith('.glb') and not path.endswith('_lod.glb'):
+        path = path[:-4] + '_lod.glb'     # Handy-Fassung (HERO_LOD=1)
     bpy.ops.object.select_all(action='DESELECT')
     for o in [root, *root.children_recursive]:
         o.select_set(True)
