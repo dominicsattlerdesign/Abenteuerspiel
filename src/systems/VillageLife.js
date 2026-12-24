@@ -12,6 +12,8 @@ import { DECOR, BUNTING, BUNTING_COLORS, LAUNDRY, VILLAGERS, ANIMALS } from '../
 import { Quality } from './Quality.js';
 import { Settings } from './Settings.js';
 import { BergWeather } from './BergWeather.js';
+import { VillageCountry } from './VillageCountry.js';
+import { COUNTRY_AREAS, MEADOW_BUTTERFLIES } from '../data/villageCountry.js';
 
 /**
  * Leben im Dorf: Deko (aus props.glb), Wimpelketten, Wäscheleine, Kaminrauch, Funken an der
@@ -24,6 +26,8 @@ import { BergWeather } from './BergWeather.js';
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
 const rnd = (a, b) => a + Math.random() * (b - a);
+/** Kaminrauch im goldenen Licht (Dorf Sonnental): warm angestrahlt statt kühl-lila */
+const SMOKE_TINTS = [0xfbe9cf, 0xf2dcc0, 0xe6d6c8, 0xfff2dc];
 
 export class VillageLife {
   constructor(game, world, village) {
@@ -54,6 +58,7 @@ export class VillageLife {
     this._buildPollen();
     this._buildLeaves();
     this._buildVillagers();
+    this.country = new VillageCountry(game, world, this);   // Umgebung, Hof- und Weidetiere, Tagesabläufe, Geräusche
     this._buildLights();
     this._startAmbience();
     this.berg = new BergWeather(game, world, game.settlement?.bergFires || []);   // Bergviertel: Schnee, Atem, Feuerschale
@@ -200,7 +205,8 @@ export class VillageLife {
   //  Schmetterlinge (2 InstancedMeshes: linke + rechte Flügel)
   // ---------------------------------------------------------------------------
   _buildButterflies() {
-    const n = Quality.count(ANIMALS.butterflies, 'animals');
+    const base = Quality.count(ANIMALS.butterflies, 'animals');
+    const n = base + Quality.count(MEADOW_BUTTERFLIES.count, 'animals');
     const wing = new THREE.BufferGeometry();
     wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.05, 0.16, 0, 0.12, 0.13, 0, -0.06, 0, 0, -0.04, 0, 0, 0.05, 0.13, 0, -0.06], 3));
     wing.computeVertexNormals();
@@ -212,7 +218,11 @@ export class VillageLife {
     this.butterflies = Array.from({ length: n }, (_, i) => {
       c.setHex(cols[i % cols.length]);
       this.bfL.setColorAt(i, c); this.bfR.setColorAt(i, c);
-      const home = this._freeSpot(16);
+      let home = this._freeSpot(16);
+      if (i >= base) {   // weitere über Gärten, Obstwiese, Weide und Feldern
+        const R = COUNTRY_AREAS[MEADOW_BUTTERFLIES.spots[i % MEADOW_BUTTERFLIES.spots.length]];
+        home = { x: rnd(R[0], R[2]), z: rnd(R[1], R[3]) };
+      }
       return { pos: new THREE.Vector3(home.x, 0.8, home.z), home, target: new THREE.Vector3(), t: Math.random() * 10, yaw: 0, retarget: 0 };
     });
     this.root.add(this.bfL, this.bfR);
@@ -428,6 +438,7 @@ export class VillageLife {
   dispose() {
     this.disposed = true;
     this.berg?.dispose();
+    this.country?.dispose();
     removeEventListener('resize', this.smoke._onResize);
     for (const v of this.villagers || []) v.parts.group.parent?.remove(v.parts.group);
   }
@@ -439,6 +450,7 @@ export class VillageLife {
     this.time += dt;
     const pp = player.position;
     this.berg?.update(dt, player);
+    this.country?.update(dt, t, pp);
     this._updateSway(t);
     this._updateEmitters(dt, t, pp);
     this._updateButterflies(dt, t);
@@ -476,7 +488,8 @@ export class VillageLife {
     for (const m of this.marks.smoke) {
       if (Math.random() < dt * 2.2) S.emit(m.x + rnd(-0.1, 0.1), m.y, m.z + rnd(-0.1, 0.1), {
         vx: rnd(0.15, 0.35), vy: rnd(0.6, 0.9), vz: rnd(-0.1, 0.1), life: rnd(3.5, 5), size: rnd(1.0, 1.4), grow: 1.5,
-        color: Math.random() < 0.5 ? 0xf1e6f5 : 0xd9cfe6, alpha: 0.75 });
+        // im goldenen Abendlicht leuchtet der Rauch warm (oben heller, unten etwas grauer)
+        color: SMOKE_TINTS[Math.floor(Math.random() * SMOKE_TINTS.length)], alpha: 0.72 });
     }
     // Hexenkessel: grünlicher Dampf + Blubberblasen
     for (const m of this.marks.steam) {

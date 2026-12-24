@@ -47,6 +47,13 @@ BA.COLORS.update({
     # Steinbock
     'furIbex': 0x8d7c64, 'furIbexBack': 0x6c5d4a, 'furIbexLight': 0xc9bba2, 'furIbexDark': 0x4a3f33, 'horn': 0x7c6a52,
     'hornRidge': 0x9a8668,
+    # Hof- und Weidetiere (Dorf Sonnental): Kuh, Pferd, Hund, Gans
+    'furCow': 0xe6dccb, 'furCowPatch': 0x7a5236, 'furCowLight': 0xf1eadf, 'furCowBack': 0xd9cdb8, 'furCowDark': 0x5c3e2a,
+    'cowNose': 0xcf9f92, 'udder': 0xd9a69a, 'hornCow': 0xe2d6bc,
+    'furHorse': 0x8a5a38, 'furHorseBack': 0x744a2e, 'furHorseLight': 0xeee6d6, 'furHorseDark': 0x3a2a20, 'mane': 0x33261d,
+    'furDog': 0xa77a4c, 'furDogBack': 0x7d5634, 'furDogLight': 0xeee4d2, 'furDogSock': 0xf0e8d8, 'furDogTip': 0xf2ecdf,
+    'featherGoose': 0xece9e1, 'featherGooseBack': 0xdcd8cf, 'featherGooseLight': 0xf6f4ef, 'featherGooseDark': 0xb9b4aa,
+    'featherGooseWing': 0xd6d1c6, 'featherGooseTail': 0xcfc9bd, 'beakGoose': 0xe39a3c, 'legGoose': 0xe39a3c,
     # gemeinsam
     'claw': 0x2c2420, 'pawPad': 0x3a2e2a, 'teeth': 0xe8e0cc, 'tongue': 0xb76c66,
     'irisAmber': 0xc9902e, 'irisGreen': 0x9aa648, 'irisYellow': 0xe0b836, 'irisOrange': 0xe08a2a, 'irisBrown': 0x6b4426,
@@ -1054,7 +1061,7 @@ def side_rule(S, z_max):
 
 # ----------------------------- Fuchs ----------------------------------------
 def fox_spec(name='fuchs', variant='fox'):
-    wolf, cat = variant == 'wolf', variant == 'cat'
+    wolf, cat, dog = variant == 'wolf', variant == 'cat', variant == 'dog'
     J = {
         'hip': (0.22, 0.33), 'stifle': (0.15, 0.21), 'hock': (0.27, 0.115), 'hfet': (0.255, 0.024), 'htoe': (0.228, 0.0),
         'shoulder': (-0.17, 0.29), 'elbow': (-0.13, 0.185), 'carpus': (-0.148, 0.055), 'ffet': (-0.155, 0.02), 'ftoe': (-0.178, 0.0),
@@ -1069,7 +1076,10 @@ def fox_spec(name='fuchs', variant='fox'):
     if cat:      # runder Kopf, kurze Schnauze, langer dünner Schwanz (Maßstab ×0,62)
         J.update({'skull': (-0.32, 0.5), 'head': (-0.3, 0.48), 'snout': (-0.39, 0.475), 'jaw': (-0.33, 0.46), 'chin': (-0.38, 0.455),
                   'neck1': (-0.26, 0.44), 'tail0': (0.27, 0.37), 'tail1': (0.36, 0.42), 'tail2': (0.43, 0.52), 'tail3': (0.45, 0.63)})
-    fur = {'fox': 'furFox', 'wolf': 'furWolf', 'cat': 'furCat'}[variant]
+    if dog:      # Hofhund: kräftiger als der Fuchs, kürzere Schnauze, Schwanz nach oben gebogen (Maßstab ×1,7)
+        J = {k: (v[0], v[1] * 1.05 if v[1] > 0.02 else v[1]) for k, v in J.items()}
+        J.update({'snout': (-0.43, 0.455), 'chin': (-0.41, 0.435), 'tail1': (0.33, 0.42), 'tail2': (0.38, 0.5), 'tail3': (0.36, 0.57)})
+    fur = {'fox': 'furFox', 'wolf': 'furWolf', 'cat': 'furCat', 'dog': 'furDog'}[variant]
     S = dict(name=name, J=J, leg_x=0.048, h=0.38 * (1.08 if wolf else 1), res=0.0042, tris=6500, tris_lod=2200, fur=fur,
              tail=['tail0', 'tail1', 'tail2', 'tail3'], family=quad_anims, variant=variant)
 
@@ -1105,6 +1115,9 @@ def fox_spec(name='fuchs', variant='fox'):
             E.cap(P('neck0') + Vector((0, 0.02, -0.03)), P('neck1') + Vector((0, 0.01, -0.01)), 0.072)   # kräftiger Nacken
             E.ell(P('neck1') + Vector((0, 0.02, -0.03)), (0.062, 0.05, 0.065))                            # Halskrause
             E.ell((0, -0.13, 0.3), (0.08, 0.12, 0.1))
+        elif v == 'dog':
+            E.tube([tl[0], tl[1], tl[2], tl[3]], [0.02, 0.024, 0.022, 0.012])
+            E.ell((0, -0.13, 0.31), (0.08, 0.125, 0.1))                                          # breitere Brust
         else:   # buschiger Fuchsschwanz
             E.tube([tl[0], tl[1], tl[2], tl[3], tl[3] + (tl[3] - tl[2]) * 0.35], [0.022, 0.042, 0.046, 0.036, 0.012])
         for sx in (1, -1):
@@ -1142,6 +1155,15 @@ def fox_spec(name='fuchs', variant='fox'):
                 (f0 + 'Dark', lambda c, n: c.y > 0.46),
                 (f0 + 'Back', lambda c, n: c.z > 0.34 and n.z > 0.55 and -0.3 < c.y < 0.5),
                 (f0 + 'Back', lambda c, n: c.y < -0.3 and c.z > 0.5 and n.z > 0.6),
+            ]
+        if v == 'dog':   # braun, weiße Brust, Blesse und Pfoten
+            return [
+                (f0 + 'Sock', lambda c, n: c.z < 0.08),
+                (f0 + 'Light', lambda c, n: c.y < -0.18 and c.y > -0.3 and c.z < 0.4 and n.y < 0.1 and abs(c.x) < 0.05),
+                (f0 + 'Light', lambda c, n: c.y < -0.36 and abs(c.x) < 0.012 and n.z > 0.2),
+                (f0 + 'Light', lambda c, n: c.y < -0.38 and c.z < 0.455),
+                (f0 + 'Tip', lambda c, n: c.y > 0.3 and c.z > 0.55),
+                (f0 + 'Back', lambda c, n: c.z > 0.37 and n.z > 0.6 and -0.2 < c.y < 0.3),
             ]
         sy = J['snout'][0]
         return [
@@ -1206,6 +1228,14 @@ def fox_spec(name='fuchs', variant='fox'):
                      w=0.012, mat='furWolf', sink=0.75),
             ]
         S['furs'] = furs_w
+    if dog:
+        S['ear'] = dict(L=0.06, w=0.04, cup=0.25, shape='leaf', base=(0.032, 0.02, 0.03), rot=(40, 30, 10),
+                        mat='furDogBack', inner='furDogLight')        # Kippohren
+        S['eye'] = dict(off=(0.028, -0.032, 0.012), dir=(0.5, -0.85, 0.12), r=0.0095, iris='irisBrown', pupil=(0.5, 0.5))
+        S['nose'] = dict(off=(0, -0.004, 0.006), r=(0.0095, 0.008, 0.008))
+        S['extras'] = [lambda S: [(claws(S, 0.008, 0.002, 4, 0.006), 'auto')]]
+        S['furs'] = lambda S: [dict(path=[jp(S, 'neck0') + Vector((0, 0.03, -0.03)), jp(S, 'neck1')], r=[0.055, 0.05], n=30,
+                                    len=(0.02, 0.03), ang=(-2.6, 2.6), back=1.0, droop=0.3, out=0.3, w=0.011, mat='furDog', sink=0.8)]
     if cat:
         def furs_c(S):
             P = lambda n: jp(S, n)
@@ -1218,6 +1248,8 @@ def fox_spec(name='fuchs', variant='fox'):
                      sit=dict(tilt=38, dy=0.12, dz=-0.3, paw_dy=0.2, neck=6, head=14),
                      lie=dict(dz=0.62, arm=70, farm=12, fcan=50, thigh=72, shin=125, hcan=55),
                      curl=1.0, extra=(anim_sit, anim_sleep, anim_pounce, anim_bite))
+    if dog:
+        S['anim'].update(tail_rest=25, tail_sway=18, tail_alert=-40, tail_run=-10, extra=(anim_sit, anim_sleep, anim_bite))
     if wolf:
         S['anim'].update(tail_rest=10, tail_sway=4, tail_run=0, extra=(anim_sit, anim_sleep, anim_bite, anim_howl))
     if cat:
@@ -1592,6 +1624,151 @@ def ibex_spec(name='steinbock'):
                      jump_h=0.7, tail_rest=-10, tail_alert=-30)
     return S
 
+
+
+def farm_spec(name='kuh'):
+    """Kuh (gescheckt, Euter, kurze Hörner) und Pferd (schlank, lange Beine, Mähne und Schweif) – Vorlage Widerrist ≈ 0,9 m,
+    im Spiel per Maßstab (models.js): Kuh ×1,45, Pferd ×1,7"""
+    horse = name == 'pferd'
+    if horse:
+        J = {'hip': (0.32, 0.8), 'stifle': (0.27, 0.57), 'hock': (0.37, 0.34), 'hfet': (0.36, 0.09), 'htoe': (0.34, 0.0),
+             'shoulder': (-0.3, 0.76), 'elbow': (-0.27, 0.56), 'carpus': (-0.29, 0.31), 'ffet': (-0.3, 0.09), 'ftoe': (-0.32, 0.0),
+             'pelvis': (0.33, 0.92), 'mid': (0.0, 0.9), 'chest': (-0.28, 0.95), 'neck0': (-0.36, 0.98), 'neck1': (-0.48, 1.16),
+             'head': (-0.56, 1.3), 'skull': (-0.58, 1.31), 'snout': (-0.8, 1.1), 'jaw': (-0.62, 1.2), 'chin': (-0.76, 1.08),
+             'tail0': (0.41, 0.9), 'tail1': (0.47, 0.78), 'tail2': (0.5, 0.62), 'tail3': (0.51, 0.46)}
+        fur = 'furHorse'
+    else:
+        J = {'hip': (0.34, 0.72), 'stifle': (0.28, 0.5), 'hock': (0.38, 0.29), 'hfet': (0.37, 0.08), 'htoe': (0.35, 0.0),
+             'shoulder': (-0.32, 0.68), 'elbow': (-0.29, 0.47), 'carpus': (-0.31, 0.26), 'ffet': (-0.315, 0.08), 'ftoe': (-0.335, 0.0),
+             'pelvis': (0.36, 0.88), 'mid': (0.0, 0.87), 'chest': (-0.3, 0.87), 'neck0': (-0.38, 0.84), 'neck1': (-0.48, 0.86),
+             'head': (-0.54, 0.88), 'skull': (-0.57, 0.9), 'snout': (-0.76, 0.72), 'jaw': (-0.6, 0.8), 'chin': (-0.72, 0.69),
+             'tail0': (0.43, 0.86), 'tail1': (0.47, 0.7), 'tail2': (0.48, 0.52), 'tail3': (0.48, 0.38)}
+        fur = 'furCow'
+    S = dict(name=name, J=J, leg_x=0.11 if not horse else 0.095, h=0.9, res=0.0105, tris=8000, tris_lod=2800, fur=fur,
+             tail=['tail0', 'tail1', 'tail2', 'tail3'], family=quad_anims)
+
+    def shapes(S):
+        E = Shp(); P = lambda n, s=0: jp(S, n, s)
+        if horse:
+            E.ell((0, -0.18, 0.79), (0.17, 0.21, 0.19))         # Brustkorb
+            E.ell((0, 0.06, 0.79), (0.17, 0.23, 0.17))          # Bauch
+            E.ell((0, 0.28, 0.83), (0.17, 0.15, 0.16))          # Kruppe
+            E.ell((0, -0.24, 0.93), (0.07, 0.13, 0.06))         # Widerrist
+            E.ell((0, -0.34, 0.8), (0.1, 0.07, 0.12))           # Vorbrust
+            for sx in (1, -1):
+                E.ell((sx * 0.08, -0.27, 0.78), (0.06, 0.1, 0.15), (0.25, 0, 0))
+                E.ell((sx * 0.07, 0.3, 0.76), (0.07, 0.13, 0.16), (-0.2, 0, 0))
+            E.cap(P('neck0') + Vector((0, 0.04, -0.07)), P('neck1'), 0.1)
+            E.cap(P('neck1'), P('head') + Vector((0, 0.02, -0.02)), 0.07)
+            sk = P('skull')
+            E.ell(sk, (0.06, 0.08, 0.06), (0.7, 0, 0))
+            E.cap(sk + Vector((0, -0.04, -0.03)), P('snout'), 0.045)
+            E.ell(P('snout') + Vector((0, 0.015, 0.0)), (0.045, 0.045, 0.045))     # Maul
+            E.ell(P('jaw') + Vector((0, 0.0, -0.01)), (0.05, 0.05, 0.05))           # Ganasche
+            E.cap(P('tail0'), P('tail1'), 0.03)
+        else:
+            E.ell((0, -0.16, 0.66), (0.21, 0.24, 0.22))         # Brustkorb
+            E.ell((0, 0.1, 0.66), (0.23, 0.25, 0.23))           # dicker Bauch
+            E.ell((0, 0.3, 0.75), (0.19, 0.14, 0.15))           # Becken (Hüfthöcker)
+            for sx in (1, -1):
+                E.ell((sx * 0.14, 0.35, 0.84), (0.05, 0.05, 0.04))   # Hüfthöcker
+            E.ell((0, -0.25, 0.83), (0.1, 0.14, 0.06))          # Widerrist
+            E.ell((0, -0.36, 0.6), (0.11, 0.08, 0.14))          # Vorbrust
+            E.ell((0, -0.4, 0.55), (0.05, 0.09, 0.13), (0.4, 0, 0))   # Wamme
+            E.ell((0, 0.2, 0.44), (0.085, 0.085, 0.06))         # Euter
+            for sx in (1, -1):
+                E.ell((sx * 0.09, -0.28, 0.66), (0.07, 0.1, 0.15), (0.25, 0, 0))
+                E.ell((sx * 0.09, 0.3, 0.64), (0.08, 0.14, 0.17), (-0.2, 0, 0))
+            E.cap(P('neck0') + Vector((0, 0.04, -0.06)), P('neck1'), 0.12)
+            E.cap(P('neck1'), P('head'), 0.09)
+            sk = P('skull')
+            E.ell(sk, (0.08, 0.08, 0.075), (0.4, 0, 0))
+            E.cap(sk + Vector((0, -0.04, -0.05)), P('snout') + Vector((0, 0.02, 0.0)), 0.058)
+            E.ell(P('snout') + Vector((0, 0.01, 0.0)), (0.065, 0.045, 0.05))       # breites Flotzmaul
+            E.cap(P('tail0'), P('tail1'), 0.022)
+            E.cap(P('tail1'), P('tail3'), 0.013)
+        for sx in (1, -1):
+            Q = lambda n: P(n, sx)
+            k = 1.0 if horse else 1.12
+            E.cap(Q('shoulder'), Q('elbow'), 0.06 * k)
+            E.cap(Q('elbow'), Q('carpus') + Vector((0, 0, 0.06)), 0.042 * k)
+            E.ell(Q('carpus'), (0.032 * k, 0.034 * k, 0.034))
+            E.cap(Q('carpus'), Q('ffet'), 0.026 * k)
+            E.ell(Q('ffet'), (0.03 * k, 0.032 * k, 0.03))
+            E.ell(Q('ftoe') + Vector((0, 0.0, 0.03)), (0.036 * k, 0.044 * k, 0.032), (-0.25, 0, 0))   # Huf
+            E.cap(Q('hip'), Q('stifle'), 0.08 * k)
+            E.cap(Q('stifle'), Q('hock') + Vector((0, -0.03, 0.05)), 0.05 * k)
+            E.ell(Q('hock') + Vector((0, 0.015, 0)), (0.034 * k, 0.04, 0.036))
+            E.cap(Q('hock'), Q('hfet'), 0.026 * k)
+            E.ell(Q('hfet'), (0.03 * k, 0.032 * k, 0.03))
+            E.ell(Q('htoe') + Vector((0, 0.0, 0.03)), (0.036 * k, 0.044 * k, 0.032), (-0.25, 0, 0))
+        return E
+    S['shapes'] = shapes
+
+    def paint_rules(S):
+        f0 = S['fur']
+        if horse:
+            sk = jp(S, 'skull')
+            return [
+                ('hoof', lambda c, n: c.z < 0.05),
+                (f0 + 'Light', lambda c, n: c.z < 0.16 and c.y < 0 and c.x > 0),                 # weiße Fessel vorne links
+                (f0 + 'Dark', lambda c, n: c.z < 0.34 and abs(c.x) > 0.05),                     # dunkle Beine
+                (f0 + 'Light', lambda c, n: c.y < sk.y - 0.02 and abs(c.x) < 0.022 and n.y < -0.2 and c.z > 1.1),   # Blesse
+                ('furHorseDark', lambda c, n: c.y < -0.78),                                      # dunkles Maul
+                (f0 + 'Back', lambda c, n: n.z > 0.75 and c.z > 0.9 and c.y > -0.3),
+                (f0 + 'Light', lambda c, n: n.z < -0.6 and abs(c.y) < 0.2 and c.z < 0.7),
+            ]
+        return [
+            ('hoof', lambda c, n: c.z < 0.045),
+            ('udder', lambda c, n: abs(c.y - 0.2) < 0.09 and c.z < 0.5 and abs(c.x) < 0.09),
+            ('cowNose', lambda c, n: c.y < -0.73 and n.y < -0.2),
+            (f0 + 'Patch', lambda c, n: c.z > 0.4 and math.sin(c.x * 9 + c.y * 13 + 1.0) * math.sin(c.y * 10 - c.z * 8 + 0.5) > 0.22),
+            (f0 + 'Patch', lambda c, n: c.y < -0.5 and c.z > 0.82 and abs(c.x) > 0.04),          # brauner Kopf seitlich (Augen)
+            (f0 + 'Dark', lambda c, n: c.y > 0.45 and c.z < 0.45),                                # Schwanzquaste
+        ]
+    S['paint'] = paint_rules
+    if horse:
+        S['ear'] = dict(L=0.1, w=0.035, cup=0.35, shape='leaf', base=(0.04, 0.05, 0.045), rot=(-15, 20, 5), mat='furHorseBack', inner='furHorseDark')
+        S['eye'] = dict(off=(0.055, -0.05, 0.015), dir=(0.9, -0.38, 0.15), r=0.016, iris='irisBrown', pupil=(0.6, 0.25), flat=0.8)
+    else:
+        S['ear'] = dict(L=0.09, w=0.05, cup=0.3, shape='leaf', base=(0.07, 0.03, 0.02), rot=(-10, 85, -10), mat='furCowPatch', inner='cowNose')
+        S['eye'] = dict(off=(0.07, -0.035, 0.02), dir=(0.9, -0.38, 0.12), r=0.016, iris='irisBrown', pupil=(0.6, 0.25), flat=0.8)
+    S['nose'] = None
+
+    def extras(S):
+        if horse:
+            return []
+        bm = bmesh.new()
+        sk = jp(S, 'skull')
+        for sx in (1, -1):        # kurze, nach vorne-oben gebogene Hörner
+            base = sk + Vector((sx * 0.07, 0.02, 0.05))
+            pts = [base + Vector((sx * (0.04 * t + 0.03 * t * t), -0.03 * t * t, 0.07 * t)) for t in (0, 0.35, 0.7, 1.0)]
+            BA.tube(bm, pts, [0.018, 0.015, 0.011, 0.004], 0, 6)
+        return [(bm_obj('horns', bm, ['hornCow']), 'head')]
+    S['extras'] = [extras]
+
+    def furs(S):
+        P = lambda n: jp(S, n)
+        tl = [P(n) for n in S['tail']]
+        if horse:
+            return [dict(path=[P('neck0') + Vector((0, 0.06, 0.08)), P('neck1') + Vector((0, 0.05, 0.08)), P('head') + Vector((0, 0.05, 0.06))],
+                         r=[0.05, 0.045, 0.035], n=160, len=(0.1, 0.15), ang=(0.2, 1.3), back=0.5, droop=1.0, out=0.4, w=0.03, mat='mane'),
+                    dict(path=[P('skull') + Vector((0, -0.02, 0.06)), P('skull') + Vector((0, -0.06, 0.04))], r=[0.015, 0.01], n=20,
+                         len=(0.05, 0.08), ang=(-0.6, 0.6), back=0.2, droop=1.0, out=0.1, w=0.02, mat='mane'),        # Stirnschopf
+                    dict(path=[tl[0], tl[1], tl[2], tl[3]], r=[0.03, 0.035, 0.03, 0.02], n=120, len=(0.1, 0.18), ang=(-3.1, 3.1),
+                         back=1.0, droop=1.0, out=0.15, w=0.025, mat='mane', sink=0.7)]
+        return [dict(path=[tl[3] + Vector((0, 0, 0.04)), tl[3] + Vector((0, 0, -0.06))], r=[0.015, 0.01], n=30, len=(0.05, 0.08),
+                     ang=(-3.1, 3.1), back=0.2, droop=1.0, out=0.2, w=0.015, mat='furCowDark'),                     # Schwanzquaste
+                dict(path=[P('skull') + Vector((0, 0.02, 0.07)), P('skull') + Vector((0, -0.03, 0.06))], r=[0.03, 0.03], n=25,
+                     len=(0.03, 0.05), ang=(-1.2, 1.2), back=0.4, droop=0.6, out=0.3, w=0.015, mat='furCowPatch')]       # Stirnlocke
+    S['furs'] = furs
+    if horse:
+        S['anim'] = dict(graze_neck=(70, 40, 20), walk=(18, 42), trot=(26, 58), run=(40, 75), walk_n=30, trot_n=17, run_n=13,
+                         jump_h=0.6, tail_rest=6, tail_sway=8, tail_alert=-25, tail_run=-40)
+    else:
+        S['anim'] = dict(graze_neck=(45, 35, 15), walk=(14, 34), trot=(20, 45), run=(30, 55), walk_n=36, trot_n=20, run_n=15,
+                         jump_h=0.3, tail_rest=4, tail_sway=12, tail_alert=-10, tail_run=-30)
+    return S
 
 
 # =============================================================================
@@ -1980,8 +2157,9 @@ def build_bird(S):
 
 def bird_spec(name, kind):
     """Vorlage ~0,3 m (Falkengröße); im Spiel per Maßstab: Singvogel 0,5, Eule 1,2, Falke 1, Adler 2,2, Schneehuhn 1,15, Huhn 1,4"""
-    raptor, owl, song, galli = kind in ('falcon', 'eagle'), kind == 'owl', kind == 'song', kind in ('hen', 'ptarmigan')
-    fur = {'falcon': 'featherFalcon', 'eagle': 'featherEagle', 'owl': 'featherOwl', 'song': 'featherSong',
+    goose = kind == 'goose'
+    raptor, owl, song, galli = kind in ('falcon', 'eagle'), kind == 'owl', kind == 'song', kind in ('hen', 'ptarmigan', 'goose')
+    fur = {'goose': 'featherGoose', 'falcon': 'featherFalcon', 'eagle': 'featherEagle', 'owl': 'featherOwl', 'song': 'featherSong',
            'hen': 'featherHen', 'ptarmigan': 'featherPtarmigan'}[kind]
     J = {'pelvis': (0.06, 0.15), 'chest': (-0.045, 0.215), 'neck0': (-0.05, 0.225), 'head': (-0.062, 0.268), 'skull': (-0.066, 0.28),
          'beak': (-0.108, 0.272), 'tail0': (0.07, 0.15), 'tail1': (0.19, 0.09),
@@ -1996,6 +2174,11 @@ def bird_spec(name, kind):
                   'beak': (-0.14, 0.335), 'tail0': (0.09, 0.22), 'tail1': (0.16, 0.3) if kind == 'hen' else (0.17, 0.2),
                   'hip': (0.02, 0.17), 'knee': (0.01, 0.13), 'ankle': (0.03, 0.08), 'foot': (0.01, 0.008), 'toe': (-0.035, 0.0)})
         hr = 0.03
+    if goose:   # Hausgans: lang gestreckter Körper, langer Hals, aufrecht getragener Kopf, kurze Beine
+        J.update({'pelvis': (0.08, 0.16), 'chest': (-0.08, 0.19), 'neck0': (-0.1, 0.21), 'head': (-0.14, 0.38), 'skull': (-0.15, 0.39),
+                  'beak': (-0.205, 0.38), 'tail0': (0.12, 0.18), 'tail1': (0.18, 0.21),
+                  'hip': (0.03, 0.13), 'knee': (0.02, 0.1), 'ankle': (0.03, 0.06), 'foot': (0.015, 0.006), 'toe': (-0.03, 0.0)})
+        hr = 0.026
     if song:
         J.update({'beak': (-0.1, 0.275), 'tail1': (0.18, 0.1)})
     if kind == 'ptarmigan':   # gedrungen, kurze befiederte Läufe
@@ -2004,7 +2187,7 @@ def bird_spec(name, kind):
                 J[k] = (J[k][0], J[k][1] - (0.045 if k not in ('knee', 'ankle') else 0.04 if k == 'knee' else 0.03))
     S = dict(name=name, kind='bird', bird=kind, J=J, leg_x=0.022 if not galli else 0.028, h=0.28, res=0.0022, tris=4500, tris_lod=1500,
              fur=fur, head_r=hr)
-    bw = {'owl': 0.05, 'hen': 0.055, 'ptarmigan': 0.055}.get(kind, 0.042)
+    bw = {'owl': 0.05, 'hen': 0.055, 'ptarmigan': 0.055, 'goose': 0.06}.get(kind, 0.042)
 
     def shapes(S):
         E = Shp(); P = lambda n, s=0: jp(S, n, s)
@@ -2016,7 +2199,12 @@ def bird_spec(name, kind):
         E.ell(mid + Vector((0, -0.005, -0.008)), (bw, L * 0.8, bw * 1.0), (-tilt, 0, 0))                 # Rumpf (Tropfenform)
         E.ell(ch + Vector((0, 0.01, -0.03)), (bw * 0.95, bw * 0.85, bw * 1.0), (-tilt, 0, 0))            # Brust
         E.ell(pv.lerp(P('tail0'), 0.5) + Vector((0, 0, -0.004)), (bw * 0.55, bw * 0.7, bw * 0.45), (-tilt, 0, 0))
-        E.cap(P('neck0') + Vector((0, 0.012, -0.012)), P('head'), hr * (0.75 if not owl else 0.9))
+        if goose:   # S-förmiger langer Hals
+            mid_n = P('neck0').lerp(P('head'), 0.5) + Vector((0, 0.02, 0))
+            E.cap(P('neck0') + Vector((0, 0.012, -0.012)), mid_n, hr * 0.85)
+            E.cap(mid_n, P('head'), hr * 0.7)
+        else:
+            E.cap(P('neck0') + Vector((0, 0.012, -0.012)), P('head'), hr * (0.75 if not owl else 0.9))
         sk = P('skull')
         E.ell(sk, (hr * (1.0 if not owl else 1.15), hr * (1.05 if not owl else 0.85), hr * (0.95 if not owl else 0.95)))
         if owl:
@@ -2054,14 +2242,14 @@ def bird_spec(name, kind):
               (f0 + 'Back', lambda c, n: n.z > 0.5 and c.z > 0.16)]
         return R
     S['paint'] = paint_rules
-    span = {'falcon': 0.4, 'eagle': 0.4, 'owl': 0.36, 'song': 0.26, 'hen': 0.24, 'ptarmigan': 0.25}[kind]
+    span = {'falcon': 0.4, 'eagle': 0.4, 'owl': 0.36, 'song': 0.26, 'hen': 0.24, 'ptarmigan': 0.25, 'goose': 0.34}[kind]
     S['wing'] = dict(x=bw * 0.85, y=jp(S, 'chest').y + 0.02, z=jp(S, 'chest').z - 0.008, span=span,
-                     chord_p={'falcon': 0.16, 'eagle': 0.15, 'owl': 0.15, 'song': 0.11, 'hen': 0.11, 'ptarmigan': 0.11}[kind],
-                     chord_s={'falcon': 0.11, 'eagle': 0.13, 'owl': 0.13, 'song': 0.075, 'hen': 0.09, 'ptarmigan': 0.09}[kind],
-                     fw={'falcon': 0.02, 'eagle': 0.026, 'owl': 0.026, 'song': 0.016, 'hen': 0.022, 'ptarmigan': 0.022}[kind],
+                     chord_p={'falcon': 0.16, 'eagle': 0.15, 'owl': 0.15, 'song': 0.11, 'hen': 0.11, 'ptarmigan': 0.11, 'goose': 0.13}[kind],
+                     chord_s={'falcon': 0.11, 'eagle': 0.13, 'owl': 0.13, 'song': 0.075, 'hen': 0.09, 'ptarmigan': 0.09, 'goose': 0.1}[kind],
+                     fw={'falcon': 0.02, 'eagle': 0.026, 'owl': 0.026, 'song': 0.016, 'hen': 0.022, 'ptarmigan': 0.022, 'goose': 0.024}[kind],
                      np=9 if not galli else 8, ns=10, p_a0=8, p_a1=(70 if kind == 'eagle' else 48 if kind != 'falcon' else 34),
                      bands=(4 if owl or kind == 'falcon' else 0), tip_from=0.65 if kind != 'eagle' else 0.55, sec_tip=raptor)
-    S['fold'] = dict(len={'owl': 0.15, 'hen': 0.17, 'ptarmigan': 0.16, 'song': 0.17}.get(kind, 0.2), drop=0.035, w=0.03 if not song else 0.026,
+    S['fold'] = dict(len={'owl': 0.15, 'hen': 0.17, 'ptarmigan': 0.16, 'song': 0.17, 'goose': 0.2}.get(kind, 0.2), drop=0.035, w=0.03 if not song else 0.026,
                      out=0.006, slope=0.35 if not galli else 0.1, tip_x=0.02)
     S['tailfan'] = dict(n=10 if not galli else 12, fw=0.02 if not song else 0.016, spread=0.25 if not owl else 0.3, w=0.012,
                         bands=3 if (owl or kind == 'falcon') else 0, tip=raptor or kind == 'ptarmigan', mat='Wing' if not galli else 'Tail',
@@ -2070,11 +2258,15 @@ def bird_spec(name, kind):
                      talon=0.012 if (raptor or owl) else 0.004)
     if owl or kind == 'ptarmigan':
         S['legs']['mat'] = fur + 'Light'
+    if goose:
+        S['legs'].update(mat='legGoose', toe=0.04, r=0.008)
     S['beak'] = dict(type='hook' if (raptor or owl) else 'cone', r=0.009 if raptor else 0.007 if owl else 0.008 if galli else 0.006,
                      base=(0, -hr * 0.85, -hr * 0.12), mat='beakDark' if (kind == 'falcon' or owl) else 'beak', cere=raptor,
                      comb=kind == 'hen')
     if kind == 'eagle':
         S['beak'].update(mat='beak', r=0.011)
+    if goose:
+        S['beak'].update(mat='beakGoose', r=0.011, comb=False)
     S['eye'] = dict(off=(hr * 0.62, -hr * 0.55, hr * 0.12), dir=(0.75, -0.6, 0.1), r=hr * 0.22)
     if raptor:
         S['eye'].update(iris='irisBrown' if kind == 'falcon' else 'irisAmber', pupil=0.55, brow=True, dir=(0.55, -0.82, 0.1), r=hr * 0.26)
@@ -2109,7 +2301,8 @@ SPECS = {'fuchs': fox_spec, 'wolf': lambda: fox_spec('wolf', 'wolf'), 'katze': l
          'eichhoernchen': rodent_spec, 'murmeltier': lambda: rodent_spec('murmeltier', 'marmot'),
          'praeriehund': lambda: rodent_spec('praeriehund', 'prairie'), 'eidechse': lizard_spec, 'steinbock': ibex_spec,
          'vogel': lambda: bird_spec('vogel', 'song'), 'eule': lambda: bird_spec('eule', 'owl'), 'falke': lambda: bird_spec('falke', 'falcon'),
-         'adler': lambda: bird_spec('adler', 'eagle'), 'schneehuhn': lambda: bird_spec('schneehuhn', 'ptarmigan'), 'huhn': lambda: bird_spec('huhn', 'hen')}
+         'adler': lambda: bird_spec('adler', 'eagle'), 'gans': lambda: bird_spec('gans', 'goose'),
+         'kuh': farm_spec, 'pferd': lambda: farm_spec('pferd'), 'hund': lambda: fox_spec('hund', 'dog'), 'schneehuhn': lambda: bird_spec('schneehuhn', 'ptarmigan'), 'huhn': lambda: bird_spec('huhn', 'hen')}
 
 
 # ---------------------------------------------------------------------------

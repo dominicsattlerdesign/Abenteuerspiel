@@ -1,4 +1,5 @@
 import { PALETTE as P } from './palette.js';
+import { COUNTRY_AREAS } from './villageCountry.js';
 
 /**
  * Erweiterung des Dorfs Sonnental: Viertel, Bauplätze und Baustufen.
@@ -178,6 +179,8 @@ export function villageDecorAllowed(x, z, kind = 'tree') {
   if (desertAmount(x, z) > 0.2) return false;   // keine Laubbäume im Wüstenviertel
   if (kind !== 'pine' && snowAmount(x, z) > 0.15) return false;    // im Bergviertel nur Tannen
   if (Math.hypot(x - BERG_DECOR.pond.x, z - BERG_DECOR.pond.z) < BERG_DECOR.pond.r + 2) return false;
+  // Weide, Koppel, Mühle, Obstwiese, Gärten (src/data/villageCountry.js): keine Zufallsbäume
+  for (const R of Object.values(COUNTRY_AREAS)) if (x > R[0] - 2.5 && x < R[2] + 2.5 && z > R[1] - 2.5 && z < R[3] + 2.5) return false;
   return true;
 }
 

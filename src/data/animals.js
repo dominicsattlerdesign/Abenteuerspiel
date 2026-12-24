@@ -58,6 +58,11 @@ export const ANIMALS = {
   adler:      { name: 'Adler',      model: 'tier_adler',      area: 'frost', anims: BIRD, idles: [['idle', 3], ['look', 2], ['shift', 1]] },
 
   huhn:  { name: 'Huhn',  model: 'tier_huhn',  area: 'village', anims: [...BIRD, 'walk', 'run'], idles: [['idle', 2], ['look', 1], ['shift', 1], ['peck', 4]], stride: { walk: 0.45, run: 2.2 } },
+  kuh:   { name: 'Kuh',   model: 'tier_kuh',   area: 'village', anims: Q, idles: [['idle', 2], ['look', 1], ['shift', 1], ['graze', 5]], stride: { walk: 0.9, run: 4 } },
+  pferd: { name: 'Pferd', model: 'tier_pferd', area: 'village', anims: Q, idles: [['idle', 3], ['look', 2], ['shift', 2], ['graze', 3]], stride: { walk: 1.3, trot: 3, run: 7 } },
+  hund:  { name: 'Hofhund', model: 'tier_hund', area: 'village', anims: [...Q, 'sit', 'sleep', 'lie', 'bite'],
+           idles: [['idle', 2], ['look', 2], ['sit', 3], ['lie', 2]], stride: { walk: 0.9, trot: 2.2, run: 5 } },
+  gans:  { name: 'Gans',  model: 'tier_gans',  area: 'village', anims: [...BIRD, 'walk', 'run'], idles: [['idle', 2], ['look', 1], ['shift', 1], ['peck', 4]], stride: { walk: 0.5, run: 2.2 } },
   katze: { name: 'Katze', model: 'tier_katze', area: 'village', anims: [...Q, 'sit', 'sleep', 'lie', 'pounce'],
     idles: [['idle', 1], ['look', 1], ['sit', 2], ['lie', 2], ['sleep', 3]], stride: { walk: 0.6, trot: 1.8, run: 4 } },
   wolf:  { name: 'Tierfreund-Wolf', model: 'tier_wolf', area: 'companion', anims: [...Q, 'sit', 'sleep', 'lie', 'pounce', 'bite', 'howl'],

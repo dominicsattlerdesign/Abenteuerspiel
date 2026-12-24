@@ -376,6 +376,44 @@ export class Audio {
         this._tone(240, t + 0.08, 0.3, { type: 'triangle', vol: 0.06, slide: 1.3 });
         this._noiseSweep(t, 0.12, 400, 200, 0.12);
         break;
+      case 'moo': { // Kuh: tiefes, langgezogenes „Muuh“ (zwei Stimmen, leicht absinkend)
+        const f = 120 + Math.random() * 25;
+        this._tone(f, t, 1.1, { type: 'sawtooth', vol: 0.05, slide: 0.82 });
+        this._tone(f * 2, t + 0.05, 1.0, { type: 'triangle', vol: 0.06, slide: 0.8 });
+        this._tone(f * 1.01, t, 1.1, { type: 'sine', vol: 0.12, slide: 0.85 });
+        break;
+      }
+      case 'neigh': // Pferd: wieherndes Tremolo, erst hoch, dann absinkend, Schnauben am Ende
+        for (let i = 0; i < 7; i++) this._tone(720 - i * 55, t + i * 0.07, 0.09, { type: 'sawtooth', vol: 0.035, slide: 1.08 });
+        this._noiseSweep(t + 0.55, 0.3, 900, 300, 0.06);
+        break;
+      case 'snort': // Pferd schnaubt
+        this._noiseSweep(t, 0.25, 700, 250, 0.08);
+        this._noiseSweep(t + 0.2, 0.18, 600, 250, 0.05);
+        break;
+      case 'honk': { // Gans: nasales „Ga-gak“
+        const f = 430 + Math.random() * 60;
+        this._tone(f, t, 0.12, { type: 'sawtooth', vol: 0.05, slide: 0.85 });
+        this._tone(f * 1.15, t + 0.16, 0.16, { type: 'sawtooth', vol: 0.06, slide: 0.8 });
+        this._tone(f * 2.3, t + 0.16, 0.14, { type: 'square', vol: 0.015, slide: 0.8 });
+        break;
+      }
+      case 'bark': // Hofhund: zwei kurze, freundliche „Wuff“
+        for (const d of [0, 0.22]) {
+          this._tone(300, t + d, 0.1, { type: 'sawtooth', vol: 0.07, slide: 0.6 });
+          this._noiseSweep(t + d, 0.08, 1200, 500, 0.06);
+        }
+        break;
+      case 'bell': // Dorfglocke in der Ferne: Grundton + Obertöne, lang ausklingend
+        for (const [f, v, d] of [[392, 0.12, 3.2], [784, 0.06, 2.2], [940, 0.04, 1.6], [1176, 0.03, 1.2], [196, 0.05, 3.5]]) this._tone(f, t, d, { type: 'sine', vol: v });
+        break;
+      case 'chatter': { // Marktgemurmel: viele kurze, weiche Silben in Sprechhöhe
+        for (let i = 0; i < 9; i++) {
+          const f = 170 + Math.random() * 230;
+          this._tone(f, t + i * 0.11 + Math.random() * 0.05, 0.08 + Math.random() * 0.06, { type: 'triangle', vol: 0.018, slide: 0.85 + Math.random() * 0.3 });
+        }
+        break;
+      }
       case 'purr': // Katze schnurrt
         for (let i = 0; i < 6; i++) this._tone(55, t + i * 0.09, 0.08, { type: 'sawtooth', vol: 0.05 });
         break;

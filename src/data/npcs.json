@@ -801,6 +801,169 @@
         "soot": 0.3,
         "age": 0.5
       }
+    },
+    "marga": {
+      "name": "Marktfrau Marga",
+      "body": "frau_rund",
+      "hair": "zopf",
+      "pieces": [
+        "dress_knee",
+        "apron_white",
+        "bonnet"
+      ],
+      "colors": {
+        "skin": "#e8b48e",
+        "hair": "#8a5a3a",
+        "cloth": "#6a8a4a"
+      },
+      "face": {
+        "blush": 0.5,
+        "shape": "rund"
+      }
+    },
+    "hinrich": {
+      "name": "Bauer Hinrich",
+      "body": "mann_stark",
+      "hair": "kurz",
+      "beard": "voll",
+      "pieces": [
+        "vest",
+        "belt"
+      ],
+      "colors": {
+        "skin": "#d49a6a",
+        "hair": "#5a4030",
+        "cloth": "#c8b47a",
+        "cloth2": "#4b6a8a"
+      },
+      "face": {
+        "age": 0.4,
+        "shape": "kantig"
+      }
+    },
+    "erna": {
+      "name": "Erna",
+      "body": "frau",
+      "hair": null,
+      "pieces": [
+        "dress_long",
+        "headscarf"
+      ],
+      "colors": {
+        "skin": "#f2c29b",
+        "hair": "#d8d0c8",
+        "cloth": "#8a5a7a",
+        "cloth2": "#e8dcc0"
+      },
+      "face": {
+        "age": 0.8,
+        "spots": 0.3
+      }
+    },
+    "oskar": {
+      "name": "Opa Oskar",
+      "body": "opa",
+      "hair": null,
+      "beard": "lang",
+      "pieces": [
+        "vest",
+        "cap"
+      ],
+      "tool": "cane",
+      "colors": {
+        "skin": "#e8b48e",
+        "hair": "#ecebe6",
+        "cloth": "#6a6a8a",
+        "cloth2": "#5a4a3a"
+      },
+      "anims": {
+        "idle": "Idle_Cane",
+        "walk": "Walk_Cane"
+      },
+      "face": {
+        "age": 1.0,
+        "spots": 0.6
+      }
+    },
+    "rosa": {
+      "name": "Gärtnerin Rosa",
+      "body": "frau",
+      "hair": "dutt",
+      "pieces": [
+        "dress_knee",
+        "apron_white",
+        "headscarf"
+      ],
+      "tool": "broom",
+      "colors": {
+        "skin": "#c98d62",
+        "hair": "#3a2418",
+        "cloth": "#c86a5a",
+        "cloth2": "#6a8a4a"
+      },
+      "anims": {
+        "idle": "Idle_Broom",
+        "walk": "Walk_Broom",
+        "work": "Sweep"
+      },
+      "face": {
+        "freckles": 0.3
+      }
+    },
+    "ole": {
+      "name": "Stallknecht Ole",
+      "body": "mann",
+      "hair": "kurz",
+      "beard": "schnurr",
+      "pieces": [
+        "hat_wide",
+        "belt"
+      ],
+      "colors": {
+        "skin": "#e0a47a",
+        "hair": "#9a6a3a",
+        "cloth": "#7a8a5a",
+        "cloth2": "#6a4a30",
+        "pants": "#5a4a3a"
+      },
+      "face": {
+        "shape": "schmal"
+      }
+    },
+    "ida": {
+      "name": "Ida",
+      "body": "kind_w",
+      "hair": "zopf",
+      "pieces": [
+        "dress_knee"
+      ],
+      "colors": {
+        "skin": "#f2c29b",
+        "hair": "#6e4126",
+        "cloth": "#5a8ac8"
+      },
+      "face": {
+        "freckles": 0.6,
+        "shape": "stupsig"
+      }
+    },
+    "finn": {
+      "name": "Finn",
+      "body": "kind_m",
+      "hair": "wuschel",
+      "pieces": [
+        "vest"
+      ],
+      "colors": {
+        "skin": "#c98d62",
+        "hair": "#e7a33c",
+        "cloth": "#e8d8b0",
+        "cloth2": "#c8643a"
+      },
+      "face": {
+        "freckles": 0.9,
+        "shape": "stupsig"
+      }
     }
   },
   "_face": "face (je Bewohner, optional): age = Falten 0..1, spots = Altersflecken, soot = Ruß, freckles, scar (auge/wange/kinn), shape (Gesichtsform wie heroes.js FACE_PRESETS), blush. Ohne Angabe: Opa/Oma alt (age 0.9, spots 0.5), alle anderen glatt."

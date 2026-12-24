@@ -108,6 +108,7 @@ export const MODELS = {
   dorfplatz:    { file: 'dorfplatz.glb', lodFile: 'dorfplatz_lod.glb', scale: 1 },
   // Requisiten + Bäume in einer Datei (blender/build_props.py); einzelne Teile per Models.part('props', name)
   props:        { file: 'props.glb',        scale: 1 },
+  dorfland:     { file: 'dorfland.glb', lodFile: 'dorfland_lod.glb', scale: 1 },   // Windmühle, Weide, Gärten (blender/build_dorfland.py)
 
   // --- Innenräume (blender/build_interiors.py) – werden erst beim Betreten geladen (lazy) ---
   interior_smithy: { file: 'interior_smithy.glb', scale: 1, lazy: true },
@@ -151,6 +152,11 @@ export const MODELS = {
   tier_adler:         { file: 'tier_adler.glb', lodFile: 'tier_adler_lod.glb', scale: 2.1, merge: true, lazy: true, anims: ANIMAL_ANIMS },
   tier_schneehuhn:    { file: 'tier_schneehuhn.glb', lodFile: 'tier_schneehuhn_lod.glb', scale: 1.2, merge: true, lazy: true, anims: ANIMAL_ANIMS },
   tier_huhn:          { file: 'tier_huhn.glb', lodFile: 'tier_huhn_lod.glb', scale: 1.45, merge: true, lazy: true, anims: ANIMAL_ANIMS },
+  // Hof- und Weidetiere im Dorf Sonnental (Kaladronien Schritt 7)
+  tier_kuh:           { file: 'tier_kuh.glb', lodFile: 'tier_kuh_lod.glb', scale: 1.45, merge: true, lazy: true, anims: ANIMAL_ANIMS },
+  tier_pferd:         { file: 'tier_pferd.glb', lodFile: 'tier_pferd_lod.glb', scale: 1.65, merge: true, lazy: true, anims: ANIMAL_ANIMS },
+  tier_hund:          { file: 'tier_hund.glb', lodFile: 'tier_hund_lod.glb', scale: 1.6, merge: true, lazy: true, anims: ANIMAL_ANIMS },
+  tier_gans:          { file: 'tier_gans.glb', lodFile: 'tier_gans_lod.glb', scale: 1.5, merge: true, lazy: true, anims: ANIMAL_ANIMS },
   // Lebendige Glutsand-Weiten (blender/build_desertlife.py): Wüstenpflanzen, Canyon, Oase, Zäune, Windrad, Zelte, Tiere
   desertlife:   { file: 'desertlife.glb', scale: 1, lazy: true },
   // Glutsand-Weiten (blender/build_glutsand.py): Orte, Tafelberge, Kakteen …; Obelisken-Wegstein der Wüste
