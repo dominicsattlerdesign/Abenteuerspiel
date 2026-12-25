@@ -141,7 +141,7 @@ export function outlineMaterial(color = OUTLINE.color, width = OUTLINE.width, pu
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uOutlinePx = OUTLINE_PX;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 outlineNormal;\nuniform float uOutlinePx;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 outlineNormal;\nattribute vec2 card;\nuniform float uOutlinePx;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         // Breite in Metern, aber nie schmaler als ~1,3 Bildpunkte: sonst zerfällt die Kontur auf Abstand
         // in Stückchen, die beim Bewegen der Kamera an- und ausgehen (Flackern, siehe FEHLERBERICHT.md)
@@ -155,6 +155,9 @@ export function outlineMaterial(color = OUTLINE.color, width = OUTLINE.width, pu
     if (push > 0) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         vec4 olBack = projectionMatrix * (mvPosition - vec4(0.0, 0.0, ${push.toFixed(3)}, 0.0));
         gl_Position.z = olBack.z / olBack.w * gl_Position.w;`);
+    // Haar-Strähnenebenen bekommen keine Kontur (sonst dicke Ränder um durchsichtige Bänder): aus dem Bild schieben
+    sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>
+        if (card.x > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
   };
   m.customProgramCacheKey = () => `outline_${key}`;
   m.userData.isOutline = true;

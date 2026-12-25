@@ -182,6 +182,16 @@ Regionen von Kaladronien.
 - **Gürteltaschen** schwingen unten nach (Blender-Attribut `_sway` wie bei Umhang/Robe); Figurendateien neu gebaut.
 - Test: alter Spielstand durch alle Gebiete ohne Fehler, „Hoch“ und „Niedrig“ ohne Fehler.
 
+## 4. Spielfiguren – Teil 5: Haar mit Strähnenebenen ⏸
+- **Hair Cards** (`build_heroes.py hair_cards`): über jedem Haarbüschel liegt ein flaches Band (etwas breiter und
+  länger), mit Attributen `_card` (quer) und `_cardt` (längs).
+- **Im Spiel** (`HeroDetail.js`, Werte `HAIR_CARDS`): das Band wird in feine, zur Spitze schmaler werdende Strähnen
+  unterschiedlicher Länge geschnitten; Spitzen lösen sich gerastert auf (wirkt durchscheinend, ohne teures
+  Sortieren); Glanzband quer zur Strähne. Keine Kontur um die Bänder.
+- „Sehr niedrig“/„Niedrig“ (schlanke Figurendatei) ohne Bänder; ohne Detail-Shader werden sie entfernt (`stripCards`).
+- Keine zusätzlichen Zeichenaufrufe (Bänder sind Teil der zusammengefassten Figur).
+- Test: alter Spielstand durch alle Gebiete, „Niedrig“, „Mittel“, „Hoch“ ohne Fehler.
+
 ## 5. NPCs – Teil 1: Oma Linde und Schmied Bruno ⏸
 - **Blender** (`blender/build_villagers.py`): Körper jetzt fast doppelt so fein (`NPC_HQ` = 1,9 × „tris“ aus npcs.json;
   Oma ~11 000, Schmied ~12 000 Dreiecke). Schlanke Fassung für Handys mit `HERO_LOD=1` → `npc_<körper>_lod.glb`.

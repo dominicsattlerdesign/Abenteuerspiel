@@ -442,12 +442,14 @@ export const Models = {
       inner.traverse((o) => { if (/^(weapon_|quiver_|scabbard_)/.test(o.name || '') && !o.isMesh) gear.push(o); });
       for (const o of gear) mergeStatic(o, /(?!)/, mats);
     }
+    if (!opts.detail) stripCards(inner);   // Strähnenebenen brauchen den Detail-Shader (Schnitt in Strähnen)
     const anim = L.clips.length ? new Animator(inner, L.clips, opts.anims || L.cfg.anims) : null;
     if (anim) {
       inner.traverse((o) => { if (o.morphTargetDictionary?.blink !== undefined) anim.blinkMeshes.push(o); });
       // Spielfiguren: Detail (Texturen, Abnutzung, Gesicht, Federn) und lebendes Gesicht
       if (opts.detail) {
         anim.detail = applyHeroDetail(inner, face);
+        if (!anim.detail) stripCards(inner);
         anim.face = new FaceRig(anim.blinkMeshes);
         anim.root = object;
       }
@@ -596,6 +598,34 @@ function faceInfo(irises) {
   return { center, sep };
 }
 
+/** Strähnenebenen entfernen (ohne Detail-Shader wären es flache, volle Bänder): Dreiecke mit card.x > 0.5 weg */
+function stripCards(root) {
+  root.traverse((o) => {
+    const g = o.isMesh && o.geometry, c = g && g.attributes.card;
+    if (!c || g.index) return;
+    const keep = [];
+    for (let i = 0; i < c.count; i += 3) if (c.getX(i) < 0.5) keep.push(i);
+    if (keep.length * 3 === c.count) return;
+    const ng = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(g.attributes)) {
+      if (k === 'card') continue;
+      const s = a.itemSize, out = new a.array.constructor(keep.length * 3 * s);
+      keep.forEach((i, j) => out.set(a.array.subarray(i * s, (i + 3) * s), j * 3 * s));
+      ng.setAttribute(k, new THREE.BufferAttribute(out, s, a.normalized));
+    }
+    for (const [k, list] of Object.entries(g.morphAttributes)) {
+      ng.morphAttributes[k] = list.map((a) => {
+        const s = a.itemSize, out = new Float32Array(keep.length * 3 * s);
+        keep.forEach((i, j) => out.set(a.array.subarray(i * s, (i + 3) * s), j * 3 * s));
+        return new THREE.BufferAttribute(out, s);
+      });
+    }
+    ng.morphTargetsRelative = g.morphTargetsRelative;
+    ng.boundingSphere = g.boundingSphere;
+    o.geometry = ng;
+  });
+}
+
 function mergeGroup(parts, mats) {
   const first = parts[0];
   if (parts.length < 2) return;
@@ -603,9 +633,11 @@ function mergeGroup(parts, mats) {
   const keepAttr = ['position', 'normal', 'skinIndex', 'skinWeight'];
   const sway = parts.some((p) => matType(p.material.name) === 4 || p.geometry.attributes._sway);
   const morph = !!first.geometry.morphAttributes.position;
+  const cards = parts.some((p) => p.geometry.attributes._card);
   const geos = parts.map((o) => {
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     const clothSway = g.attributes._sway;
+    const cardU = g.attributes._card, cardT = g.attributes._cardt;   // Strähnenebenen (build_heroes.py hair_cards)
     for (const k of Object.keys(g.attributes)) if (!keepAttr.includes(k)) g.deleteAttribute(k);
     for (const k of Object.keys(g.morphAttributes)) if (!morph || k !== 'position') delete g.morphAttributes[k];
     const n = g.attributes.position.count, col = new Float32Array(n * 3), c = o.material.color;
@@ -613,6 +645,11 @@ function mergeGroup(parts, mats) {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     // Materialart (Haut, Stoff, Leder, Metall, Haar, Lippen) für das Figuren-Detail (HeroDetail.js)
     g.setAttribute('mtype', new THREE.BufferAttribute(new Float32Array(n).fill(matType(o.material.name)), 1));
+    if (cards) {   // (quer 1..2 auf Strähnenebenen, sonst 0; längs 0..1)
+      const cd = new Float32Array(n * 2);
+      if (cardU) for (let i = 0; i < n; i++) { cd[i * 2] = cardU.getX(i); cd[i * 2 + 1] = cardT ? cardT.getX(i) : 0; }
+      g.setAttribute('card', new THREE.BufferAttribute(cd, 2));
+    }
     // Federn: Haar und Bart schwingen nach – oben fest, nach unten zunehmend
     if (sway) {
       const sw = new Float32Array(n);

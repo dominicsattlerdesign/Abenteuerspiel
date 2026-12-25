@@ -97,6 +97,10 @@ export const SPRING = { stiffness: 38, damping: 7, max: 0.09, wind: 0.012 };
 /** Köcher am Rücken und Schwertscheide pendeln der Bewegung nach (GearManager): Feder wie beim Haar,
  *  inertia = Antwort auf Beschleunigung, drag = Nachhängen beim Laufen (je m/s), len = gedachte Pendellänge (m),
  *  max = größter Ausschlag (Bogenmaß) */
+/** Haar-Strähnenebenen (Hair Cards, HeroDetail.js): strands = feine Strähnen je Band, width = Breite je Strähne
+ *  (Anteil), gloss = Stärke des Glanzbands, shift = Verschiebung des Glanzbands Richtung Ansatz/Spitze */
+export const HAIR_CARDS = { strands: 4, width: 0.7, gloss: 0.3, shift: 0.15 };
+
 export const GEAR_SWING = { kinds: ['quiver', 'scabbard'], stiffness: 30, damping: 5, inertia: 0.15, drag: 1.1, len: 0.35, max: 0.22 };
 /** Umhang und Robe (Blender-Attribut „_sway“) schwingen stärker als Haar: Faktor auf die Auslenkung */
 export const CLOTH_SWAY = 1.6;

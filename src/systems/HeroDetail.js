@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  MATERIAL_LOOK, MAT_TYPES, TYPE_TILE, TYPE_SCALE, TYPE_STRENGTH, DETAIL_TEX, GEAR_DETAIL_SCALE, WEAR, BOOT_DUST, FACE, EXPRESSIONS, SPRING,
+  MATERIAL_LOOK, HAIR_CARDS, MAT_TYPES, TYPE_TILE, TYPE_SCALE, TYPE_STRENGTH, DETAIL_TEX, GEAR_DETAIL_SCALE, WEAR, BOOT_DUST, FACE, EXPRESSIONS, SPRING,
 } from '../data/heroDetail.js';
 import { Quality } from './Quality.js';
 
@@ -186,7 +186,9 @@ const VERT_PARS = /* glsl */`
 attribute float mtype;
 attribute float wear;
 attribute float sway;
+attribute vec2 card;
 uniform vec3 hdSway;
+varying vec2 vHdCard;
 varying vec3 vHdPos;
 varying vec3 vHdN;
 varying float vHdType;
@@ -213,6 +215,8 @@ varying vec3 vHdPos;
 varying vec3 vHdN;
 varying float vHdType;
 varying float vHdWear;
+varying vec2 vHdCard;
+uniform vec4 hdCard;                                     // Strähnen je Band, Breite, Glanz, Glanzverschiebung
 float hdSoftK = 0.0;
 float hdFloor = 0.0;   // Haar: Schattenstufe heller (sonst schwarze Spalten zwischen den Strähnen)
 float hdPick4(vec4 a, vec2 b, int t) { return t < 4 ? a[t] : b[t - 4]; }
@@ -263,6 +267,7 @@ function inject(mat, atlas) {
     hdAge: { value: new THREE.Vector4(0, 0, 0, FACE.wrinkleDark) }, hdSootColor: { value: col(FACE.sootColor) },
     hdMat: { value: new THREE.Vector4(ML.metalSpec, ML.metalEnv, ML.leatherRim, ML.skinWarm) }, hdShine: { value: ML.metalShine },
     hdSky: { value: col(ML.sky) }, hdGround: { value: col(ML.ground) }, hdSkinGlow: { value: col(ML.skinGlow) },
+    hdCard: { value: new THREE.Vector4(HAIR_CARDS.strands, HAIR_CARDS.width, HAIR_CARDS.gloss, HAIR_CARDS.shift) },
   };
   // eigene Ergänzung davor (z. B. Glanzrand der Waffen-Metalle) zuerst anwenden. ToonMaterial: nur die Nutzer-Ergänzung
   // nehmen – der Getter liefert die Hülle mit Atmosphäre, die sich sonst selbst aufrufen würde
@@ -284,12 +289,26 @@ function inject(mat, atlas) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\n' + VERT_PARS)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vHdPos = position; vHdN = normal; vHdType = mtype; vHdWear = wear;`)
+        vHdPos = position; vHdN = normal; vHdType = mtype; vHdWear = wear; vHdCard = card;`)
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
         transformed += hdSway * sway;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FRAG_PARS)
       .replace('#include <color_fragment>', `#include <color_fragment>
+      // Haar-Strähnenebene: in feine Strähnen schneiden, die zur Spitze schmaler werden und unterschiedlich lang
+      // sind; die Spitzen lösen sich gerastert auf (wirkt durchscheinend, ohne Sortierung durchsichtiger Flächen)
+      float hdCardT = vHdCard.y;
+      if (vHdCard.x > 0.5) {
+        float u = (vHdCard.x - 1.0) * hdCard.x, id = floor(u), k = fract(u);
+        float r = hdH(vec2(id, 7.0)), r2 = hdH(vec2(id, 13.0));
+        float len = 0.72 + 0.28 * r;
+        float w = hdCard.y * (0.7 + 0.5 * r2) * pow(max(0.0, 1.0 - hdCardT / len), 0.6);
+        float c = 0.5 + (r - 0.5) * 0.35 + sin(hdCardT * 9.0 + id * 2.3) * 0.08;   // leicht gewellt
+        if (abs(k - c) > w * 0.5 || hdCardT > len) discard;
+        float dith = hdH(floor(gl_FragCoord.xy));
+        if (hdCardT / len > 0.55 && dith > (1.0 - (hdCardT / len - 0.55) / 0.45 * 0.8)) discard;
+        diffuseColor.rgb *= 0.82 + 0.3 * hdCardT + 0.12 * (r2 - 0.5);   // Ansatz dunkler, Spitzen heller
+      }
       int hdT = int(vHdType + 0.5);
       hdSoftK = (hdT == 0 || hdT == 5) ? 1.0 : (hdT == 4 ? 0.6 : 0.0);
       hdFloor = hdT == 4 ? 0.58 : 0.0;
@@ -407,6 +426,15 @@ function inject(mat, atlas) {
           float rim = smoothstep(0.3, 0.6, fres2) * (0.3 + 0.7 * lit);
           float gl = smoothstep(0.55, 0.75, pow(max(dot(N, normalize(L + V)), 0.0), 10.0)) * 0.6;   // breiter, matter Glanz
           outgoingLight += Lc * diffuseColor.rgb * (rim + gl) * hdMat.z * hdOn;
+        } else if (hdT == 4 && vHdCard.x > 0.5) {
+          // Haarglanz quer zur Strähne (wie ein Glanzband): Richtung der Strähne aus dem Verlauf von „längs“
+          vec3 eye = -vViewPosition;
+          vec3 T = dFdx(eye) * dFdx(hdCardT) + dFdy(eye) * dFdy(hdCardT);
+          T = length(T) > 1e-8 ? normalize(T) : vec3(0.0, -1.0, 0.0);
+          vec3 H = normalize(L + V);
+          float th = dot(T, H) + hdCard.w;
+          float an = pow(sqrt(max(0.0, 1.0 - th * th)), 60.0);
+          outgoingLight += Lc * mix(diffuseColor.rgb, vec3(1.0), 0.45) * an * hdCard.z * (0.4 + 0.6 * lit) * hdOn;
         } else if (hdT == 0 || hdT == 5) {
           float back = clamp(dot(-L, V) * 0.5 + 0.5, 0.0, 1.0);
           outgoingLight += hdSkinGlow * diffuseColor.rgb * smoothstep(0.15, 0.6, fres2) * (0.5 + 0.5 * back) * hdMat.w * hdOn;

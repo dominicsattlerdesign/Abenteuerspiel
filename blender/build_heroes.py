@@ -344,6 +344,41 @@ def leaf(bm, p, normal, up, size, mat_index):
 # ---------------------------------------------------------------------------
 #  Haar-Varianten
 # ---------------------------------------------------------------------------
+CARD_WIDTH, CARD_EXTEND, CARD_LIFT = 1.2, 0.12, 0.002   # Strähnenebene: Breite × Strähne, Verlängerung, Abstand
+
+
+def hair_cards(bm):
+    """Strähnenebenen (Hair Cards): über jeder Strähne ein flaches Band, etwas breiter und länger als die Strähne.
+    Das Spiel schneidet daraus feine, nach unten auslaufende Haarsträhnen (durchscheinende Spitzen, Glanz).
+    Gibt (quer 0..1, längs 0..1) je neuem Punkt."""
+    out = []
+    for pts, nrm, wid in B.LAST_STRANDS:
+        pts = list(pts); nrm = list(nrm); w0 = wid[0]
+        d_end = (pts[-1] - pts[-2]).normalized()
+        pts.append(pts[-1] + d_end * (pts[-1] - pts[-2]).length * CARD_EXTEND * 3)
+        nrm.append(nrm[-1])
+        n = len(pts)
+        for side_sign, lift in ((1, CARD_LIFT),):   # eine Seite genügt: das Material ist beidseitig
+            rows = []
+            for i, p in enumerate(pts):
+                t = i / (n - 1)
+                d = (pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized()
+                nn = nrm[i]
+                side = d.cross(nn).normalized()
+                w = w0 * CARD_WIDTH * 0.5 * (1.0 - 0.7 * t)
+                c = p + nn * (w0 * HAIR_THICK_HALF + lift)
+                a, b = bm.verts.new(c + side * w), bm.verts.new(c - side * w)
+                out += [(0.0, t), (1.0, t)]
+                rows.append((a, b))
+            for i in range(n - 1):
+                (a0, b0), (a1, b1) = rows[i], rows[i + 1]
+                bm.faces.new((a0, a1, b1, b0) if side_sign > 0 else (a0, b0, b1, a1))
+    return out
+
+
+HAIR_THICK_HALF = 0.25   # halbe Dicke der Strähne (Anteil der Breite) – Band liegt obenauf
+
+
 def hair_variant(ctx, bvh, head_bm, style):
     base = {'zopf': 'kurz', 'dutt': 'kurz'}.get(style, style)
     if style in ('zopf', 'dutt'):
@@ -373,6 +408,8 @@ def hair_variant(ctx, bvh, head_bm, style):
         seg = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.065)['verts']
         for v in seg:
             v.co = c + Vector((v.co.x, v.co.y * 0.85, v.co.z * 0.9))
+    n_card = len(bm.verts)
+    card = [] if LOD else hair_cards(bm)   # (quer, längs) je neuem Punkt
     for f in bm.faces:
         f.smooth = True
     bm.to_mesh(me); bm.free()
@@ -384,6 +421,9 @@ def hair_variant(ctx, bvh, head_bm, style):
         below = max(0.0, nape.z + 0.02 - v.co.z)
         k = min(1.0, below / 0.25)
         ws.append({P + 'Head': 1 - k * 0.8, P + 'Neck': k * 0.4, P + 'Spine2': k * 0.4})
+    for i, (u, t) in enumerate(card):
+        ws[n_card + i]['_card'] = 1.0 + u
+        ws[n_card + i]['_cardt'] = t
     skin_to(ob, ctx.rig, ws)
     ob.modifiers.remove(ob.modifiers[-1]) if len(ob.modifiers) > 1 else None
     return ob

@@ -732,18 +732,20 @@ def make_outfit(body, rig):
 # ---------------------------------------------------------------------------
 def skin_to(obj, rig, weights):
     """weights: Liste je Vertex von {Knochen: Gewicht}"""
-    sway = [0.0] * len(weights)
+    extra = {}   # Schlüssel mit „_“ sind keine Knochen, sondern eigene Attribute je Punkt
     for i, w in enumerate(weights):
         for n, a in w.items():
-            if n == '_sway':   # kein Knochen: Nachschwingen (Umhang, Robe) als eigenes Attribut, siehe unten
-                sway[i] = a
+            if n.startswith('_'):
+                extra.setdefault(n, [0.0] * len(weights))[i] = a
                 continue
             g = obj.vertex_groups.get(n) or obj.vertex_groups.new(name=n)
             g.add([i], a, 'REPLACE')
-    # Wie stark ein Punkt der Bewegung nachschwingt (0 fest … 1 frei) – das Spiel liest es als „_sway“
-    if any(sway) and len(sway) == len(obj.data.vertices):
-        at = obj.data.attributes.new('_sway', 'FLOAT', 'POINT')
-        at.data.foreach_set('value', sway)
+    # „_sway“: wie stark ein Punkt nachschwingt (Umhang, Robe, Tasche); „_card“/„_cardt“: Haar-Strähnenebene
+    # (quer 1..2, längs 0..1) – das Spiel liest sie unter diesen Namen
+    for n, vals in extra.items():
+        if any(vals) and len(vals) == len(obj.data.vertices):
+            at = obj.data.attributes.new(n, 'FLOAT', 'POINT')
+            at.data.foreach_set('value', vals)
     obj.parent = rig
     md = obj.modifiers.new('rig', 'ARMATURE'); md.object = rig
 
@@ -846,6 +848,7 @@ def make_brows(bvh, eyes, bm, look):
 # ---------------------------------------------------------------------------
 HAIR_DENSITY = 1.0   # Strähnen-Anzahl × (Breite ÷ Wurzel daraus)
 HAIR_STEPS, HAIR_THICK = 7, 0.5   # Abschnitte je Strähne, Dicke (Anteil der Breite)
+LAST_STRANDS = []   # Verlauf der zuletzt gebauten Strähnen (für Strähnenebenen in build_heroes.py)
 HAIR_STYLES = {
     # Länge der Büschel (m), Scheitel-Seite, Pony, Länge hinten
     'kurz':   dict(n=30, length=0.12, width=0.046, fringe=0.05, back=0.11, lift=0.012, seed=3),
@@ -876,6 +879,7 @@ def make_hair(rig, bvh, head_bm, style, scalp_index):
         if len(roots) >= s['n']:
             break
     bm = bmesh.new()
+    LAST_STRANDS.clear()
     for root in roots:
         d = root - crown
         d.z = 0
@@ -911,6 +915,7 @@ def make_hair(rig, bvh, head_bm, style, scalp_index):
                 d = Quaternion(n, (rnd.random() - 0.5) * s['curl']) @ d
             p = q + d * (L / steps)
         if len(pts) > 2:
+            LAST_STRANDS.append((list(pts), list(nrm), list(wid)))
             wid[-1] = 0
             tube(bm, pts, wid, nrm, thick=HAIR_THICK, ring=5)
     me = bpy.data.meshes.new('hair')
