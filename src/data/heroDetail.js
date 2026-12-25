@@ -92,6 +92,17 @@ export const EXPRESSIONS = { fade: 0.25, talkRate: 9, idleLook: [1.5, 4.5], look
 /** Bewohner im Gespräch: so lange bewegt sich der Mund (s), Lächeln, Blick zur Figur */
 export const NPC_TALK = { time: 2.6, smile: 0.5, range: 4 };
 
+/** Stimmung im Gespräch: Gesichtsausdruck (Formziel, Stärke) und Geste (Animation, einmal) – auch im Dialogporträt.
+ *  Auftrags-Dialoge wählen nach Lage (QUEST_MOOD), ein Auftrag kann mit `mood` eine eigene festlegen. */
+export const DIALOG_MOODS = {
+  friendly:  { face: 'smile', amount: 0.5, gesture: 'nod' },
+  happy:     { face: 'smile', amount: 1.0, gesture: 'laugh' },
+  worried:   { face: 'sad', amount: 0.75, gesture: 'worry' },
+  point:     { face: 'smile', amount: 0.3, gesture: 'point' },
+  surprised: { face: 'surprised', amount: 0.7, gesture: 'nod' },
+};
+export const QUEST_MOOD = { offer: 'worried', active: 'point', done: 'happy', deliver: 'happy' };
+
 /** Federn für Haar, Zopf und Umhang: Steifigkeit, Dämpfung, größte Auslenkung (m) */
 export const SPRING = { stiffness: 38, damping: 7, max: 0.09, wind: 0.012 };
 /** Köcher am Rücken und Schwertscheide pendeln der Bewegung nach (GearManager): Feder wie beim Haar,

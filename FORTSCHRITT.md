@@ -215,6 +215,17 @@ Regionen von Kaladronien.
 - Offen: Westen haben vorne zackige Ränder; Haare wirken noch etwas wie ein Helm.
 
 
+## 5. NPCs – Teil 3: Gesten, Mimik und Porträts im Gespräch ⏸
+- **Blender** (`build_human.py`): vier Gesten für alle Figuren – `TalkNod` (nicken), `TalkLaugh` (lachen, Hand auf
+  dem Bauch, Kopf in den Nacken), `TalkWorry` (besorgt: Kopf geneigt, Hände ineinander), `TalkPoint` (in die Ferne
+  zeigen). Alle 8 Bewohner-Körper (+ `_lod`) und die Heldenfiguren neu gebaut.
+- **Stimmung im Gespräch** (`DIALOG_MOODS`, `QUEST_MOOD` in `heroDetail.js`): Auftrag anbieten → besorgt,
+  Auftrag läuft → zeigt Richtung Ziel, Auftrag erledigt/Übergabe → lacht vor Freude, sonst freundlich nicken.
+  Ein Auftrag kann mit `mood` eine eigene Stimmung bekommen.
+- **Dialogporträt** zeigt den passenden Gesichtsausdruck (Gesicht wird vor dem Porträtbild sofort gesetzt).
+- Geste läuft einmal, danach zurück zu Idle; Geselle Kurt arbeitet ungestört weiter.
+- Test: alter Spielstand durch alle Gebiete, „Niedrig“ und „Hoch“ ohne Fehler.
+
 ## Schritt 6 – Tiere (Teil 1: Reh + Hirsch)
 
 - **`blender/build_animals.py`** (neu): Tiere aus Metaball-Formen statt Kisten, also Brustkorb, Bauch,

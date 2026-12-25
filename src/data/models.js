@@ -35,7 +35,9 @@ const CHAR_ANIMS = {
   cheer: ['cheer', 'Cheer', 'cast', 'Cast'],
 };
 /** Dorfbewohner: zusätzlich Winken und Arbeiten (Hämmern / Umrühren / Fegen) */
-export const VILLAGER_ANIMS = { ...CHAR_ANIMS, wave: ['wave', 'Wave'], work: ['work', 'Work'] };
+export const VILLAGER_ANIMS = { ...CHAR_ANIMS, wave: ['wave', 'Wave'], work: ['work', 'Work'],
+  // Gesten im Gespräch (DIALOG_MOODS in heroDetail.js)
+  nod: ['TalkNod'], laugh: ['TalkLaugh'], worry: ['TalkWorry'], point: ['TalkPoint'] };
 const ENEMY_ANIMS = {
   idle: ['idle', 'Idle'], walk: ['walk', 'Walk', 'run', 'Run'],
   windup: ['windup', 'Windup', 'attack', 'Attack'], attack: ['attack', 'Attack'],
