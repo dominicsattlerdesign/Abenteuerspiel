@@ -215,16 +215,25 @@ Regionen von Kaladronien.
 - Offen: Westen haben vorne zackige Ränder; Haare wirken noch etwas wie ein Helm.
 
 
-## 5. NPCs – Teil 3: Gesten, Mimik und Porträts im Gespräch ⏸
-- **Blender** (`build_human.py`): vier Gesten für alle Figuren – `TalkNod` (nicken), `TalkLaugh` (lachen, Hand auf
-  dem Bauch, Kopf in den Nacken), `TalkWorry` (besorgt: Kopf geneigt, Hände ineinander), `TalkPoint` (in die Ferne
-  zeigen). Alle 8 Bewohner-Körper (+ `_lod`) und die Heldenfiguren neu gebaut.
+## 5. NPCs – Teil 3: Mimik und Porträts im Gespräch ⏸
+- Gesten (nicken, lachen …) wurden gebaut und auf Wunsch wieder entfernt – nur das Gesicht zeigt die Stimmung.
 - **Stimmung im Gespräch** (`DIALOG_MOODS`, `QUEST_MOOD` in `heroDetail.js`): Auftrag anbieten → besorgt,
-  Auftrag läuft → zeigt Richtung Ziel, Auftrag erledigt/Übergabe → lacht vor Freude, sonst freundlich nicken.
+  Auftrag läuft → zuversichtlich, Auftrag erledigt/Übergabe → strahlt vor Freude, sonst freundlich.
   Ein Auftrag kann mit `mood` eine eigene Stimmung bekommen.
 - **Dialogporträt** zeigt den passenden Gesichtsausdruck (Gesicht wird vor dem Porträtbild sofort gesetzt).
-- Geste läuft einmal, danach zurück zu Idle; Geselle Kurt arbeitet ungestört weiter.
 - Test: alter Spielstand durch alle Gebiete, „Niedrig“ und „Hoch“ ohne Fehler.
+
+## 5. NPCs – Teil 4: natürlichere Gesichter (Spielfiguren und Bewohner) ⏸
+- **Haut-Shader** (`HeroDetail.js`, Werte in `heroDetail.js` `FACE.real`): weiche Schatten in Augenhöhlen und
+  Lidfalte, unter Brauen, Nase, Unterlippe und Kinn (nach unten gewandte Flächen), Wangen-/Schläfenseiten etwas
+  dunkler, rötere Nasenspitze, weicherer Licht-Schatten-Verlauf mit warmem Übergang (Licht scheint durch die Haut),
+  leichter Hautglanz.
+- **Lippen**: Farbe näher an der Hautfarbe, Rand läuft weich in die Haut aus, dunklere Lippenlinie, Oberlippe
+  etwas dunkler (Mundlage aus den Lippen-Teilen, `faceInfo` in `Models.js`).
+- **Augen** (`refineEyes`, `FACE.eye`): Lidschatten oben auf dem Augapfel und in den Winkeln, Iris mit dunklem Rand,
+  hellem Ring um die Pupille und feinen Fasern.
+- Gilt auf allen Stufen mit Detail-Shader; keine neuen Zeichenaufrufe.
+- Gesten-Animationen wieder aus den Figurendateien entfernt (alle Bewohner und Helden neu gebaut).
 
 ## Schritt 6 – Tiere (Teil 1: Reh + Hirsch)
 

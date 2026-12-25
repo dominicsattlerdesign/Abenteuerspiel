@@ -43,8 +43,7 @@ B.COLORS.update({
     'fur': 0xb4a48e, 'fur_dark': 0x6e5a46,
 })
 
-KEEP_ANIMS = ['Idle', 'Walk', 'Wave', 'Cheer', 'IdleLook', 'IdleStretch', 'IdleShift',
-              'TalkNod', 'TalkLaugh', 'TalkWorry', 'TalkPoint']
+KEEP_ANIMS = ['Idle', 'Walk', 'Wave', 'Cheer', 'IdleLook', 'IdleStretch', 'IdleShift']
 NPC_HQ = 1.9          # volle Fassung: Dreiecke × NPC_HQ gegenüber npcs.json „tris“ (= schlanke Fassung)
 
 

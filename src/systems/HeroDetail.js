@@ -217,6 +217,9 @@ varying float vHdType;
 varying float vHdWear;
 varying vec2 vHdCard;
 uniform vec4 hdCard;                                     // Strähnen je Band, Breite, Glanz, Glanzverschiebung
+uniform vec4 hdReal; uniform vec4 hdReal2;               // Gesicht: socket, crease, under, redden | sheen, sheenPow, terminator, soft
+uniform vec4 hdLip; uniform vec2 hdLipK; uniform float hdSide;  // Wangen-/Schläfenseiten dunkler
+ uniform vec3 hdSkinCol;   // Mund (x, y, halbe Breite/Höhe), lipSkin/lipLine, Hautfarbe
 float hdSoftK = 0.0;
 float hdFloor = 0.0;   // Haar: Schattenstufe heller (sonst schwarze Spalten zwischen den Strähnen)
 float hdPick4(vec4 a, vec2 b, int t) { return t < 4 ? a[t] : b[t - 4]; }
@@ -248,7 +251,7 @@ float hdSeg(vec2 p, vec2 a, vec2 b) {
 /** Detail in ein Toon-Material einbauen. Gibt die Uniforms zurück (für Federn, Stiefel, Gesicht). */
 function inject(mat, atlas) {
   const S = TYPE_SCALE, A = TYPE_STRENGTH.map((x) => x[0]), N = TYPE_STRENGTH.map((x) => x[1]);
-  const col = (h) => new THREE.Color(h), ML = MATERIAL_LOOK;
+  const col = (h) => new THREE.Color(h), ML = MATERIAL_LOOK, FR = FACE.real;
   const u = {
     hdAtlas: { value: atlas }, hdOn: { value: 1 },
     hdScale0: { value: new THREE.Vector4(1 / S[0], 1 / S[1], 1 / S[2], 1 / S[3]) },
@@ -268,6 +271,10 @@ function inject(mat, atlas) {
     hdMat: { value: new THREE.Vector4(ML.metalSpec, ML.metalEnv, ML.leatherRim, ML.skinWarm) }, hdShine: { value: ML.metalShine },
     hdSky: { value: col(ML.sky) }, hdGround: { value: col(ML.ground) }, hdSkinGlow: { value: col(ML.skinGlow) },
     hdCard: { value: new THREE.Vector4(HAIR_CARDS.strands, HAIR_CARDS.width, HAIR_CARDS.gloss, HAIR_CARDS.shift) },
+    hdReal: { value: new THREE.Vector4(FR.socket, FR.crease, FR.under, FR.redden) },
+    hdReal2: { value: new THREE.Vector4(FR.sheen, FR.sheenPow, FR.terminator, FR.soft) },
+    hdLip: { value: new THREE.Vector4(0, 0, 0, 0) }, hdLipK: { value: new THREE.Vector2(FR.lipSkin, FR.lipLine) }, hdSide: { value: FR.side },
+    hdSkinCol: { value: new THREE.Color(0xe8b896) },
   };
   // eigene Ergänzung davor (z. B. Glanzrand der Waffen-Metalle) zuerst anwenden. ToonMaterial: nur die Nutzer-Ergänzung
   // nehmen – der Getter liefert die Hülle mit Atmosphäre, die sich sonst selbst aufrufen würde
@@ -310,7 +317,7 @@ function inject(mat, atlas) {
         diffuseColor.rgb *= 0.82 + 0.3 * hdCardT + 0.12 * (r2 - 0.5);   // Ansatz dunkler, Spitzen heller
       }
       int hdT = int(vHdType + 0.5);
-      hdSoftK = (hdT == 0 || hdT == 5) ? 1.0 : (hdT == 4 ? 0.6 : 0.0);
+      hdSoftK = (hdT == 0 || hdT == 5) ? hdReal2.w / 0.09 : (hdT == 4 ? 0.6 : 0.0);
       hdFloor = hdT == 4 ? 0.58 : 0.0;
       int hdTile = hdT == 4 ? 1 : (hdT == 5 ? 0 : hdT);
       vec3 hdW = pow(abs(normalize(vHdN)), vec3(4.0)); hdW /= (hdW.x + hdW.y + hdW.z);
@@ -343,6 +350,17 @@ function inject(mat, atlas) {
           vec2 cp = vec2(abs(fp.x) - 0.62, fp.y + 0.95);
           float bl = (1.0 - smoothstep(0.15, 0.62, length(cp * vec2(1.0, 1.35)))) * front;
           diffuseColor.rgb = mix(diffuseColor.rgb, hdBlushColor, bl * hdFaceK.x);
+          // Natürlicheres Gesicht: Schatten wie Umgebungsverdeckung (Augenhöhlen, Lidfalte), rötere Nasenspitze
+          float ax = abs(fp.x);
+          float sock = (1.0 - smoothstep(0.3, 1.0, length(vec2((ax - 0.8) / 0.95, (fp.y - 0.06) / 0.55))))
+                       * (0.65 + 0.35 * (1.0 - smoothstep(0.5, 1.1, ax)));
+          float crease = (1.0 - smoothstep(0.03, 0.1, abs(fp.y - 0.34 + 0.06 * (ax - 0.8) * (ax - 0.8))))
+                         * (1.0 - smoothstep(0.3, 0.6, abs(ax - 0.8)));
+          float side = smoothstep(0.35, 0.9, abs(normalize(vHdN).x)) * step(fp.y, 1.6);   // Wangen-/Schläfenseiten
+          diffuseColor.rgb *= 1.0 - (sock * hdReal.x + crease * hdReal.y) * front * hdOnT;
+          diffuseColor.rgb *= 1.0 - side * hdSide * step(hdFace.z - hdFace.w * 1.6, vHdPos.z) * step(-3.0, fp.y) * hdOnT;
+          float nose = (1.0 - smoothstep(0.1, 0.42, length(vec2(fp.x, (fp.y + 1.05) * 0.8)))) * front;
+          diffuseColor.rgb = mix(diffuseColor.rgb, hdBlushColor, nose * hdReal.w * hdOnT);
           // Sommersprossen über Nase und Wangen
           float fr = (1.0 - smoothstep(0.55, 1.25, length(vec2(fp.x * 0.8, (fp.y + 0.7) * 1.6)))) * front;
           vec4 dots = hdTex(0, vec2(vHdPos.x, vHdPos.y) * hdS * 0.75);
@@ -361,6 +379,20 @@ function inject(mat, atlas) {
           float sc = (1.0 - smoothstep(0.045, 0.085, d)) * front;
           diffuseColor.rgb = mix(diffuseColor.rgb, hdScarColor, clamp(sc * 0.85 + stitch * 0.45 * front, 0.0, 1.0));
         }
+      }
+      // Haut: nach unten gewandte Flächen (unter Brauen, Nase, Unterlippe, Kinn, Ohrläppchen) etwas dunkler
+      if (hdT == 0) {
+        float dn = smoothstep(-0.05, -0.65, normalize(vHdN).y);
+        diffuseColor.rgb *= 1.0 - dn * hdReal.z * hdOnT;
+      }
+      // Lippen: Farbe näher an der Haut, Rand läuft weich in die Haut aus, dunklere Lippenlinie in der Mitte
+      if (hdT == 5 && hdLip.z > 0.0) {
+        vec2 mq = (vHdPos.xy - hdLip.xy) / hdLip.zw;
+        float edge = smoothstep(0.45, 1.0, length(vec2(mq.x, mq.y * 0.8)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, hdSkinCol * vec3(1.0, 0.9, 0.88), clamp(hdLipK.x + edge * 0.65, 0.0, 1.0) * hdOnT);
+        float line = (1.0 - smoothstep(0.0, 0.2, abs(mq.y + 0.04))) * (1.0 - smoothstep(0.55, 1.0, abs(mq.x)));
+        diffuseColor.rgb *= 1.0 - line * hdLipK.y * hdOnT;
+        diffuseColor.rgb *= 1.0 - smoothstep(-0.1, 0.9, mq.y) * 0.12 * hdOnT;   // Oberlippe etwas dunkler
       }
       // Alter (NPCs): Falten auf Stirn, an den Augen, Nase–Mund, Tränensäcke; Altersflecken auf der Haut
       if (hdT == 0 && hdAge.x + hdAge.y > 0.0) {
@@ -438,6 +470,12 @@ function inject(mat, atlas) {
         } else if (hdT == 0 || hdT == 5) {
           float back = clamp(dot(-L, V) * 0.5 + 0.5, 0.0, 1.0);
           outgoingLight += hdSkinGlow * diffuseColor.rgb * smoothstep(0.15, 0.6, fres2) * (0.5 + 0.5 * back) * hdMat.w * hdOn;
+          // warmer Übergang Licht → Schatten (Licht scheint durch die Haut) und leichter Hautglanz
+          float nl = dot(N, L);
+          float band = smoothstep(-0.15, 0.12, nl) * (1.0 - smoothstep(0.12, 0.5, nl));
+          outgoingLight += hdSkinGlow * diffuseColor.rgb * band * hdReal2.z * hdOn;
+          float sh = pow(max(dot(N, normalize(L + V)), 0.0), hdReal2.y) * lit;
+          outgoingLight += Lc * sh * hdReal2.x * (hdT == 5 ? 1.6 : 1.0) * hdOn;
         }
       }
       #include <opaque_fragment>`)
@@ -479,6 +517,69 @@ export function applyGearDetail(root) {
   });
 }
 
+/** Hautfarbe einer zusammengefassten Figur: Vertex-Farbe des ersten Haut-Punkts (mtype 0) */
+function skinColor(g) {
+  const T = g.attributes.mtype, C = g.attributes.color;
+  if (!T || !C) return null;
+  for (let i = 0; i < T.count; i++) if (T.getX(i) === 0) return new THREE.Color(C.getX(i), C.getY(i), C.getZ(i));
+  return null;
+}
+
+/**
+ * Augen natürlicher: Lidschatten oben auf dem Augapfel und in den Winkeln, Iris mit dunklem Rand, hellem Ring
+ * um die Pupille und feinen Fasern. Gilt für das zusammengefasste Gesichts-Mesh (Augen, Brauen, Wimpern).
+ */
+function refineEyes(root, face) {
+  const E = FACE.eye, [L, R] = face.eyes;
+  root.traverse((o) => {
+    const T = o.isSkinnedMesh && o.geometry.attributes.mtype;
+    if (!T || o.material.userData.eyes) return;
+    let has = false;
+    for (let i = 0; i < T.count && !has; i++) has = T.getX(i) === 6 || T.getX(i) === 7;
+    if (!has) return;
+    const m = o.material;
+    const u = {
+      eyL: { value: new THREE.Vector4(L.c.x, L.c.y, L.c.z, L.r) }, eyR: { value: new THREE.Vector4(R.c.x, R.c.y, R.c.z, R.r) },
+      eyK: { value: new THREE.Vector4(E.lid, E.corner, E.limbal, E.inner) }, eyF: { value: E.fibers },
+      eyWhite: { value: new THREE.Color(E.white) },
+    };
+    const prev = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(m), 'onBeforeCompile')?.get ? m._userObc : m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      if (prev) prev.call(m, sh, r);
+      Object.assign(sh.uniforms, u);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float mtype;\nvarying vec3 vEyP;\nvarying float vEyT;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEyP = position; vEyT = mtype;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying vec3 vEyP; varying float vEyT;
+          uniform vec4 eyL, eyR, eyK; uniform float eyF; uniform vec3 eyWhite;`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          {
+            int et = int(vEyT + 0.5);
+            if (et == 6 || et == 7) {
+              vec4 e = vEyP.x > (eyL.x + eyR.x) * 0.5 ? (eyL.x > eyR.x ? eyL : eyR) : (eyL.x > eyR.x ? eyR : eyL);
+              vec2 q = (vEyP.xy - e.xy) / e.w;
+              float lid = smoothstep(-0.3, 1.4, q.y);
+              if (et == 6) {
+                diffuseColor.rgb = eyWhite;
+                diffuseColor.rgb *= 1.0 - lid * eyK.x - smoothstep(1.1, 2.6, abs(q.x)) * eyK.y;
+              } else {
+                float d = length(q), a = atan(q.y, q.x);
+                diffuseColor.rgb *= 1.0 - smoothstep(0.62, 0.98, d) * eyK.z;
+                diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.55 + 0.06, (1.0 - smoothstep(0.28, 0.6, d)) * eyK.w);
+                float fib = 0.5 + 0.5 * sin(a * 31.0 + sin(a * 7.0) * 2.0) * sin(a * 13.0 + 1.3);
+                diffuseColor.rgb *= 1.0 - fib * eyF * smoothstep(0.25, 0.4, d);
+                diffuseColor.rgb *= 1.0 - lid * eyK.x * 0.7;
+              }
+            }
+          }`);
+    };
+    m.userData.eyes = u;
+    m.needsUpdate = true;
+  });
+}
+
 /**
  * Detail auf eine zusammengefasste Figur legen (nach mergeSkinned): Meshes mit Attribut „mtype“.
  * @param {THREE.Object3D} root   innere Szene der Figur
@@ -497,8 +598,12 @@ export function applyHeroDetail(root, face) {
     if (!g.attributes.sway) g.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
     const u = inject(o.material, atlas);
     if (face) u.hdFace.value.set(face.center.x, face.center.y, face.center.z, face.sep);
+    if (face?.mouth) u.hdLip.value.set(face.mouth.x, face.mouth.y, face.mouth.w, face.mouth.h);
+    const skin = skinColor(g);
+    if (skin) u.hdSkinCol.value.copy(skin);
     uniforms.push(u);
   });
+  if (face?.eyes) refineEyes(root, face);
   if (!uniforms.length) return null;
   const spring = { off: new THREE.Vector3(), vel: new THREE.Vector3(), last: null, t: Math.random() * 10 };
   const tmp = new THREE.Vector3(), acc = new THREE.Vector3(), q = new THREE.Quaternion();

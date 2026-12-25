@@ -1213,18 +1213,14 @@ export class Game {
 
   /**
    * Angesprochener Bewohner: redet kurz (Mund), schaut die Figur an und zeigt die Stimmung des Gesprächs
-   * (Gesicht + Geste, DIALOG_MOODS); endet mit dem Gespräch. `snap`: Gesicht sofort (fürs Dialogporträt).
+   * im Gesicht (DIALOG_MOODS); endet mit dem Gespräch. `snap`: Gesicht sofort (fürs Dialogporträt).
    */
   _npcTalk(id, mood = 'friendly', snap = false) {
     this._npcTalkEnd();
     const people = this.interior ? this.interior.npcs : this.village ? this.village.npcs : this.areaNpcs;
     const pp = this.player.position;
     const n = people.filter((q) => q.id === id).sort((a, b) => a.position.distanceToSquared(pp) - b.position.distanceToSquared(pp))[0];
-    const anim = n?.parts.anim, face = anim?.face, M = DIALOG_MOODS[mood] || DIALOG_MOODS.friendly;
-    if (anim && !n.walking && n.id !== 'apprentice' && anim.has(M.gesture)) {   // Geste einmal, danach zurück zu Idle (_updateAreaObjects)
-      n.gesture = M.gesture; n.gestureT = anim.duration(M.gesture) - 0.25;
-      anim.play(M.gesture, true, true);
-    }
+    const face = n?.parts.anim?.face, M = DIALOG_MOODS[mood] || DIALOG_MOODS.friendly;
     if (!face?.ok) return;
     face.talk(true); face.express(M.face, M.amount ?? NPC_TALK.smile); face.lookAt(0, 0.1);
     if (snap) face.update(1);
@@ -1263,9 +1259,7 @@ export class Game {
         if (dd < 3.6 && !n.greeted) { n.greeted = true; n.waveT = 1.6; }
         else if (dd > 6) n.greeted = false;
         n.waveT = (n.waveT || 0) - dt;
-        n.gestureT = (n.gestureT || 0) - dt;
-        if (n.gestureT > 0) anim.play(n.gesture, true);   // Geste im Gespräch läuft zu Ende
-        else anim.play(n.waveT > 0 ? 'wave' : 'idle');
+        anim.play(n.waveT > 0 ? 'wave' : 'idle');
       }
       anim?.update(dt); // Blender-Animation, falls vorhanden
       // Schmied und Hexe arbeiten weiter und drehen sich erst um, wenn man ganz nah ist
@@ -1905,7 +1899,7 @@ export class Game {
       buttons = [{ label: mode === 'deliver' ? `${q.thing.icon} Übergeben` : ':gift: Belohnung annehmen', primary: true,
         action: () => { this.questDialog.close(); this._questReward(q); } }];
     }
-    this._npcTalk(npcId, q.mood || QUEST_MOOD[mode], true);   // Gesicht und Geste passend zur Lage, auch im Porträt
+    this._npcTalk(npcId, q.mood || QUEST_MOOD[mode], true);   // Gesicht passend zur Lage, auch im Porträt
     this.questDialog.open({ name: G.name, icon: G.icon, portrait: this._portrait(npcId), questTitle: q.title,
       text: `„${text}“`, extra, buttons, sound: (n) => this.audio.play(n) });
   }

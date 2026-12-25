@@ -571,7 +571,7 @@ function mergeSkinned(inner, mats) {
   const isFace = (o) => FACE_PARTS.test(o.material.name || '');
   for (const o of all) if (isFace(o)) o.userData.noOutline = true;
   // Augenmitte und -abstand (Ruhehaltung) für Gesichtsdetails merken
-  const face = faceInfo(all.filter((o) => /^iris/.test(o.material.name || '')));
+  const face = faceInfo(all.filter((o) => /^iris/.test(o.material.name || '')), all);
   // Nur Teile mit gleichen Formzielen (Namen und Reihenfolge) lassen sich verbinden
   const sig = (o) => Object.keys(o.morphTargetDictionary || {}).join(',');
   const groups = new Map();
@@ -589,13 +589,37 @@ function mergeSkinned(inner, mats) {
 }
 
 /** Augenmitte (Modellraum, Ruhehaltung) und Augenabstand aus den Iris-Teilen */
-function faceInfo(irises) {
+function faceInfo(irises, all = []) {
   if (!irises.length) return null;
   const box = new THREE.Box3(), b = new THREE.Box3();
   for (const o of irises) { o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox); box.union(b); }
   const center = box.getCenter(new THREE.Vector3());
   const sep = Math.max(0.01, (box.max.x - box.min.x) * 0.5);
-  return { center, sep };
+  // Je Auge: Iris-Mitte und -Radius (für Irisring und Lidschatten, HeroDetail.js refineEyes)
+  const eyes = [1, -1].map((side) => {
+    const c = new THREE.Vector3(); let n = 0, r = 0;
+    for (const o of irises) {
+      const P = o.geometry.attributes.position;
+      for (let i = 0; i < P.count; i++) if ((P.getX(i) - center.x) * side > 0) { c.x += P.getX(i); c.y += P.getY(i); c.z += P.getZ(i); n++; }
+    }
+    if (!n) return null;
+    c.divideScalar(n);
+    for (const o of irises) {
+      const P = o.geometry.attributes.position;
+      for (let i = 0; i < P.count; i++) if ((P.getX(i) - center.x) * side > 0) r = Math.max(r, Math.hypot(P.getX(i) - c.x, P.getY(i) - c.y));
+    }
+    return { c, r };
+  });
+  // Mund (Lippen, Ruhehaltung): Mitte und halbe Breite/Höhe – für weiche Lippenränder und die Lippenlinie
+  let mouth = null;
+  const lips = all.filter((o) => /^lips/.test(o.material.name || ''));
+  if (lips.length) {
+    const mb = new THREE.Box3();
+    for (const o of lips) { o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox); mb.union(b); }
+    const mc = mb.getCenter(new THREE.Vector3());
+    mouth = { x: mc.x, y: mc.y, w: Math.max(0.005, (mb.max.x - mb.min.x) / 2), h: Math.max(0.003, (mb.max.y - mb.min.y) / 2) };
+  }
+  return { center, sep, eyes: eyes[0] && eyes[1] ? eyes : null, mouth };
 }
 
 /** Strähnenebenen entfernen (ohne Detail-Shader wären es flache, volle Bänder): Dreiecke mit card.x > 0.5 weg */

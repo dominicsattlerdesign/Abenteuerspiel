@@ -7,6 +7,7 @@
 /** Materialart je Blender-Materialname (erster Treffer gilt). Nummern = Kachel im Textur-Atlas */
 export const MAT_TYPES = [
   [/^(lips)/, 5],
+  [/^(eye_white)/, 6], [/^(iris)/, 7], [/^(pupil|eye_glint)/, 8],   // Augen: nur für refineEyes (HeroDetail.js)
   [/^(skin|blush|body)/, 0],
   [/^(steel|iron|bronze|brass|oldgold|metal|buckle|trim|chain|plate|rivet|silver|gold)/i, 3],
   [/^(leather|belt|shoes|boot|strap|rope|hemp|wood)/i, 2],
@@ -65,6 +66,12 @@ export const FACE = {
     kinn: [0.12, -2.05, 0.42, -2.45],
   },
   scarColor: 0xf2c8b4,
+  // Natürlicheres Gesicht (Haut-Shader): Schatten in Augenhöhlen, Lidfalte, unter Brauen/Nase/Lippen/Kinn (wie
+  // Umgebungsverdeckung), rötere Nase und Wangen, leichter Glanz, warmer Übergang Licht–Schatten, weiche Lippen
+  real: { socket: 0.3, crease: 0.3, under: 0.4, side: 0.14, redden: 0.18, sheen: 0.07, sheenPow: 22, terminator: 0.22,
+    soft: 0.16, lipSkin: 0.12, lipLine: 0.5 },
+  // Augen: Lidschatten oben auf dem Augapfel, dunkler Irisrand, heller Ring um die Pupille, Iris-Fasern
+  eye: { lid: 0.45, corner: 0.25, limbal: 0.55, inner: 0.28, fibers: 0.18, white: 0xeee6dc },
   wrinkleDark: 0.3,        // Falten (NPCs mit „age“): so viel dunkler in der Faltenmitte
   sootColor: 0x2b2420,     // Ruß (Schmied)
 };
@@ -92,16 +99,16 @@ export const EXPRESSIONS = { fade: 0.25, talkRate: 9, idleLook: [1.5, 4.5], look
 /** Bewohner im Gespräch: so lange bewegt sich der Mund (s), Lächeln, Blick zur Figur */
 export const NPC_TALK = { time: 2.6, smile: 0.5, range: 4 };
 
-/** Stimmung im Gespräch: Gesichtsausdruck (Formziel, Stärke) und Geste (Animation, einmal) – auch im Dialogporträt.
+/** Stimmung im Gespräch: Gesichtsausdruck (Formziel, Stärke) – auch im Dialogporträt.
  *  Auftrags-Dialoge wählen nach Lage (QUEST_MOOD), ein Auftrag kann mit `mood` eine eigene festlegen. */
 export const DIALOG_MOODS = {
-  friendly:  { face: 'smile', amount: 0.5, gesture: 'nod' },
-  happy:     { face: 'smile', amount: 1.0, gesture: 'laugh' },
-  worried:   { face: 'sad', amount: 0.75, gesture: 'worry' },
-  point:     { face: 'smile', amount: 0.3, gesture: 'point' },
-  surprised: { face: 'surprised', amount: 0.7, gesture: 'nod' },
+  friendly:  { face: 'smile', amount: 0.5 },
+  happy:     { face: 'smile', amount: 1.0 },
+  worried:   { face: 'sad', amount: 0.75 },
+  hopeful:   { face: 'smile', amount: 0.3 },
+  surprised: { face: 'surprised', amount: 0.7 },
 };
-export const QUEST_MOOD = { offer: 'worried', active: 'point', done: 'happy', deliver: 'happy' };
+export const QUEST_MOOD = { offer: 'worried', active: 'hopeful', done: 'happy', deliver: 'happy' };
 
 /** Federn für Haar, Zopf und Umhang: Steifigkeit, Dämpfung, größte Auslenkung (m) */
 export const SPRING = { stiffness: 38, damping: 7, max: 0.09, wind: 0.012 };

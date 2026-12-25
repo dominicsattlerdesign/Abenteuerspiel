@@ -1303,32 +1303,6 @@ def animate(rig):
                 'Spine1': (-8, 0, 0), 'Head': (-12, 0, 0), 'loc': (0, 0, 0.06 * j)}
     action(rig, 'Cheer', cycle(24, cheer))
 
-    # Gesten im Gespräch (einmal abspielen, das Spiel blendet danach zurück zu Idle)
-    # Nicken: zweimal deutlich mit dem Kopf, Oberkörper leicht mit
-    action(rig, 'TalkNod', blend([
-        (0, {}), (7, {'Head': (16, 0, 0), 'Neck': (5, 0, 0)}), (13, {'Head': (-5, 0, 0)}),
-        (20, {'Head': (13, 0, 0), 'Neck': (4, 0, 0), 'Spine2': (2, 0, 0)}), (27, {'Head': (-3, 0, 0)}), (38, {})]),
-        cyclic=False)
-    # Lachen: Kopf in den Nacken, Hand auf den Bauch, Schultern hüpfen
-    belly = {'LeftArm@': (0.3, -0.55, -0.78), 'LeftForeArm@': (-0.55, -0.82, 0.1), 'curlL': (0.3, 0, 0)}
-    laugh = lambda j: add(belly, {'Spine1': (-6 - 3 * j, 0, 0), 'Spine2': (-4, 0, 0), 'Head': (-14 - 5 * j, 0, 0),
-                                  **mirror({'Shoulder': (0, -5 * j, 0)}), 'RightArm': (0, -6 * j, 0),
-                                  'loc': (0, 0, 0.01 * j)})
-    action(rig, 'TalkLaugh', blend([(0, {}), (8, laugh(0)), (12, laugh(1)), (16, laugh(0)), (20, laugh(1)),
-                                    (24, laugh(0)), (28, laugh(1)), (32, laugh(0)), (40, add(belly, {'Head': (-6, 0, 0)})),
-                                    (52, {})]), cyclic=False)
-    # Besorgt: Kopf geneigt und etwas gesenkt, Hände vor dem Bauch ineinander, Schultern hochgezogen
-    worry = {'RightArm@': (-0.12, -0.45, -0.88), 'RightForeArm@': (0.75, -0.62, 0.15),
-             'LeftArm@': (0.12, -0.45, -0.88), 'LeftForeArm@': (-0.75, -0.62, 0.15), 'curlL': (0.35, 0, 0),
-             'curlR': (0.35, 0, 0), 'Head': (9, 9, 0), 'Neck': (4, 0, 0), 'Spine2': (3, 0, 0),
-             **mirror({'Shoulder': (0, 5, 0)})}
-    action(rig, 'TalkWorry', blend([(0, {}), (12, worry), (26, add(worry, {'Head': (2, -10, 0)})),
-                                    (40, add(worry, {'Head': (-2, 4, 0)})), (54, worry), (68, {})]), cyclic=False)
-    # Zeigen: rechter Arm weist nach vorne rechts in die Ferne, Kopf und Oberkörper drehen mit
-    point = {'RightArm@': (-0.55, -0.82, 0.18), 'RightForeArm@': (-0.5, -0.85, 0.2), 'curlR': (0.0, 0, 0),
-             'Spine1': (0, 0, -8), 'Spine2': (0, 0, -6), 'Head': (-3, 0, -18), 'Neck': (0, 0, -6)}
-    action(rig, 'TalkPoint', blend([(0, {}), (10, point), (16, add(point, {'RightForeArm@': (-0.52, -0.83, 0.24)})),
-                                    (34, point), (46, {})]), cyclic=False)
     animate_combat(rig)
 
 
