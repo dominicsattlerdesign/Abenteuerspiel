@@ -4,6 +4,7 @@ import { ToonMaterial } from './Materials.js';
 import { ITEM_PALETTE, PALETTE } from '../data/palette.js';
 import { Models, makeGltfLoader, floatAttributes } from './Models.js';
 import { applyGearDetail, matType } from './HeroDetail.js';
+import { familyOfModel } from '../data/items.js';
 
 /**
  * Waffen, Schilde, Köcher und Scheiden aus Blender (blender/build_weapons.py →
@@ -17,16 +18,19 @@ import { applyGearDetail, matType } from './HeroDetail.js';
  * Teile „float_…“ schweben leicht auf und ab (z. B. der Kristall des legendären Stabs).
  */
 const FILES = import.meta.glob('/assets/models/weapons/*.glb', { eager: true, query: '?url', import: 'default' });
-const METALS = new Set(['iron', 'steel', 'bronze', 'brass', 'oldGold']);
+const METALS = new Set(['iron', 'steel', 'bronze', 'brass', 'oldGold', 'copper', 'frostSteel']);
+/** Gletschereis (Regionswaffen Frostzinnen): glatt, mit leichtem Eigenleuchten und hellem Rand */
+const ICE = new Set(['glacier', 'glacierDeep']);
 /** Leuchtfarben (wie blender/itemkit.py) */
 const GLOW = { glowRune: 0xe0a85a, glowGem: 0x9fc2e0, glowAmber: 0xe8a64a, glowSeed: 0xf0c060, glowtrim: 0xc9a24e,
-  glowEmber: 0xe8783a, glowIce: 0x9fd4e8, glowSpark: 0xf0d860 };
+  glowEmber: 0xe8783a, glowIce: 0x9fd4e8, glowSpark: 0xf0d860,
+  glowSun: 0xf0b04a, glowSpore: 0xb6d07a, glowVenom: 0x9cc84a, glowFrost: 0x8fd2f2 };
 const templates = {};   // modelId → [{ geometry, kind, color, float }]
 let loading = null;
 
 /** Wo am Helden ein Modell hängt (Andockpunkte aus build_heroes.py → socket_<name>) */
 export function gearSocket(modelId) {
-  const kind = (modelId || '').split('_')[0];
+  const kind = familyOfModel(modelId || '');
   return { sword: 'sword', axe: 'sword', mace: 'sword', staff: 'hand_r', nature: 'hand_r', bow: 'hand_l',
     shield: 'shield', quiver: 'quiver', scabbard: 'hip' }[kind] || 'hand_r';
 }
@@ -49,7 +53,7 @@ function buildTemplate(scene) {
     let float = null;
     for (let n = o; n; n = n.parent) if (/^float_/.test(n.name || '')) float = n.name;
     const name = baseName(o.material?.name);
-    const kind = name.startsWith('glow') ? name : METALS.has(name) ? 'metal' : 'matte';
+    const kind = name.startsWith('glow') ? name : METALS.has(name) ? 'metal' : ICE.has(name) ? 'ice' : 'matte';
     const key = `${float || ''}|${kind}`;
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
@@ -83,8 +87,22 @@ function metalMaterial() {
   return m;
 }
 
+/** Eis: leicht selbstleuchtend, kühler heller Rand (wirkt durchscheinend) */
+function iceMaterial() {
+  const m = new ToonMaterial({ name: 'ice', vertexColors: true, emissive: 0x2a4a60, emissiveIntensity: 0.6 });
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+      float fres = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.0);
+      outgoingLight = outgoingLight * 1.05 + vec3(0.75, 0.92, 1.0) * fres * 0.55;
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'gear_ice';
+  return m;
+}
+
 function materialFor(part) {
   if (part.kind === 'metal') return metalMaterial();
+  if (part.kind === 'ice') return iceMaterial();
   if (part.kind === 'matte') return new ToonMaterial({ name: 'matte', vertexColors: true });
   return new ToonMaterial({ name: part.kind, color: part.color, emissive: part.color, emissiveIntensity: 1.6 });
 }

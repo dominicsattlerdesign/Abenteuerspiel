@@ -17,6 +17,7 @@ import { GROUPS } from '../data/groups.js';
 import { ELEMENTS, ELEMENT_ORDER, ELEMENT_RULES, elementOf } from '../data/elements.js';
 import { FEEL } from '../data/attacks.js';
 import { STUN_BAR } from '../data/combat.js';
+import { BOSS_EFFECTS } from '../data/items.js';
 import { HIT_MATERIAL, ENEMY_FX } from '../data/vfx.js';
 import { glowTexture } from './World.js';
 
@@ -297,10 +298,60 @@ export class EnemyManager {
     // Legendäre Effekte
     if (owner.specials.heartLeech && !def.isRainbow) owner.health = Math.min(owner.maxHealth, owner.health + 2);
     if (owner.specials.rainbow && !def.isRainbow && Math.random() < 0.35) this._rainbow(e.position, dmg, owner);
+    // Boss-Waffen (src/data/items.js → BOSS_EFFECTS)
+    if (!def.isElemFx && !def.isRainbow && !def.isBossFx && owner.specials) this._bossWeapon(e, owner, base, crit, fromPos);
     // Köcher: Brand-, Frost- oder Blitzpfeile (Chance pro Treffer)
     const q = def.quiverArrow;
     if (q?.kind && !def.isArrowFx && Math.random() * 100 < q.chance) {
       this.applyElement(e, ELEMENT_RULES.arrowKinds[q.kind], dmg, owner, q.power, q.kind === 'spark' ? q.jumps : null);
+    }
+  }
+
+  /**
+   * Spezialeffekte der legendären Boss-Waffen:
+   *  webBite     Netz: verlangsamt + Gift (Natur-Wirkung)
+   *  venomBurst  manchmal Gift-Explosion um das Ziel
+   *  crystalNova kritischer Treffer → Kristall-Nova (Frost, friert ein), kurze Abklingzeit
+   */
+  _bossWeapon(e, owner, base, crit, fromPos) {
+    const sp = owner.specials;
+    if (sp.webBite) {
+      const W = BOSS_EFFECTS.webBite;
+      if (!e.dead) {
+        e.applySlow(W.slow.amount, W.slow.time);
+        this.applyElement(e, 'nature', base, owner, W.poison);
+        this.effects.ring(e.position, (e.radius || 0.6) + 0.5, 0xe8e2d2);
+      }
+    }
+    if (sp.venomBurst && Math.random() * 100 < BOSS_EFFECTS.venomBurst.chance) {
+      const V = BOSS_EFFECTS.venomBurst;
+      this._burst(e.position, V.radius, base * V.damage, 'nature', owner, fromPos, 0x9cc84a, 0.7);
+    }
+    const now = performance.now() / 1000;
+    if (sp.crystalNova && crit && now - (this._novaAt || -9) > BOSS_EFFECTS.crystalNova.cooldown) {
+      this._novaAt = now;
+      const N = BOSS_EFFECTS.crystalNova;
+      this._burst(e.position, N.radius, base * N.damage, 'frost', owner, fromPos, 0xbfe8ff, 2.2);
+      this.effects.shatter?.({ x: e.position.x, y: 0.9, z: e.position.z }, 22, ICE_COLS, 1.1);
+      this.sound?.('shatter', 0.7);
+    }
+  }
+
+  /** Element-Explosion um einen Punkt (Boss-Waffen): Schaden + Wirkung auf alle Gegner im Radius */
+  _burst(at, radius, amount, el, owner, fromPos, color, power = 1) {
+    this.effects.ring(at, radius, color);
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, d = Math.random() * radius * 0.8;
+      this.effects._emit?.(at.x + Math.cos(a) * d, 0.3, at.z + Math.sin(a) * d, { life: 0.6 + Math.random() * 0.4,
+        vx: Math.cos(a) * 1.5, vy: 1 + Math.random() * 1.5, vz: Math.sin(a) * 1.5, size: 0.22, color, drag: 2 });
+    }
+    for (const o of this.enemies) {
+      if (o.dead || o.untargetable || o.invulnerable > 0) continue;
+      if (o.position.distanceTo(at) > radius + (o.radius || 0.5)) continue;
+      const n = Math.max(1, Math.round(amount * this._elemFactor(o, el, false)));
+      o.takeDamage(n, fromPos || at, null);
+      this.effects.number(o.position, `${n}`, `el-${el}`);
+      this.applyElement(o, el, amount, owner, power);
     }
   }
 

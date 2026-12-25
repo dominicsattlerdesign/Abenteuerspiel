@@ -4,6 +4,7 @@ import { AREA_LEVELS } from '../data/areas.js';
 import {
   RARITIES, RARITY_ORDER, AFFIXES, LEGENDARY_EFFECTS, RARE_PREFIXES, PRICES,
   WEAPON, TIER_TINTS, SLOTS, SLOT_ORDER, STUFEN, WEAPON_KIND, ITEM_TYPES, itemTypesFor, slotUsable,
+  REGIONS, REGION_ELEMENT, REGION_SHARE, familyOfModel,
 } from '../data/items.js';
 import { CLASSES, CLASS_ORDER } from '../data/classes.js';
 import { WEAPON_FAMILIES } from '../data/combat.js';
@@ -27,9 +28,18 @@ function applyType(item, t) {
   Object.assign(item, {
     typ: t.typ, klasse: [...t.klasse], stufe: STUFEN[item.rarity], modelId: t.modelId, iconId: t.iconId,
     type: t.art, baseName: t.name,
-    icon: t.slot === 'weapon' ? WEAPON_FAMILIES[t.modelId.split('_')[0]]?.icon || WEAPON_KIND[t.klasse[0]]?.icon || ':swords:' : SLOTS[t.slot].icon,
+    icon: t.slot === 'weapon' ? WEAPON_FAMILIES[familyOfModel(t.modelId)]?.icon || WEAPON_KIND[t.klasse[0]]?.icon || ':swords:' : SLOTS[t.slot].icon,
   });
   if (t.arrow) item.arrow = t.arrow; else delete item.arrow;   // Köcher: Pfeiltyp
+  // Regionsware: eingebautes Element (Stärke nach Seltenheit, src/data/items.js → REGION_ELEMENT)
+  // (nur Waffen; Regionsköcher schießen dafür Elementpfeile, Regionsschilde tragen nur das Aussehen)
+  delete item.region; delete item.elem;
+  if (t.region) {
+    item.region = t.region;
+    const k = Math.max(0, RARITY_ORDER.indexOf(item.rarity));
+    if (t.slot === 'weapon') item.elem = { el: REGIONS[t.region].element, add: REGION_ELEMENT.add[k], chance: REGION_ELEMENT.chance[k] };
+  }
+  if (t.boss) item.boss = t.boss; else delete item.boss;
   item.classId = t.klasse[0]; // Klasse, für die das Modell gebaut ist
 }
 
@@ -37,7 +47,7 @@ function applyType(item, t) {
  * @param {object} o  { level, rarity, slot, classId }
  *   Ohne classId wird eine Klasse gewürfelt; der Schild nur für Klassen, die einen tragen.
  */
-export function generateItem({ level = 1, rarity = 'common', slot = null, classId = null } = {}) {
+export function generateItem({ level = 1, rarity = 'common', slot = null, classId = null, region = null, type = null } = {}) {
   classId = classId || pick(CLASS_ORDER);
   slot = slot || pick(SLOT_ORDER.filter((s) => slotUsable(s, classId)));
   if (!slotUsable(slot, classId)) classId = ITEM_TYPES.find((t) => t.slot === slot).klasse[0];
@@ -45,7 +55,7 @@ export function generateItem({ level = 1, rarity = 'common', slot = null, classI
   const tier = Math.max(0, RARITY_ORDER.indexOf(rarity));
   const R = RARITIES[rarity];
   const item = { id: nextId++, slot, rarity, level, tier, affixes: [], tint: TIER_TINTS[tier] };
-  const t = pick(itemTypesFor(slot, classId, rarity));
+  const t = type || pick(itemTypesFor(slot, classId, rarity, region));
   applyType(item, t);
   const baseName = t.name;
 
@@ -72,10 +82,13 @@ export function generateItem({ level = 1, rarity = 'common', slot = null, classI
     item.name = `${baseName} ${AFFIXES.find((a) => a.id === item.affixes[0].id).suffix}`;
   } else if (rarity === 'rare') {
     item.name = `${pick(RARE_PREFIXES)}-${baseName}`;
+  } else if (rarity === 'legendary' && t.special) {
+    item.special = t.special;          // Boss-Waffe: fester Effekt und eigener Name
+    item.name = baseName;
   } else if (rarity === 'legendary') {
-    const fx = pick(LEGENDARY_EFFECTS.filter((e) => e.slots.includes(slot)));
+    const fx = pick(LEGENDARY_EFFECTS.filter((e) => e.slots.includes(slot) && !e.boss));
     item.special = fx.id;
-    item.name = `${fx.prefix}-${baseName}`;
+    item.name = t.region ? baseName : `${fx.prefix}-${baseName}`;   // Regionswaffen haben schon eigene Namen
   } else item.name = baseName;
 
   item.value = Math.round((PRICES.base + level * PRICES.perLevel) * R.price);
@@ -129,7 +142,7 @@ export function upgradeItem(item, classId) {
  * Angebot eines Händlers: Waffen, Schilde, Köcher und Rüstung um das Level der Figur, aber passend zum Gebiet
  * (areaLevels = AREA_LEVELS[höchstes freigeschaltetes Gebiet], kind 'village' | 'tradingPost', siehe scaling.js)
  */
-export function shopStock(level, classId, count = 10, areaLevels = AREA_LEVELS.forest, kind = 'village') {
+export function shopStock(level, classId, count = 10, areaLevels = AREA_LEVELS.forest, kind = 'village', region = null) {
   const out = [];
   const chances = SHOP_LEVELS[kind].rarity;
   for (let i = 0; i < count; i++) {
@@ -139,18 +152,28 @@ export function shopStock(level, classId, count = 10, areaLevels = AREA_LEVELS.f
     const armorSlots = ['helm', 'body', 'gloves', 'boots', 'shield', 'quiver'];
     const slot = i < 3 ? 'weapon' : armorSlots[i % armorSlots.length];
     // Schild/Köcher bekommt jeder; die Waffe ab und zu auch aus einer anderen Familie
-    if (i === 2) { out.push(generateItem({ level: lvl, rarity, slot, classId: pick(CLASS_ORDER) })); continue; }
-    out.push(generateItem({ level: lvl, rarity, slot, classId }));
+    // Händler einer Region: Waffen, Schilde und Köcher oft als Regionsware (REGION_SHARE.shop)
+    const reg = region && ['weapon', 'shield', 'quiver'].includes(slot) && Math.random() * 100 < REGION_SHARE.shop ? region : null;
+    if (i === 2) { out.push(generateItem({ level: lvl, rarity, slot, classId: pick(CLASS_ORDER), region: reg })); continue; }
+    out.push(generateItem({ level: lvl, rarity, slot, classId, region: reg }));
   }
   return out;
 }
 
 /** Zufällige Beute: meist für die eigene Klasse (85 %), sonst für eine andere */
-export function randomLoot(level, rarity, classId) {
+export function randomLoot(level, rarity, classId, region = null) {
   // meist etwas, das die eigene Klasse gut nutzen kann (OWN_CLASS_CHANCE in loot.js), sonst Zufall
   const cls = Math.random() * 100 < OWN_CLASS_CHANCE ? classId : pick(CLASS_ORDER);
   const slots = ['weapon', 'weapon', 'helm', 'body', 'gloves', 'boots', 'shield', 'quiver'].filter((s) => slotUsable(s, cls));
-  return generateItem({ level, rarity, slot: pick(slots), classId: cls });
+  const slot = pick(slots);
+  // in einer Region: Waffen, Schilde und Köcher manchmal als Regionsware (nur dort, REGION_SHARE.loot)
+  const reg = region && ['weapon', 'shield', 'quiver'].includes(slot) && Math.random() * 100 < REGION_SHARE.loot ? region : null;
+  return generateItem({ level, rarity, slot, classId: cls, region: reg });
+}
+
+/** Legendäre Boss-Waffe (Katalog-Typ aus bossItemsOf) mit festem Spezialeffekt */
+export function bossItem(t, level) {
+  return generateItem({ level, rarity: 'legendary', slot: t.slot, classId: t.klasse[0], type: t });
 }
 
 /** Text-Zeilen eines Gegenstands (für Tooltip) */
@@ -175,6 +198,7 @@ export function itemStats(item) {
   const s = {};
   if (!item) return s;
   if (item.damage) s.weaponDamage = (item.damage[0] + item.damage[1]) / 2;
+  if (item.elem) s.elemAdd = item.elem.add;
   if (item.armor) s.armor = item.armor;
   if (item.slot === 'shield') s.block = shieldBlock(item);
   if (item.slot === 'quiver') { const q = quiverArrows(item); s.arrowBonus = q.bonus; if (q.kind) s.arrowChance = q.chance; }
@@ -186,7 +210,7 @@ export function itemStats(item) {
 export const STAT_LABELS = {
   weaponDamage: 'Waffenschaden', armor: 'Rüstung', damage: '% Schaden', attackSpeed: '% Angriffstempo',
   health: 'Leben', mana: 'Mana', crit: '% Krit. Treffer', moveSpeed: '% Lauftempo', manaRegen: 'Mana/s',
-  block: '% Blocken', arrowBonus: '% Bogenschaden', arrowChance: '% Pfeil-Effekt',
+  block: '% Blocken', arrowBonus: '% Bogenschaden', arrowChance: '% Pfeil-Effekt', elemAdd: '% Elementschaden',
 };
 
 /** Grobe Gesamtbewertung (für den Pfeil auf dem Rucksack-Feld) */
@@ -194,7 +218,7 @@ export function itemScore(item) {
   if (!item) return 0;
   const s = itemStats(item);
   const w = { weaponDamage: 3, armor: 1, damage: 1.2, attackSpeed: 1.2, health: 0.4, mana: 0.3,
-    crit: 1.5, moveSpeed: 1, manaRegen: 2, block: 1, arrowBonus: 1.5, arrowChance: 0.6 };
+    crit: 1.5, moveSpeed: 1, manaRegen: 2, block: 1, arrowBonus: 1.5, arrowChance: 0.6, elemAdd: 1 };
   let total = 0;
   for (const k in s) total += s[k] * (w[k] || 1);
   if (item.special) total += 15;

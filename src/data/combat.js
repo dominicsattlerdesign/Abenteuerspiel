@@ -78,6 +78,7 @@ export const ARROWS = {
   fire:  { name: 'Brandpfeile', short: 'Brand', icon: ':el_fire:', color: 0xe8783a },
   frost: { name: 'Frostpfeile', short: 'Frost', icon: ':st_frozen:', color: 0x9fd4e8 },
   spark: { name: 'Blitzpfeile', short: 'Blitz', icon: ':el_lightning:', color: 0xf0d860 },
+  vine:  { name: 'Rankenpfeile', short: 'Ranken', icon: ':el_nature:', color: 0x9cc86a },   // Regionsköcher Funkelwald
 };
 
 /**

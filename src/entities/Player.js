@@ -8,7 +8,7 @@ import { buildCharacter, disposeObject } from './PlayerModel.js';
 import { GearManager } from '../systems/GearManager.js';
 import { Inventory } from '../systems/Inventory.js';
 import { starterWeapon, starterGear, upgradeItem } from '../systems/Items.js';
-import { WEAPON } from '../data/items.js';
+import { WEAPON, BOSS_EFFECTS } from '../data/items.js';
 import { LEVELS, xpToNext } from '../data/progression.js';
 import { FAMILIARITY, DUAL_WIELD, BLOCK } from '../data/combat.js';
 import { loadout, shieldBlock, blockChanceVs, quiverArrows, isFamiliar, meetsNeeds } from '../systems/Loadout.js';
@@ -152,6 +152,12 @@ export class Player {
     const w = eq.weapon;
     // Element-Kristalle in den Waffen (Linus, src/data/crystals.js): Zusatzschaden wie die Baum-Knoten
     for (const it of [w, eq.offhand]) if (it?.crystal) sum[`${it.crystal.el}Add`] = (sum[`${it.crystal.el}Add`] || 0) + it.crystal.add;
+    // Regionswaffen: eingebautes Element (src/data/items.js → REGION_ELEMENT), wirkt wie die Element-Knoten
+    for (const it of [w, eq.offhand]) if (it?.elem) {
+      const k = it.elem.el;
+      sum[`${k}Add`] = (sum[`${k}Add`] || 0) + it.elem.add;
+      sum[`${k}Chance`] = (sum[`${k}Chance`] || 0) + it.elem.chance;
+    }
     const L = loadout(eq);
     this.loadout = L;
     const avg = (it) => (it?.damage ? (it.damage[0] + it.damage[1]) / 2 : WEAPON.referenceAvg);
@@ -326,6 +332,13 @@ export class Player {
     this.invulnerable = Math.max(this.invulnerable, BLOCK.pause);
     this.combatT = 5;
     this.events.push({ type: 'block' });
+    // Panzer des Sandtyrannen: geblockter Treffer verspritzt Gift ringsum (src/data/items.js → BOSS_EFFECTS.venomGuard)
+    if (this.specials?.venomGuard && !(this.venomGuardT > 0)) {
+      const V = BOSS_EFFECTS.venomGuard;
+      this.venomGuardT = 0.6;
+      this.pendingCasts.push({ def: { type: 'nova', range: V.radius, damage: [V.min, V.min * V.damage], element: 'nature',
+        color: 0x9cc84a, feel: 'light', isBossFx: true, unblockable: true } });
+    }
     return true;
   }
 
@@ -639,6 +652,7 @@ export class Player {
       const basic = act?.basic;
       const swing = act?.def.hand === 'L' ? 'attackL' : 'attack';
       this.blockT = Math.max(0, (this.blockT || 0) - dt);
+      this.venomGuardT = Math.max(0, (this.venomGuardT || 0) - dt);
       const state = this.dash ? 'attack' : (this.dodgeTimer > 0 || (this.dodgeRecover > 0 && !act)) ? this.dodgeAnim
         : a === 'shoot' ? 'shoot' : a === 'cast' ? (basic ? 'attack' : 'cast') : a === 'cheer' ? 'cheer'
         : a === 'spin' ? 'spin' : a ? swing

@@ -6,7 +6,7 @@ import { requiredLevel } from '../data/scaling.js';
 import { CharacterPreview } from './CharacterPreview.js';
 import { FocusNav } from './FocusNav.js';
 import { tabsHtml } from './SkillTreeScreen.js';
-import { RARITIES, INVENTORY, EQUIP_SLOTS, EQUIP_ORDER } from '../data/items.js';
+import { RARITIES, INVENTORY, EQUIP_SLOTS, EQUIP_ORDER, REGIONS } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { ELEMENTS } from '../data/elements.js';
 import { ARROWS, BLOCK, FAMILIARITY, WEAPON_FAMILIES } from '../data/combat.js';
@@ -339,6 +339,8 @@ export function itemTooltipHtml(item, compare, p, extra = '') {
     <div class="tt-name" style="color:${r.ink}">${item.name}</div>
     <div class="tt-type">${item.type} · Level ${item.level} · <span style="color:${r.ink}">${r.name}</span></div></div></div>
     ${reqLine(item, p)}${lines.join('')}${item.crystal ? `<div class="tt-main">${CRYSTALS[item.crystal.el].icon} ${CRYSTALS[item.crystal.el].name}: <b>+${item.crystal.add} %</b> Zusatzschaden</div>` : ''}
+    ${item.elem ? `<div class="tt-main">${ELEMENTS[item.elem.el].icon} ${ELEMENTS[item.elem.el].name}: <b>+${item.elem.add} %</b> Zusatzschaden, <b>${item.elem.chance} %</b> Wirkung</div>` : ''}
+    ${item.region ? `<div class="tt-type">${item.boss ? 'Boss-Waffe' : 'Regionsware'}: ${REGIONS[item.region].name}</div>` : ''}
     ${extra || `<div class="tt-value">Wert: ${item.value} :coin:</div>`}</div>${cmp}`;
 }
 

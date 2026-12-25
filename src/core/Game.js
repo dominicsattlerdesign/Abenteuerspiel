@@ -19,12 +19,13 @@ import { InventoryScreen } from '../ui/InventoryScreen.js';
 import { SkillTreeScreen } from '../ui/SkillTreeScreen.js';
 import { SkillObjects } from '../systems/SkillObjects.js';
 import { Audio } from '../systems/Audio.js';
+import { familyOfModel } from '../data/items.js';
 
 /** Klang beim Anlegen: Metall klirrt, Leder knarzt, Stoff raschelt */
 function equipSound(it) {
-  const m = it.modelId || '';
-  if (/^(sword|axe|mace|shield)/.test(m)) return 'equipMetal';
-  if (/^bow/.test(m) || it.klasse?.[0] === 'ranger') return 'equipLeather';
+  const m = it.modelId || '', fam = familyOfModel(m);
+  if (['sword', 'axe', 'mace', 'shield'].includes(fam)) return 'equipMetal';
+  if (fam === 'bow' || it.klasse?.[0] === 'ranger') return 'equipLeather';
   if (/^knight_/.test(m)) return m.endsWith('_0') ? (it.slot === 'body' ? 'equipCloth' : 'equipLeather') : 'equipMetal';
   return 'equipCloth';
 }
@@ -861,7 +862,7 @@ export class Game {
   /** Ware der Händlerin Samira (Handelsposten Glutsand): Gebietsstufe Glutsand, bessere Seltenheit */
   _postWares() {
     if (!this.postStock.length) {
-      this.postStock = makeShopStock(this.player.level, this.player.classId, SHOP.stockSize, AREA_LEVELS.glutsand, 'tradingPost');
+      this.postStock = makeShopStock(this.player.level, this.player.classId, SHOP.stockSize, AREA_LEVELS.glutsand, 'tradingPost', 'wueste');
     }
     return this.postStock;
   }
@@ -869,7 +870,7 @@ export class Game {
   /** Ware von Händler Gunnar (Bergposten Frostzinnen): Gebietsstufe Frostzinnen, Rüstung immer als Pelzware mit Wärme */
   _mountWares() {
     if (!this.mountStock.length) {
-      this.mountStock = makeShopStock(this.player.level, this.player.classId, SHOP.stockSize, AREA_LEVELS.frostzinnen, 'mountainPost')
+      this.mountStock = makeShopStock(this.player.level, this.player.classId, SHOP.stockSize, AREA_LEVELS.frostzinnen, 'mountainPost', 'frost')
         .map((it) => furify(it));
     }
     return this.mountStock;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { familyOfModel } from '../data/items.js';
 import { ToonMaterial, addOutline, FACE_PUSH } from '../systems/Materials.js';
 import { Models } from '../systems/Models.js';
 import { heroPartFilter, heroAnims, heroGear, CLASS_LOOK_DEFAULTS, FACE_PRESETS } from '../data/heroes.js';
@@ -275,7 +276,7 @@ function useHeroModel(parts, classId, look, colors, equip, glow) {
   }
   // Legendäre Waffe: Funken um die Waffenhand
   if (parts.custom && equip?.weapon?.rarity === 'legendary') {
-    const hand = parts.custom.find(equip.weapon.modelId?.startsWith('bow_') ? 'mixamorigLeftHand' : 'mixamorigRightHand');
+    const hand = parts.custom.find(familyOfModel(equip.weapon.modelId) === 'bow' ? 'mixamorigLeftHand' : 'mixamorigRightHand');
     if (hand) hand.add(makeSparkles(look.orb ?? 0xffd25a));
   }
 }

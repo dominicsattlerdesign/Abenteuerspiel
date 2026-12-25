@@ -84,9 +84,9 @@ def weapon_icon(wid, path):
     # Klinge (+Y im Modell) zeigt nach dem Import in diese Richtung:
     up = (base.to_3x3() @ Vector((0, 1, 0))).normalized()
     to_z = up.rotation_difference(Vector((0, 0, 1))).to_matrix().to_4x4()
-    if wid.startswith(('shield', 'quiver')):
+    if fam(wid) in ('shield', 'quiver'):
         # Köcher: schräg wie auf dem Rücken, Abzeichen (+Z) zur Kamera
-        rot = Matrix.Rotation(D(-14 if wid.startswith('shield') else -32), 4, 'Y' if wid.startswith('quiver') else 'Z') @ to_z
+        rot = Matrix.Rotation(D(-14 if fam(wid) == 'shield' else -32), 4, 'Y' if fam(wid) == 'quiver' else 'Z') @ to_z
         # Vorderseite (+Z im Modell) zur Kamera (−Y)
         front = (rot.to_3x3() @ base.to_3x3() @ Vector((0, 0, 1)))
         if front.y > 0:
@@ -95,7 +95,7 @@ def weapon_icon(wid, path):
     else:
         rot = Matrix.Rotation(D(45), 4, 'Y') @ to_z
         side = (rot.to_3x3() @ base.to_3x3() @ Vector((0, 0, 1)))   # flache Klingenseite / Bogenebene
-        want = Vector((0, -1, 0)) if not wid.startswith('bow') else Vector((0, 0, 0))
+        want = Vector((0, -1, 0)) if fam(wid) != 'bow' else Vector((0, 0, 0))
         if want.length and abs(side.dot(want)) < 0.9:
             # um die Klingenachse drehen, bis die flache Seite zur Kamera zeigt
             axis = (rot.to_3x3() @ up).normalized()
@@ -104,7 +104,7 @@ def weapon_icon(wid, path):
                 if (r2.to_3x3() @ base.to_3x3() @ Vector((0, 0, 1))).dot(want) > 0.95:
                     rot = r2
                     break
-        if wid.startswith('bow'):
+        if fam(wid) == 'bow':
             # Bogenebene (Modell XY) zur Kamera: Normale +Z → −Y
             axis = (rot.to_3x3() @ up).normalized()
             for k in range(36):
@@ -204,11 +204,19 @@ def build_atlas(files, names):
     ov.save(os.path.join(OUT, 'uebersicht.png'), optimize=True)
 
 
+def fam(wid):
+    """Waffenfamilie: sword_2 → sword, wald_bow_1 → bow, boss_glut_shield → shield"""
+    p = wid.split('_')
+    if p[0] == 'boss':
+        return p[2]
+    return p[1] if p[0] in ('wald', 'wueste', 'frost') else p[0]
+
+
 def all_ids():
     weapons = sorted(f[:-4] for f in os.listdir(WEAPONS) if f.endswith('.glb')
                      and not f.startswith('scabbard') and f != 'quiver.glb')
     order = ['sword', 'axe', 'mace', 'shield', 'bow', 'quiver', 'staff', 'nature']
-    weapons.sort(key=lambda w: (order.index(w.split('_')[0]) if w.split('_')[0] in order else 99, w))
+    weapons.sort(key=lambda w: (order.index(fam(w)) if fam(w) in order else 99, w))
     armor = [f'{c}_{s}_{t}' for c in CLASSES for s in SLOTS for t in range(4)]
     return weapons + armor
 

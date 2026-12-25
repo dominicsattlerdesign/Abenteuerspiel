@@ -291,9 +291,16 @@ Aufbau, Gebäude, Händler und Quests bleiben gleich. Zuerst der Dorfplatz als M
   Dunst), `dorfwueste` (heller, wärmer, harte Schatten), `dorfberg` (kühler, bläulich) – beim Gehen weich überblendet
   (`village.js → villageMoodAt`). In Innenräumen ist die Dorf-Stimmung aus.
 
-## 8. Regionswaffen + Boss-Waffen ⏸
+## 8. Regionswaffen + Boss-Waffen ✅
 - `blender/build_region_weapons.py`: 3 Regionen (wald, wueste, frost) × 8 Typen (Schwert, Schild, Bogen, Köcher, Zauberstab, Naturstab, Streitkolben, Axt) × 4 Stufen = 96 Modelle, dazu 3 Boss-Waffen (Kribbelbeins Fangzahn, Glutstachel, Splitter des Gletscherherzens). Dateien: `assets/models/weapons/<region>_<typ>_<stufe>.glb`, `boss_*_sword.glb` (zusammen ca. 5 MB, 640–1700 Dreiecke je Modell).
 - Schwebende Teile (Sporen, Eissplitter, Sonnenstein) als eigene `float_…`-Objekte, wie bei den bisherigen Waffen.
 - Neue Item-Farben in `palette.js` (Rinde, Ranken, Spinnenseide, Kupfer, Chitin, Froststahl, Gletschereis, Horn, glowSun/Spore/Venom/Frost); Eis glatt mit leichtem Eigenleuchten.
 - Überarbeitung nach Rückmeldung: Äxte je Region mit eigener Form (Wald: Steinkeil auf krummem Ast, Wüste: Mondsichel an zwei Stegen, Frost: Eis-Doppelaxt); je Boss eine zweite legendäre Waffe (Netzweberin – Bogen, Panzer des Sandtyrannen – Schild, Herz des ewigen Winters – Zauberstab); Glutstachel mit gerader Speerspitze statt Zipfel.
-- Übersichtsbilder gezeigt, warte auf OK. Danach: Effekte, Element-Schaden, Icons, items.js mit `region`, Beute/Händler.
+- Modelle freigegeben („Passt weiter“).
+- **Daten** (`src/data/items.js`): `REGIONS` (Gebiet, Element, Boss), `REGION_ELEMENT` (eingebautes Element je Stufe: +6/9/14/20 % Zusatzschaden, 4/7/12/20 % Wirkung), `REGION_SHARE` (40 % der Waffen/Schilde/Köcher als Beute in der Region, 55 % beim Händler der Region), `BOSS_WEAPONS` (erster Sieg sicher, danach 30 %, 70 % zur eigenen Klasse), `BOSS_EFFECTS`. 96 Regions-Typen mit Feld `region` und eigenen Namen (z. B. Wurzelschwert, Mondsichel, Gletscherfaust) + 6 Boss-Waffen mit festem Effekt. Rüstung kann später genauso mit `region` ergänzt werden (`itemTypesFor` fällt ohne Regionsware auf die normalen Typen zurück).
+- **Element**: Regionswaffen tragen Natur (Wald), Feuer (Wüste) oder Frost (Frost) – wirkt wie die Element-Knoten (Zusatzschaden + Wirkungs-Chance), Waffenspur in Elementfarbe. Regionsköcher ab magisch: Rankenpfeile (neu, Natur), Feuer- bzw. Frostpfeile.
+- **Boss-Effekte**: Fangzahn/Netzweberin (Netz: verlangsamt + Gift), Glutstachel (30 % Gift-Explosion), Panzer des Sandtyrannen (Blocken verspritzt Gift), Splitter/Herz des ewigen Winters (Krit → Kristall-Nova, friert ein). Zufällige Legendäre bekommen diese Effekte nie.
+- **Aura** (`src/systems/RegionAura.js`, Werte `vfx.js → REGION_FX`): Blätter + Sporen (Wald), Hitzeflimmern + Glutfunken (Wüste), Frostnebel + Eisglitzern (Frost); mehr Teilchen je Stufe, legendär/Boss am stärksten. Eigenes Punktesystem mit normaler Mischung (1 Draw Call), damit Nebel auch auf Schnee sichtbar ist; folgt der Partikelmenge der Grafikstufe.
+- **Beute** nur in der eigenen Region (Dorf: keine), **Händler**: Samira + Tarek → Wüste, Gunnar → Frost, Jorin → Wald. Boss-Waffen nur vom eigenen Boss (Zähler im Spielstand `lootState.bossWeapons`).
+- Waffenfamilie jetzt über `familyOfModel` (Regions-/Boss-Präfix) in Gear, Loot, Anlege-Klang, Bogenhand, Scheide; neue Metalle Kupfer/Froststahl, Eis-Material mit hellem Rand; Tooltip zeigt Element und Region.
+- **Icons** neu gerendert (`render_icons.py` kennt die Präfixe), 102 neue Icons im Atlas.

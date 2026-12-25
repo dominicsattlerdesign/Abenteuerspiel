@@ -169,7 +169,8 @@ export function heroGear(classId, equip = {}) {
     const socket = off.slot === 'shield' ? 'shield' : off.slot === 'quiver' ? 'quiver' : 'sword_l';
     out.push({ id: off.modelId, slot: 'offhand', socket, legendary: off.rarity === 'legendary' });
   }
-  if (w?.modelId?.startsWith('sword_')) out.push({ id: `scabbard_${w.modelId.slice(6)}`, slot: 'extra' });
+  // Scheide nur zu den normalen Schwertern (Regions- und Boss-Schwerter haben andere Klingenformen)
+  if (/^sword_\d$/.test(w?.modelId || '')) out.push({ id: `scabbard_${w.modelId.slice(6)}`, slot: 'extra' });
   return out;
 }
 

@@ -50,7 +50,7 @@ export const ELEMENT_RULES = {
   hintGap: 1.6,
   effectResist: 0.4,
   /** Pfeiltypen aus Köchern gehören zu diesen Elementen */
-  arrowKinds: { fire: 'fire', frost: 'frost', spark: 'lightning' },
+  arrowKinds: { fire: 'fire', frost: 'frost', spark: 'lightning', vine: 'nature' },
 };
 
 /** Element einer Fähigkeit oder eines Angriffs (null/undefined = normal) */

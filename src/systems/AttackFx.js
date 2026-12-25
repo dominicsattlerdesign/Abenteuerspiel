@@ -3,6 +3,8 @@ import { STOMP } from '../data/attacks.js';
 import { WeaponTrail } from './WeaponTrail.js';
 import { makeGlow } from './ImpactFx.js';
 import { ELEMENTS, ELEMENT_ORDER } from '../data/elements.js';
+import { REGION_FX } from '../data/vfx.js';
+import { RegionAura } from './RegionAura.js';
 
 /**
  * Darstellung der Angriffe der Spielfigur (die Spielregeln stehen in Player.js):
@@ -23,6 +25,7 @@ export class AttackFx {
     this._weapon = null; this._off = null;
     this.marker = null;
     this._v = new THREE.Vector3();
+    this.aura = new RegionAura(game.scene);   // Teilchen der Regionswaffen
   }
 
   /** Nach Neuaufbau der Figur: Waffen für die Spur neu bestimmen */
@@ -42,6 +45,39 @@ export class AttackFx {
     if (w && this.trailR.tip) {
       w.add(this.glow); this.glow.position.copy(this.trailR.tip);
       w.add(this.tipGlow); this.tipGlow.position.copy(this.trailR.tip);
+    }
+  }
+
+  /**
+   * Regionswaffe in der Hand: Blätter/Sporen (Wald), Hitzeflimmern/Glut (Wüste), Frostnebel/Glitzern (Frost)
+   * steigen von der Waffe auf (Werte: src/data/vfx.js → REGION_FX; je Grafikstufe weniger über Effects._emit).
+   */
+  _regionAura(dt) {
+    this.aura.update(dt);
+    const p = this.game.player, w = this._weapon, it = p.inventory.equipment.weapon;
+    const R = it?.region && REGION_FX[it.region];
+    if (!R || !w || !this.trailR.tip || !w.visible) { this._auraAcc = 0; return; }
+    const k = it.boss ? 3 : Math.min(3, it.tier || 0);
+    this._auraAcc = (this._auraAcc || 0) + dt * R.rate[k];
+    if (this._auraAcc < 1) return;
+    w.updateWorldMatrix(true, false);
+    const base = this.trailR.base || this.trailR.tip, A = this.aura;
+    const j = () => (Math.random() - 0.5);
+    const one = (o, vy, color) => {
+      const at = this._v.copy(base).lerp(this.trailR.tip, Math.random()).applyMatrix4(w.matrixWorld);
+      A.emit(at.x, at.y, at.z, { life: o.life * (0.8 + Math.random() * 0.4), vx: j() * 0.5, vy, vz: j() * 0.5,
+        size: o.size * (0.8 + Math.random() * 0.4), color, alpha: o.alpha, drag: 1.2, wob: o.wob });
+    };
+    while (this._auraAcc >= 1) {
+      this._auraAcc -= 1;
+      if (it.region === 'wald') {
+        if (k >= R.spore.from && Math.random() < 0.45) one(R.spore, R.spore.rise, R.spore.color);
+        else one(R.leaf, R.leaf.fall, R.leaf.colors[(Math.random() * R.leaf.colors.length) | 0]);
+      } else if (it.region === 'wueste') {
+        if (k >= R.ember.from && Math.random() < 0.35) one(R.ember, R.ember.rise, R.ember.colors[(Math.random() * 2) | 0]);
+        else one(R.shimmer, R.shimmer.rise, R.shimmer.color);
+      } else if (k >= R.glitter.from && Math.random() < 0.4) one(R.glitter, 0.1, R.glitter.color);
+      else one(R.mist, R.mist.fall, R.mist.color);
     }
   }
 
@@ -116,6 +152,8 @@ export class AttackFx {
       G.effects._emit(at.x, at.y, at.z, { life: 0.3, vx: (Math.random() - 0.5) * 2, vy: this.elem === 'fire' ? 1.5 : 0.3,
         vz: (Math.random() - 0.5) * 2, size: 0.16, color: this.elemColor, drag: 3 });
     }
+
+    this._regionAura(dt);
 
     // Wusch zum Schlagbeginn (einmal pro Schlag)
     if (a && a.striking && !a.whooshed && melee && d.anim !== 'stomp') {

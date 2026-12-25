@@ -86,6 +86,105 @@ const quivers = () => [T('lederkoecher', 'Lederköcher', 'Köcher', 'quiver', 'r
   ...[1, 2, 3].map((i) => ['fire', 'frost', 'spark'].map((k) =>
     T(`koecher_${k}`, QUIVER_NAMES[k], 'Köcher', 'quiver', 'ranger', R4[i], `quiver_${i}_${k}`, { arrow: k }))));
 
+/**
+ * Regionen (Kaladronien Schritt 8): Regionswaffen tragen ihr Element eingebaut, fallen nur in ihrer Region
+ * und werden von den Händlern der Region verkauft. Modelle: blender/build_region_weapons.py → <region>_<typ>_<stufe>.glb
+ *   area     Gebiet (areas.js → GEBIETE.id), in dem sie fallen
+ *   element  eingebautes Element (elements.js)
+ * Platz für Regionsrüstung später: einfach Einträge mit region + slot 'helm' … in ITEM_TYPES ergänzen.
+ */
+export const REGIONS = {
+  wald:   { name: 'Funkelwald',      area: 'forest',      element: 'nature', boss: 'kribbelbein' },
+  wueste: { name: 'Glutsand-Weiten', area: 'glutsand',    element: 'fire',   boss: 'glutstachel' },
+  frost:  { name: 'Frostzinnen',     area: 'frostzinnen', element: 'frost',  boss: 'gletscherherz' },
+};
+export const regionOfArea = (areaId) => Object.keys(REGIONS).find((r) => REGIONS[r].area === areaId) || null;
+/**
+ * Eingebautes Element je Stufe (gewöhnlich … legendär):
+ *   add     % des Treffers als Zusatzschaden des Elements (wie die Element-Knoten im Fertigkeitsbaum)
+ *   chance  % Chance, die Element-Wirkung auszulösen (Ranken/Gift, Brand, Verlangsamen)
+ */
+export const REGION_ELEMENT = { add: [6, 9, 14, 20], chance: [4, 7, 12, 20] };
+/**
+ * Wie oft Regionsware vorkommt (Prozent):
+ *   loot  Waffe/Schild/Köcher als Beute in der Region ist eine Regionswaffe
+ *   shop  Waffe/Schild/Köcher beim Händler der Region ist eine Regionswaffe
+ */
+export const REGION_SHARE = { loot: 40, shop: 55 };
+/**
+ * Legendäre Boss-Waffen: nur vom jeweiligen Boss. Beim ersten Sieg fällt sicher eine,
+ * danach mit chance % (bevorzugt eine, die zur eigenen Klasse passt: ownClass %).
+ */
+export const BOSS_WEAPONS = { first: 100, chance: 30, ownClass: 70 };
+
+const REGION_TYPES = {
+  sword:  ['knight',    'weapon', 'Schwert',      'schwert'],
+  shield: ['knight',    'shield', 'Schild',       'schild'],
+  bow:    ['ranger',    'weapon', 'Bogen',        'bogen'],
+  quiver: ['ranger',    'quiver', 'Köcher',       'koecher'],
+  staff:  ['sorceress', 'weapon', 'Zauberstab',   'zauberstab'],
+  nature: ['druid',     'weapon', 'Naturstab',    'naturstab'],
+  mace:   ['knight',    'weapon', 'Streitkolben', 'kolben'],
+  axe:    ['knight',    'weapon', 'Axt',          'axt'],
+};
+/** Namen je Region, Typ und Stufe */
+const REGION_NAMES = {
+  wald: {
+    sword: ['Wurzelschwert', 'Rankenschwert', 'Bernsteinklinge', 'Klinge des Funkelwalds'],
+    shield: ['Rindenschild', 'Rankenschild', 'Bernsteinschild', 'Mooshüter'],
+    bow: ['Rankenbogen', 'Seidenbogen', 'Bernsteinbogen', 'Sporenbogen'],
+    quiver: ['Rindenköcher', 'Moosköcher', 'Bernsteinköcher', 'Blütenköcher'],
+    staff: ['Pilzstab', 'Hexenpilzstab', 'Leuchtpilzstab', 'Sporenkrone'],
+    nature: ['Wurzelstab', 'Moosstab', 'Bernsteinwurzel', 'Samenhüter'],
+    mace: ['Wurzelkeule', 'Dornkeule', 'Bernsteinkeule', 'Waldkeule'],
+    axe: ['Steinbeil', 'Rankenbeil', 'Bernsteinbeil', 'Austriebsbeil'],
+  },
+  wueste: {
+    sword: ['Krummsäbel', 'Bronzesäbel', 'Sonnensäbel', 'Säbel der Glutsonne'],
+    shield: ['Kupferschild', 'Sonnenschild', 'Sonnensteinschild', 'Skorpionsonne'],
+    bow: ['Stachelbogen', 'Wüstenbogen', 'Skorpionbogen', 'Giftstachelbogen'],
+    quiver: ['Sandköcher', 'Sonnenköcher', 'Rotstoffköcher', 'Quastenköcher'],
+    staff: ['Sonnenstab', 'Bronzesonnenstab', 'Sonnensteinstab', 'Stab der Mittagssonne'],
+    nature: ['Agavenstab', 'Kaktusblütenstab', 'Palmenstab', 'Wüstenblüte'],
+    mace: ['Sonnenkolben', 'Kupferkolben', 'Bronzesonne', 'Sonnenhammer'],
+    axe: ['Sichelaxt', 'Mondsichel', 'Sonnensichel', 'Goldene Sichel'],
+  },
+  frost: {
+    sword: ['Froststahlschwert', 'Eisschwert', 'Runen-Eisschwert', 'Eisschwert der Zinnen'],
+    shield: ['Pelzschild', 'Runenschild', 'Kristallschild', 'Gletscherwacht'],
+    bow: ['Hornbogen', 'Reifbogen', 'Kristallbogen', 'Polarlichtbogen'],
+    quiver: ['Pelzköcher', 'Fellköcher', 'Kristallköcher', 'Splitterköcher'],
+    staff: ['Froststab', 'Eiskristallstab', 'Runen-Froststab', 'Schwebender Kristall'],
+    nature: ['Tannenstab', 'Raureifstab', 'Gletscherzweig', 'Winterkrone'],
+    mace: ['Eisdornkolben', 'Frostkolben', 'Kristallkolben', 'Gletscherfaust'],
+    axe: ['Froststahl-Doppelaxt', 'Eis-Doppelaxt', 'Runen-Doppelaxt', 'Gletscherspalter'],
+  },
+};
+/** Pfeiltyp der Regionsköcher (ab Stufe magisch; Werte: combat.js → QUIVER/ARROWS) */
+const REGION_ARROW = { wald: 'vine', wueste: 'fire', frost: 'frost' };
+const regionTypes = () => Object.entries(REGION_NAMES).flatMap(([region, byType]) =>
+  Object.entries(byType).flatMap(([ty, names]) => names.map((name, i) => {
+    const [cls, slot, art, typ] = REGION_TYPES[ty];
+    const extra = { region };
+    if (slot === 'shield') extra.armor = ARMOR_VALUES.shield;
+    if (slot === 'quiver' && i > 0) extra.arrow = REGION_ARROW[region];
+    return T(`${region}_${typ}`, name, art, slot, cls, R4[i], `${region}_${ty}_${i}`, extra);
+  })));
+
+/**
+ * Legendäre Boss-Waffen (je Boss zwei, eigener Name und Spezialeffekt aus LEGENDARY_EFFECTS)
+ *   boss     wer sie fallen lässt (REGIONS[…].boss)
+ *   special  fester Spezialeffekt
+ */
+const BOSS_ITEMS = [
+  T('fangzahn',    'Kribbelbeins Fangzahn',          'Schwert',    'weapon', 'knight',    'legendary', 'boss_kribbel_sword',   { region: 'wald',   boss: 'kribbelbein',   special: 'webBite' }),
+  T('netzweberin', 'Netzweberin',                    'Bogen',      'weapon', 'ranger',    'legendary', 'boss_kribbel_bow',     { region: 'wald',   boss: 'kribbelbein',   special: 'webBite' }),
+  T('glutstachel', 'Glutstachel',                    'Schwert',    'weapon', 'knight',    'legendary', 'boss_glut_sword',      { region: 'wueste', boss: 'glutstachel',   special: 'venomBurst' }),
+  T('tyrannpanzer', 'Panzer des Sandtyrannen',       'Schild',     'shield', 'knight',    'legendary', 'boss_glut_shield',     { region: 'wueste', boss: 'glutstachel',   special: 'venomGuard', armor: [6, 9] }),
+  T('gletschersplitter', 'Splitter des Gletscherherzens', 'Schwert', 'weapon', 'knight',  'legendary', 'boss_gletscher_sword', { region: 'frost',  boss: 'gletscherherz', special: 'crystalNova' }),
+  T('winterherz',  'Herz des ewigen Winters',        'Zauberstab', 'weapon', 'sorceress', 'legendary', 'boss_gletscher_staff', { region: 'frost',  boss: 'gletscherherz', special: 'crystalNova' }),
+];
+
 export const ITEM_TYPES = [
   // --- Ritter: Schwerter, dazu Axt und Streitkolben ---
   T('kurzschwert',    'Kurzschwert',    'Schwert',      'weapon', 'knight', 'common',    'sword_0'),
@@ -136,16 +235,33 @@ export const ITEM_TYPES = [
   ...armorRow('druid', 'helm',   [['zweigband', 'Zweigband'], ['blaetterkranz', 'Blätterkranz'], ['geweihreif', 'Geweihreif'], ['astkrone', 'Astkrone']]),
   ...armorRow('druid', 'gloves', [['wollhandschuhe', 'Wollhandschuhe'], ['baenderhandschuhe', 'Bänderhandschuhe'], ['perlenhandschuhe', 'Perlenhandschuhe'], ['zierhandschuhe', 'Verzierte Handschuhe']]),
   ...armorRow('druid', 'boots',  [['filzschuhe', 'Filzschuhe'], ['fellstiefel', 'Fellstiefel'], ['rindenstiefel', 'Rindenstiefel'], ['zierstiefel', 'Verzierte Stiefel']]),
-];
 
-/** Alle Typen für Platz + Klasse + Seltenheit (common … legendary) */
-export function itemTypesFor(slot, classId, rarity) {
-  return ITEM_TYPES.filter((t) => t.slot === slot && t.klasse.includes(classId) && t.stufe === rarity);
+  // --- Regionswaffen (je Region alle Waffentypen in 4 Stufen) und Boss-Waffen ---
+  ...regionTypes(),
+  ...BOSS_ITEMS,
+];
+export const bossItemsOf = (boss) => ITEM_TYPES.filter((t) => t.boss === boss);
+
+/**
+ * Alle Typen für Platz + Klasse + Seltenheit (common … legendary). Ohne region nur die normalen Typen,
+ * mit region die Regionsware (gibt es dort keine für den Platz, z. B. Rüstung, wieder die normalen). Boss-Waffen nie.
+ */
+export function itemTypesFor(slot, classId, rarity, region = null) {
+  const of = (r) => ITEM_TYPES.filter((t) => t.slot === slot && t.klasse.includes(classId) && t.stufe === rarity
+    && !t.boss && (t.region || null) === r);
+  const list = of(region);
+  return list.length || !region ? list : of(null);
 }
 /** Gibt es für diese Klasse eigene Typen auf diesem Platz? (Schild: Ritter, Köcher: Waldläufer) */
 export const slotUsable = (slot, classId) => ITEM_TYPES.some((t) => t.slot === slot && t.klasse.includes(classId));
-/** Waffenfamilie aus der modelId (sword_2 → sword, quiver_1_fire → quiver) */
-export const familyOf = (item) => item?.modelId ? item.modelId.split('_')[0] : null;
+/** Waffenfamilie aus einer modelId (sword_2 → sword, quiver_1_fire → quiver, wald_bow_1 → bow, boss_glut_shield → shield) */
+export function familyOfModel(id) {
+  if (!id) return null;
+  const p = id.split('_');
+  if (p[0] === 'boss') return p[2];
+  return REGIONS[p[0]] ? p[1] : p[0];
+}
+export const familyOf = (item) => familyOfModel(item?.modelId);
 
 /** Farbe je Seltenheitsstufe (Beute am Boden, Platzhalter-Figur) */
 export const TIER_TINTS = [0x9a6b45, 0xa3adb8, 0x6f8fe0, 0xc9a8ff];
@@ -182,7 +298,29 @@ export const LEGENDARY_EFFECTS = [
     text: 'Mehr Gold und Gold fliegt dir von weiter weg zu' },
   { id: 'sparkStep', prefix: 'Funkel', slots: ['boots', 'helm'],
     text: 'Nach dem Ausweichen bist du 2 Sekunden lang viel schneller' },
+  // Boss-Waffen (nie zufällig: boss: true; Werte in BOSS_EFFECTS, umgesetzt in EnemyManager/Player)
+  { id: 'webBite', boss: true, slots: ['weapon'],
+    text: 'Treffer spinnen Netze: der Gegner wird vergiftet und verlangsamt' },
+  { id: 'venomBurst', boss: true, slots: ['weapon'],
+    text: 'Treffer lösen manchmal kleine Gift-Explosionen aus' },
+  { id: 'venomGuard', boss: true, slots: ['shield'],
+    text: 'Geblockte Treffer verspritzen Gift auf Gegner in der Nähe' },
+  { id: 'crystalNova', boss: true, slots: ['weapon'],
+    text: 'Kritische Treffer lösen eine Kristall-Nova aus, die Gegner einfriert' },
 ];
+/**
+ * Werte der Boss-Effekte:
+ *   webBite     slow (Anteil, Sekunden), poison = Stärke der Natur-Wirkung (Gift/Ranken)
+ *   venomBurst  chance %, radius m, damage = Anteil des Treffers als Naturschaden um das Ziel
+ *   venomGuard  radius m, damage = Anteil des geblockten Treffers (mind. min)
+ *   crystalNova radius m, damage = Anteil des Treffers als Frostschaden, cooldown s
+ */
+export const BOSS_EFFECTS = {
+  webBite:     { slow: { amount: 0.45, time: 2.2 }, poison: 0.8 },
+  venomBurst:  { chance: 30, radius: 2.6, damage: 0.45 },
+  venomGuard:  { radius: 3, damage: 1.5, min: 8 },
+  crystalNova: { radius: 3.4, damage: 0.6, cooldown: 1.2 },
+};
 
 /** Namensvorsilben für seltene Gegenstände (z. B. „Sturm-Eisenhelm“) */
 export const RARE_PREFIXES = ['Sonnen', 'Mond', 'Sturm', 'Honig', 'Wolken', 'Feen', 'Bären', 'Drachen', 'Blitz', 'Eulen'];

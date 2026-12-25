@@ -108,3 +108,29 @@ export const HIT_LAYERS = {
   element: { fire: 'elFire', frost: 'elFrost', lightning: 'elLightning', nature: 'elNature' },
   vol: { material: 0.75, metal: 0.5, element: 0.7 },
 };
+
+/**
+ * Regionswaffen (Kaladronien Schritt 8): Teilchen, die ständig von der Waffe aufsteigen oder fallen
+ * (src/systems/RegionAura.js, normal gemischt, darum auch auf Schnee sichtbar).
+ * rate = Teilchen pro Sekunde je Stufe (gewöhnlich … legendär; Boss-Waffe = legendär). alpha = Deckkraft.
+ *   wald    kleine taumelnde Blätter und (ab magisch) leuchtende Sporen
+ *   wueste  Hitzeflimmern (blasse, schnell steigende Schlieren), ab selten Glutfunken
+ *   frost   Frostnebel sinkt von der Klinge, ab selten Eisglitzern (die Waffenspur ist durch das Element eisblau)
+ */
+export const REGION_FX = {
+  wald: {
+    rate: [1, 2, 3.5, 6],
+    leaf: { colors: [0x5f7a34, 0x7f9a44, 0x8a8a3a], size: 0.12, life: 1.9, fall: -0.4, alpha: 0.95, wob: 0.5 },
+    spore: { color: 0xe2ee9a, size: 0.09, life: 1.6, rise: 0.4, alpha: 0.85, from: 1 },   // ab Stufe „from“
+  },
+  wueste: {
+    rate: [1.5, 3, 5, 9],
+    shimmer: { color: 0xfff2dc, size: 0.3, life: 0.6, rise: 1.3, alpha: 0.28 },
+    ember: { colors: [0xffa040, 0xffd070], size: 0.08, life: 0.8, rise: 1.5, alpha: 1, from: 2 },
+  },
+  frost: {
+    rate: [1.2, 2.5, 4.5, 8],
+    mist: { color: 0xa9cfe6, size: 0.42, life: 1.4, fall: -0.3, alpha: 0.45 },
+    glitter: { color: 0xf4fcff, size: 0.08, life: 0.7, alpha: 1, from: 2 },
+  },
+};

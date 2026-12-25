@@ -4,7 +4,7 @@ import { SERVICES, upgradeCost } from '../data/services.js';
 import { ELEMENTS, ELEMENT_ORDER } from '../data/elements.js';
 import { TREE_RULES } from '../data/skilltree.js';
 import { AREA_LEVELS } from '../data/areas.js';
-import { SLOTS } from '../data/items.js';
+import { SLOTS, REGION_SHARE } from '../data/items.js';
 import { FOREST_CHESTS } from '../data/chests.js';
 import { FROST_CHESTS } from '../data/frostzinnen.js';
 import { GLUTSAND_CHESTS } from '../data/glutsand.js';
@@ -88,15 +88,16 @@ export class Services {
       if (id === 'jorin') {
         const S = SERVICES.bogenhandel, list = [];
         for (let i = 0; i < S.count; i++) {
+          // Jorin aus dem Funkelwald: gut die Hälfte als Regionsware des Waldes (Rankenbogen, Rindenköcher …)
           list.push(generateItem({ level: itemLevel(p), rarity: pickRarity(S.rarity),
-            slot: i < S.bows ? 'weapon' : 'quiver', classId: 'ranger' }));
+            slot: i < S.bows ? 'weapon' : 'quiver', classId: 'ranger', region: Math.random() * 100 < REGION_SHARE.shop ? 'wald' : null }));
         }
         this.stock[id] = list;
       } else {
         const S = SERVICES.wuestenwaren;
-        this.stock[id] = shopStock(p.level, p.classId, S.count, AREA_LEVELS.glutsand, 'tradingPost');
+        this.stock[id] = shopStock(p.level, p.classId, S.count, AREA_LEVELS.glutsand, 'tradingPost', 'wueste');
         // ein bisschen seltener als bei Samira
-        for (let i = 0; i < 2; i++) this.stock[id].push(generateItem({ level: itemLevel(p) + 1, rarity: pickRarity(S.rarity), classId: p.classId }));
+        for (let i = 0; i < 2; i++) this.stock[id].push(generateItem({ level: itemLevel(p) + 1, rarity: pickRarity(S.rarity), classId: p.classId, slot: 'weapon', region: 'wueste' }));
       }
     }
     const r = rescueById(id);

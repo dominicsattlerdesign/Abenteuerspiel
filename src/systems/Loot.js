@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { Gear } from './Gear.js';
 import { addOutline } from './Materials.js';
 import { ToonMaterial } from './Materials.js';
-import { RARITIES, CHEST_TYPES, INVENTORY } from '../data/items.js';
-import { randomLoot } from './Items.js';
+import { RARITIES, CHEST_TYPES, INVENTORY, familyOfModel, regionOfArea, REGIONS, BOSS_WEAPONS, bossItemsOf } from '../data/items.js';
+import { randomLoot, bossItem } from './Items.js';
 import { LootRoller } from './LootTable.js';
 import { Chest } from '../entities/Chest.js';
 import { Settings } from './Settings.js';
@@ -303,7 +303,9 @@ export class Loot {
   /** Gegenstände einer Seltenheit erzeugen (passend zur Klasse bevorzugt, siehe loot.js) */
   _items(at, rarities, level, source = 'sonstiges') {
     const cls = this.game.player.classId;
-    for (const r of rarities) { Stats.item(source, r); this._spawn('item', at, { item: randomLoot(level, r, cls) }); }
+    // Regionswaffen fallen nur in ihrer Region (Dorf: keine)
+    const region = regionOfArea(this.game.world?.areaId);
+    for (const r of rarities) { Stats.item(source, r); this._spawn('item', at, { item: randomLoot(level, r, cls, region) }); }
   }
 
   /** Beute eines besiegten Gegners würfeln (Chancen: src/data/loot.js) */
@@ -325,12 +327,35 @@ export class Loot {
     return this._spawn('crystal', at, { el: randomCrystal() });
   }
 
+  /**
+   * Legendäre Boss-Waffe (nur von diesem Boss): beim ersten Sieg sicher, danach mit BOSS_WEAPONS.chance %.
+   * Bevorzugt die Waffe, die zur Klasse der Figur passt. Zähler pro Boss im Spielstand (lootState.bossWeapons).
+   */
+  _bossWeapon(at, level) {
+    const region = regionOfArea(this.game.world?.areaId);
+    const boss = region && REGIONS[region].boss;
+    const list = boss ? bossItemsOf(boss) : [];
+    if (!list.length) return;
+    const st = (this.game.lootState ??= { sinceLegendary: 0 });
+    const got = (st.bossWeapons ??= {});
+    const chance = got[boss] ? BOSS_WEAPONS.chance : BOSS_WEAPONS.first;
+    if (Math.random() * 100 >= chance) return;
+    const cls = this.game.player.classId;
+    const own = list.filter((t) => t.klasse.includes(cls));
+    const pool = own.length && Math.random() * 100 < BOSS_WEAPONS.ownClass ? own : list;
+    const t = pool[Math.floor(Math.random() * pool.length)];
+    got[boss] = (got[boss] || 0) + 1;
+    Stats.item('boss-waffe', 'legendary');
+    this._spawn('item', at, { item: bossItem(t, level) });
+  }
+
   /** Beute des Endbosses: 2–3 Gegenstände (mind. 1× selten), viel Gold, Tränke */
   bossDrop(at, level, over = null) {
     const d = this.roller.boss(over);
     for (let i = 0; i < 5; i++) this._spawn('gold', at, { amount: Math.round(d.gold / 5) });
     Stats.gold('boss', d.gold);
     this._items(at, d.items, level, 'boss');   // Gegenstandslevel = Gegnerlevel
+    this._bossWeapon(at, level);
     for (let i = 0; i < d.potions; i++) this._spawn('potion', at, { potion: i % 2 ? 'mana' : 'health' });
     this.maybeCrystal(at, CRYSTAL_RULES.drop.boss);
   }
@@ -512,7 +537,7 @@ export class Loot {
 export function itemModel(item, flat = true) {
   const m = item?.modelId && Gear.create(item.modelId, { legendary: item.rarity === 'legendary' });
   if (!m) return null;
-  const lying = flat && /^(sword|axe|mace|shield|bow|staff|nature|quiver)/.test(item.modelId);
+  const lying = flat && ['sword', 'axe', 'mace', 'shield', 'bow', 'staff', 'nature', 'quiver'].includes(familyOfModel(item.modelId));
   if (lying) m.rotation.x = -Math.PI / 2;
   const box = new THREE.Box3().setFromObject(m);
   const c = box.getCenter(new THREE.Vector3());
