@@ -27,6 +27,9 @@ function radius(o) {
   return u.rad;
 }
 
+/** Dorf-Tiere/Bewohner: so weit weg (m), dass sie nicht gezeichnet und nicht animiert werden (graphics.js → detailDistance) */
+export function tooFar(dist) { return dist > (Quality.g.detailDistance ?? Infinity); }
+
 export class DetailBudget {
   constructor(scene) {
     this.scene = scene;

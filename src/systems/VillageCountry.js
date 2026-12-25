@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { addOutline } from './Materials.js';
+import { addOutline, addMergedOutline } from './Materials.js';
+import { tooFar } from './DetailBudget.js';
 import { Models } from './Models.js';
 import { animalPart, driveAnimal } from './Animals.js';
 import { scanMarks } from './VillageBuilder.js';
@@ -80,14 +81,16 @@ export class VillageCountry {
         if (!byMat.has(o.material)) byMat.set(o.material, []);
         byMat.get(o.material).push(g.index ? g.toNonIndexed() : g);
       });
+      const outlined = [];
       for (const [mat, geos] of byMat) {
         const geo = mergeGeometries(geos);
         if (!geo) continue;
         const mesh = new THREE.Mesh(geo, mat);
         mesh.castShadow = mesh.receiveShadow = true;
         this.root.add(mesh);
-        if (!/^glow|window/.test(mat.name || '')) addOutline(mesh, { width: 0.03 });
+        if (!/^glow|window/.test(mat.name || '') && !mat.transparent && !mat.isMeshBasicMaterial) outlined.push(mesh);
       }
+      addMergedOutline(this.root, outlined, { width: 0.03 });   // eine Kontur je Gegend (statt je Material)
     }
     this.root.remove(temp);
   }
@@ -373,7 +376,10 @@ export class VillageCountry {
           o.rotation.y = A.yaw;
         }
       }
-      driveAnimal(A.a, dt, null, speed);
+      // weit weg (niedrige Grafikstufen): nicht zeichnen, nicht animieren
+      const far = tooFar(dP);
+      o.visible = !far;
+      if (!far) driveAnimal(A.a, dt, null, speed);
       A.call -= dt;
       if (A.call <= 0) {
         A.call = rnd(...F.every) * (F.flock ? 2 : 1);
@@ -443,7 +449,9 @@ export class VillageCountry {
           B.yaw = a;
           this.game.audio?.play('flutter', 0.4);
         }
-        driveAnimal(B.a, dt, null, 0);
+        const far = B.state === 'sit' && tooFar(d);
+        o.visible = !far;
+        if (!far) driveAnimal(B.a, dt, null, 0);
       } else if (B.state === 'fly') {
         o.position.addScaledVector(B.vel, dt);
         B.vel.y += dt * 0.6;
@@ -535,7 +543,8 @@ export class VillageCountry {
       }
       p.pos.y = this.world.heightAt(p.pos.x, p.pos.z);
       P.group.rotation.y = p.yaw;
-      if (P.anim) {
+      P.group.visible = !tooFar(dPlayer);
+      if (P.anim && P.group.visible) {
         P.anim.play(anim);
         if (P.anim.current) P.anim.current.timeScale = moving ? speed / 1.4 : 1;
         P.anim.update(dt);

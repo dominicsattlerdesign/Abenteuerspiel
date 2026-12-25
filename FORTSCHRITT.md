@@ -370,3 +370,23 @@ Handy gegenprüfen.
 - Rare Regionswaffen tragen weiter zufällige Vorsilben („Drachen-Bernsteinklinge“); nur die legendären behalten ihren Namen.
 - Der Test lief mit Skripten (Teleport, gezielte Käufe), nicht als komplettes Durchspielen mit Kämpfen und Bossen.
 
+## 9b. Dorf weiter optimiert ✅
+Nach dem Abschluss-Test war das Dorf der schwerste Ort. Drei weitere Hebel:
+- **Eine Kontur für die ganze Deko:** Dorf-Deko und Umgebung waren schon je Material zusammengefügt, aber jedes Material hatte
+  eine eigene Konturhülle (~50 Zeichenaufrufe). Neu `addMergedOutline` in `Materials.js`: eine Hülle für alle festen
+  Deko-Teile (VillageLife) bzw. je Gegend (VillageCountry). Aussehen gleich.
+- **Ferne Tiere und Bewohner** (Weidetiere, Gänse, Dachvögel, Dorfbewohner mit Tagesablauf) werden ab `detailDistance`
+  (graphics.js: 36 / 36 / 50 / 80 m / nie) weder gezeichnet noch animiert – spart auch Rechenzeit. Der obere Bildrand
+  liegt etwa 28 m (PC) bis 33 m (Handy quer) entfernt, darum fällt das Ausblenden nicht auf.
+- **Schattenbereich:** liegt jetzt `SHADOW_AHEAD` = 3 m in Blickrichtung vor der Figur (die Kamera sieht hinter der Figur
+  nur ~13 m, vor ihr bis ~28 m) und ist auf den niedrigen Stufen etwas kleiner (`shadowSpan` 18 statt 19 m).
+
+Draw Calls Dorfplatz (Software-Grafik, 1280 × 720) – vor Schritt 9 → nach Schritt 9 → jetzt:
+„Sehr niedrig“ 557 → 434 → 355 · „Niedrig“ 957 → 677 → ~580 · „Mittel“ 1072 → 857 → 770 · „Hoch“ 976 → 911 · „Ultra“ 1018 → 953.
+Handy (Pixel-7-Nachbildung) Dorfplatz: „Sehr niedrig“ 287 → 231, „Niedrig“ 536 → ~460; Bergviertel 149 → 120 / 229 → 188.
+Gebiete auf „Niedrig“: Wald tief 627 → 441, Wüste 360–370, Alm 309, Tannenwald 420–450 (Zufallsschwankung durch Tiere).
+Keine Fehler in allen Läufen.
+
+Offen: Häuser behalten je eine eigene Kontur (Türen und Baustufen bewegen sich), der Boden des Dorfs hat 172 000 Dreiecke
+(ein Zeichenaufruf, für Handys unkritisch). Echte FPS auf einem Handy bitte weiter gegenprüfen.
+

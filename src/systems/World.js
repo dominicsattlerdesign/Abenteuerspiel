@@ -9,7 +9,7 @@ import { Vegetation, WIND } from './Vegetation.js';
 import { Trees } from './Trees.js';
 import { PALETTE } from '../data/palette.js';
 import { Quality } from './Quality.js';
-import { GRAPHICS, LOD_BUFFER } from '../data/graphics.js';
+import { GRAPHICS, LOD_BUFFER, SHADOW_AHEAD } from '../data/graphics.js';
 import { chunkInstances } from './Chunks.js';
 import { Atmosphere, clearAtmosphere } from './Atmosphere.js';
 import { ravineZ } from '../data/forestDetail.js';
@@ -25,6 +25,8 @@ const GRASS_BUILD = Math.max(...Object.values(GRAPHICS).map((g) => g.grass));
  * Liefert außerdem Hindernisse (Kreise) für einfache Kollision.
  */
 const lambert = (color, extra = {}) => new ToonMaterial({ color, flatShading: true, ...extra });
+
+const _ahead = new THREE.Vector3();
 
 export class World {
   /** @param {'forest'|'village'} areaId */
@@ -116,6 +118,12 @@ export class World {
       this.sun.shadow.mapSize.set(sh, sh);
       this.sun.shadow.map?.dispose(); this.sun.shadow.map = null;
     }
+    const span = G.shadowSpan ?? 19;
+    if (span !== this.shadowSpan) {
+      this.shadowSpan = span;
+      Object.assign(this.sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
+      this.sun.shadow.camera.updateProjectionMatrix();
+    }
     this._cullT = 0; this._lodFocus = null;
   }
 
@@ -161,7 +169,7 @@ export class World {
     sun.shadow.mapSize.set(size, size);
     sun.castShadow = Quality.g.shadows > 0;
     // Enger Schattenbereich um die Figur (folgt ihr) -> scharfe Schatten
-    const s = this.shadowSpan = 19;
+    const s = this.shadowSpan = Quality.g.shadowSpan ?? 19;   // je Grafikstufe (graphics.js)
     Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 80 });
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.03;
@@ -356,6 +364,7 @@ export class World {
   }
 
   update(dt, t, camera) {
+    if (camera) this._cam = camera;   // Blickrichtung für den Schattenbereich (followTarget)
     for (const f of this.tickers) f(dt, t);
     if (camera) this.sky.update(dt, camera);
     this.atmosphere?.update(dt, t, camera);
@@ -418,7 +427,14 @@ export class World {
 
   /** Lässt den Sonnenschatten dem Spieler folgen (spart Schattenauflösung). */
   followTarget(target) {
-    const p = snapToShadowTexels(target, (this.shadowSpan * 2) / this.sun.shadow.mapSize.x, this.snapShadow ?? true, this.sunOffset);
+    // Schattenbereich etwas in Blickrichtung vor die Figur schieben (dort sieht man mehr vom Boden)
+    let focus = target;
+    if (this._cam && SHADOW_AHEAD) {
+      const f = this._cam.getWorldDirection(_ahead);
+      f.y = 0;
+      if (f.lengthSq() > 1e-4) focus = f.normalize().multiplyScalar(SHADOW_AHEAD).add(target);
+    }
+    const p = snapToShadowTexels(focus, (this.shadowSpan * 2) / this.sun.shadow.mapSize.x, this.snapShadow ?? true, this.sunOffset);
     this.sun.position.copy(p).add(this.sunOffset);
     this.sun.target.position.copy(p);
     if (this.atmosphere) this.atmosphere.focus.copy(target);

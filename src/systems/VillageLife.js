@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ToonMaterial, toon, addOutline } from './Materials.js';
+import { ToonMaterial, toon, addOutline, addMergedOutline } from './Materials.js';
+import { tooFar } from './DetailBudget.js';
 import { Models } from './Models.js';
 import { animalPart, driveAnimal } from './Animals.js';
 import { scanMarks } from './VillageBuilder.js';
@@ -112,14 +113,16 @@ export class VillageLife {
       byMat.get(key).push(g.index ? g.toNonIndexed() : g);
     });
     this.root.remove(temp);
+    const outlined = [];
     for (const [mat, geos] of byMat) {
       const geo = mergeGeometries(geos);
       if (!geo) continue;
       const mesh = new THREE.Mesh(geo, mat);
       mesh.castShadow = mesh.receiveShadow = true;
       this.root.add(mesh);
-      if (!/^glow/.test(mat.name || '')) addOutline(mesh, { width: 0.03 });
+      if (!/^glow/.test(mat.name || '') && !mat.transparent && !mat.isMeshBasicMaterial) outlined.push(mesh);
     }
+    addMergedOutline(this.root, outlined, { width: 0.03 });   // eine Kontur für die ganze Deko (statt je Material)
     // Wimpelketten + Wäscheleine
     const at = (id, key) => posts[id]?.[key]?.[0]?.getWorldPosition(new THREE.Vector3());
     this.flags = [];
@@ -726,7 +729,9 @@ export class VillageLife {
           moving = true;
         }
       }
+      P.group.visible = !tooFar(dPlayer);   // weit weg (niedrige Grafikstufen): nicht zeichnen, nicht animieren
       if (P.anim) {
+        if (!P.group.visible) { P.group.rotation.y = v.yaw; continue; }
         // Blender-Figur: Animation passend zum Tun
         P.anim.play(v.wave > 0 ? 'wave' : d.work === 'sweep' ? 'work' : moving ? 'walk' : 'idle');
         if (P.anim.current) P.anim.current.timeScale = moving ? (d.speed || 1.4) / 1.4 : 1;

@@ -30,6 +30,10 @@
  *   shadowMinSize   nur Teile ab diesem Radius (m) werfen echte Schatten (kleine Teile wie Hühner-Füße, Laternen,
  *                   Tassen nicht) – spart viele Schatten-Zeichenaufrufe (src/systems/DetailBudget.js)
  *   outlineMinSize  Kontur (dunkler Rand) nur um Teile ab diesem Radius (m); ganz kleine Teile ohne Kontur
+ *   detailDistance  Dorf-Tiere und Bewohner weiter weg als so viele Meter (vom Helden) werden nicht gezeichnet und nicht
+ *                   animiert (Bildrand oben liegt etwa 28 m (PC) bis 33 m (Handy quer) entfernt)
+ *   shadowSpan      halbe Kantenlänge (m) des Bereichs um die Figur, in dem die Sonne Schatten wirft (kleiner = weniger
+ *                   Schattenwerfer, schärfere Schatten); liegt SHADOW_AHEAD m in Blickrichtung vor der Figur
  *   eyeGlints       kleine Lichtpunkte in den Augen von Tieren und Figuren zeichnen
  */
 export const GRAPHICS = {
@@ -40,7 +44,7 @@ export const GRAPHICS = {
     particles: 0.35, animals: 0.4, fog: 'simple', godRays: false, water: 'simple',
     rim: false, cookies: false, foreground: false, detailTier: 1,
     snow: 350, trails: 'decal', trailRes: 0, ice: 'simple', aurora: false,
-    shadowMinSize: 0.6, outlineMinSize: 0.45, eyeGlints: false,
+    shadowMinSize: 0.6, outlineMinSize: 0.45, detailDistance: 36, shadowSpan: 18, eyeGlints: false,
   },
   low: {
     name: ':slow: Niedrig', pixelRatio: 1, shadows: 1024, softShadows: false,
@@ -49,7 +53,7 @@ export const GRAPHICS = {
     particles: 0.6, animals: 0.7, fog: 'simple', godRays: false, water: 'simple',
     rim: true, cookies: false, foreground: true, detailTier: 1,
     snow: 800, trails: 'map', trailRes: 384, ice: 'simple', aurora: false,
-    shadowMinSize: 0.6, outlineMinSize: 0.3, eyeGlints: false,
+    shadowMinSize: 0.6, outlineMinSize: 0.3, detailDistance: 36, shadowSpan: 18, eyeGlints: false,
   },
   medium: {
     name: ':face: Mittel', pixelRatio: 1.25, shadows: 2048, softShadows: true,
@@ -58,7 +62,7 @@ export const GRAPHICS = {
     particles: 0.85, animals: 1, fog: 'height', godRays: false, water: 'full',
     rim: true, cookies: true, foreground: true, detailTier: 2,
     snow: 1600, trails: 'map', trailRes: 512, ice: 'full', aurora: true,
-    shadowMinSize: 0.3, outlineMinSize: 0, eyeGlints: true,
+    shadowMinSize: 0.3, outlineMinSize: 0, detailDistance: 50, shadowSpan: 19, eyeGlints: true,
   },
   high: {
     name: ':sparkle: Hoch', pixelRatio: 1.5, shadows: 2048, softShadows: true,
@@ -67,7 +71,7 @@ export const GRAPHICS = {
     particles: 1, animals: 1, fog: 'height', godRays: true, water: 'full',
     rim: true, cookies: true, foreground: true, detailTier: 3,
     snow: 2600, trails: 'map', trailRes: 768, ice: 'full', aurora: true,
-    shadowMinSize: 0.15, outlineMinSize: 0, eyeGlints: true,
+    shadowMinSize: 0.15, outlineMinSize: 0, detailDistance: 80, shadowSpan: 19, eyeGlints: true,
   },
   ultra: {
     name: ':el_frost: Ultra', pixelRatio: 2, shadows: 4096, softShadows: true,
@@ -76,9 +80,12 @@ export const GRAPHICS = {
     particles: 1.25, animals: 1.2, fog: 'height', godRays: true, water: 'full',
     rim: true, cookies: true, foreground: true, detailTier: 3,
     snow: 4000, trails: 'map', trailRes: 1024, ice: 'full', aurora: true,
-    shadowMinSize: 0, outlineMinSize: 0, eyeGlints: true,
+    shadowMinSize: 0, outlineMinSize: 0, detailDistance: Infinity, shadowSpan: 19, eyeGlints: true,
   },
 };
+/** Der Schattenbereich liegt so viele Meter in Blickrichtung vor der Figur: Die Kamera sieht hinter der Figur nur
+ *  ~13 m, vor ihr bis ~28 m – so fällt der Schatten dorthin, wo man ihn sieht. */
+export const SHADOW_AHEAD = 3;
 export const GRAPHICS_ORDER = ['veryLow', 'low', 'medium', 'high', 'ultra'];
 
 /** Abstand (m) um die Grenzen herum, in dem nicht umgeschaltet wird – verhindert Flackern beim Hin- und Herlaufen */

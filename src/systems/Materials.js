@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OUTLINE } from '../data/palette.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * Einheitliches Material für das ganze Spiel (siehe ART_STYLE.md):
@@ -226,3 +227,36 @@ export function addOutline(obj, o = {}) {
   }
   return meshes.length;
 }
+
+/**
+ * Eine gemeinsame Kontur für viele feste Teile (z. B. Dorf-Deko, je Material schon zusammengefügt):
+ * statt einer Hülle je Mesh nur eine Hülle für alle – ein Zeichenaufruf statt vieler.
+ * Die Meshes müssen unbewegt sein; ihre Lage wird in die Hülle eingerechnet (relativ zu `parent`).
+ */
+export function addMergedOutline(parent, meshes, o = {}) {
+  parent.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(parent.matrixWorld).invert();
+  const geos = [];
+  for (const m of meshes) {
+    if (!m.isMesh || !m.geometry?.attributes.position) continue;
+    m.updateMatrixWorld(true);
+    let g = new THREE.BufferGeometry();
+    g.setAttribute('position', m.geometry.attributes.position.clone());
+    if (m.geometry.index) g.setIndex(m.geometry.index.clone());
+    g = g.index ? g.toNonIndexed() : g;
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+    g.computeVertexNormals();
+    geos.push(g);
+  }
+  const geo = geos.length && mergeGeometries(geos);
+  if (!geo) return null;
+  ensureOutlineNormals(geo);
+  const hull = new THREE.Mesh(geo, outlineMaterial(o.color ?? OUTLINE.color, Math.round((o.width ?? OUTLINE.width) * 1000) / 1000, 0));
+  hull.userData.noOutline = true;
+  hull.castShadow = hull.receiveShadow = false;
+  hull.raycast = () => {};
+  hull.name = 'mergedOutline';
+  parent.add(hull);
+  return hull;
+}
+
