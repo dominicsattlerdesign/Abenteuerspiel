@@ -748,74 +748,108 @@ def axe_head(bm, M, prof, mat, edge_mat, edge_idx, th=0.015):
 
 
 def wald_axe(t):
+    """Waldaxt: krummer Ast als Stiel, Keil aus Feuerstein (ab Selten Stahl) mit Ranken festgebunden, oben treibt der Ast aus."""
     def mk(bm, M):
-        axe_haft(bm, M, 'barkLight', 'silk' if t >= 2 else 'hemp')
-        twisted(bm, M('vine'), 0.12, 0.38, 0.017, strands=1, turns=3, sr=0.0035)
-        # blattförmiger Kopf
-        prof = [(0.03, 0.4), (0.03, 0.5), (-0.03, 0.51), (-0.09, 0.54), (-0.14, 0.53), (-0.17, 0.47), (-0.16, 0.39), (-0.13, 0.34),
-                (-0.08, 0.36), (-0.03, 0.4)]
-        axe_head(bm, M, prof, M('iron' if t < 2 else 'steel'), M('steel'), [3, 4, 5, 6, 7])
-        # Blattadern
-        sweep(bm, [Vector((-0.02, 0.45, 0.012)), Vector((-0.1, 0.45, 0.01)), Vector((-0.155, 0.45, 0.006))], circle(0.003, 4),
-              up=Z, mi=M('bark' if t < 2 else 'glowAmber'))
-        lathe(bm, [(0.38, 0.021), (0.52, 0.021)], segs=8, mi=M('bark'))
+        haft = [Vector((0.006 * math.sin(i * 0.9), -0.16 + 0.07 * i, 0.012 * math.sin(i * 0.5))) for i in range(10)]
+        haft[-1] = haft[-1] + Vector((0.025, 0.0, 0))
+        sweep(bm, haft, circle(0.018, 7), up=Z, mi=M('barkLight'), scale=[1.0] * 8 + [0.9, 0.55])
+        grip_wrap(bm, M('silk' if t >= 2 else 'hemp'), -0.08, 0.06, 0.019, bands=4)
+        ico(bm, haft[4] + Vector((0.016, 0, 0)), 0.012, mi=M('bark'), sub=1, scale=(1, 1.3, 1))
+        # Keil: dicker Rücken am Stiel, Schneide weit draußen; Form wie ein Faustkeil
+        stone = M(('stoneDark', 'stoneMid', 'steel', 'steel')[t])
+        prof = [(0.0, 0.40), (0.0, 0.50), (-0.06, 0.53), (-0.13, 0.52), (-0.17, 0.48), (-0.165, 0.42), (-0.12, 0.38), (-0.05, 0.38)]
+        plate(bm, prof, X, Y, thick_fn=lambda a, b: 0.02 * max(0.15, 1 + a / 0.2), mi=stone)
+        if t >= 2:    # Stahlschneide mit Bernstein-Ader
+            sweep(bm, [Vector((-0.12, 0.395, 0.01)), Vector((-0.08, 0.45, 0.012)), Vector((-0.12, 0.505, 0.01))], circle(0.004, 4),
+                  up=Z, mi=M('glowAmber' if t == 3 else 'amber'))
+        # Ranken-Bindung kreuzweise um Kopf und Stiel
+        for s in (1, -1):
+            pts = [Vector((0.03 * math.cos(a), 0.45 + s * 0.05 * math.sin(a) + 0.02 * a / 6.28 * s, 0.03 * math.sin(a)))
+                   for a in (i * 0.45 for i in range(15))]
+            sweep(bm, pts, circle(0.0045, 4), up=Y, mi=M('vine'))
+        # Wurzelkrallen halten den Keil
+        for s in (1, -1):
+            sweep(bm, [Vector((0.015, 0.45 + s * 0.05, 0)), Vector((-0.02, 0.45 + s * 0.07, s * 0.008)), Vector((-0.06, 0.45 + s * 0.065, 0.0))],
+                  circle(0.006, 5), up=Z, mi=M('bark'), scale=[1.1, 0.9, 0.3])
+        # Austrieb oben
+        top = haft[-1]
+        for k in range(2 + t):
+            leaf(bm, top + Vector((0, 0.01 * k, 0)), Z, Vector((0.5 - 0.4 * k, 1, 0)).normalized(), 0.04 + 0.006 * k, M('moss'), fold=0.004)
         if t >= 1:
-            leaves_around(bm, M, Vector((0, 0.52, 0)), 2 + t, 0.04, seed=t)
-        if t >= 2:
-            ico(bm, Vector((0.005, 0.45, 0.02)), 0.012, mi=M('glowAmber' if t == 3 else 'amber'), sub=1, scale=(1, 1, 0.6))
-            ico(bm, Vector((0.005, 0.45, -0.02)), 0.012, mi=M('glowAmber' if t == 3 else 'amber'), sub=1, scale=(1, 1, 0.6))
+            ico(bm, Vector((0.012, 0.3, 0.012)), 0.016, mi=M('moss'), sub=1, scale=(1.4, 1, 1))
         if t == 3:
+            ico(bm, Vector((-0.03, 0.45, 0.025)), 0.014, mi=M('glowAmber'), sub=2, scale=(1, 1, 0.6))
             spores('spores', M, Vector((-0.08, 0.5, 0)), 6, 0.06, seed=41)
     return mk
 
 
 def wueste_axe(t):
+    """Mondsichel-Axt: große Sichelklinge, nur an zwei Bronzestegen am Stiel befestigt (offene Fenster dazwischen)."""
     def mk(bm, M):
-        axe_haft(bm, M, 'woodWalnut', 'sandCloth' if t < 2 else 'sunCloth')
-        # Sichel-Axt (Halbmond)
-        pts = []
-        for i in range(11):
-            a = -1.1 + 2.2 * i / 10
-            pts.append((-0.05 - math.cos(a) * (0.11 + 0.01 * t), 0.45 + math.sin(a) * (0.1 + 0.01 * t)))
-        prof = [(0.025, 0.5), (-0.03, 0.52)] + list(reversed(pts)) + [(-0.03, 0.38), (0.025, 0.4)]
-        axe_head(bm, M, prof, M('bronze' if t < 3 else 'oldGold'), M('copper'), list(range(2, 2 + len(pts))))
-        lathe(bm, [(0.38, 0.021), (0.52, 0.021)], segs=8, mi=M('copper'))
-        # Loch in der Klinge angedeutet (dunkle Scheibe) + Sonnenstein
-        c = Vector((-0.07, 0.45, 0))
-        lathe(bm, [(-0.0165, 0.0), (-0.0165, 0.022), (0.0165, 0.022), (0.0165, 0.0)], segs=12, mi=M('chitin' if t < 2 else 'bronze'),
-              center=c, rot=Matrix.Rotation(math.pi / 2, 3, 'X'))
-        if t >= 1:
+        axe_haft(bm, M, 'woodWalnut', 'sandCloth' if t < 2 else 'sunCloth', length=0.6)
+        c = Vector((0.0, 0.43, 0))
+        Ro, Ri = 0.17 + 0.012 * t, 0.12 + 0.012 * t
+        a0, a1 = 2.05, 4.23          # Bogen auf der −X-Seite
+        n = 12
+        outer = [(c.x + math.cos(a0 + (a1 - a0) * i / n) * Ro, c.y + math.sin(a0 + (a1 - a0) * i / n) * Ro) for i in range(n + 1)]
+        inner = [(c.x + math.cos(a0 + (a1 - a0) * i / n) * Ri, c.y + math.sin(a0 + (a1 - a0) * i / n) * Ri) for i in range(n + 1)]
+        thf = lambda a, b: 0.009 * max(0.25, 1 - (math.hypot(a - c.x, b - c.y) - Ri) / (Ro - Ri) * 0.8)  # noqa: E731
+        for i in range(n):   # aus konvexen Vierecken (ein einzelnes konkaves Vieleck zerfällt beim Export falsch)
+            plate(bm, [outer[i + 1], outer[i], inner[i], inner[i + 1]], X, Y, thick_fn=thf, mi=M('bronze' if t < 3 else 'oldGold'))
+        sweep(bm, [Vector((x * 1.0 - 0.002, y, 0)) for x, y in outer[1:-1]], [(0.005, 0.0022), (-0.005, 0.0022), (-0.005, -0.0022), (0.005, -0.0022)],
+              up=Z, mi=M('copper' if t < 2 else 'steel'))
+        # zwei Stege vom Stiel zu den Sichelenden
+        for i in (1, n - 1):
+            x, y = inner[i]
+            p0, p1 = Vector((0.0, y, 0)), Vector((x + 0.01, y, 0))
+            mid = (p0 + p1) / 2
+            box(bm, mid, ((p0 - p1).length / 2 + 0.01, 0.012, 0.011), mi=M('copper' if t < 3 else 'oldGold'), bevel=0.003)
+            lathe(bm, [(y - 0.018, 0.021), (y + 0.018, 0.021)], segs=8, mi=M('copper'))
+        if t >= 1:   # Sonnenscheibe zwischen den Stegen am Stiel
+            sc = Vector((-0.004, c.y, 0))
+            for k in range(8):
+                a = 2 * math.pi * k / 8
+                plate(bm, [(0.018, -0.005), (0.034, 0), (0.018, 0.005)], Vector((math.cos(a), math.sin(a), 0)),
+                      Vector((-math.sin(a), math.cos(a), 0)), origin=sc, thick=0.003, mi=M('bronze'))
             for s in (1, -1):
-                gem(bm, c + Vector((0, 0, s * 0.017)), 0.012, 0.012, M('glowSun' if t >= 2 else 'amber'), n=6, up=Vector((0, 0, s)))
+                gem(bm, sc + Vector((0, 0, s * 0.02)), 0.014, 0.012, M('glowSun' if t >= 2 else 'amber'), n=6, up=Vector((0, 0, s)))
+        lathe(bm, [(0.6, 0.016), (0.63, 0.02), (0.66, 0.0)], segs=8, mi=M('copper'))
         if t == 3:
-            sweep(bm, [Vector((0, 0.38, 0.02)), Vector((0.02, 0.34, 0.03)), Vector((0.018, 0.28, 0.035))], circle(0.006, 5), up=Z,
+            sweep(bm, [Vector((0, 0.3, 0.02)), Vector((0.02, 0.26, 0.03)), Vector((0.018, 0.2, 0.035))], circle(0.006, 5), up=Z,
                   mi=M('sunCloth'), scale=[0.6, 1, 1.4])
     return mk
 
 
 def frost_axe(t):
+    """Doppelaxt der Frostzinnen: zwei Klingen (ab Magisch aus Eis) um einen Stahlkern, oben ein Eisdorn."""
     def mk(bm, M):
-        axe_haft(bm, M, 'woodAlpineDark', 'furPale' if t >= 1 else 'leatherNut')
-        prof = [(0.03, 0.41), (0.03, 0.51), (-0.02, 0.505), (-0.065, 0.495), (-0.11, 0.55), (-0.155, 0.57), (-0.168, 0.5),
-                (-0.162, 0.42), (-0.15, 0.35), (-0.13, 0.31), (-0.11, 0.335), (-0.085, 0.39), (-0.055, 0.42), (-0.02, 0.418)]
-        if t == 0:
-            axe_head(bm, M, prof, M('frostSteel'), M('steel'), [5, 6, 7, 8, 9])
-        else:
-            # Eisklinge: Stahlkern hinten, durchscheinendes Eis vorne
-            plate(bm, [(0.03, 0.41), (0.03, 0.51), (-0.02, 0.505), (-0.065, 0.495), (-0.07, 0.42), (-0.02, 0.418)], X, Y, thick=0.016,
-                  mi=M('frostSteel'))
-            ice = [(-0.06, 0.5), (-0.11, 0.55), (-0.155, 0.575), (-0.172, 0.5), (-0.165, 0.42), (-0.152, 0.35), (-0.13, 0.31),
-                   (-0.105, 0.34), (-0.08, 0.39), (-0.06, 0.42)]
-            plate(bm, ice, X, Y, thick_fn=lambda a, b: 0.012 * max(0.25, 1 - (-0.06 - a) / 0.13), mi=M('glacier'))
+        axe_haft(bm, M, 'woodAlpineDark', 'furPale' if t >= 1 else 'leatherNut', length=0.56)
+        lathe(bm, [(0.39, 0.026), (0.42, 0.03), (0.5, 0.03), (0.53, 0.024)], segs=8, mi=M('frostSteel'))
+        prof = [(-0.02, 0.425), (-0.06, 0.39), (-0.11, 0.33), (-0.15, 0.36), (-0.165, 0.46), (-0.15, 0.56), (-0.11, 0.59), (-0.06, 0.53), (-0.02, 0.495)]
+        mat = M('frostSteel' if t == 0 else 'glacier')
+        for s in (1, -1):
+            poly = [(s * x, y) for x, y in prof]
+            if s < 0:
+                poly = list(reversed(poly))
+            plate(bm, poly, X, Y, thick_fn=lambda a, b: 0.013 * max(0.25, 1 - (abs(a) - 0.02) / 0.15), mi=mat)
+            edge = [Vector((s * (x + 0.002), y, 0)) for x, y in prof[2:7]]
+            sweep(bm, edge, [(0.005, 0.002), (-0.005, 0.002), (-0.005, -0.002), (0.005, -0.002)], up=Z,
+                  mi=M('steel' if t == 0 else ('glacier' if t < 2 else 'glowFrost')))
             if t >= 2:
-                sweep(bm, [Vector((-0.07, y, 0.009)) for y in (0.42, 0.46, 0.5)], circle(0.004, 4), up=Z, mi=M('glowFrost'))
+                for y in (0.43, 0.46, 0.49):
+                    box(bm, Vector((s * 0.06, y, 0.012)), (0.012, 0.003, 0.002), mi=M('glowFrost'))
             if t == 3:
-                for k in range(3):
-                    gem(bm, Vector((-0.17 - 0.005 * k, 0.38 + 0.06 * k, 0)), 0.007, 0.04, M('glowFrost'), n=4, up=Vector((-1, 0.2, 0)).normalized())
-        lathe(bm, [(0.38, 0.021), (0.52, 0.021)], segs=8, mi=M('frostSteel'))
-        for y in (0.42, 0.48):
+                for k in range(2):
+                    gem(bm, Vector((s * 0.165, 0.42 + 0.08 * k, 0)), 0.007, 0.04, M('glowFrost'), n=4, up=Vector((s, 0.2, 0)).normalized())
+        gem(bm, Vector((0, 0.56, 0)), 0.014, 0.09 + 0.02 * t, M('frostSteel' if t == 0 else ('glacier' if t < 2 else 'glowFrost')), n=5)
+        for y in (0.43, 0.49):
             for s in (1, -1):
-                rivet(bm, Vector((0.0, y, s * 0.021)), Vector((0, 0, s)), r=0.006, mi=M('steel'))
+                rivet(bm, Vector((0.0, y, s * 0.03)), Vector((0, 0, s)), r=0.006, mi=M('steel'))
+        if t == 3:
+            fb = float_part('shards')
+            for k in range(4):
+                a = 2 * math.pi * k / 4
+                gem(fb, Vector((math.cos(a) * 0.08, 0.62 + 0.03 * (k % 2), math.sin(a) * 0.05)), 0.006, 0.03, M('glowFrost'), n=4, up=Y)
     return mk
 
 
@@ -862,13 +896,19 @@ def boss_kribbel_sword(bm, M):
 
 
 def boss_glut_sword(bm, M):
-    """Glutstachel: speerartiges Schwert, lange schmale Klinge mit Stachelspitze, Chitin-Segmente, glühende Giftdrüse."""
-    blade(bm, M('steel'), 0.62, 0.018, 0.006, y0=0.15, taper=0.9, tip=0.05, ridge=1.3, rings=6)
-    runes(bm, M('glowEmber'), 0.2, 0.6, depth=0.0045, n=5)
-    # Stachelspitze
-    sweep(bm, [Vector((0, 0.77, 0)), Vector((0.01, 0.83, 0)), Vector((0.03, 0.88, 0)), Vector((0.045, 0.89, 0))], circle(0.014, 6),
-          up=Z, mi=M('chitin'), scale=[1, 0.8, 0.45, 0.05])
-    ico(bm, Vector((0.002, 0.79, 0)), 0.018, mi=M('glowVenom'), sub=2, scale=(1, 1.4, 0.8))
+    """Glutstachel: speerartiges Schwert. Schmale Stahlklinge, oben eine gerade Speerspitze aus Chitin mit Giftdrüse darunter."""
+    blade(bm, M('steel'), 0.5, 0.017, 0.006, y0=0.15, taper=0.92, tip=0.0, ridge=1.3, rings=5)
+    # Giftdrüse: leuchtende Kapsel zwischen Klinge und Spitze, in Chitinringen
+    ico(bm, Vector((0, 0.68, 0)), 0.024, mi=M('glowVenom'), sub=2, scale=(1, 1.5, 0.75))
+    for y in (0.645, 0.715):
+        lathe(bm, [(y - 0.008, 0.02), (y, 0.026), (y + 0.008, 0.018)], segs=8, mi=M('chitin'), sx=1.2)
+    # Speerspitze (blattförmig, gerade)
+    head = [(0.0, 0.72), (0.035, 0.76), (0.04, 0.8), (0.024, 0.86), (0.0, 0.93), (-0.024, 0.86), (-0.04, 0.8), (-0.035, 0.76)]
+    plate(bm, head, X, Y, thick_fn=lambda a, b: 0.009 * max(0.2, 1 - abs(a) / 0.045), mi=M('chitin'))
+    sweep(bm, [Vector((0, 0.74, 0.0)), Vector((0, 0.92, 0.0))], circle(0.006, 4, sz=1.6), up=Z, mi=M('oldGold'))
+    for s in (1, -1):   # Widerhaken unten an der Spitze
+        sweep(bm, [Vector((s * 0.03, 0.76, 0)), Vector((s * 0.05, 0.735, 0)), Vector((s * 0.052, 0.71, 0))], circle(0.006, 4),
+              up=Z, mi=M('chitin'), scale=[1, 0.7, 0.15])
     # Chitin-Segmente am Klingenansatz (wie ein Skorpionschwanz)
     for k in range(4):
         y = 0.07 + k * 0.025
@@ -886,6 +926,86 @@ def boss_glut_sword(bm, M):
     pommel_round(bm, M('oldGold'), -0.165, 0.022)
     gem(bm, Vector((0, -0.165, 0.02)), 0.01, 0.012, M('glowEmber'), n=6, up=Z)
     gem(bm, Vector((0, -0.165, -0.02)), 0.01, 0.012, M('glowEmber'), n=6, up=-Z)
+
+
+def boss_kribbel_bow(bm, M):
+    """Netzweberin: Bogen aus zwei Spinnenbeinen (Gelenke, Borsten), Sehne aus Spinnenseide, Giftaugen am Griff."""
+    pts = bow_body(bm, M('chitin'), 0.62, 0.11, recurve=0.06, n=21, thick=1.15)
+    bow_string(bm, M('silk'), pts[0], pts[-1], r=0.002)
+    for i in (4, 8, 12, 16):          # Gelenke
+        ico(bm, pts[i], 0.02, mi=M('furDark'), sub=1, scale=(1.1, 0.8, 1.1))
+    rnd = random.Random(3)
+    for i in range(2, len(pts) - 2):  # Borsten
+        if i % 2 == 0 and i not in (10,):
+            d = Vector((1, rnd.uniform(-0.3, 0.3), rnd.uniform(-0.5, 0.5))).normalized()
+            sweep(bm, [pts[i] + d * 0.012, pts[i] + d * 0.032], circle(0.0025, 3), up=Z, mi=M('furDark'), scale=[1, 0.2])
+    for p, s in ((pts[0], -1), (pts[-1], 1)):   # Klauen-Enden
+        sweep(bm, [p, p + Vector((0.015, s * 0.02, 0)), p + Vector((0.035, s * 0.02, 0))], circle(0.008, 5), up=Z, mi=M('chitin'), scale=[1, 0.7, 0.1])
+    grip_wrap(bm, M('silk'), -0.05, 0.05, 0.02, bands=4)
+    for k in range(4):                # Giftaugen
+        gem(bm, Vector((0.02, -0.02 + 0.013 * k, 0.006 * (1 if k % 2 else -1))), 0.006, 0.006, M('glowVenom'), n=5, up=X)
+    fb = float_part('web')
+    c = Vector((-0.12, 0.0, 0))
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        sweep(fb, [c, c + Vector((math.cos(a) * 0.06, math.sin(a) * 0.06, 0))], circle(0.0012, 3), up=Z, mi=M('silk'))
+    for r in (0.025, 0.045):
+        ring = [c + Vector((math.cos(2 * math.pi * k / 6) * r, math.sin(2 * math.pi * k / 6) * r, 0)) for k in range(7)]
+        sweep(fb, ring, circle(0.001, 3), up=Z, mi=M('silk'))
+
+
+def boss_glut_shield(bm, M):
+    """Panzer des Sandtyrannen: Schild aus überlappenden Chitinplatten, Scheren an den Seiten, glühendes Giftauge in der Mitte."""
+    r, z = 0.28, 0.045
+    round_body(bm, M('chitin'), r, z, 0.013, dome=0.04)
+    dome = lambda x, y: 0.04 * max(0, 1 - (x * x + y * y) / (r * r))  # noqa: E731
+    for k in range(4):   # Plattenkanten quer (wie Panzerringe)
+        y = -r * 0.6 + k * r * 0.4
+        hw = math.sqrt(max(r * r * 0.9 - y * y, 0.001))
+        pts = [Vector((x, y, z + 0.016 + dome(x, y))) for x in (-hw, -hw * 0.5, 0, hw * 0.5, hw)]
+        sweep(bm, pts, [(0.012, 0.0), (-0.012, 0.006), (-0.012, -0.004)], up=Z, mi=M('furDark' if k % 2 else 'chitin'))
+    rim = [(z - 0.016, r * 0.94), (z - 0.016, r * 1.03), (z + 0.006, r * 1.05), (z + 0.018, r * 0.99), (z + 0.016, r * 0.92)]
+    lathe(bm, rim, segs=24, mi=M('oldGold'), rot=ZROT)
+    for s in (1, -1):    # Scheren
+        b = Vector((s * r * 0.95, r * 0.1, z))
+        sweep(bm, [b, b + Vector((s * 0.05, 0.04, 0.01)), b + Vector((s * 0.06, 0.1, 0.01)), b + Vector((s * 0.03, 0.14, 0.01))],
+              circle(0.02, 6), up=Z, mi=M('chitin'), scale=[1, 1.1, 0.8, 0.25])
+        sweep(bm, [b + Vector((s * 0.06, 0.1, 0.01)), b + Vector((s * 0.085, 0.12, 0.01)), b + Vector((s * 0.075, 0.16, 0.01))],
+              circle(0.012, 5), up=Z, mi=M('chitin'), scale=[1, 0.7, 0.2])
+    boss(bm, M('oldGold'), z + 0.04, 0.06, 0.03)
+    ico(bm, Vector((0, 0, z + 0.085)), 0.034, mi=M('glowVenom'), sub=2, scale=(1, 1, 0.6))
+    for k in range(8):
+        a = 2 * math.pi * k / 8
+        gem(bm, Vector((math.cos(a) * 0.075, math.sin(a) * 0.075, z + 0.07)), 0.008, 0.025, M('chitin'), n=4,
+            up=Vector((math.cos(a), math.sin(a), 0.6)).normalized())
+    for k in range(3):   # kleine Giftaugen oben
+        gem(bm, Vector((-0.03 + 0.03 * k, r * 0.72, z + 0.025)), 0.007, 0.007, M('glowEmber'), n=5, up=Z)
+    shield_back(bm, M, h=0.24, z=z - 0.013)
+
+
+def boss_gletscher_staff(bm, M):
+    """Herz des ewigen Winters: Stahlstab mit Runen, offener Kristallkäfig, darin schwebt ein leuchtendes Eisherz."""
+    shaft(bm, M('frostSteel'), -0.74, 0.8, 0.019, n=6, wobble=0.0)
+    lathe(bm, [(-0.79, 0), (-0.77, 0.017), (-0.73, 0.021)], segs=8, mi=M('frostSteel'))
+    gem(bm, Vector((0, -0.82, 0)), 0.012, 0.05, M('glacier'), n=5, up=-Y)
+    for i in range(4):
+        y = -0.06 + i * 0.04
+        lathe(bm, [(y - 0.016, 0.021), (y, 0.026), (y + 0.016, 0.021)], segs=7, mi=M('furPale'))
+    for k in range(6):
+        box(bm, Vector((0, 0.2 + 0.09 * k, 0.019)), (0.003, 0.014, 0.002), mi=M('glowFrost'))
+    lathe(bm, [(0.78, 0.02), (0.82, 0.03), (0.86, 0.026)], segs=8, mi=M('frostSteel'))
+    # Kristallkäfig: 5 gebogene Eiszacken
+    c = Vector((0, 1.0, 0))
+    for k in range(5):
+        a = 2 * math.pi * k / 5
+        d = Vector((math.cos(a), 0, math.sin(a)))
+        sweep(bm, [Vector((0, 0.85, 0)) + d * 0.02, c + d * 0.095 + Vector((0, -0.08, 0)), c + d * 0.1, c + d * 0.06 + Vector((0, 0.12, 0))],
+              circle(0.012, 4), up=d, mi=M('glacier'), scale=[1, 1, 0.8, 0.1])
+    fb = float_part('heart')
+    gem(fb, c + Vector((0, -0.04, 0)), 0.045, 0.16, M('glowFrost'), n=6)
+    for k in range(6):
+        a = 2 * math.pi * k / 6 + 0.3
+        gem(fb, c + Vector((math.cos(a) * 0.15, 0.02 * (k % 2), math.sin(a) * 0.15)), 0.009, 0.05, M('glowFrost'), n=4)
 
 
 def boss_gletscher_sword(bm, M):
@@ -923,7 +1043,8 @@ for _r in REGIONS:
         for _t in range(4):
             MAKERS[f'{_r}_{_ty}_{_t}'] = globals()[f'{_r}_{_ty}'](_t)
 MAKERS.update({'boss_kribbel_sword': boss_kribbel_sword, 'boss_glut_sword': boss_glut_sword,
-               'boss_gletscher_sword': boss_gletscher_sword})
+               'boss_gletscher_sword': boss_gletscher_sword, 'boss_kribbel_bow': boss_kribbel_bow,
+               'boss_glut_shield': boss_glut_shield, 'boss_gletscher_staff': boss_gletscher_staff})
 GROUPS = {r: [k for k in MAKERS if k.startswith(r + '_')] for r in REGIONS}
 GROUPS['boss'] = [k for k in MAKERS if k.startswith('boss_')]
 for _ty in TYPES:
