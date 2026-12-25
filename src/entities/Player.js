@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FACE_EVENTS } from '../data/heroDetail.js';
+import { FACE_EVENTS, FACE_COMBAT, HEAD_LOOK } from '../data/heroDetail.js';
 import { PLAYER, POTIONS } from '../data/config.js';
 import { CLASSES, CLASS_ORDER } from '../data/classes.js';
 import { buildTree, canRemove, TREE_VERSION } from '../data/skilltree.js';
@@ -115,6 +115,33 @@ export class Player {
   emote(event) {
     const e = FACE_EVENTS[event], face = this.parts?.anim?.face;
     if (e && face) face.express(e[0], e[1], e[2]);
+  }
+
+  /**
+   * Kopf und Augen zu einem Punkt drehen (naher Gegner oder Bewohner), null = geradeaus/umherschauen.
+   * `combat`: Gegner nah → konzentrierter Grundausdruck (FACE_COMBAT).
+   */
+  lookAt(pos, combat = false) {
+    const anim = this.parts?.anim, face = anim?.face;
+    if (!anim) return;
+    let yaw = null, pitch = 0;
+    if (pos && this.mesh) {
+      const dx = pos.x - this.position.x, dz = pos.z - this.position.z;
+      let a = Math.atan2(dx, dz) - this.mesh.rotation.y;
+      a = Math.atan2(Math.sin(a), Math.cos(a));
+      if (Math.abs(a) < HEAD_LOOK.ignore) {
+        const H = HEAD_LOOK;
+        yaw = Math.max(-H.maxYaw, Math.min(H.maxYaw, a));
+        pitch = Math.max(-H.maxPitch, Math.min(H.maxPitch, Math.atan2((pos.y || 0) + 1.2 - this.position.y - 1.5, Math.hypot(dx, dz))));
+      }
+    }
+    anim.setLook?.(yaw, pitch);
+    if (face) {
+      if (yaw !== null) face.lookAt(Math.max(-1, Math.min(1, yaw / HEAD_LOOK.eyeYaw)), Math.max(-1, Math.min(1, pitch / 0.4)));
+      else if (this._lookOn) face.lookAt(null);
+      if (combat !== this._combatFace) face.setBase(combat ? FACE_COMBAT.expr : null, FACE_COMBAT.amount);
+    }
+    this._lookOn = yaw !== null; this._combatFace = combat;
   }
 
   /**
@@ -245,6 +272,7 @@ export class Player {
       if (this.mana < cost) { this.events.push({ type: 'noMana' }); return; }
       this.mana -= cost;
       this.cooldownById[id] = def.cooldown;
+      this.emote('strain');   // Fähigkeit: angestrengtes Gesicht
       if (def.element === 'fire' || def.fireCracks) this.fireCasts = (this.fireCasts || 0) + 1;   // wärmt in der Kälte (Cold.js)
     }
     // Angriffstempo macht den Standardangriff schneller

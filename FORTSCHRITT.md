@@ -156,6 +156,22 @@ Regionen von Kaladronien.
   - Alle Werte werden mit gespeichert (`colors.beard/face/scar/freckles/iris`); alte Spielstände ohne diese Werte
     bekommen Standards.
 
+## 4. Spielfiguren – Teil 3: Bewegung und Lebendigkeit ⏸
+- **Umhang und Robe schwingen nach** (`blender/build_heroes.py`): Jeder Punkt von Umhang und Rocksaum bekommt in Blender
+  einen Wert „wie frei“ (oben 0, unten 1) als eigenes Attribut `_sway` (exportiert mit `export_attributes`). Im Spiel
+  schwingt dieser Teil mit derselben Feder wie das Haar, nur stärker (`CLOTH_SWAY` in `heroDetail.js`): Beim Laufen weht
+  der Umhang nach hinten, beim Anhalten pendelt er aus. Kein zusätzlicher Zeichenaufruf, auch auf „Niedrig“ (Handy-Figur).
+- **Kopf und Augen drehen sich** zum Gegner, den die Figur gerade anvisiert, sonst zum nächsten Bewohner in 4,5 m Nähe
+  (`HEAD_LOOK`: Hals 40 %, Kopf 60 %, höchstens ~50°, weiter hinten → geradeaus; die Augen gehen etwas weiter mit).
+  Die Drehung wird nach der Animation aufgesetzt und vor dem nächsten Schritt wieder abgezogen (`Animator._applyLook`).
+- **Gesicht im Kampf:** Ist ein Gegner im Visier, schaut die Figur leicht konzentriert (`FACE_COMBAT`, Grundausdruck unter den
+  Ereignis-Ausdrücken); bei Fähigkeiten angestrengt (`FACE_EVENTS.strain`).
+- **Zwei neue Idle-Varianten** (`blender/build_human.py`): Schultern kreisen (Kopf neigt sich mit) und Zurechtrücken –
+  ohne Waffe in der Hand zieht die Figur die Armschiene am linken Arm zurecht, mit Waffe hebt sie sie an, schaut sie an
+  und dreht sie im Handgelenk (eigene Fassung je Haltung Schwert/Stab/Bogen/Beidhändig). Jetzt 5 Varianten (`IDLE_VARIANTS`).
+- Alle vier Figurendateien (`held_m`, `held_w`, je mit Handy-Fassung) neu gebaut. Test: alter Spielstand (Lv 18) läuft
+  durch alle Gebiete, Händler, Speichern – keine Fehler; „Hoch“ und „Niedrig“ ohne Fehler.
+
 ## 5. NPCs – Teil 1: Oma Linde und Schmied Bruno ⏸
 - **Blender** (`blender/build_villagers.py`): Körper jetzt fast doppelt so fein (`NPC_HQ` = 1,9 × „tris“ aus npcs.json;
   Oma ~11 000, Schmied ~12 000 Dreiecke). Schlanke Fassung für Handys mit `HERO_LOD=1` → `npc_<körper>_lod.glb`.

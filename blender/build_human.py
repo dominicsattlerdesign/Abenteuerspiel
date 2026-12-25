@@ -732,10 +732,18 @@ def make_outfit(body, rig):
 # ---------------------------------------------------------------------------
 def skin_to(obj, rig, weights):
     """weights: Liste je Vertex von {Knochen: Gewicht}"""
+    sway = [0.0] * len(weights)
     for i, w in enumerate(weights):
         for n, a in w.items():
+            if n == '_sway':   # kein Knochen: Nachschwingen (Umhang, Robe) als eigenes Attribut, siehe unten
+                sway[i] = a
+                continue
             g = obj.vertex_groups.get(n) or obj.vertex_groups.new(name=n)
             g.add([i], a, 'REPLACE')
+    # Wie stark ein Punkt der Bewegung nachschwingt (0 fest … 1 frei) – das Spiel liest es als „_sway“
+    if any(sway) and len(sway) == len(obj.data.vertices):
+        at = obj.data.attributes.new('_sway', 'FLOAT', 'POINT')
+        at.data.foreach_set('value', sway)
     obj.parent = rig
     md = obj.modifiers.new('rig', 'ARMATURE'); md.object = rig
 
@@ -1090,6 +1098,33 @@ def animate(rig):
         (50, {'loc': (0.03, 0, -0.008), 'Spine': (0, 4, 0), 'Spine2': (0, -4, 0), 'Head': (0, -3, 0),
               'RightUpLeg': (-8, 0, 0), 'RightLeg': (16, 0, 0), 'RightFoot': (-8, 0, 0)}), (70, {})]),
         cyclic=False, holds=True)
+
+    # Schultern kreisen (erst rechts, dann links, Kopf neigt sich mit)
+    action(rig, 'IdleShoulder', blend([
+        (0, {}), (10, {'RightShoulder': (0, -20, -12), 'Head': (0, 10, 0), 'Spine2': (0, 3, 0)}),
+        (20, {'RightShoulder': (-14, 10, 10), 'Head': (0, 8, 0)}), (30, {'RightShoulder': (10, 4, 14)}),
+        (40, {'LeftShoulder': (0, 20, 12), 'Head': (0, -10, 0), 'Spine2': (0, -3, 0)}),
+        (50, {'LeftShoulder': (-14, -10, -10), 'Head': (0, -8, 0)}), (60, {'LeftShoulder': (10, -4, -14)}),
+        (72, {})]), cyclic=False, holds=True)
+
+    # Zurechtrücken: ohne Waffe in der Hand die Armschiene/den Handschuh am linken Arm zurechtziehen,
+    # mit Waffe die Waffe anheben, ansehen und im Handgelenk drehen (eigene Fassung je Haltung)
+    def adjust(h):
+        if h is None:
+            reach = {'LeftArm@': (0.25, -0.4, -0.88), 'LeftForeArm@': (-0.4, -0.9, 0.12),
+                     'RightArm@': (-0.2, -0.45, -0.87), 'RightForeArm@': (0.5, -0.84, 0.2),
+                     'Head': (16, 0, 0), 'Spine2': (4, 0, 0)}
+            tug = lambda a: add(reach, {'RightHand': (0, a, 0), 'LeftHand': (0, -a * 0.6, 0)})
+            return [(0, {}), (14, reach), (22, tug(18)), (30, tug(-14)), (38, tug(14)), (48, reach), (62, {})]
+        side = 'Left' if 'LeftArm@' in h and 'RightArm@' not in h else 'Right'
+        sx = 1 if side == 'Left' else -1
+        lift = {side + 'Arm@': (0.35 * sx, -0.45, -0.82), side + 'ForeArm@': (0.08 * sx, -0.72, 0.45),
+                'Head': (14, 0, 12 * sx), 'Spine2': (3, 0, 0)}
+        twist = lambda a: add(lift, {side + 'Hand': (0, a, 0)})
+        return [(0, h), (14, add(h, lift)), (24, add(h, twist(28))), (34, add(h, twist(-20))), (44, add(h, lift)), (60, h)]
+    for w, h in HOLDS.items():
+        action(rig, 'IdleAdjust_' + w, blend(adjust(h)), cyclic=False)
+    action(rig, 'IdleAdjust', blend(adjust(None)), cyclic=False)
 
     def walk(t, amp=1.0, run=False):
         a = s(t * 2 * pi)
@@ -1710,7 +1745,8 @@ def export(rig, path):
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True,
                               export_animations=True, export_animation_mode='NLA_TRACKS',
                               export_force_sampling=True, export_def_bones=False, export_skins=True,
-                              export_morph=True, export_morph_normal=False, export_apply=False)
+                              export_morph=True, export_morph_normal=False, export_apply=False,
+                              export_attributes=True)
 
 
 def toon_preview():

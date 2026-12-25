@@ -30,7 +30,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODELS, MODEL_SETTINGS } from '../data/models.js';
 import { applyHeroDetail, FaceRig, matType } from './HeroDetail.js';
-import { HERO_LOD_LEVELS, IDLE_VARIANTS } from '../data/heroDetail.js';
+import { HERO_LOD_LEVELS, IDLE_VARIANTS, HEAD_LOOK, CLOTH_SWAY } from '../data/heroDetail.js';
 import { Quality } from './Quality.js';
 
 /**
@@ -106,6 +106,7 @@ function toMatte(m) {
  */
 export class Animator {
   constructor(root, clips, map = {}) {
+    this.root = root;
     this.mixer = new THREE.AnimationMixer(root);
     this.clips = new Map(clips.map((c) => [c.name, c]));
     this.map = map;
@@ -219,9 +220,39 @@ export class Animator {
     this.current = act;
   }
 
+  /** Kopf zu einem Ziel drehen: Winkel (Bogenmaß) im Modellraum, + = nach links (Modell +x) bzw. oben; null = geradeaus */
+  setLook(yaw, pitch = 0) { this.lookWant = yaw === null ? null : { yaw, pitch }; }
+
+  /** Kopfdrehung nach der Animation aufsetzen (vor dem nächsten Mixer-Schritt wieder abziehen) */
+  _applyLook(dt) {
+    if (this._head === undefined) {
+      this._head = null;
+      this.root.traverse((o) => { if (o.isBone && /Head$/.test(o.name)) this._head = o; if (o.isBone && /Neck$/.test(o.name)) this._neck = o; });
+      this.look = { yaw: 0, pitch: 0 };
+    }
+    if (!this._head) return;
+    const w = this.lookWant || { yaw: 0, pitch: 0 }, k = 1 - Math.exp(-dt * HEAD_LOOK.speed);
+    this.look.yaw += (w.yaw - this.look.yaw) * k; this.look.pitch += (w.pitch - this.look.pitch) * k;
+    this._lookSaved = null;
+    if (Math.abs(this.look.yaw) + Math.abs(this.look.pitch) < 0.01) return;
+    this.root.getWorldQuaternion(_lq);
+    this._lookSaved = [];
+    const share = HEAD_LOOK.neck;
+    for (const [b, f] of [[this._neck, share], [this._head, 1 - share]]) {
+      if (!b?.parent) continue;
+      this._lookSaved.push([b, b.quaternion.clone()]);
+      b.parent.getWorldQuaternion(_pq).invert().multiply(_lq);   // Modellraum → Raum des Elternknochens
+      _ax.set(0, 1, 0).applyQuaternion(_pq); _q1.setFromAxisAngle(_ax, this.look.yaw * f);
+      _ax.set(1, 0, 0).applyQuaternion(_pq); _q2.setFromAxisAngle(_ax, -this.look.pitch * f);
+      b.quaternion.premultiply(_q2).premultiply(_q1);
+    }
+  }
+
   update(dt) {
+    if (this._lookSaved) for (const [b, q] of this._lookSaved) b.quaternion.copy(q);
     this.mixer.update(dt);
     this._idleVariants(dt);
+    this._applyLook(dt);
     this.face?.update(dt);
     this.detail?.update(dt, this.root);
     if (!this.blinkMeshes.length) return;
@@ -232,6 +263,9 @@ export class Animator {
     for (const m of this.blinkMeshes) m.morphTargetInfluences[m.morphTargetDictionary.blink] = k;
   }
 }
+
+const _lq = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+const _ax = new THREE.Vector3();
 
 export const Models = {
   /** Alle vorhandenen Dateien laden. Gibt die Anzahl geladener Modelle zurück. */
@@ -567,10 +601,11 @@ function mergeGroup(parts, mats) {
   if (parts.length < 2) return;
   if (parts.some((p) => p.skeleton.bones[0] !== first.skeleton.bones[0] || !p.bindMatrix.equals(first.bindMatrix))) return;
   const keepAttr = ['position', 'normal', 'skinIndex', 'skinWeight'];
-  const sway = parts.some((p) => matType(p.material.name) === 4);
+  const sway = parts.some((p) => matType(p.material.name) === 4 || p.geometry.attributes._sway);
   const morph = !!first.geometry.morphAttributes.position;
   const geos = parts.map((o) => {
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    const clothSway = g.attributes._sway;
     for (const k of Object.keys(g.attributes)) if (!keepAttr.includes(k)) g.deleteAttribute(k);
     for (const k of Object.keys(g.morphAttributes)) if (!morph || k !== 'position') delete g.morphAttributes[k];
     const n = g.attributes.position.count, col = new Float32Array(n * 3), c = o.material.color;
@@ -581,7 +616,9 @@ function mergeGroup(parts, mats) {
     // Federn: Haar und Bart schwingen nach – oben fest, nach unten zunehmend
     if (sway) {
       const sw = new Float32Array(n);
-      if (matType(o.material.name) === 4) {
+      const cloth = clothSway;   // Umhang/Robe: in Blender je Punkt festgelegt (0 fest … 1 frei)
+      if (cloth) for (let i = 0; i < n; i++) sw[i] = cloth.getX(i) * CLOTH_SWAY;
+      else if (matType(o.material.name) === 4) {
         const P = g.attributes.position;
         let top = -Infinity;
         for (let i = 0; i < n; i++) top = Math.max(top, P.getY(i));

@@ -60,14 +60,22 @@ export const FACE = {
   sootColor: 0x2b2420,     // Ruß (Schmied)
 };
 
-/** Idle-Varianten (Blender-Aktionen IdleLook/IdleStretch/IdleShift): Wartezeit (s) und Überblendung (s) */
-export const IDLE_VARIANTS = { names: ['IdleLook', 'IdleStretch', 'IdleShift'], wait: [5, 11], fade: 0.45 };
+/** Idle-Varianten (Blender-Aktionen IdleLook/IdleStretch/IdleShift/IdleShoulder/IdleAdjust): Wartezeit (s) und Überblendung (s) */
+export const IDLE_VARIANTS = { names: ['IdleLook', 'IdleStretch', 'IdleShift', 'IdleShoulder', 'IdleAdjust'], wait: [5, 11], fade: 0.45 };
 
 /** Gesichtsausdruck bei Spielereignissen: [Ausdruck, Stärke, Dauer s] */
 export const FACE_EVENTS = {
   attack: ['angry', 0.7, 0.7], hurt: ['sad', 0.8, 0.6], levelUp: ['smile', 1, 2.5], loot: ['surprised', 0.8, 1.2],
   dialog: ['smile', 0.45, 0], heal: ['smile', 0.6, 1],
+  strain: ['angry', 1, 0.9],   // Fähigkeit/starker Angriff: angestrengt
 };
+/** Grundausdruck, solange kein Ereignis-Ausdruck läuft: konzentriert, wenn ein Gegner nah ist */
+export const FACE_COMBAT = { expr: 'angry', amount: 0.32 };
+
+/** Kopf und Augen drehen sich zu nahen Gegnern (Ziel) oder Bewohnern.
+ *  maxYaw/maxPitch: so weit dreht der Kopf (Bogenmaß), darüber hinaus nur die Augen; ignore: Ziel weiter hinten → geradeaus;
+ *  neck: Anteil des Halses; speed: Nachführen (1/s); npcRange: Bewohner in dieser Nähe (m); eyeYaw: Kopfwinkel für vollen Augenausschlag */
+export const HEAD_LOOK = { maxYaw: 0.85, maxPitch: 0.35, ignore: 2.1, neck: 0.4, speed: 7, npcRange: 4.5, eyeYaw: 0.9 };
 
 /** Ausdrücke: Überblendzeit (s) und Stärke; Blick: Zeit zwischen Blickwechseln (s) */
 export const EXPRESSIONS = { fade: 0.25, talkRate: 9, idleLook: [1.5, 4.5], lookAmount: 0.85 };
@@ -77,3 +85,5 @@ export const NPC_TALK = { time: 2.6, smile: 0.5, range: 4 };
 
 /** Federn für Haar, Zopf und Umhang: Steifigkeit, Dämpfung, größte Auslenkung (m) */
 export const SPRING = { stiffness: 38, damping: 7, max: 0.09, wind: 0.012 };
+/** Umhang und Robe (Blender-Attribut „_sway“) schwingen stärker als Haar: Faktor auf die Auslenkung */
+export const CLOTH_SWAY = 1.6;

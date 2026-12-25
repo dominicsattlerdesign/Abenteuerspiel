@@ -48,7 +48,7 @@ import { Afterimages } from '../systems/Afterimages.js';
 import { Loot } from '../systems/Loot.js';
 import { RARITIES, SHOP, INVENTORY } from '../data/items.js';
 import { FAINT, CREATION_PORTRAIT, CREATION_VIEW, CAMERA } from '../data/config.js';
-import { NPC_TALK } from '../data/heroDetail.js';
+import { NPC_TALK, HEAD_LOOK } from '../data/heroDetail.js';
 import { AREAS, VILLAGE, doorOf, GEBIETE, gebietById, gebietOffen, bedingungText, WORLD_HOME, AREA_LEVELS } from '../data/areas.js';
 import { Quests } from '../systems/Quests.js';
 import { QuestDialog } from '../ui/QuestDialog.js';
@@ -494,6 +494,7 @@ export class Game {
     const wdt = this.hitStop > 0 ? 0 : dt;
     this.hitStop = Math.max(0, this.hitStop - dt);
     p.update(wdt, this.input, target, this.world);
+    this._heroLook(p, target);
 
     // Angriffe/Fähigkeiten wirken lassen
     this.enemies.hits = 0;
@@ -1175,6 +1176,20 @@ export class Game {
     if (q.bossDefeated && !q.rewardClaimed && !list.length) { this.hud.setQuest(':trophy: <b>Geschafft!</b> Hol dir deine Belohnung bei Oma Linde :person:'); return; }
     const html = list.map((t) => `<div class="qt ${t.main ? 'main' : ''} ${this.quests.st(t.id)}">${t.icon} <b>${t.title}</b><br><small>${this.quests.progressText(t)}</small></div>`).join('');
     this.hud.setQuest(html || ':quest: Neue Aufträge gibt es im Dorf – achte auf :quest:!');
+  }
+
+  /** Held schaut zum Ziel-Gegner oder zum nächsten Bewohner in der Nähe (src/data/heroDetail.js HEAD_LOOK) */
+  _heroLook(p, target) {
+    let pos = target && !target.dead ? target.position : null;
+    if (!pos) {
+      const people = this.interior ? this.interior.npcs : this.village ? this.village.npcs : this.areaNpcs;
+      let best = HEAD_LOOK.npcRange;
+      for (const n of people || []) {
+        const d = n.position.distanceTo(p.position);
+        if (d < best) { best = d; pos = n.position; }
+      }
+    }
+    p.lookAt(pos, !!(target && !target.dead));
   }
 
   /**

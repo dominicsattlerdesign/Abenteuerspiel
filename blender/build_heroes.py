@@ -169,7 +169,8 @@ def skirt(ctx, bm, z_top, z_bot, flare, mat_index=0, segs=22, rings=6, hem_index
             x = q.x
             share_l = min(1, max(0, 0.5 + x / 0.16))
             leg = 0.75 * t ** 1.2
-            weights.append({P + 'Hips': 1 - leg, P + 'LeftUpLeg': leg * share_l, P + 'RightUpLeg': leg * (1 - share_l)})
+            weights.append({P + 'Hips': 1 - leg, P + 'LeftUpLeg': leg * share_l, P + 'RightUpLeg': leg * (1 - share_l),
+                            '_sway': 0.45 * t ** 1.5})   # Saum schwingt etwas nach
         grid.append(row)
     for i in range(rings):
         for j in range(segs):
@@ -204,7 +205,7 @@ def cape(ctx, bm, z_bot, mat_index=0, lining=None, width=1.0, segs=10, rings=8):
             row.append(bm.verts.new(Vector((x, max(y, ctx.cy + 0.1 + 0.08 * t), z))))
             bone_hi = P + 'Spine2'
             lo = min(1, t * 1.2)
-            weights.append({bone_hi: 1 - lo * 0.7, P + 'Spine': lo * 0.4, P + 'Hips': lo * 0.3})
+            weights.append({bone_hi: 1 - lo * 0.7, P + 'Spine': lo * 0.4, P + 'Hips': lo * 0.3, '_sway': t ** 1.3})
         grid.append(row)
     for i in range(rings):
         for j in range(segs):

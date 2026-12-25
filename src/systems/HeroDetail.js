@@ -505,6 +505,8 @@ export class FaceRig {
   get ok() { return this.meshes.length > 0; }
   /** Ausdruck zeigen (null = neutral); `hold` Sekunden, danach zurück (0 = bleibt) */
   express(name, amount = 1, hold = 0) { this.want = name ? { [name]: amount } : null; this.wantT = hold; }
+  /** Grundausdruck, wenn kein anderer läuft (z. B. konzentriert im Kampf); null = neutral */
+  setBase(name, amount = 1) { this.base = name ? { [name]: amount } : null; }
   /** Gesichtsform aus der Charaktererstellung: { face_round: -1..1, … } */
   setShape(shape = {}) { this.shape = shape; }
   /** Reden (Mund bewegt sich) an/aus */
@@ -515,7 +517,8 @@ export class FaceRig {
     if (!this.ok) return;
     const f = Math.min(1, dt / EXPRESSIONS.fade);
     if (this.wantT > 0) { this.wantT -= dt; if (this.wantT <= 0) this.want = null; }
-    for (const k of EXPR) this.expr[k] += ((this.want?.[k] || 0) - this.expr[k]) * f;
+    const goal = this.want || this.base;
+    for (const k of EXPR) this.expr[k] += ((goal?.[k] || 0) - this.expr[k]) * f;
     // Blick: Ziel oder kleine Blickwechsel
     this.gazeT -= dt;
     if (this.target) this.gazeWant = this.target;
