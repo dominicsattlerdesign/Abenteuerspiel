@@ -266,10 +266,17 @@ def belt(ctx, bm, z, mat_index, buckle_index, offset=0.004, pouch=True):
     front = (hit[0].y if hit[0] is not None else min(ctx.waist_ys)) - offset - 0.013
     box(bm, Vector((0, front - 0.006, z)), (0.055, 0.012, 0.05), mat_index=buckle_index, bevel=0.006)
     box(bm, Vector((0, front - 0.011, z)), (0.03, 0.006, 0.026), mat_index=mat_index)
+    p0 = len(bm.verts)
     if pouch:
         box(bm, Vector((-0.15, ctx.cy - 0.05, z - 0.06)), (0.075, 0.045, 0.085),
             rot=Matrix.Rotation(D(-30), 3, 'Z'), mat_index=mat_index, bevel=0.012)
     add_weights_near(ctx, bm, n0)
+    # Gürteltasche schwingt unten etwas nach (oben am Gürtel fest)
+    bm.verts.ensure_lookup_table()
+    w = WT[id(bm)]
+    for i in range(p0, len(bm.verts)):
+        t = min(1.0, max(0.0, (z - 0.02 - bm.verts[i].co.z) / 0.09))
+        w[i]['_sway'] = 0.55 * t
 
 
 # ---------------------------------------------------------------------------

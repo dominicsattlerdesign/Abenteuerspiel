@@ -28,6 +28,15 @@ export const GEAR_DETAIL_SCALE = 1.4;
 /** Schlanke Figur (held_<g>_lod.glb, ~5k Dreiecke) auf diesen Stufen */
 export const HERO_LOD_LEVELS = ['veryLow', 'low'];
 
+/** Materialwirkung nach dem Licht (Toon-Stil, gedämpft):
+ *  metalSpec  harter Glanzpunkt auf Metall, metalEnv  Metall spiegelt Himmel/Boden leicht (0..1),
+ *  leatherRim  Glanzkante an Leder (Streiflicht), skinWarm  warmes Durchscheinen der Haut am Rand / im Gegenlicht */
+export const MATERIAL_LOOK = {
+  metalSpec: 0.45, metalShine: 24, metalEnv: 1.0,
+  leatherRim: 0.5, skinWarm: 0.35,
+  sky: 0xd2e2ee, ground: 0x5a4a36, skinGlow: 0xff8a6a,
+};
+
 /** Abnutzung: Kanten (Wölbung) hellen Metall und Leder auf, Stoffsäume werden unten schmutziger */
 export const WEAR = {
   edgeFrom: 0.04, edgeTo: 0.3,        // Wölbung → Kantenmaske
@@ -85,5 +94,9 @@ export const NPC_TALK = { time: 2.6, smile: 0.5, range: 4 };
 
 /** Federn für Haar, Zopf und Umhang: Steifigkeit, Dämpfung, größte Auslenkung (m) */
 export const SPRING = { stiffness: 38, damping: 7, max: 0.09, wind: 0.012 };
+/** Köcher am Rücken und Schwertscheide pendeln der Bewegung nach (GearManager): Feder wie beim Haar,
+ *  inertia = Antwort auf Beschleunigung, drag = Nachhängen beim Laufen (je m/s), len = gedachte Pendellänge (m),
+ *  max = größter Ausschlag (Bogenmaß) */
+export const GEAR_SWING = { kinds: ['quiver', 'scabbard'], stiffness: 30, damping: 5, inertia: 0.15, drag: 1.1, len: 0.35, max: 0.22 };
 /** Umhang und Robe (Blender-Attribut „_sway“) schwingen stärker als Haar: Faktor auf die Auslenkung */
 export const CLOTH_SWAY = 1.6;

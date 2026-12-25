@@ -12,6 +12,9 @@
  *    beim Reisen ist die Figur immer ganz zu sehen.
  *  - Waffen werden nie vom Frustum Culling ausgeblendet (an Knochen hängende Teile).
  */
+import * as THREE from 'three';
+import { GEAR_SWING } from '../data/heroDetail.js';
+import { familyOfModel } from '../data/items.js';
 
 /** Wo weggesteckt wird: [Andockpunkt, Versatz, Drehung] je Waffenart */
 const VERSTAUT = {
@@ -25,6 +28,9 @@ const VERSTAUT = {
 };
 
 const kindOf = (obj) => obj.name.replace(/^gear_/, '').split('_')[0];
+
+const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _a = new THREE.Vector3(), _f = new THREE.Vector3(), _d = new THREE.Vector3();
+const _down = new THREE.Vector3(0, -1, 0), _qw = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qi = new THREE.Quaternion();
 
 export class GearManager {
   constructor() {
@@ -59,10 +65,45 @@ export class GearManager {
     const want = peaceful && this.calmT > 1.5 ? 'verstaut' : 'hand';
     if (want !== this.mode) { this.mode = want; GearManager.place(P, want); }
 
+    this._swing(dt, P);
+
     // Absicherung: Waffen immer sichtbar und an der Figur
     for (const obj of Object.values(P.gear || {})) {
       if (!obj.visible) obj.visible = true;
       if (!obj.parent && obj.userData.hand) { this.mode = null; }
+    }
+  }
+
+  /**
+   * Köcher und Scheide pendeln nach: Der gedachte untere Punkt (GEAR_SWING.len unter dem Andockpunkt) folgt der
+   * Bewegung mit einer Feder; daraus eine kleine Drehung um den Andockpunkt. Vorige Drehung wird erst abgezogen.
+   */
+  _swing(dt, P) {
+    if (dt <= 0) return;
+    const G = GEAR_SWING, h = Math.min(dt, 0.05);
+    for (const obj of Object.values(P.gear || {})) {
+      if (!G.kinds.includes(familyOfModel(obj.name.replace(/^gear_/, ''))) || !obj.parent) continue;
+      const u = obj.userData;
+      if (u.swingQ) obj.quaternion.premultiply(_qi.copy(u.swingQ).invert());
+      const s = (u.swing ||= { off: new THREE.Vector3(), vel: new THREE.Vector3(), last: null, lastV: new THREE.Vector3() });
+      obj.parent.getWorldPosition(_p);
+      if (!s.last) { s.last = _p.clone(); u.swingQ = null; continue; }
+      const v = _v.copy(_p).sub(s.last).divideScalar(h);
+      const acc = _a.copy(v).sub(s.lastV).divideScalar(h);
+      s.last.copy(_p); s.lastV.copy(v);
+      acc.y = 0;
+      v.y = 0;   // Fahrtwind/Trägheit: beim Laufen hängt der untere Teil etwas nach hinten
+      const f = _f.copy(s.off).multiplyScalar(-G.stiffness).addScaledVector(s.vel, -G.damping)
+        .addScaledVector(acc, -G.inertia).addScaledVector(v, -G.drag);
+      s.vel.addScaledVector(f, h); s.off.addScaledVector(s.vel, h);
+      const maxOff = Math.tan(G.max) * G.len;
+      if (s.off.length() > maxOff) s.off.setLength(maxOff);
+      // Weltdrehung „senkrecht nach unten → nach unten + Versatz“, in den Raum des Elternteils umgerechnet
+      _d.set(s.off.x, -G.len, s.off.z).normalize();
+      _qw.setFromUnitVectors(_down, _d);
+      obj.parent.getWorldQuaternion(_qp);
+      const ql = (u.swingQ ||= new THREE.Quaternion()).copy(_qp).invert().multiply(_qw).multiply(_qp);
+      obj.quaternion.premultiply(ql);
     }
   }
 
@@ -79,6 +120,7 @@ export class GearManager {
       const sock = stow ? c.find(`socket_${v[0]}`) : obj.userData.hand;
       if (!sock) continue;
       sock.add(obj);
+      obj.userData.swingQ = null; obj.userData.swing = null;
       if (stow) { obj.position.fromArray(v[1]); obj.rotation.set(...v[2]); }
       else { obj.position.set(0, 0, 0); obj.rotation.set(0, 0, 0); }
       obj.visible = true;

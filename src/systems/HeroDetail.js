@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  MAT_TYPES, TYPE_TILE, TYPE_SCALE, TYPE_STRENGTH, DETAIL_TEX, GEAR_DETAIL_SCALE, WEAR, BOOT_DUST, FACE, EXPRESSIONS, SPRING,
+  MATERIAL_LOOK, MAT_TYPES, TYPE_TILE, TYPE_SCALE, TYPE_STRENGTH, DETAIL_TEX, GEAR_DETAIL_SCALE, WEAR, BOOT_DUST, FACE, EXPRESSIONS, SPRING,
 } from '../data/heroDetail.js';
 import { Quality } from './Quality.js';
 
@@ -207,6 +207,8 @@ uniform vec4 hdScar;                                     // Narbe (x0, y0, x1, y
 uniform vec3 hdBlushColor, hdFreckleColor, hdStubbleColor, hdScarColor;
 uniform vec4 hdAge;                                      // Falten, Altersflecken, Ruß, Faltentiefe
 uniform vec3 hdSootColor;
+uniform vec4 hdMat;                                      // metalSpec, metalEnv, leatherRim, skinWarm
+uniform vec3 hdSky, hdGround, hdSkinGlow; uniform float hdShine;
 varying vec3 vHdPos;
 varying vec3 vHdN;
 varying float vHdType;
@@ -242,7 +244,7 @@ float hdSeg(vec2 p, vec2 a, vec2 b) {
 /** Detail in ein Toon-Material einbauen. Gibt die Uniforms zurück (für Federn, Stiefel, Gesicht). */
 function inject(mat, atlas) {
   const S = TYPE_SCALE, A = TYPE_STRENGTH.map((x) => x[0]), N = TYPE_STRENGTH.map((x) => x[1]);
-  const col = (h) => new THREE.Color(h);
+  const col = (h) => new THREE.Color(h), ML = MATERIAL_LOOK;
   const u = {
     hdAtlas: { value: atlas }, hdOn: { value: 1 },
     hdScale0: { value: new THREE.Vector4(1 / S[0], 1 / S[1], 1 / S[2], 1 / S[3]) },
@@ -259,6 +261,8 @@ function inject(mat, atlas) {
     hdStubbleColor: { value: col(FACE.stubbleColor) }, hdScarColor: { value: col(FACE.scarColor) },
     hdSway: { value: new THREE.Vector3() },
     hdAge: { value: new THREE.Vector4(0, 0, 0, FACE.wrinkleDark) }, hdSootColor: { value: col(FACE.sootColor) },
+    hdMat: { value: new THREE.Vector4(ML.metalSpec, ML.metalEnv, ML.leatherRim, ML.skinWarm) }, hdShine: { value: ML.metalShine },
+    hdSky: { value: col(ML.sky) }, hdGround: { value: col(ML.ground) }, hdSkinGlow: { value: col(ML.skinGlow) },
   };
   // eigene Ergänzung davor (z. B. Glanzrand der Waffen-Metalle) zuerst anwenden. ToonMaterial: nur die Nutzer-Ergänzung
   // nehmen – der Getter liefert die Hülle mit Atmosphäre, die sich sonst selbst aufrufen würde
@@ -384,6 +388,31 @@ function inject(mat, atlas) {
       float boot = (1.0 - smoothstep(hdBoot.y * 0.55, hdBoot.y, vHdPos.y)) * smoothstep(0.25, 0.75, hdD.r * 0.6 + fract(sin(dot(floor(vHdPos.xz * 60.0), vec2(12.9898, 78.233))) * 43758.5453) * 0.4);
       diffuseColor.rgb = mix(diffuseColor.rgb, hdBootColor, boot * hdBoot.x);
       `)
+      .replace('#include <opaque_fragment>', `
+      {   // Materialwirkung: Metall glänzt und spiegelt leicht, Leder mit Glanzkante, Haut warm am Rand
+        vec3 V = normalize(vViewPosition), N = normalize(normal);
+        float ndv = 1.0 - clamp(dot(N, V), 0.0, 1.0), fres = ndv * ndv * ndv, fres2 = ndv * ndv;
+        vec3 L = normalize(vec3(0.3, 0.8, 0.5)), Lc = vec3(1.0);
+        #if NUM_DIR_LIGHTS > 0
+          L = directionalLights[0].direction; Lc = directionalLights[0].color;
+        #endif
+        float lit = clamp(dot(N, L), 0.0, 1.0);
+        if (hdT == 3) {
+          float sp = smoothstep(0.3, 0.5, pow(max(dot(N, normalize(L + V)), 0.0), hdShine));
+          vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          vec3 env = mix(hdGround, hdSky, smoothstep(-0.25, 0.45, dot(reflect(-V, N), up)));
+          outgoingLight = mix(outgoingLight, outgoingLight * 0.55 + env * diffuseColor.rgb * 0.75, hdMat.y * hdOn)
+                        + Lc * sp * hdMat.x * hdOn;
+        } else if (hdT == 2) {
+          float rim = smoothstep(0.3, 0.6, fres2) * (0.3 + 0.7 * lit);
+          float gl = smoothstep(0.55, 0.75, pow(max(dot(N, normalize(L + V)), 0.0), 10.0)) * 0.6;   // breiter, matter Glanz
+          outgoingLight += Lc * diffuseColor.rgb * (rim + gl) * hdMat.z * hdOn;
+        } else if (hdT == 0 || hdT == 5) {
+          float back = clamp(dot(-L, V) * 0.5 + 0.5, 0.0, 1.0);
+          outgoingLight += hdSkinGlow * diffuseColor.rgb * smoothstep(0.15, 0.6, fres2) * (0.5 + 0.5 * back) * hdMat.w * hdOn;
+        }
+      }
+      #include <opaque_fragment>`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {
         float k = hdPick4(hdNrm0, hdNrm1, hdT) * hdOn;

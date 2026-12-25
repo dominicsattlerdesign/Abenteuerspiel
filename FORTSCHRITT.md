@@ -172,6 +172,16 @@ Regionen von Kaladronien.
 - Alle vier Figurendateien (`held_m`, `held_w`, je mit Handy-Fassung) neu gebaut. Test: alter Spielstand (Lv 18) läuft
   durch alle Gebiete, Händler, Speichern – keine Fehler; „Hoch“ und „Niedrig“ ohne Fehler.
 
+## 4. Spielfiguren – Teil 4: Materialien, Köcher und Taschen ⏸
+- **Materialien klar unterscheidbar** (`HeroDetail.js`, nach dem Licht; Werte in `heroDetail.js` `MATERIAL_LOOK`):
+  Metall bekommt einen harten Glanzpunkt und spiegelt leicht Himmel (oben) und Boden (unten); Leder bleibt matt mit
+  Glanzkante im Streiflicht und breitem, schwachem Glanz; Haut leuchtet am Rand und im Gegenlicht warm durch (Ersatz für
+  Subsurface). Gilt für Spielfiguren, Waffen am Körper und Bewohner; „Sehr niedrig“ wie bisher ohne Detail-Shader.
+- **Köcher und Schwertscheide pendeln** (`GearManager._swing`, `GEAR_SWING`): Feder am Andockpunkt, reagiert auf
+  Beschleunigung und hängt beim Laufen etwas nach hinten (bis ~9°), pendelt beim Anhalten aus.
+- **Gürteltaschen** schwingen unten nach (Blender-Attribut `_sway` wie bei Umhang/Robe); Figurendateien neu gebaut.
+- Test: alter Spielstand durch alle Gebiete ohne Fehler, „Hoch“ und „Niedrig“ ohne Fehler.
+
 ## 5. NPCs – Teil 1: Oma Linde und Schmied Bruno ⏸
 - **Blender** (`blender/build_villagers.py`): Körper jetzt fast doppelt so fein (`NPC_HQ` = 1,9 × „tris“ aus npcs.json;
   Oma ~11 000, Schmied ~12 000 Dreiecke). Schlanke Fassung für Handys mit `HERO_LOD=1` → `npc_<körper>_lod.glb`.
