@@ -40,6 +40,7 @@ import { FocusNav } from '../ui/FocusNav.js';
 import { PostFX } from '../systems/PostFX.js';
 import { GRAPHICS, GRAPHICS_ORDER, AUTO_GRAPHICS, BENCHMARK } from '../data/graphics.js';
 import { Quality } from '../systems/Quality.js';
+import { DetailBudget } from '../systems/DetailBudget.js';
 import { LightBudget } from '../systems/LightBudget.js';
 import { setTreeRenderer } from '../systems/Trees.js';
 import { LEVELS, ENEMY_XP, enemyXp } from '../data/progression.js';
@@ -386,6 +387,7 @@ export class Game {
     this.music.setDuck(['inventory', 'skills', 'shop', 'menu', 'map', 'dialog'].includes(this.state) && this.state !== 'title');
     this.music.update(dt);
     this._updateSeeThrough(dt);
+    (this.detailBudget ||= new DetailBudget(this.scene)).update(dt);
     this.renderer.info.reset();
     this.postfx.render();
     this._watchPerformance(dt);

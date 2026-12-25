@@ -110,7 +110,7 @@ export const REGION_ELEMENT = { add: [6, 9, 14, 20], chance: [4, 7, 12, 20] };
  *   loot  Waffe/Schild/Köcher als Beute in der Region ist eine Regionswaffe
  *   shop  Waffe/Schild/Köcher beim Händler der Region ist eine Regionswaffe
  */
-export const REGION_SHARE = { loot: 40, shop: 55 };
+export const REGION_SHARE = { loot: 40, shop: 55, shopMin: 1 };   // shopMin: so viele Regionswaffen hat ein Regionshändler mindestens
 /**
  * Legendäre Boss-Waffen: nur vom jeweiligen Boss. Beim ersten Sieg fällt sicher eine,
  * danach mit chance % (bevorzugt eine, die zur eigenen Klasse passt: ownClass %).

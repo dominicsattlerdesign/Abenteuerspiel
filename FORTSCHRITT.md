@@ -15,9 +15,9 @@ Frühere Aufträge: `docs/fortschritt/FROSTZINNEN.md`, `docs/fortschritt/MEGA_UP
 | 4 | Spielfiguren: Ritter ⏸, dann die anderen Klassen, Ausrüstung, Charaktererstellung | Ritter OK; Klassen, Ausrüstung, Erstellung erledigt |
 | 5 | NPCs: Oma Linde + Schmied, dann alle | erledigt (alle 31 Bewohner) |
 | 6 | Tiere: Reh + Hirsch ⏸, dann alle, Tier-Galerie | erledigt (OK) |
-| 7 | Dorf Sonnental ⏸ vorher/nachher, dann ganzes Dorf | Dorfplatz OK; ganzes Dorf in Arbeit |
-| 8 | Regionswaffen + Boss-Waffen ⏸, Effekte, Icons, Beute, Händler | offen |
-| 9 | Abschluss-Test | offen |
+| 7 | Dorf Sonnental ⏸ vorher/nachher, dann ganzes Dorf | erledigt |
+| 8 | Regionswaffen + Boss-Waffen ⏸, Effekte, Icons, Beute, Händler | erledigt (OK) |
+| 9 | Abschluss-Test | erledigt (Bericht unten) |
 
 ## 1. Neuer Name „Abenteuer in Kaladronien“
 
@@ -304,3 +304,69 @@ Aufbau, Gebäude, Händler und Quests bleiben gleich. Zuerst der Dorfplatz als M
 - **Beute** nur in der eigenen Region (Dorf: keine), **Händler**: Samira + Tarek → Wüste, Gunnar → Frost, Jorin → Wald. Boss-Waffen nur vom eigenen Boss (Zähler im Spielstand `lootState.bossWeapons`).
 - Waffenfamilie jetzt über `familyOfModel` (Regions-/Boss-Präfix) in Gear, Loot, Anlege-Klang, Bogenhand, Scheide; neue Metalle Kupfer/Froststahl, Eis-Material mit hellem Rand; Tooltip zeigt Element und Region.
 - **Icons** neu gerendert (`render_icons.py` kennt die Präfixe), 102 neue Icons im Atlas.
+
+## 9. Abschluss-Test ✅
+
+**Spielstände**
+- Alter Spielstand von vor dem Update (Waldläufer „Kiki“, Level 18, 11 Gegenstände, alle Gebiete offen; mit dem damaligen
+  Spiel erzeugt und unter dem alten Schlüssel `funkelwald-abenteuer-save-v1` abgelegt): Der Titel zeigt „Weiterspielen –
+  Kiki · Waldläufer · Lv 18“. Laden klappt, Level, Klasse, Ausrüstung, Gebiete sind da, alle Gegenstände haben Icons. Nach
+  dem Speichern liegt der Stand unter `kaladronien-save-v1` (Version 3). Keine Fehler in der Konsole.
+- Neues Spiel mit allen 4 Klassen (Ritter, Zauberin, Waldläufer, Druidin): Start, Startausrüstung, Speichern und Laden ohne Fehler.
+
+**Emojis/Standard-Icons:** `tools/icon_inventory.py --check` → 0 Symbole übrig. Alle `:id:`-Codes im Code stehen in
+`iconList.json`, alle 198 Gegenstands-Typen haben ein Icon im Atlas.
+
+**Durchlauf:** Dorf (Dorfplatz, Bergviertel, Dorfrand), Funkelwald, Glutsand-Weiten, Frostzinnen, ohne Fehler.
+- Regionsbeute: je 60 seltene Gegner-Funde → Wald 9, Wüste 10, Frost 5 Regionsgegenstände, immer nur die eigene Region.
+- Kaufen: Jorin (Wald, Rankenbogen), Samira (Wüste, Wüstenbogen der Stärke) gekauft, gespeichert, nach dem Laden noch da.
+- **Gefunden + behoben:** Gunnar hatte in einem Lauf zufällig keine einzige Frost-Waffe (etwa 4 % Pech). Jetzt hat jeder
+  Regionshändler mindestens eine Regionswaffe (`REGION_SHARE.shopMin` in `items.js`; 300 Testläden je Händler: 0 ohne).
+- **Gefunden + behoben:** Die Gegenstands-Info im Inventar und Laden war abgeschnitten (nur Name und „Benötigt Level“
+  sichtbar). Das HUD ist auf 16:9-Bildschirmen immer ~720 Pixel hoch, da blieb unter dem Rucksack nur Platz für drei
+  Zeilen. Jetzt kleineres Bild, Werte zweispaltig, der Rest scrollbar (`style.css`, `@container (max-height: 860px)`).
+
+**Leistung – gefunden + behoben:** Das neue Dorf war auf „Niedrig“ bei ~950 Draw Calls (vor dem Update 311 auf „Sehr
+niedrig“). Ursache: 657 Teile warfen echte Schatten, darunter 88 Augen/Pupillen, Hühner-Füße, Tassen, Laternenbügel.
+Neu: `src/systems/DetailBudget.js` mit Werten je Stufe in `graphics.js`:
+`shadowMinSize` (nur Teile ab 0,6 / 0,6 / 0,3 / 0,15 / 0 m Radius werfen Schatten, Augen nie), `outlineMinSize`
+(Kontur nur um Teile ab 0,45 / 0,3 m auf den zwei niedrigen Stufen), `eyeGlints` (Lichtpunkte in Augen erst ab „Mittel“).
+Dorfplatz „Niedrig“ 957 → 677 Draw Calls, „Sehr niedrig“ 557 → 434, „Mittel“ 1072 → 857.
+
+Messung (`perf9.cjs`): Software-Grafik (SwiftShader) im Container, 1280 × 720, Regionswaffe angelegt.
+Werte: Draw Calls / Dreiecke / Bildzeit. **Echte FPS lassen sich hier nicht messen** (keine Grafikkarte, die CPU zeichnet).
+Die Bildzeit zeigt nur das Verhältnis der Stufen; die Logik (Spiel ohne Zeichnen) braucht überall 2–5 ms.
+
+| Ort | Sehr niedrig | Niedrig | Mittel | Hoch | Ultra |
+|---|---|---|---|---|---|
+| Dorfplatz | 434 / 1072k / 20 ms | 677 / 1576k / 30 ms | 857 / 1761k / 46 ms | 976 / 1928k / 67 ms | 1018 / 1985k / 58 ms |
+| Bergviertel | 199 / 607k / 14 ms | 277 / 883k / 20 ms | 410 / 974k / 23 ms | 478 / 1053k / 40 ms | 493 / 1069k / 39 ms |
+| Wald Start | 239 / 391k / 9 ms | 371 / 605k / 15 ms | 482 / 753k / 18 ms | 547 / 936k / 34 ms | 563 / 1168k / 45 ms |
+| Wald tief | 409 / 347k / 14 ms | 627 / 568k / 20 ms | 971 / 734k / 27 ms | 1090 / 891k / 44 ms | 1100 / 992k / 49 ms |
+| Wüste Start | 233 / 352k / 17 ms | 366 / 622k / 14 ms | 487 / 819k / 18 ms | 567 / 961k / 51 ms | 587 / 1178k / 35 ms |
+| Oase | 228 / 369k / 10 ms | 357 / 582k / 12 ms | 543 / 817k / 20 ms | 629 / 972k / 33 ms | 679 / 1121k / 42 ms |
+| Alm | 223 / 527k / 15 ms | 338 / 615k / 20 ms | 454 / 652k / 26 ms | 548 / 702k / 47 ms | 577 / 841k / 61 ms |
+| Tannenwald | 246 / 560k / 15 ms | 419 / 715k / 16 ms | 514 / 789k / 21 ms | 592 / 860k / 39 ms | 619 / 1021k / 37 ms |
+
+Handy (Pixel-7-Nachbildung, Touch, kleiner Bildschirm) – „Sehr niedrig“ / „Niedrig“ (Draw Calls / Dreiecke):
+Dorfplatz 287 / 819k · 536 / 1298k, Bergviertel 149 · 229, Wald Start 190 · 315, Wald tief 174 · 351,
+Wüste Start 156 · 294, Oase 133 · 276, Alm 142 · 262, Tannenwald 180 · 375. Keine Fehler.
+
+Einschätzung 30 FPS auf dem Handy: In den drei Gebieten liegt „Niedrig“ bei 260–380 Draw Calls; das schaffen
+Mittelklasse-Handys erfahrungsgemäß mit 30+ FPS (vergleichbar mit den Werten aus den letzten Abschlusstests).
+Das Dorf bleibt der schwerste Ort (536 Draw Calls, 1,3 Mio. Dreiecke auf dem Handy) – auf schwachen Handys kann es dort
+knapp werden; die Auto-Grafik schaltet dann selbst auf „Sehr niedrig“ (287 Draw Calls). Bitte einmal auf einem echten
+Handy gegenprüfen.
+
+**Selbstkritik**
+- Das Dorf ist mit dem Grafik-Push deutlich teurer geworden als die Gebiete. Die Schatten-Ersparnis hilft, aber es sind
+  noch viele Einzelteile (Bewohner, Tiere, Marktkram je mit eigener Kontur). Nächster Hebel: Kleinkram im Dorf je
+  Viertel zusammenfügen und weit entfernte Tiere/Bewohner auf den niedrigen Stufen ausblenden.
+- Echte FPS konnte ich nicht messen, nur Draw Calls, Dreiecke und Bildzeit mit Software-Grafik. Ein Test auf einem
+  echten Handy fehlt.
+- Die Gegenstands-Info hätte schon in Schritt 3/8 auffallen müssen. Mit Controller lässt sich der scrollbare Rest noch
+  nicht erreichen; besser wäre ein größeres Info-Feld (kleinere Rucksack-Felder auf 720-Pixel-Höhe).
+- Regionsware gibt es bisher nur für Waffen, Schilde und Köcher, nicht für Rüstungen (vorbereitet, aber nicht gebaut).
+- Rare Regionswaffen tragen weiter zufällige Vorsilben („Drachen-Bernsteinklinge“); nur die legendären behalten ihren Namen.
+- Der Test lief mit Skripten (Teleport, gezielte Käufe), nicht als komplettes Durchspielen mit Kämpfen und Bossen.
+

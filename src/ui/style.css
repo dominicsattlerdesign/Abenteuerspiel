@@ -835,6 +835,20 @@ body[data-input="touch"] .menu-tabs .tab, body[data-input="touch"] .menu-tabs .b
 .slot-btn.drop-ok, .bag-grid.drop-ok { box-shadow: 0 0 0 4px #ffd04a, 0 0 18px #ffd04a; animation: pulse 0.9s infinite; }
 .bag-grid.drop-ok { border-radius: 14px; animation: none; }
 
+/* Gegenstands-Info im Inventar/Laden: Das HUD ist meist nur ~720 Pixel hoch (UiScale) – dann ist unter dem
+   Rucksack wenig Platz. Kleineres Bild, Werte in zwei Spalten, notfalls scrollbar, damit nichts abgeschnitten wird. */
+@container (max-height: 860px) {
+  .tooltip { padding: 8px 14px; font-size: 15px; overflow-y: auto; align-items: flex-start; }
+  .tooltip .tt-head { margin-bottom: 2px; column-span: all; }
+  .tooltip .tt-icon { zoom: .58; }
+  .tooltip .tt-name { font-size: 19px; }
+  .tooltip .tt-type { margin-bottom: 2px; }
+  .tooltip .tt-col { columns: 2 165px; column-gap: 18px; min-width: 0; }
+  .tooltip .tt-cmp { min-width: 0; }
+  .tooltip .tt-col > * { break-inside: avoid; }
+  .tooltip .tt-cmp-title { font-size: 14px; }
+}
+
 /* Menüs mit vielen Einträgen auf kurzen Bildschirmen zweispaltig (Pausenmenü, Optionen) */
 body[data-short="1"] .mopts.many { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
 body[data-short="1"] .mbox { max-height: calc(100% - 90px); overflow-y: auto; box-sizing: border-box; }

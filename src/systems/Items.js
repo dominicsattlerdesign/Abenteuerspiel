@@ -157,6 +157,11 @@ export function shopStock(level, classId, count = 10, areaLevels = AREA_LEVELS.f
     if (i === 2) { out.push(generateItem({ level: lvl, rarity, slot, classId: pick(CLASS_ORDER), region: reg })); continue; }
     out.push(generateItem({ level: lvl, rarity, slot, classId, region: reg }));
   }
+  // Regionshändler: immer mindestens REGION_SHARE.shopMin Regionswaffen (eigene Klasse zuerst)
+  for (let i = 0; region && i < Math.min(3, count) && out.filter((it) => it.region && it.slot === 'weapon').length < (REGION_SHARE.shopMin ?? 0); i++) {
+    if (out[i].region) continue;
+    out[i] = generateItem({ level: out[i].level, rarity: out[i].rarity, slot: 'weapon', classId: i === 2 ? pick(CLASS_ORDER) : classId, region });
+  }
   return out;
 }
 
