@@ -119,18 +119,18 @@ export const HIT_LAYERS = {
  */
 export const REGION_FX = {
   wald: {
-    rate: [1, 2, 3.5, 6],
-    leaf: { colors: [0x5f7a34, 0x7f9a44, 0x8a8a3a], size: 0.12, life: 1.9, fall: -0.4, alpha: 0.95, wob: 0.5 },
-    spore: { color: 0xe2ee9a, size: 0.09, life: 1.6, rise: 0.4, alpha: 0.85, from: 1 },   // ab Stufe „from“
+    rate: [1.5, 3, 5, 8],
+    leaf: { colors: [0x5f7a34, 0x7f9a44, 0x8a8a3a], size: 0.2, life: 1.9, fall: -0.4, alpha: 0.95, wob: 0.5 },
+    spore: { color: 0xe2ee9a, size: 0.15, life: 1.6, rise: 0.4, alpha: 0.85, from: 1 },   // ab Stufe „from“
   },
   wueste: {
-    rate: [1.5, 3, 5, 9],
-    shimmer: { color: 0xfff2dc, size: 0.3, life: 0.6, rise: 1.3, alpha: 0.28 },
-    ember: { colors: [0xffa040, 0xffd070], size: 0.08, life: 0.8, rise: 1.5, alpha: 1, from: 2 },
+    rate: [2, 4, 6.5, 10],
+    shimmer: { color: 0xfff2dc, size: 0.5, life: 0.6, rise: 1.3, alpha: 0.32 },
+    ember: { colors: [0xffa040, 0xffd070], size: 0.14, life: 0.8, rise: 1.5, alpha: 1, from: 2 },
   },
   frost: {
-    rate: [1.2, 2.5, 4.5, 8],
-    mist: { color: 0xa9cfe6, size: 0.42, life: 1.4, fall: -0.3, alpha: 0.45 },
-    glitter: { color: 0xf4fcff, size: 0.08, life: 0.7, alpha: 1, from: 2 },
+    rate: [1.8, 3.5, 6, 10],
+    mist: { color: 0xa9cfe6, size: 0.65, life: 1.4, fall: -0.3, alpha: 0.5 },
+    glitter: { color: 0xf4fcff, size: 0.14, life: 0.7, alpha: 1, from: 2 },
   },
 };

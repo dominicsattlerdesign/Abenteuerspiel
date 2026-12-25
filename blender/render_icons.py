@@ -44,6 +44,16 @@ def item_names():
     for m in re.finditer(r"armorRow\('(\w+)',\s*'(\w+)',\s*\[(.*?)\]\),\n", src):
         for i, n in enumerate(re.findall(r"\['[^']*',\s*'([^']*)'\]", m.group(3))):
             names[f'{m.group(1)}_{m.group(2)}_{i}'] = n
+    # Boss-Waffen: T('id', 'Name', …, 'boss_…', { … })
+    for m in re.finditer(r"T\('[^']*',\s*'([^']*)',[^\n]*?'(boss_\w+)'", src):
+        names[m.group(2)] = m.group(1)
+    # Regionswaffen: REGION_NAMES = { wald: { sword: ['…', …], … }, … }
+    block = src[src.find('const REGION_NAMES'):]
+    block = block[:block.find('\n};')]
+    for rm in re.finditer(r"\n  (\w+): \{(.*?)\n  \}", block, re.S):
+        for tm in re.finditer(r"(\w+): \[(.*?)\]", rm.group(2)):
+            for i, n in enumerate(re.findall(r"'([^']*)'", tm.group(2))):
+                names[f'{rm.group(1)}_{tm.group(1)}_{i}'] = n
     return names
 
 
