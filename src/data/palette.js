@@ -196,4 +196,23 @@ export const ITEM_PALETTE = {
   featherFire:     0xb8643a, // Brandpfeile: rostrote Federn
   featherFrost:    0xa9c3cc, // Frostpfeile: reifblaue Federn
   featherSpark:    0xcdb25a, // Blitzpfeile: strohgelbe Federn
+  // --- Regionswaffen (blender/build_region_weapons.py) ---
+  bark:            0x5e4a38, // Rinde (Funkelwald)
+  barkLight:       0x8a7158, // helle Rinde / Wurzelholz
+  vine:            0x5d6e3e, // Ranken
+  silk:            0xe4e0d4, // Spinnenseide
+  shroomCap:       0x9a4a3a, // Pilzhut, gedämpftes Rot
+  copper:          0xa5663e, // Kupfer (Glutsand)
+  sandCloth:       0xc9b48a, // Stoffwicklung, sandfarben
+  sunCloth:        0x9a4632, // Wüstenstoff, Rostrot
+  chitin:          0x3e2a26, // Skorpionpanzer
+  frostSteel:      0x4c5864, // dunkler Stahl (Frostzinnen)
+  glacier:         0x8fc6ea, // Gletschereis (durchscheinend wirkend)
+  glacierDeep:     0x4d8dc8, // tiefes Eis
+  horn:            0xcbbd9e, // Horn
+  furPale:         0xe2ddd2, // heller Pelz
+  glowSun:         0xf0b04a, // Sonnenstein (leuchtet)
+  glowSpore:       0xb6d07a, // Sporen/Blattlicht (leuchtet)
+  glowVenom:       0x9cc84a, // Gift (leuchtet)
+  glowFrost:       0x8fd2f2, // Frostkristall (leuchtet)
 };

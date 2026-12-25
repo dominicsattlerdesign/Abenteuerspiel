@@ -290,3 +290,9 @@ Aufbau, Gebäude, Händler und Quests bleiben gleich. Zuerst der Dorfplatz als M
   Lichtstrahlen, Staub im Licht, Kantenlicht. Eigene Stimmung je Viertel: `dorfwald` (Lichtflecken unter Bäumen,
   Dunst), `dorfwueste` (heller, wärmer, harte Schatten), `dorfberg` (kühler, bläulich) – beim Gehen weich überblendet
   (`village.js → villageMoodAt`). In Innenräumen ist die Dorf-Stimmung aus.
+
+## 8. Regionswaffen + Boss-Waffen ⏸
+- `blender/build_region_weapons.py`: 3 Regionen (wald, wueste, frost) × 8 Typen (Schwert, Schild, Bogen, Köcher, Zauberstab, Naturstab, Streitkolben, Axt) × 4 Stufen = 96 Modelle, dazu 3 Boss-Waffen (Kribbelbeins Fangzahn, Glutstachel, Splitter des Gletscherherzens). Dateien: `assets/models/weapons/<region>_<typ>_<stufe>.glb`, `boss_*_sword.glb` (zusammen ca. 5 MB, 640–1700 Dreiecke je Modell).
+- Schwebende Teile (Sporen, Eissplitter, Sonnenstein) als eigene `float_…`-Objekte, wie bei den bisherigen Waffen.
+- Neue Item-Farben in `palette.js` (Rinde, Ranken, Spinnenseide, Kupfer, Chitin, Froststahl, Gletschereis, Horn, glowSun/Spore/Venom/Frost); Eis glatt mit leichtem Eigenleuchten.
+- Übersichtsbilder gezeigt, warte auf OK. Danach: Effekte, Element-Schaden, Icons, items.js mit `region`, Beute/Händler.

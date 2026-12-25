@@ -34,7 +34,8 @@ COLORS = _read_palette()
 COLORS.update({'glowRune': 0xe0a85a, 'glowGem': 0x9fc2e0, 'glowAmber': 0xe8a64a, 'glowSeed': 0xf0c060,
                'glowEmber': 0xe8783a, 'glowIce': 0x9fd4e8, 'glowSpark': 0xf0d860,
                'orb': 0x8fa8d0})
-METALS = {'iron', 'steel', 'bronze', 'brass', 'oldGold'}
+METALS = {'iron', 'steel', 'bronze', 'brass', 'oldGold', 'copper', 'frostSteel'}
+ICE = {'glacier', 'glacierDeep'}   # Gletschereis: glatt, leicht selbstleuchtend (wirkt durchscheinend)
 LEATHER = {'leatherSaddle', 'leatherNut', 'leatherChestnut'}
 CLOTH = {'linen', 'wool', 'moss', 'wine', 'dove', 'hemp', 'furLight', 'furDark', 'feather'}
 
@@ -64,6 +65,10 @@ def mat(name):
         b.inputs['Roughness'].default_value = 0.62
     elif base in CLOTH:
         b.inputs['Roughness'].default_value = 1.0
+    elif base in ICE:
+        b.inputs['Roughness'].default_value = 0.12
+        b.inputs['Emission Color'].default_value = col
+        b.inputs['Emission Strength'].default_value = 0.22
     else:
         b.inputs['Roughness'].default_value = 0.78
     if name.startswith('glow'):

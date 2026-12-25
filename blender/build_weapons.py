@@ -842,7 +842,7 @@ def overview(objs, path, tilt=-40):
     x = 0.0
     allp = []
     for ob in objs:
-        t = 0 if ob.name.startswith('shield') else tilt
+        t = 0 if 'shield' in ob.name else tilt
         ob.rotation_euler = (D(90), 0, 0)              # +Y (Klinge) zeigt nach oben (Welt +Z)
         ob.rotation_euler.rotate(Matrix.Rotation(D(t), 3, 'Y').to_euler())
         ob.location = Vector()
