@@ -103,6 +103,8 @@ export const MODELS = {
   house_kristall:    { file: 'house_kristall.glb', scale: 1 },
   house_fischer:     { file: 'house_fischer.glb', scale: 1 },
   bergviertel:       { file: 'bergviertel.glb', scale: 1 },
+  // Deko je Viertel (blender/build_viertel.py): Birken, Farn, Palmen, Sonnensegel, verschneite Tannen …
+  viertel:           { file: 'viertel.glb', lodFile: 'viertel_lod.glb', scale: 1 },
   fountain:     { file: 'fountain.glb',     scale: 1 },
   // Dorfplatz aus einzelnen Pflastersteinen, Moos, Pfützen (blender/build_dorfplatz.py); Handy: flache Steine
   dorfplatz:    { file: 'dorfplatz.glb', lodFile: 'dorfplatz_lod.glb', scale: 1 },

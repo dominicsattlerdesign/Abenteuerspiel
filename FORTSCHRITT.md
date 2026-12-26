@@ -247,6 +247,22 @@ Regionen von Kaladronien.
 - Fehler behoben: nach dem Löschen von Punkten legt Blender neue Punkte in frei gewordene Plätze – Gewichte für
   später angefügte Teile (Knöpfe, Band) wurden dadurch falschen Punkten zugeordnet (`add_weights_new`).
 
+## Schritt 7 – Dorf (Teil 4: Viertel)
+
+- **Neue Blender-Datei** `blender/build_viertel.py` → `assets/models/viertel.glb` (+ `viertel_lod.glb`):
+  - Waldviertel: Birke, Baumstumpf, Farne, Bank aus Stamm, Holzstapel, Pilze, Vogelhaus, Moosfels
+  - Wüstenviertel: Palme (9 hängende Wedel aus Fiederblättern), Sonnensegel mit Teppich, Krüge, Teppichgestell, Agave, Sandsteine, Wüstenlaterne mit Licht
+  - Bergviertel: verschneite Tanne, Schneefels, Schlitten, Steinmann, Skiständer
+- **Zahlen** in `src/data/quarterDecor.js` (`QUARTER_DECOR`, `QUARTER_DECOR_GAP`): Art, Anzahl, Mindestanzahl, Abstand, Größe, Farben je Viertel; auch Süd- und Westviertel bekommen etwas Deko.
+- **Verteilung** in `src/systems/QuarterDecor.js`: fester Zufall (immer gleich), hält Abstand zu Bauplätzen, Wegen, Bach, Ständen, Gebäuden, Hindernissen und zueinander.
+  - Bäume (Birken, Palmen, Schneetannen) kommen in das normale Baumsystem: Instanzen, Durchsicht-Effekt, Kollision.
+  - Die Menge richtet sich nach der Grafikstufe (wie Gras), mit Mindestanzahl auf „Sehr niedrig“.
+- **Innenräume** wurden schon in Teil 2 verfeinert und sind unverändert.
+- **Test**:
+  - Neues Spiel (Hoch / Sehr niedrig) und alter Spielstand: keine Fehler.
+  - Regression „errors [] count 0“.
+  - Im Software-Renderer des Tests kann der allererste Sprung ins Bergviertel einen leeren Screenshot liefern: Shader werden übersetzt, die Zeichenfläche ist gerade geleert. Das war schon vor diesem Schritt so. Das Spiel zeichnet dabei durchgehend weiter (Bild-für-Bild-Messung).
+
 ## Schritt 7 – Dorf (Teil 3: Dorfplatz verfeinert) ⏸
 Weiterer Durchgang über den Dorfplatz (Aufbau, Händler und Quests unverändert):
 - **Brunnen neu** (`build_village.py → fountain`, einzeln bauen mit `ONLY=fountain`): zweistufiger Sockel aus Platten,

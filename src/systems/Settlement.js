@@ -1,3 +1,4 @@
+import { placeQuarterDecor } from './QuarterDecor.js';
 import * as THREE from 'three';
 import { Models, mergeStatic } from './Models.js';
 import { addOutline, toon } from './Materials.js';
@@ -86,6 +87,7 @@ export class Settlement {
       if (id && st !== 'leer') this._resident(world, village, plot, st);
     }
     this._quarterDecor(world, temp);
+    this.quarterTrees = placeQuarterDecor(world, temp);   // Deko je Viertel (viertel.glb)
     // Auftragstafel am Dorfplatz
     const jb = this._part(world, temp, 'job_board', JOB_BOARD.x, JOB_BOARD.z, JOB_BOARD.rot, true);
     if (!jb) this._fallbackBoard(world, temp);
