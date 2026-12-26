@@ -35,6 +35,9 @@ export function npcFace(id) {
     stubble: n.beard ? 0.3 : 0 };
 }
 
+/** Herkunft (Stickmuster der Saumbänder, heroDetail.js TRIM_PATTERN): npcs.json „region“, sonst Waldviertel */
+export function npcRegion(id) { return SPEC.npcs[id]?.region || 'wald'; }
+
 /** Welche Teile der Datei der Bewohner zeigt */
 export function npcPartFilter(id) {
   const n = SPEC.npcs[id];

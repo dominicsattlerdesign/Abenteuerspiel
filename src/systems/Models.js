@@ -658,10 +658,12 @@ function mergeGroup(parts, mats) {
   const sway = parts.some((p) => matType(p.material.name) === 4 || p.geometry.attributes._sway);
   const morph = !!first.geometry.morphAttributes.position;
   const cards = parts.some((p) => p.geometry.attributes._card);
+  const trims = parts.some((p) => p.geometry.attributes._trim);
   const geos = parts.map((o) => {
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     const clothSway = g.attributes._sway;
     const cardU = g.attributes._card, cardT = g.attributes._cardt;   // Strähnenebenen (build_heroes.py hair_cards)
+    const trimV = g.attributes._trim, trimU = g.attributes._trimu;   // Saumbänder (build_villagers.py trim)
     for (const k of Object.keys(g.attributes)) if (!keepAttr.includes(k)) g.deleteAttribute(k);
     for (const k of Object.keys(g.morphAttributes)) if (!morph || k !== 'position') delete g.morphAttributes[k];
     const n = g.attributes.position.count, col = new Float32Array(n * 3), c = o.material.color;
@@ -673,6 +675,11 @@ function mergeGroup(parts, mats) {
       const cd = new Float32Array(n * 2);
       if (cardU) for (let i = 0; i < n; i++) { cd[i * 2] = cardU.getX(i); cd[i * 2 + 1] = cardT ? cardT.getX(i) : 0; }
       g.setAttribute('card', new THREE.BufferAttribute(cd, 2));
+    }
+    if (trims) {   // (quer 1..2 auf Saumbändern, sonst 0; längs in Metern)
+      const td = new Float32Array(n * 2);
+      if (trimV) for (let i = 0; i < n; i++) { td[i * 2] = trimV.getX(i); td[i * 2 + 1] = trimU ? trimU.getX(i) : 0; }
+      g.setAttribute('trim', new THREE.BufferAttribute(td, 2));
     }
     // Federn: Haar und Bart schwingen nach – oben fest, nach unten zunehmend
     if (sway) {

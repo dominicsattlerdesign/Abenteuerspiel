@@ -235,6 +235,18 @@ Regionen von Kaladronien.
 - Gilt auf allen Stufen mit Detail-Shader; keine neuen Zeichenaufrufe.
 - Gesten-Animationen wieder aus den Figurendateien entfernt (alle Bewohner und Helden neu gebaut).
 
+## 5. NPCs – Teil 5: saubere Westen und Stickmuster nach Herkunft ⏸
+- **Weste** (`build_villagers.py piece_vest`): Rumpf- und Hüfthülle verschweißt (keine Naht mehr quer über den
+  Bauch), Schulterkante gerade geschnitten, abstehende Zacken an Armloch/Schulter abgetragen (`prune`), etwas mehr
+  Abstand zum Körper, Saum folgt den Oberschenkeln nur halb.
+- **Saumband** (`trim`): ringsum entlang aller offenen Stoffkanten (Ausschnitt, Armloch, Saum) ein schmales Band
+  mit geglätteter Linie – deckt die Schnittkante ab. Auch an Poncho und Schultertuch.
+- **Stickmuster nach Herkunft** (Shader, `heroDetail.js TRIM_PATTERN`, `npcs.json „region“`): Waldviertel Ranke
+  (gelb/grün auf Braun), Glutsand Zickzack mit Rauten (ocker/creme auf Rotbraun), Frostzinnen Kreuzstich
+  (weiß/eisblau auf Blau). Keine zusätzlichen Zeichenaufrufe.
+- Fehler behoben: nach dem Löschen von Punkten legt Blender neue Punkte in frei gewordene Plätze – Gewichte für
+  später angefügte Teile (Knöpfe, Band) wurden dadurch falschen Punkten zugeordnet (`add_weights_new`).
+
 ## Schritt 6 – Tiere (Teil 1: Reh + Hirsch)
 
 - **`blender/build_animals.py`** (neu): Tiere aus Metaball-Formen statt Kisten, also Brustkorb, Bauch,

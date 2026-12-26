@@ -119,6 +119,15 @@ export const SPRING = { stiffness: 38, damping: 7, max: 0.09, wind: 0.012 };
  *  (Anteil), gloss = Stärke des Glanzbands, shift = Verschiebung des Glanzbands Richtung Ansatz/Spitze */
 export const HAIR_CARDS = { strands: 4, width: 0.7, gloss: 0.3, shift: 0.15 };
 
+// Saumbänder der Bewohner (Weste, Poncho, Schultertuch) mit Stickmuster ihrer Herkunft (build_villagers.py trim):
+// pattern 1 Ranke (Waldviertel), 2 Zickzack mit Rauten (Glutsand), 3 Kreuzstich (Frostzinnen).
+// base = Farbe des Bandes, thread/thread2 = Garn, freq = Wiederholungen je Meter Band
+export const TRIM_PATTERN = {
+  wald:  { pattern: 1, base: 0x4a3324, thread: 0xd9c48e, thread2: 0x8fa65c, freq: 34, strength: 0.9 },
+  sand:  { pattern: 2, base: 0x7c3224, thread: 0xe2aa4a, thread2: 0xf0e2c4, freq: 30, strength: 0.95 },
+  frost: { pattern: 3, base: 0x2f4a66, thread: 0xf2f5f8, thread2: 0x9cc4e2, freq: 36, strength: 0.95 },
+};
+
 export const GEAR_SWING = { kinds: ['quiver', 'scabbard'], stiffness: 30, damping: 5, inertia: 0.15, drag: 1.1, len: 0.35, max: 0.22 };
 /** Umhang und Robe (Blender-Attribut „_sway“) schwingen stärker als Haar: Faktor auf die Auslenkung */
 export const CLOTH_SWAY = 1.6;

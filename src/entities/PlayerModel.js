@@ -4,7 +4,7 @@ import { ToonMaterial, addOutline, FACE_PUSH } from '../systems/Materials.js';
 import { Models } from '../systems/Models.js';
 import { heroPartFilter, heroAnims, heroGear, CLASS_LOOK_DEFAULTS, FACE_PRESETS } from '../data/heroes.js';
 import { Gear, gearSocket } from '../systems/Gear.js';
-import { npcDef, npcModelKey, npcColors, npcPartFilter, npcAnims, npcFace } from '../data/npcs.js';
+import { npcDef, npcModelKey, npcColors, npcPartFilter, npcAnims, npcFace, npcRegion } from '../data/npcs.js';
 import { VILLAGER_ANIMS } from '../data/models.js';
 
 /**
@@ -292,6 +292,7 @@ function useNpcModel(parts, id) {
   const anim = parts.custom?.anim, f = npcFace(id);
   if (f.shape) anim?.face?.setShape(FACE_PRESETS.find((x) => x.id === f.shape)?.shape || {});
   anim?.detail?.setFace(f);
+  anim?.detail?.setRegion(npcRegion(id));
 }
 
 let sparkTex = null;

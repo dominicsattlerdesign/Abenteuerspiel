@@ -470,7 +470,7 @@
         "shape": "kantig"
       }
     },
-    "samira": {
+    "samira": { "region": "sand",
       "name": "Händlerin Samira",
       "body": "frau",
       "hair": null,
@@ -491,7 +491,7 @@
         "shape": "schmal"
       }
     },
-    "ruben": {
+    "ruben": { "region": "sand",
       "name": "Kundschafter Ruben",
       "body": "mann",
       "hair": "kurz",
@@ -558,7 +558,7 @@
         "shape": "rund"
       }
     },
-    "tarek": {
+    "tarek": { "region": "sand",
       "name": "Karawanenhändler Tarek",
       "body": "mann_stark",
       "hair": null,
@@ -580,7 +580,7 @@
         "shape": "kantig"
       }
     },
-    "selma": {
+    "selma": { "region": "sand",
       "name": "Sternkundlerin Selma",
       "body": "frau",
       "hair": "lang",
@@ -600,7 +600,7 @@
         "freckles": 0.3
       }
     },
-    "ayla": {
+    "ayla": { "region": "sand",
       "name": "Schmiedin Ayla",
       "body": "frau",
       "hair": null,
@@ -622,7 +622,7 @@
         "freckles": 0.4
       }
     },
-    "hedda": {
+    "hedda": { "region": "frost",
       "name": "Kommandantin Hedda",
       "body": "frau",
       "hair": "zopf",
@@ -645,7 +645,7 @@
         "shape": "kantig"
       }
     },
-    "gunnar": {
+    "gunnar": { "region": "frost",
       "name": "Händler Gunnar",
       "body": "mann_stark",
       "hair": null,
@@ -668,7 +668,7 @@
         "blush": 0.45
       }
     },
-    "anton": {
+    "anton": { "region": "frost",
       "name": "Bergsteiger Anton",
       "body": "mann",
       "hair": "kurz",
@@ -691,7 +691,7 @@
         "shape": "schmal"
       }
     },
-    "ylva": {
+    "ylva": { "region": "frost",
       "name": "Eisfischerin Ylva",
       "body": "frau",
       "hair": "lang",
@@ -712,7 +712,7 @@
         "shape": "knollig"
       }
     },
-    "sepp": {
+    "sepp": { "region": "frost",
       "name": "Wanderer Sepp",
       "body": "opa",
       "hair": "kurz",
@@ -735,7 +735,7 @@
         "blush": 0.4
       }
     },
-    "bergfuehrerin": {
+    "bergfuehrerin": { "region": "frost",
       "name": "Bergführerin Frieda",
       "body": "frau",
       "hair": "zopf",
@@ -758,7 +758,7 @@
         "blush": 0.45
       }
     },
-    "olaf": {
+    "olaf": { "region": "frost",
       "name": "Eisfischer Olaf",
       "body": "mann_stark",
       "hair": "kurz",
@@ -780,7 +780,7 @@
         "blush": 0.5
       }
     },
-    "linus": {
+    "linus": { "region": "frost",
       "name": "Kristallschleifer Linus",
       "body": "mann",
       "hair": "wuschel",

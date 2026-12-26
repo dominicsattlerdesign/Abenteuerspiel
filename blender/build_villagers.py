@@ -376,24 +376,183 @@ def clip(ctx, bm, seams, cuts):
         H.WT[id(bm)] = w
 
 
+def weld(bm, dist=0.006):
+    """Doppelte Punkte (Nahtstelle zweier Hüllen) verschmelzen, Gewichte bleiben am Ort."""
+    from mathutils.kdtree import KDTree
+    bm.verts.index_update(); bm.verts.ensure_lookup_table()
+    ws = H.WT.get(id(bm), [])
+    kd = KDTree(len(bm.verts))
+    for v in bm.verts:
+        kd.insert(v.co, v.index)
+    kd.balance()
+    old = [dict(ws[i]) if i < len(ws) else {} for i in range(len(bm.verts))]
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=dist)
+    bm.verts.ensure_lookup_table()
+    H.WT[id(bm)] = [old[kd.find(v.co)[1]] for v in bm.verts]
+
+
+def prune(bm, mi, passes=3, where=lambda c: True):
+    """Zacken am Stoffrand entfernen: Flächen mit zwei oder mehr offenen Kanten (abstehende Spitzen)
+    mehrmals abtragen. Gewichte bleiben am Ort (wie weld)."""
+    from mathutils.kdtree import KDTree
+    bm.verts.index_update(); bm.verts.ensure_lookup_table()
+    ws = H.WT.get(id(bm), [])
+    kd = KDTree(len(bm.verts))
+    for v in bm.verts:
+        kd.insert(v.co, v.index)
+    kd.balance()
+    old = [dict(ws[i]) if i < len(ws) else {} for i in range(len(bm.verts))]
+    for _ in range(passes):
+        fs = {f for f in bm.faces if f.material_index == mi}
+        open_ = lambda e: sum(1 for g in e.link_faces if g in fs) == 1
+        ears = [f for f in fs if sum(1 for e in f.edges if open_(e)) >= 2 and where(f.calc_center_median())]
+        if not ears:
+            break
+        bmesh.ops.delete(bm, geom=ears, context='FACES_ONLY')
+    bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context='EDGES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.verts.index_update(); bm.verts.ensure_lookup_table()
+    H.WT[id(bm)] = [old[kd.find(v.co)[1]] for v in bm.verts]
+
+
+def add_weights_new(ctx, bm, before):
+    """Gewichte für neu hinzugekommene Punkte (vom nächsten Körperpunkt). before = list(bm.verts) zu einem
+    Zeitpunkt, an dem die Gewichtsliste dazu passte. Nach dem Löschen von Punkten legt BMesh neue Punkte in
+    frei gewordene Plätze – „alles ab Index n0 ist neu“ (H.add_weights_near) stimmt dann nicht mehr."""
+    mp = dict(zip(before, H.WT.get(id(bm), [])))
+    if not hasattr(ctx, '_kd'):
+        H.add_weights_near(ctx, bmesh.new(), 0)          # legt ctx._kd an
+    out = []
+    for v in bm.verts:
+        w = mp.get(v)
+        if w is None:
+            _, i, _ = ctx._kd.find(v.co)
+            ws = sorted(((k, a) for k, a in ctx.W[i].items() if k.startswith(P)), key=lambda x: -x[1])[:4]
+            t = sum(a for _, a in ws) or 1
+            w = {k: a / t for k, a in ws}
+        out.append(w)
+    H.WT[id(bm)] = out
+
+
+def ribbon(bm, pts, width, normals, thick=0.5, ring=4, mat_index=0):
+    """Flaches Band entlang pts (wie build_human.tube); gibt die neuen Punkte in Erzeugungsreihenfolge zurück."""
+    rings = []
+    for i, p in enumerate(pts):
+        t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        n = normals[i]
+        sd = t.cross(n).normalized()
+        n = sd.cross(t).normalized()
+        rings.append([bm.verts.new(p + sd * math.cos(a) * width + n * math.sin(a) * width * thick)
+                      for a in (2 * math.pi * k / ring for k in range(ring))])
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(ring):
+            f = bm.faces.new((r0[k], r0[(k + 1) % ring], r1[(k + 1) % ring], r1[k]))
+            f.material_index = mat_index; f.smooth = True
+    for r, flip in ((rings[0], True), (rings[-1], False)):
+        if (rings[0][0].co - rings[-1][0].co).length > 1e-6:      # offene Enden zu
+            f = bm.faces.new(list(reversed(r)) if flip else r)
+            f.material_index = mat_index
+    return [v for r in rings for v in r]
+
+
+def trim(ctx, bm, faces, mi, width=0.014, lift=0.005, smooth=4):
+    """Saumband entlang aller offenen Kanten der Flächen `faces` (Ausschnitt, Armloch, Saum).
+    Die Kantenlinie wird geglättet – so werden Treppen aus der Flächenauswahl zur glatten Kante,
+    und das Band deckt die Schnittkante ab. Gewichte: vom nächsten Punkt des Kleidungsstücks.
+    Musterkoordinaten fürs Spiel: _trim (quer 1…2) und _trimu (längs in Metern)."""
+    from mathutils.kdtree import KDTree
+    fs = set(faces)
+    if not fs:
+        return
+    ws = H.WT.get(id(bm), [])
+    mp = dict(zip(list(bm.verts), ws))
+    own = list({v for f in fs for v in f.verts})
+    kd = KDTree(len(own))
+    for i, v in enumerate(own):
+        kd.insert(v.co, i)
+    kd.balance()
+    adj = {}
+    for f in fs:
+        for e in f.edges:
+            if sum(1 for g in e.link_faces if g in fs) == 1:
+                a, b = e.verts
+                adj.setdefault(a, set()).add(b)
+                adj.setdefault(b, set()).add(a)
+    seen, chains = set(), []
+    for first in sorted(adj, key=lambda v: (len(adj[v]) == 2, tuple(v.co))):   # Enden zuerst, dann Schleifen
+        if first in seen:
+            continue
+        chain, cur = [first], first
+        seen.add(first)
+        while True:
+            nxt = [v for v in adj[cur] if v not in seen]
+            if not nxt:
+                break
+            if len(chain) > 1 and len(nxt) > 1:          # an Kreuzungen geradeaus weiter
+                d = (cur.co - chain[-2].co).normalized()
+                nxt.sort(key=lambda v: -(v.co - cur.co).normalized().dot(d))
+            else:
+                nxt.sort(key=lambda v: tuple(v.co))
+            cur = nxt[0]
+            seen.add(cur)
+            chain.append(cur)
+        closed = len(chain) > 3 and first in adj[chain[-1]]
+        if len(chain) >= 4:
+            chains.append((chain, closed))
+    for chain, closed in chains:
+        pts = [v.co.copy() for v in chain]
+        nrm = []
+        for v in chain:
+            n = Vector()
+            for g in v.link_faces:
+                if g in fs:
+                    n += g.normal
+            nrm.append(n.normalized() if n.length > 1e-6 else Vector((0, -1, 0)))
+        for _ in range(smooth):
+            m = len(pts)
+            pts = [pts[i] if not closed and i in (0, m - 1) else
+                   (pts[(i - 1) % m] + pts[i] * 2 + pts[(i + 1) % m]) / 4 for i in range(m)]
+        pts = [p + n * lift for p, n in zip(pts, nrm)]
+        if closed:
+            pts.append(pts[0]); nrm.append(nrm[0])
+        arc = [0.0]
+        for a, b in zip(pts, pts[1:]):
+            arc.append(arc[-1] + (b - a).length)
+        for j, v in enumerate(ribbon(bm, pts, width, nrm, mat_index=mi)):
+            src = mp.get(own[kd.find(v.co)[1]], {})
+            mp[v] = {**src, '_trim': 1.5 + 0.5 * math.cos(2 * math.pi * (j % 4) / 4), '_trimu': arc[j // 4]}
+    H.WT[id(bm)] = [mp.get(v, {P + 'Spine': 1.0}) for v in bm.verts]
+
+
 def piece_vest(ctx, M, bm):
     h = heights(ctx)
     cl = M('cloth2')
-    H.shell(ctx, ['torso'], 0.022, cl, keep=lambda c, n: c.z < h['arm'] + 0.05, bm=bm)
-    H.shell(ctx, ['hips'], 0.022, cl, bm=bm, keep=lambda c, n: c.z > h['waist'] - 0.16)
+    H.shell(ctx, ['torso'], 0.027, cl, keep=lambda c, n: c.z < h['arm'] + 0.09, bm=bm)
+    H.shell(ctx, ['hips'], 0.032, cl, bm=bm, keep=lambda c, n: c.z > h['waist'] - 0.16)
+    weld(bm)
     z0, k = h['s2'] - 0.1, 0.6                              # V-Ausschnitt: unten zu, oben offen
     front = lambda c, sx: c.y < ctx.cy and (c.x >= 0) == (sx > 0)
     clip(ctx, bm, [0.0], [
         (Vector((0, 0, h['waist'] - 0.1)), Vector((0, 0, -1)), lambda c: True),
+        (Vector((0, 0, h['arm'] + 0.05)), Vector((0, 0, 1)), lambda c: True),       # Schulterkante gerade
         (Vector((0.012, 0, z0)), Vector((-1, 0, k)), lambda c: front(c, 1)),
         (Vector((-0.012, 0, z0)), Vector((1, 0, k)), lambda c: front(c, -1)),
     ])
-    xs = [A.surf(ctx, 0.04, z, off=0.028) for z in (h['s2'] - 0.16, h['waist'] - 0.06)]
+    prune(bm, cl, where=lambda c: c.z > h['waist'] + 0.06)          # nur Armlöcher/Schultern (Saum ist schon gerade)
+    trim(ctx, bm, [f for f in bm.faces if f.material_index == cl], M('felt_band'))
+    # Weste folgt den Oberschenkeln nur halb (ganz: ein Bein zieht den Saum schief, gar nicht: Hüfte sticht durch)
+    ws = []
+    for w in H.WT.get(id(bm), []):
+        w = {k: (a * 0.5 if 'UpLeg' in k else a) for k, a in w.items()}
+        t = sum(a for k, a in w.items() if not k.startswith('_')) or 0
+        ws.append({k: (a / t if not k.startswith('_') else a) for k, a in w.items()} if t else {P + 'Hips': 1.0})
+    H.WT[id(bm)] = ws
+    xs = [A.surf(ctx, 0.035, z, off=0.036) for z in (h['s2'] - 0.17, h['waist'] - 0.05)]
     for s_ in xs:
         if s_:
-            n0 = len(bm.verts)
+            before = list(bm.verts)
             box(bm, s_[0], (0.016, 0.008, 0.016), mat_index=M('wood_dark'), bevel=0.003)
-            H.add_weights_near(ctx, bm, n0)
+            add_weights_new(ctx, bm, before)
 
 
 def piece_apron_leather(ctx, M, bm):
@@ -490,6 +649,7 @@ def piece_shawl(ctx, M, bm):
             for j, v in enumerate(row):
                 v.co.xy = (cos[j - 1].xy + cos[j].xy * 2 + cos[(j + 1) % segs].xy) / 4
     H.add_weights_near(ctx, bm, n0)
+    trim(ctx, bm, list(bm.faces), M('felt_band'), width=0.014, lift=0.004, smooth=1)   # Saumband mit Regionsmuster
     s_ = grid[rings][0].co                                   # Knoten vorne unten
     n1 = len(bm.verts)
     v = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.032)['verts']
@@ -674,6 +834,7 @@ def piece_poncho(ctx, M, bm):
             for j, v in enumerate(row):
                 v.co.xy = (cos[j - 1].xy + cos[j].xy * 2 + cos[(j + 1) % segs].xy) / 4
     H.add_weights_near(ctx, bm, n0)
+    trim(ctx, bm, list(bm.faces), M('felt_band'), width=0.016, lift=0.004, smooth=1)   # Saumband mit Regionsmuster
 
 
 def piece_hat_wide(ctx, M, bm):

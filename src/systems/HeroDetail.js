@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  MATERIAL_LOOK, HAIR_CARDS, MAT_TYPES, TYPE_TILE, TYPE_SCALE, TYPE_STRENGTH, DETAIL_TEX, GEAR_DETAIL_SCALE, WEAR, BOOT_DUST, FACE, EXPRESSIONS, SPRING,
+  MATERIAL_LOOK, HAIR_CARDS, TRIM_PATTERN, MAT_TYPES, TYPE_TILE, TYPE_SCALE, TYPE_STRENGTH, DETAIL_TEX, GEAR_DETAIL_SCALE, WEAR, BOOT_DUST, FACE, EXPRESSIONS, SPRING,
 } from '../data/heroDetail.js';
 import { Quality } from './Quality.js';
 
@@ -187,8 +187,10 @@ attribute float mtype;
 attribute float wear;
 attribute float sway;
 attribute vec2 card;
+attribute vec2 trim;
 uniform vec3 hdSway;
 varying vec2 vHdCard;
+varying vec2 vHdTrim;
 varying vec3 vHdPos;
 varying vec3 vHdN;
 varying float vHdType;
@@ -217,6 +219,8 @@ varying float vHdType;
 varying float vHdWear;
 varying vec2 vHdCard;
 uniform vec4 hdCard;                                     // Strähnen je Band, Breite, Glanz, Glanzverschiebung
+varying vec2 vHdTrim;                                    // Saumband: quer 1…2 (0 = kein Band), längs in Metern
+uniform vec4 hdTrim; uniform vec3 hdTrimBase, hdThread, hdThread2;   // Muster, Wiederholung, Stärke | Farben
 uniform vec4 hdReal; uniform vec4 hdReal2;               // Gesicht: socket, crease, under, redden | sheen, sheenPow, terminator, soft
 uniform vec4 hdLip; uniform vec2 hdLipK; uniform float hdSide;  // Wangen-/Schläfenseiten dunkler
  uniform vec3 hdSkinCol;   // Mund (x, y, halbe Breite/Höhe), lipSkin/lipLine, Hautfarbe
@@ -271,6 +275,8 @@ function inject(mat, atlas) {
     hdMat: { value: new THREE.Vector4(ML.metalSpec, ML.metalEnv, ML.leatherRim, ML.skinWarm) }, hdShine: { value: ML.metalShine },
     hdSky: { value: col(ML.sky) }, hdGround: { value: col(ML.ground) }, hdSkinGlow: { value: col(ML.skinGlow) },
     hdCard: { value: new THREE.Vector4(HAIR_CARDS.strands, HAIR_CARDS.width, HAIR_CARDS.gloss, HAIR_CARDS.shift) },
+    hdTrim: { value: new THREE.Vector4(0, 0, 0, 0) },
+    hdTrimBase: { value: new THREE.Color() }, hdThread: { value: new THREE.Color() }, hdThread2: { value: new THREE.Color() },
     hdReal: { value: new THREE.Vector4(FR.socket, FR.crease, FR.under, FR.redden) },
     hdReal2: { value: new THREE.Vector4(FR.sheen, FR.sheenPow, FR.terminator, FR.soft) },
     hdLip: { value: new THREE.Vector4(0, 0, 0, 0) }, hdLipK: { value: new THREE.Vector2(FR.lipSkin, FR.lipLine) }, hdSide: { value: FR.side },
@@ -296,12 +302,37 @@ function inject(mat, atlas) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\n' + VERT_PARS)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vHdPos = position; vHdN = normal; vHdType = mtype; vHdWear = wear; vHdCard = card;`)
+        vHdPos = position; vHdN = normal; vHdType = mtype; vHdWear = wear; vHdCard = card; vHdTrim = trim;`)
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
         transformed += hdSway * sway;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FRAG_PARS)
       .replace('#include <color_fragment>', `#include <color_fragment>
+      // Saumband mit Stickmuster der Herkunft (Ranke, Zickzack mit Rauten, Kreuzstich)
+      if (vHdTrim.x > 0.5 && hdTrim.x > 0.5) {
+        float tu = vHdTrim.y * hdTrim.y, tv = clamp((vHdTrim.x - 1.5) * 2.0, -1.0, 1.0);
+        float fu = fract(tu), m1 = 0.0, m2 = 0.0;
+        int pat = int(hdTrim.x + 0.5);
+        if (pat == 1) {
+          float wv = sin(tu * 6.2832) * 0.42;
+          m1 = 1.0 - smoothstep(0.1, 0.2, abs(tv - wv));
+          vec2 lf = vec2((fract(tu + 0.25) - 0.5) * 2.2, tv + 0.5 * sign(cos(tu * 6.2832)));
+          m2 = (1.0 - smoothstep(0.22, 0.32, length(lf * vec2(1.0, 1.6)))) * (1.0 - m1);
+        } else if (pat == 2) {
+          float tri = abs(fu - 0.5) * 4.0 - 1.0;
+          m1 = 1.0 - smoothstep(0.1, 0.2, abs(tv - tri * 0.62));
+          m2 = (1.0 - smoothstep(0.24, 0.32, abs(fract(tu + 0.5) - 0.5) * 2.4 + abs(tv - 0.0) * 0.9)) * (1.0 - m1)
+               * step(0.35, abs(tri));
+          m1 = max(m1, 1.0 - smoothstep(0.08, 0.14, 1.0 - abs(tv)));        // Randlinien
+        } else {
+          vec2 c = vec2((fu - 0.5) * 2.0, tv);
+          float x1 = abs(c.x - c.y * 0.55), x2 = abs(c.x + c.y * 0.55);
+          m1 = (1.0 - smoothstep(0.1, 0.2, min(x1, x2))) * step(abs(c.y), 0.7);
+          m2 = (1.0 - smoothstep(0.1, 0.18, length(vec2(abs(c.x) - 1.0, c.y)))) * (1.0 - m1);
+        }
+        diffuseColor.rgb = mix(hdTrimBase, hdThread, m1 * hdTrim.z);
+        diffuseColor.rgb = mix(diffuseColor.rgb, hdThread2, m2 * hdTrim.z);
+      }
       // Haar-Strähnenebene: in feine Strähnen schneiden, die zur Spitze schmaler werden und unterschiedlich lang
       // sind; die Spitzen lösen sich gerastert auf (wirkt durchscheinend, ohne Sortierung durchsichtiger Flächen)
       float hdCardT = vHdCard.y;
@@ -584,7 +615,7 @@ function refineEyes(root, face) {
  * Detail auf eine zusammengefasste Figur legen (nach mergeSkinned): Meshes mit Attribut „mtype“.
  * @param {THREE.Object3D} root   innere Szene der Figur
  * @param {object} face            { center: Vector3, sep } aus den Augen (Ruhehaltung, Modellraum)
- * @returns Steuerung { update(dt, object), setBoot(area), setFace(opts) } oder null (Grafikstufe ohne Detail)
+ * @returns Steuerung { update(dt, object), setBoot(area), setFace(opts), setRegion(region) } oder null (Grafikstufe ohne Detail)
  */
 export function applyHeroDetail(root, face) {
   const size = DETAIL_TEX[Quality.id] ?? 1024;
@@ -622,6 +653,14 @@ export function applyHeroDetail(root, face) {
         u.hdAge.value.set(f.age || 0, f.spots || 0, f.soot || 0, FACE.wrinkleDark);
         if (sc) u.hdScar.value.set(...sc);
         if (f.hair !== undefined) u.hdStubbleColor.value.setHex(f.hair).lerp(new THREE.Color(FACE.stubbleColor), 0.5);
+      }
+    },
+    /** Saumbänder: Stickmuster der Herkunft (TRIM_PATTERN: wald, sand, frost) */
+    setRegion(region = 'wald') {
+      const T = TRIM_PATTERN[region] || TRIM_PATTERN.wald;
+      for (const u of uniforms) {
+        u.hdTrim.value.set(T.pattern, T.freq, T.strength, 0);
+        u.hdTrimBase.value.setHex(T.base); u.hdThread.value.setHex(T.thread); u.hdThread2.value.setHex(T.thread2);
       }
     },
     /** Federn: Haar schwingt der Bewegung nach (in Weltkoordinaten gerechnet, in Modellraum übergeben) */
