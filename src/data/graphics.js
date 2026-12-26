@@ -97,12 +97,19 @@ export const LOD_BUFFER = 4;
  *   target          Ziel-FPS: darunter wird die Renderauflösung schrittweise bis minScale gesenkt (dynamische Auflösung)
  *   fps, seconds    reicht das nicht – länger als `seconds` unter `fps` → eine Grafikstufe tiefer
  *   battery         Ziel-FPS bei „Akku sparen“ (Bildrate wird dort auch begrenzt)
+ *   dropFps, dropSeconds  deutlich zu langsam (unter dropFps, länger als dropSeconds) → sofort eine Stufe tiefer,
+ *                   ohne erst die Auflösung ganz herunterzuregeln (vorher ruckelte es so bis zu ~20 s)
+ *   cooldown        so lange (s) nach einem Stufenwechsel nicht werten (Shader werden neu gebaut, das ruckelt kurz)
+ *   hintSeconds     selbst gewählte Stufe (Auto aus) und so lange zu langsam → einmal ein Hinweis, die Stufe zu senken
+ *   maxDt           längster Spielschritt je Bild (s); längere Pausen (Tab-Wechsel) werden gekappt. Nicht zu klein:
+ *                   bei 50 ms (früher) verlor das Spiel unter ~25 FPS Zeit und lief ruckartig
  */
-export const AUTO_GRAPHICS = { target: 60, fps: 42, seconds: 5, minScale: 0.6, battery: 30 };
+export const AUTO_GRAPHICS = { target: 60, fps: 42, seconds: 5, minScale: 0.6, battery: 30,
+  dropFps: 36, dropSeconds: 3, cooldown: 3, hintSeconds: 8, maxDt: 0.075 };
 
 /**
  * Erster Start: zuerst eine Schätzung nach Gerät, dann misst ein kurzer Leistungstest die echte Bildrate
- * im Spiel und schaltet höchstens zwei Stufen hoch oder runter.
+ * im Spiel und schaltet höchstens drei Stufen hoch oder runter (von „Hoch“ bis „Sehr niedrig“).
  *   guess     Startstufe je Gerät: Handy | Tablet | PC
  *   warmup    so lange (s) nach dem Betreten der Welt wird noch nicht gemessen (Shader kompilieren …)
  *   measure   so lange (s) wird gemessen
@@ -111,7 +118,7 @@ export const AUTO_GRAPHICS = { target: 60, fps: 42, seconds: 5, minScale: 0.6, b
  */
 export const BENCHMARK = {
   guess: { phone: 'low', tablet: 'medium', desktop: 'high' },
-  warmup: 3, measure: 4, up: 58, down: 34, maxAuto: 'high', rounds: 2,
+  warmup: 3, measure: 4, up: 58, down: 34, maxAuto: 'high', rounds: 3,
 };
 
 /** Handys/Tablets: Pixelverhältnis begrenzen (Retina-Displays mit 3× kosten sonst sehr viel) */

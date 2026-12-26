@@ -620,3 +620,17 @@ deutlich schwerer als die Gebiete. Regressionstest mit altem Spielstand: keine F
 Offen: Die Dreiecke bleiben gleich (Handy „Niedrig“ ~1,5 Mio. inkl. Schatten). Der Dorfboden (172 000 Dreiecke) und die
 Pflastersteine ließen sich auf den niedrigen Stufen noch gröber bauen, das würde aber die Fugen und Wegränder sichtbar
 vergröbern. Echte FPS auf einem Handy bitte weiter gegenprüfen.
+
+## 9d. Ruckeln bei niedriger Bildrate behoben ✅
+
+Rückmeldung: im Browser ~26 FPS, läuft aber stark stockend.
+
+| Ursache | Änderung |
+|---|---|
+| Spielschritt war auf 50 ms begrenzt – unter ~25 FPS verlor das Spiel bei jedem langen Bild Zeit, Bewegung wirkte ruckartig | `AUTO_GRAPHICS.maxDt` = 75 ms (src/data/graphics.js) |
+| Automatik senkte die Grafikstufe erst, wenn die Auflösung schon ganz unten war, und dann nach 5 s – auf schwachen Geräten bis zu ~20 s Ruckeln je Stufe | deutlich zu langsam (< 36 FPS, 3 s) → sofort eine Stufe tiefer; 3 s Pause nach jedem Wechsel (Shader) |
+| Erster Leistungstest durfte nur 2 Stufen senken (Hoch → Niedrig) | `BENCHMARK.rounds` = 3 (bis Sehr niedrig) |
+| Selbst gewählte Stufe (Auto aus): keine Hilfe | einmaliger Hinweis „Das Spiel ruckelt – niedrigere Stufe oder Auto wählen“ |
+| F3-Anzeige zeigte nur Durchschnitts-FPS | zusätzlich längstes Bild (ms) der letzten Sekunde und ob Auto an ist |
+
+Test (künstlich ~23 FPS): Auto geht in ~16 s von Hoch auf Sehr niedrig; mit Auto aus erscheint der Hinweis. Prozessor-Anteil ohne Zeichnen: gleichmäßig 60 FPS, keine Hänger (alt wie neu). Regression mit altem Spielstand: errors [] count 0.

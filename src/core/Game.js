@@ -346,7 +346,7 @@ export class Game {
       if (now - (this._lastFrame || 0) < 1000 / AUTO_GRAPHICS.battery - 4) return;
       this._lastFrame = now;
     }
-    let dt = Math.min(this.clock.getDelta(), 0.05); // große Sprünge (Tab-Wechsel) abfangen
+    let dt = Math.min(this.clock.getDelta(), AUTO_GRAPHICS.maxDt); // große Sprünge (Tab-Wechsel) abfangen
     // Zeitlupe: Debug-Schalter (25 %) und kurze Momente im Spiel (z. B. Sprung-Stampfer am höchsten Punkt)
     if (this.debugSlow) dt *= DEBUG_SLOWMO;
     if (this._slow && this.state === 'play') {
@@ -2591,40 +2591,56 @@ export class Game {
     this.perf.last = now;
     const pf = this.perf;
     pf.fpsT = (pf.fpsT || 0) + real; pf.fpsN = (pf.fpsN || 0) + 1;
-    if (pf.fpsT >= 1) { pf.fps = pf.fpsN / pf.fpsT; pf.fpsT = 0; pf.fpsN = 0; }
+    pf.worstNow = Math.max(pf.worstNow || 0, real);
+    if (pf.fpsT >= 1) { pf.fps = pf.fpsN / pf.fpsT; pf.worst = pf.worstNow; pf.fpsT = 0; pf.fpsN = 0; pf.worstNow = 0; }
     if (this.debug) {
       const ri = this.renderer.info.render, ws = this.world.detailStats?.() || {};
       const lights = this.lightBudget.list.filter((l) => l.visible).length;
-      this.hud.setDebug(`${Math.round(pf.fps || 0)} FPS · ${ri.calls} Draw Calls · ${(ri.triangles / 1000).toFixed(0)}k Dreiecke · `
+      this.hud.setDebug(`${Math.round(pf.fps || 0)} FPS (längstes Bild ${Math.round((pf.worst || 0) * 1000)} ms) · ${ri.calls} Draw Calls · ${(ri.triangles / 1000).toFixed(0)}k Dreiecke · `
         + `${GRAPHICS[this.postfx.level].name} · ${Math.round(this.postfx.scale * 100)} % Auflösung · `
         + `Abschnitte ${ws.chunks ?? '–'} · Bäume ${ws.full ?? 0} echt / ${ws.far ?? 0} Tafel · Lichter ${lights}/${this.lightBudget.list.length}`
+        + (Settings.get('autoGraphics') ? ' · Auto' : ' · Auto aus')
         + (this.bench ? ' · Leistungstest läuft' : ''));
     } else this.hud.setDebug(null);
     if (this.state !== 'play' || real <= 0) return;
     // Leistungstest zählt auch sehr langsame Bilder (sonst endet er auf schwachen Geräten nie)
     if (this.bench) { this._benchmarkStep(Math.min(real, 3)); return; }
     if (real > 0.5) return;   // Ausreißer (Tab-Wechsel, Laden) nicht werten
-    const target = Settings.get('batterySaver') ? AUTO_GRAPHICS.battery : AUTO_GRAPHICS.target;
+    const A = AUTO_GRAPHICS;
+    if (pf.cool > 0) { pf.cool -= real; return; }   // gerade umgeschaltet: Shader bauen, nicht werten
+    const target = Settings.get('batterySaver') ? A.battery : A.target;
     // 1. Dynamische Auflösung: alle 2 s prüfen; deutlich unter dem Ziel gröber, am Ziel wieder feiner
     pf.win = (pf.win || 0) + real; pf.frames = (pf.frames || 0) + 1;
     if (pf.win >= 2) {
       const fps = pf.frames / pf.win;
+      pf.avg = fps;
       pf.win = 0; pf.frames = 0;
       const sc = this.postfx.scale;
-      if (fps < target - 5 && sc > AUTO_GRAPHICS.minScale) this.postfx.setScale(sc - 0.1);
+      if (fps < target - 5 && sc > A.minScale) this.postfx.setScale(sc - 0.1);
       else if (fps > target - 1 && sc < 1) pf.good = (pf.good || 0) + 1;
       else pf.good = 0;
       if (pf.good >= 3) { pf.good = 0; this.postfx.setScale(sc + 0.1); }
     }
-    // 2. Reicht das nicht (schon gröbste Auflösung und immer noch langsam): Grafikstufe senken
-    if (!Settings.get('autoGraphics') || this.postfx.scale > AUTO_GRAPHICS.minScale + 0.01) { pf.slow = 0; return; }
-    const minFps = Math.min(AUTO_GRAPHICS.fps, target - 8);
-    pf.slow = 1 / real < minFps ? pf.slow + real : Math.max(0, pf.slow - real * 0.5);
+    // 2. Zu langsam: Grafikstufe senken. Deutlich zu langsam (unter dropFps) sofort nach dropSeconds,
+    //    sonst erst wenn die Auflösung schon ganz unten ist (nach `seconds`).
+    const minFps = Math.min(A.fps, target - 8);
+    pf.slow = 1 / real < minFps ? (pf.slow || 0) + real : Math.max(0, (pf.slow || 0) - real * 0.5);
     const i = GRAPHICS_ORDER.indexOf(this.postfx.level);
-    if (pf.slow > AUTO_GRAPHICS.seconds && i > 0) {
-      pf.slow = 0;
+    if (i <= 0) { pf.slow = 0; return; }
+    const severe = (pf.avg ?? 60) < Math.min(A.dropFps, target - 12);
+    const atMin = this.postfx.scale <= A.minScale + 0.01;
+    if (!Settings.get('autoGraphics')) {
+      // selbst gewählte Stufe: nicht umstellen, aber einmal darauf hinweisen
+      if (!pf.hinted && severe && pf.slow > A.hintSeconds) {
+        pf.hinted = true;
+        this.hud.toast(':graphics: Das Spiel ruckelt – in den Optionen unter „Grafik“ eine niedrigere Stufe oder „Auto“ wählen');
+      }
+      return;
+    }
+    if ((severe && pf.slow > A.dropSeconds) || (atMin && pf.slow > A.seconds)) {
+      pf.slow = 0; pf.avg = undefined; pf.win = 0; pf.frames = 0; pf.cool = A.cooldown;
       this._setGraphics(GRAPHICS_ORDER[i - 1]);
-      this.postfx.setScale(0.8);
+      this.postfx.setScale(atMin ? 0.8 : this.postfx.scale);
       this.hud.toast(`Grafik auf ${GRAPHICS[GRAPHICS_ORDER[i - 1]].name} gestellt, damit es flüssig läuft`);
     }
   }
