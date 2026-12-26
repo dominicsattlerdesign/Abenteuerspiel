@@ -7,6 +7,7 @@ import { forestPathX } from '../data/forest.js';
 import { VILLAGE_PATHS, PLAZA_LOOK, PATH_LOOK } from '../data/village.js';
 import { buildVillagePaths } from './VillagePaths.js';
 import { Models } from './Models.js';
+import { GROUND_TILE } from '../data/graphics.js';
 
 /**
  * Boden eines Gebiets:
@@ -211,7 +212,8 @@ export class Terrain {
     const w = this.world, pad = 44;
     const gw = w.w + pad * 2, gl = w.l + pad * 2;
     const res = this.village ? 0.7 : this.ravine ? 0.8 : 1.1;   // Schlucht braucht ein feineres Netz
-    const geo = new THREE.PlaneGeometry(gw, gl, Math.ceil(gw / res), Math.ceil(gl / res));
+    const nx = Math.ceil(gw / res), nz = Math.ceil(gl / res);
+    const geo = new THREE.PlaneGeometry(gw, gl, nx, nz);
     geo.rotateX(-Math.PI / 2);
     geo.translate(w.cx, 0, w.cz);
     const pos = geo.attributes.position;
@@ -271,10 +273,18 @@ export class Terrain {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
-    const ground = new THREE.Mesh(geo, new ToonMaterial({ vertexColors: true }));
-    ground.receiveShadow = true;
-    ground.name = 'ground';
-    this.root.add(ground);
+    // In Kacheln schneiden (Normalen/Farben vorher auf der ganzen Fläche → keine Nähte): Die Kamera sieht nur einen
+    // kleinen Ausschnitt, und unsichtbare Kacheln fallen beim Zeichnen weg. Als eine Fläche liefen im Dorf jedes Bild
+    // ~170 000 Dreiecke durch die Grafikkarte – auf Handys der größte Einzelposten.
+    const mat = new ToonMaterial({ vertexColors: true });
+    const step = Math.max(4, Math.round(GROUND_TILE / res));
+    for (const tile of splitGrid(geo, nx, nz, step)) {
+      const ground = new THREE.Mesh(tile, mat);
+      ground.receiveShadow = true;
+      ground.name = 'ground';
+      this.root.add(ground);
+    }
+    geo.dispose();
   }
 
   // ---------------------------------------------------------------------------
@@ -562,3 +572,32 @@ function vnoise(x, z) {
 }
 /** Weiches Wert-Rauschen 0..1 (zwei Oktaven) */
 export function fbm(x, z) { return vnoise(x, z) * 0.65 + vnoise(x * 2.1 + 5.2, z * 2.1 - 1.3) * 0.35; }
+
+/**
+ * Ein Gitter aus THREE.PlaneGeometry ((nx+1)×(nz+1) Punkte, zeilenweise) in Kacheln zu je `step` Feldern schneiden.
+ * Alle Attribute (Lage, Normale, Farbe, UV) werden übernommen; Randpunkte gehören beiden Nachbarkacheln.
+ */
+function splitGrid(geo, nx, nz, step) {
+  const out = [], attrs = Object.entries(geo.attributes);
+  for (let z0 = 0; z0 < nz; z0 += step) for (let x0 = 0; x0 < nx; x0 += step) {
+    const z1 = Math.min(nz, z0 + step), x1 = Math.min(nx, x0 + step), w = x1 - x0 + 1, h = z1 - z0 + 1;
+    const g = new THREE.BufferGeometry();
+    for (const [name, a] of attrs) {
+      const n = a.itemSize, arr = new a.array.constructor(w * h * n);
+      for (let j = 0; j < h; j++) {
+        const src = ((z0 + j) * (nx + 1) + x0) * n;
+        arr.set(a.array.subarray(src, src + w * n), j * w * n);
+      }
+      g.setAttribute(name, new THREE.BufferAttribute(arr, n, a.normalized));
+    }
+    const idx = [];
+    for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) {
+      const a = j * w + i, b = a + w, c = b + 1, d = a + 1;
+      idx.push(a, b, d, b, c, d);   // gleiche Dreiecksrichtung wie THREE.PlaneGeometry
+    }
+    g.setIndex(idx);
+    g.computeBoundingSphere(); g.computeBoundingBox();
+    out.push(g);
+  }
+  return out;
+}

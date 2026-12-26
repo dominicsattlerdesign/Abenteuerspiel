@@ -121,5 +121,11 @@ export const BENCHMARK = {
   warmup: 3, measure: 4, up: 58, down: 34, maxAuto: 'high', rounds: 3,
 };
 
+/** Boden in Kacheln dieser Größe (m): nur sichtbare Kacheln werden gezeichnet (src/systems/Terrain.js) */
+export const GROUND_TILE = 16;
+/** Dorf-Deko wird je Feld dieser Größe (m) zusammengefügt – genug Felder fürs Wegfallen außerhalb des Bildes,
+ *  aber nicht so viele, dass die Zahl der Zeichenaufrufe stark steigt (src/systems/VillageLife.js, VillageCountry.js) */
+export const DECOR_CELL = 24;
+
 /** Handys/Tablets: Pixelverhältnis begrenzen (Retina-Displays mit 3× kosten sonst sehr viel) */
 export const GFX_MOBILE = { maxPixelRatio: 1.5, tabletMaxPixelRatio: 2 };

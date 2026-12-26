@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ToonMaterial, toon, addOutline, addMergedOutline, matLook, geoLook, mergeOrKeep } from './Materials.js';
+import { ToonMaterial, toon, addOutline, addMergedOutline, matLook, geoLook, mergeOrKeep, cellKey } from './Materials.js';
 import { tooFar } from './DetailBudget.js';
 import { Models } from './Models.js';
 import { animalPart, driveAnimal } from './Animals.js';
@@ -108,27 +108,35 @@ export class VillageLife {
       if (d.id) posts[d.id] = marks;
       for (const l of marks.fx_light || []) this.marks.light.push(l.getWorldPosition(new THREE.Vector3()));
     }
-    // Zusammenfügen: alle Meshes gleichen Materials -> ein Mesh
+    // Zusammenfügen: alle Meshes gleichen Materials -> ein Mesh, aber je Feld (DECOR_CELL m): so fallen Felder
+    // außerhalb des Bildes beim Zeichnen weg (über das ganze Dorf zusammengefügt liefen immer alle Dreiecke durch)
     temp.updateMatrixWorld(true);
-    const byMat = new Map();
-    temp.traverse((o) => {
-      if (!o.isMesh) return;
-      let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
-      if (g.index) g = g.toNonIndexed();
-      // gleich aussehende Material-Kopien aus Blender (woodDark, woodDark.001 …) gemeinsam zeichnen
-      const key = `${matLook(o.material)}|${geoLook(g)}`;
-      if (!byMat.has(key)) byMat.set(key, { mat: o.material, geos: [] });
-      byMat.get(key).geos.push(g);
-    });
-    this.root.remove(temp);
-    const outlined = [];
-    for (const { mat, geos } of byMat.values()) for (const geo of mergeOrKeep(geos)) {
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.castShadow = mesh.receiveShadow = true;
-      this.root.add(mesh);
-      if (!/^glow/.test(mat.name || '') && !mat.transparent && !mat.isMeshBasicMaterial) outlined.push(mesh);
+    const cells = new Map();
+    for (const holder of temp.children) {
+      const ck = cellKey(holder.position);
+      if (!cells.has(ck)) cells.set(ck, new Map());
+      const byMat = cells.get(ck);
+      holder.traverse((o) => {
+        if (!o.isMesh) return;
+        let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+        if (g.index) g = g.toNonIndexed();
+        // gleich aussehende Material-Kopien aus Blender (woodDark, woodDark.001 …) gemeinsam zeichnen
+        const key = `${matLook(o.material)}|${geoLook(g)}`;
+        if (!byMat.has(key)) byMat.set(key, { mat: o.material, geos: [] });
+        byMat.get(key).geos.push(g);
+      });
     }
-    addMergedOutline(this.root, outlined, { width: 0.03 });   // eine Kontur für die ganze Deko (statt je Material)
+    this.root.remove(temp);
+    for (const byMat of cells.values()) {
+      const outlined = [];
+      for (const { mat, geos } of byMat.values()) for (const geo of mergeOrKeep(geos)) {
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.castShadow = mesh.receiveShadow = true;
+        this.root.add(mesh);
+        if (!/^glow/.test(mat.name || '') && !mat.transparent && !mat.isMeshBasicMaterial) outlined.push(mesh);
+      }
+      addMergedOutline(this.root, outlined, { width: 0.03 });   // eine Kontur je Feld (statt je Material)
+    }
     // Wimpelketten + Wäscheleine
     const at = (id, key) => posts[id]?.[key]?.[0]?.getWorldPosition(new THREE.Vector3());
     this.flags = [];

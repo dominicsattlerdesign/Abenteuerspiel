@@ -1,7 +1,7 @@
 import { placeQuarterDecor } from './QuarterDecor.js';
 import * as THREE from 'three';
 import { Models, mergeStatic } from './Models.js';
-import { addOutline, toon } from './Materials.js';
+import { addOutline, toon, cellKey } from './Materials.js';
 import { placeModel, scanMarks } from './VillageBuilder.js';
 import { buildCharacter } from '../entities/PlayerModel.js';
 import { RESCUE_NPCS, rescueById, npcColors } from '../data/npcs.js';
@@ -230,11 +230,26 @@ export class Settlement {
     group.add(g);
   }
 
-  /** Alle Kleinteile nach Material zusammenfügen (wenige Draw-Calls) */
+  /**
+   * Alle Kleinteile nach Material zusammenfügen (wenige Draw-Calls) – je Feld (DECOR_CELL m): Über das ganze Dorf
+   * zusammengefügt waren das ~60 000 Dreiecke + Kontur, die jedes Bild komplett gezeichnet wurden, auch wenn man nur
+   * einen kleinen Teil sieht. Je Feld fallen unsichtbare Felder beim Zeichnen weg.
+   */
   _merge(world, temp) {
     temp.updateMatrixWorld(true);
-    mergeStatic(temp);
-    addOutline(temp, { width: 0.03 });
+    const cells = new Map(), box = new THREE.Box3(), c = new THREE.Vector3();
+    for (const o of [...temp.children]) {
+      box.setFromObject(o);
+      if (box.isEmpty()) continue;
+      const k = cellKey(box.getCenter(c));
+      if (!cells.has(k)) { const g = new THREE.Group(); g.name = 'decorCell'; temp.add(g); cells.set(k, g); }
+      cells.get(k).add(o);   // Feldgruppe liegt im Ursprung: Lage im Dorf bleibt gleich
+    }
+    for (const g of cells.values()) {
+      g.updateMatrixWorld(true);
+      mergeStatic(g);
+      addOutline(g, { width: 0.03 });
+    }
   }
 
   // =========================================================================

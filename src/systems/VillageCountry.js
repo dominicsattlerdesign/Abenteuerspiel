@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { addOutline, addMergedOutline, matLook, geoLook, mergeOrKeep } from './Materials.js';
+import { addOutline, addMergedOutline, matLook, geoLook, mergeOrKeep, cellKey } from './Materials.js';
 import { tooFar } from './DetailBudget.js';
 import { Models } from './Models.js';
 import { animalPart, driveAnimal } from './Animals.js';
@@ -69,8 +69,10 @@ export class VillageCountry {
       const marks = scanMarks(W, holder);
       for (const l of marks.fx_light || []) this.life.marks.light.push(l.getWorldPosition(new THREE.Vector3()));
       if (d.id === 'MILL') this._mill(holder, d);
-      if (!groups.has(d.group)) groups.set(d.group, []);
-      groups.get(d.group).push(holder);
+      // je Gegend und Feld (DECOR_CELL m) zusammenfügen: Felder außerhalb des Bildes werden nicht gezeichnet
+      const gk = `${d.group}|${cellKey(holder.position)}`;
+      if (!groups.has(gk)) groups.set(gk, []);
+      groups.get(gk).push(holder);
     }
     temp.updateMatrixWorld(true);
     for (const [, holders] of groups) {

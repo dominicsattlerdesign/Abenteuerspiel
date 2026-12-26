@@ -634,3 +634,26 @@ Rückmeldung: im Browser ~26 FPS, läuft aber stark stockend.
 | F3-Anzeige zeigte nur Durchschnitts-FPS | zusätzlich längstes Bild (ms) der letzten Sekunde und ob Auto an ist |
 
 Test (künstlich ~23 FPS): Auto geht in ~16 s von Hoch auf Sehr niedrig; mit Auto aus erscheint der Hinweis. Prozessor-Anteil ohne Zeichnen: gleichmäßig 60 FPS, keine Hänger (alt wie neu). Regression mit altem Spielstand: errors [] count 0.
+
+## 9e. Dorf: Boden und Deko in Kacheln (weniger Dreiecke fürs Handy) ✅
+
+Rückmeldung: Handy 19 FPS. Messung: das Dorf zeichnete auch auf „Sehr niedrig“ fast 1 Mio. Dreiecke, weil große Teile
+**ein einziges Stück über das ganze Dorf** waren – die Grafikkarte musste sie jedes Bild komplett verarbeiten, auch was außerhalb des Bildes liegt.
+
+| Teil | vorher | Änderung |
+|---|---|---|
+| Boden (Terrain.js) | 1 Fläche, ~172 000 Dreiecke | Kacheln à `GROUND_TILE` = 16 m (Normalen/Farben vorher auf der ganzen Fläche → keine Nähte) |
+| Kleinteile der Viertel (Settlement.js) | 1 Stück + Kontur, je ~61 000 | je Feld `DECOR_CELL` = 24 m zusammengefügt |
+| Dorf-/Land-Deko (VillageLife.js, VillageCountry.js) | je Material 1 Stück | je Feld zusammengefügt |
+
+Handy-Emulation (Pixel 7), Dreiecke / Zeichenaufrufe:
+
+| Ort | Sehr niedrig vorher → nachher | Niedrig vorher → nachher |
+|---|---|---|
+| Dorfplatz | 973k / 191 → 659k / 223 | 1547k / 388 → 1176k / 460 |
+| Bergviertel | 532k / 118 → 239k / 132 | 843k / 204 → 479k / 220 |
+
+Bild vorher/nachher: gleich (Unterschiede nur durch zufällig verteilte Büsche – zwei Läufe mit gleichem Code weichen gleich stark ab).
+Regression mit altem Spielstand: errors [] count 0.
+
+Offen: Konturhüllen der Deko (~70k Dreiecke auf Sehr niedrig) und instanzierte Pflanzen auf „Niedrig“ wären die nächsten Posten.

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OUTLINE } from '../data/palette.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { DECOR_CELL } from '../data/graphics.js';
 
 /**
  * Einheitliches Material für das ganze Spiel (siehe ART_STYLE.md):
@@ -253,6 +254,9 @@ export function geoLook(g) {
 }
 
 /** Geometrien zusammenfügen; klappt das nicht, bleibt jede einzeln (nichts verschwindet) */
+/** Feld-Schlüssel für räumliches Zusammenfügen (Deko): Felder von DECOR_CELL m (src/data/graphics.js) */
+export function cellKey(p) { return `${Math.floor(p.x / DECOR_CELL)},${Math.floor(p.z / DECOR_CELL)}`; }
+
 export function mergeOrKeep(geos) {
   const geo = geos.length > 1 ? mergeGeometries(geos) : geos[0];
   return geo ? [geo] : geos;
