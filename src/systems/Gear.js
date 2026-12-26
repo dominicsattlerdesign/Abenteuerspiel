@@ -18,7 +18,7 @@ import { familyOfModel } from '../data/items.js';
  * Teile „float_…“ schweben leicht auf und ab (z. B. der Kristall des legendären Stabs).
  */
 const FILES = import.meta.glob('/assets/models/weapons/*.glb', { eager: true, query: '?url', import: 'default' });
-const METALS = new Set(['iron', 'steel', 'bronze', 'brass', 'oldGold', 'copper', 'frostSteel']);
+const METALS = new Set(['iron', 'steel', 'bronze', 'brass', 'oldGold', 'copper', 'frostSteel', 'ironBlade', 'frostBlade']);
 /** Gletschereis (Regionswaffen Frostzinnen): glatt, mit leichtem Eigenleuchten und hellem Rand */
 const ICE = new Set(['glacier', 'glacierDeep']);
 /** Leuchtfarben (wie blender/itemkit.py) */

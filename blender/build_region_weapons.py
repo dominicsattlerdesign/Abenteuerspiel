@@ -71,7 +71,7 @@ def leaves_around(bm, M, c, n, size, mi_name='moss', tilt=0.8, seed=2):
 def wald_sword(t):
     def mk(bm, M):
         L = 0.52 + 0.08 * t
-        blade(bm, M('iron' if t < 1 else 'steel'), L, 0.03 - 0.002 * t, 0.006, y0=0.065, taper=0.72, tip=0.16,
+        blade(bm, M('ironBlade' if t < 1 else 'steel'), L, 0.03 - 0.002 * t, 0.006, y0=0.065, taper=0.72, tip=0.16,
               fuller=0.55 if t >= 1 else 0.0, rings=6)
         # Parierstange aus verdrehtem Wurzelholz (Enden laufen in Wurzelspitzen aus)
         for s in (1, -1):
@@ -126,7 +126,7 @@ def scimitar_blade(bm, M, L, w, mat, edge_mat, curve=0.06, y0=0.065):
 def wueste_sword(t):
     def mk(bm, M):
         L = 0.5 + 0.08 * t
-        scimitar_blade(bm, M, L, 0.024 + 0.002 * t, M('steel' if t else 'iron'), M('steel'), curve=0.05 + 0.012 * t)
+        scimitar_blade(bm, M, L, 0.024 + 0.002 * t, M('steel' if t else 'ironBlade'), M('steel'), curve=0.05 + 0.012 * t)
         # Bronzeschutz (Parier mit nach unten gebogenen Enden)
         curved_guard(bm, M('bronze' if t < 3 else 'oldGold'), 0.058, 0.08 + 0.01 * t, bend=0.025, r=0.009, down=True)
         box(bm, Vector((0.004, 0.072, 0)), (0.02, 0.012, 0.008), mi=M('bronze' if t < 3 else 'oldGold'), bevel=0.003)
@@ -173,7 +173,7 @@ def frost_sword(t):
     def mk(bm, M):
         L = 0.56 + 0.08 * t
         if t == 0:
-            blade(bm, M('frostSteel'), L, 0.027, 0.006, y0=0.065, taper=0.7, tip=0.17, fuller=0.6)
+            blade(bm, M('frostBlade'), L, 0.027, 0.006, y0=0.065, taper=0.7, tip=0.17, fuller=0.6)
             lathe(bm, [(0.08, 0.0), (0.1, 0.004), (0.2, 0.0)], segs=4, mi=M('glacier'), sz=0.3)
         else:
             ice_blade(bm, M, L, 0.028 + 0.002 * t, t)
@@ -326,7 +326,7 @@ def frost_shield(t):
 def wald_bow(t):
     def mk(bm, M):
         half = 0.6 + 0.04 * t
-        pts = bow_body(bm, M('vine' if t < 2 else 'barkLight'), half, 0.1, n=21, thick=1.0 + 0.05 * t)
+        pts = bow_body(bm, M('vine' if t < 2 else 'barkLight'), half, 0.1, n=21, thick=1.3 + 0.06 * t)
         # zweiter, gewundener Rankenstrang
         sec = [p + Vector((math.sin(i * 1.3) * 0.006 - 0.004, 0, math.cos(i * 1.3) * 0.008)) for i, p in enumerate(pts[1:-1])]
         sweep(bm, sec, circle(0.0045, 4), up=Z, mi=M('vine'))
@@ -349,7 +349,7 @@ def wald_bow(t):
 
 def wueste_bow(t):
     def mk(bm, M):
-        pts = bow_body(bm, M('woodWalnut'), 0.58 + 0.03 * t, 0.085, recurve=0.08, n=17, thick=1.1)
+        pts = bow_body(bm, M('woodWalnut'), 0.58 + 0.03 * t, 0.085, recurve=0.08, n=17, thick=1.4)
         sweep(bm, [p + Vector((-0.006, 0, 0)) for p in pts[3:-3]], [(0.004, 0.0), (-0.004, 0.012), (-0.004, -0.012)],
               up=Z, mi=M('horn' if t < 2 else 'chitin'))
         bow_string(bm, M('hemp'), pts[0], pts[-1])
@@ -373,7 +373,7 @@ def wueste_bow(t):
 
 def frost_bow(t):
     def mk(bm, M):
-        pts = bow_body(bm, M('horn'), 0.6 + 0.03 * t, 0.095, recurve=0.05 if t >= 1 else 0.0, n=19, thick=1.05)
+        pts = bow_body(bm, M('horn'), 0.6 + 0.03 * t, 0.095, recurve=0.05 if t >= 1 else 0.0, n=19, thick=1.35)
         bow_string(bm, M('linen' if t < 2 else 'silk'), pts[0], pts[-1])
         nocks(bm, M('frostSteel'), pts, r=0.008)
         # Pelz am Griff
@@ -455,7 +455,13 @@ def wueste_quiver(t):
 
 def frost_quiver(t):
     def mk(bm, M):
-        quiver_shell(bm, M, 'furPale' if t != 1 else 'furLight', 'frostSteel')
+        quiver_shell(bm, M, 'leatherChestnut' if t < 2 else 'furDark', 'frostSteel')
+        # Pelzkragen an der Öffnung (Schneehase)
+        rnd = random.Random(30 + t)
+        for k in range(14):
+            a = 2 * math.pi * k / 14
+            ico(bm, Vector((math.cos(a) * 0.058, 0.2 + rnd.uniform(-0.01, 0.01), math.sin(a) * 0.058 * 0.75)), 0.017,
+                mi=M('furPale' if k % 3 else 'furLight'), sub=1, scale=(1, 1.3, 1))
         for y in (-0.15, 0.0, 0.12)[:2 + (t >= 2)]:
             lathe(bm, [(y - 0.01, 0.062), (y + 0.01, 0.062)], segs=12, mi=M('frostSteel'), sz=0.8)
         if t >= 1:
@@ -758,9 +764,9 @@ def wald_axe(t):
         # Keil: dicker Rücken am Stiel, Schneide weit draußen; Form wie ein Faustkeil
         stone = M(('stoneDark', 'stoneMid', 'steel', 'steel')[t])
         prof = [(0.0, 0.40), (0.0, 0.50), (-0.06, 0.53), (-0.13, 0.52), (-0.17, 0.48), (-0.165, 0.42), (-0.12, 0.38), (-0.05, 0.38)]
-        plate(bm, prof, X, Y, thick_fn=lambda a, b: 0.02 * max(0.15, 1 + a / 0.2), mi=stone)
+        plate(bm, prof, X, Y, thick_fn=lambda a, b: 0.03 * max(0.2, 1 + a / 0.22), mi=stone)
         if t >= 2:    # Stahlschneide mit Bernstein-Ader
-            sweep(bm, [Vector((-0.12, 0.395, 0.01)), Vector((-0.08, 0.45, 0.012)), Vector((-0.12, 0.505, 0.01))], circle(0.004, 4),
+            sweep(bm, [Vector((-0.12, 0.395, 0.012)), Vector((-0.08, 0.45, 0.017)), Vector((-0.12, 0.505, 0.012))], circle(0.004, 4),
                   up=Z, mi=M('glowAmber' if t == 3 else 'amber'))
         # Ranken-Bindung kreuzweise um Kopf und Stiel
         for s in (1, -1):
@@ -826,7 +832,7 @@ def frost_axe(t):
         axe_haft(bm, M, 'woodAlpineDark', 'furPale' if t >= 1 else 'leatherNut', length=0.56)
         lathe(bm, [(0.39, 0.026), (0.42, 0.03), (0.5, 0.03), (0.53, 0.024)], segs=8, mi=M('frostSteel'))
         prof = [(-0.02, 0.425), (-0.06, 0.39), (-0.11, 0.33), (-0.15, 0.36), (-0.165, 0.46), (-0.15, 0.56), (-0.11, 0.59), (-0.06, 0.53), (-0.02, 0.495)]
-        mat = M('frostSteel' if t == 0 else 'glacier')
+        mat = M('frostBlade' if t == 0 else 'glacier')
         for s in (1, -1):
             poly = [(s * x, y) for x, y in prof]
             if s < 0:
@@ -1051,11 +1057,29 @@ for _ty in TYPES:
     GROUPS[_ty] = [k for k in MAKERS if f'_{_ty}_' in k]
 
 
+# Stäbe: Kopf größer (liest sich aus der Spielkamera besser), Schaft etwas kräftiger.
+# (ab Höhe y0 alles um den Punkt (0, y0, 0) vergrößern, darunter nur die Dicke)
+HEAD_SCALE = {'staff': (0.7, 1.45, 1.15), 'nature': (0.66, 1.45, 1.15)}
+
+
+def _scale_head(bm, y0, f, fr):
+    for v in bm.verts:
+        c = v.co
+        u = min(1.0, max(0.0, (c.y - y0) / 0.1))
+        k = fr + (f - fr) * u * u * (3 - 2 * u)        # weicher Übergang Schaft → Kopf
+        v.co = Vector((c.x * k, y0 + (c.y - y0) * f if c.y > y0 else c.y, c.z * k))
+
+
 def build(wid):
     bm = bmesh.new()
     M = K.Mats()
     W._FLOATS.clear()
     MAKERS[wid](bm, M)
+    head = HEAD_SCALE.get(wid.split('_')[1]) if wid.count('_') == 2 else None
+    if head:
+        _scale_head(bm, *head)
+        for _, fb in W._FLOATS:
+            _scale_head(fb, *head)
     ob = K.new_obj(wid, bm, M.names)
     for name, fb in W._FLOATS:
         f = K.new_obj('float_' + name, fb, M.names)

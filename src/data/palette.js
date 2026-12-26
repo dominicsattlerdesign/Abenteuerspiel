@@ -207,6 +207,8 @@ export const ITEM_PALETTE = {
   sunCloth:        0x9a4632, // Wüstenstoff, Rostrot
   chitin:          0x3e2a26, // Skorpionpanzer
   frostSteel:      0x4c5864, // dunkler Stahl (Frostzinnen)
+  ironBlade:       0x8a847c, // Eisenklinge (heller geschliffen, einfache Regionsklingen)
+  frostBlade:      0x748392, // Froststahl-Klinge (geschliffen)
   glacier:         0x8fc6ea, // Gletschereis (durchscheinend wirkend)
   glacierDeep:     0x4d8dc8, // tiefes Eis
   horn:            0xcbbd9e, // Horn

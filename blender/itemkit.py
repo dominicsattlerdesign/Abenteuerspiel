@@ -34,7 +34,7 @@ COLORS = _read_palette()
 COLORS.update({'glowRune': 0xe0a85a, 'glowGem': 0x9fc2e0, 'glowAmber': 0xe8a64a, 'glowSeed': 0xf0c060,
                'glowEmber': 0xe8783a, 'glowIce': 0x9fd4e8, 'glowSpark': 0xf0d860,
                'orb': 0x8fa8d0})
-METALS = {'iron', 'steel', 'bronze', 'brass', 'oldGold', 'copper', 'frostSteel'}
+METALS = {'iron', 'steel', 'bronze', 'brass', 'oldGold', 'copper', 'frostSteel', 'ironBlade', 'frostBlade'}
 ICE = {'glacier', 'glacierDeep'}   # Gletschereis: glatt, leicht selbstleuchtend (wirkt durchscheinend)
 LEATHER = {'leatherSaddle', 'leatherNut', 'leatherChestnut'}
 CLOTH = {'linen', 'wool', 'moss', 'wine', 'dove', 'hemp', 'furLight', 'furDark', 'feather'}

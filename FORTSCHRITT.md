@@ -247,6 +247,18 @@ Regionen von Kaladronien.
 - Fehler behoben: nach dem Löschen von Punkten legt Blender neue Punkte in frei gewordene Plätze – Gewichte für
   später angefügte Teile (Knöpfe, Band) wurden dadurch falschen Punkten zugeordnet (`add_weights_new`).
 
+## Schritt 8 – Regionswaffen verfeinert ⏸
+
+- `blender/build_region_weapons.py`:
+  - **Stäbe** (Zauberstab, Naturstab) aller Regionen: Kopf 45 % größer, Schaft 15 % kräftiger, mit weichem Übergang (`HEAD_SCALE`, `_scale_head`). Liest sich aus der Spielkamera besser.
+  - **Bögen**: Wurfarme etwa 30 % dicker.
+  - **Klingen der Stufe 0**: neue Metalle `ironBlade` / `frostBlade` (palette.js, in `METALS` von Gear.js und itemkit.py). Geschliffen hell statt fast schwarz; betrifft Wald- und Wüstenschwert, Frostschwert und Frost-Doppelaxt.
+  - **Wald-Axt**: Steinkeil 50 % dicker, Bernstein-Ader sitzt außen.
+  - **Frost-Köcher**: dunkles Leder (ab Stufe 2 dunkler Pelz) mit Schneehasen-Pelzkragen statt hellem Stoff.
+- 96 Regionsmodelle neu exportiert, Icons neu gerendert (198 im Atlas).
+- Boss-Waffen unverändert (schon freigegeben).
+- **Test**: alter Spielstand, Dorf, drei Regionen, Beute und Händler: „errors [] count 0“, kein Gegenstand ohne Icon.
+
 ## Schritt 7 – Dorf (Teil 4: Viertel)
 
 - **Neue Blender-Datei** `blender/build_viertel.py` → `assets/models/viertel.glb` (+ `viertel_lod.glb`):
