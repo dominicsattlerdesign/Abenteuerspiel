@@ -247,6 +247,64 @@ Regionen von Kaladronien.
 - Fehler behoben: nach dem Löschen von Punkten legt Blender neue Punkte in frei gewordene Plätze – Gewichte für
   später angefügte Teile (Knöpfe, Band) wurden dadurch falschen Punkten zugeordnet (`add_weights_new`).
 
+## Schritt 9 – Abschluss-Test (zweite Runde: nach Figuren, NPCs, Tieren, Dorf, Waffen verfeinert)
+
+**Spielstände**
+- Alter Spielstand von vor dem Update (Waldläufer „Kiki“, Level 18) mit `final.cjs`:
+  - lädt mit Level, Klasse und Ausrüstung
+  - Durchlauf durch Dorfplatz, Bergviertel, Dorfrand, Funkelwald, Glutsand-Weiten und Frostzinnen
+  - Regionsbeute und Händler (Jorin, Samira, Gunnar)
+  - Ergebnis: „errors [] count 0“, kein Gegenstand ohne Icon
+- Neues Spiel:
+  - Zauberin und Druidin starten mit Startwaffe; Speichern (Version 3) und Laden ohne Fehler
+  - Ritter (Leistungsmessung) und Waldläufer (alter Spielstand) liefen in den anderen Tests ohne Fehler mit
+
+**Emojis:** `tools/icon_inventory.py --check` findet 0 Symbole.
+
+**Leistung** (`perf9.cjs`, SwiftShader im Container, 1280 × 720, Regionswaffe angelegt). Werte: Draw Calls / Dreiecke / Bildzeit.
+Echte FPS lassen sich hier nicht messen (keine Grafikkarte); die Bildzeit zeigt nur das Verhältnis der Stufen.
+
+| Ort | Sehr niedrig | Niedrig | Mittel | Hoch | Ultra |
+|---|---|---|---|---|---|
+| Dorfplatz | 414 / 1230k / 10 ms | 679 / 1813k / 18 ms | 869 / 2016k / 23 ms | 1019 / 2193k / 34 ms | 1063 / 2262k / 29 ms |
+| Bergviertel | 186 / 663k / 8 ms | 273 / 963k / 11 ms | 407 / 1066k / 14 ms | 514 / 1149k / 22 ms | 523 / 1156k / 27 ms |
+| Wald Start | 261 / 460k / 7 ms | 390 / 729k / 12 ms | 514 / 943k / 14 ms | 578 / 1179k / 22 ms | 593 / 1390k / 24 ms |
+| Wald tief | 296 / 348k / 8 ms | 495 / 552k / 13 ms | 822 / 732k / 14 ms | 943 / 855k / 24 ms | 954 / 955k / 24 ms |
+| Wüste Start | 239 / 345k / 7 ms | 388 / 609k / 14 ms | 517 / 830k / 13 ms | 594 / 981k / 19 ms | 611 / 1190k / 18 ms |
+| Oase | 285 / 387k / 8 ms | 416 / 624k / 14 ms | 623 / 854k / 15 ms | 733 / 985k / 27 ms | 772 / 1153k / 25 ms |
+| Alm | 240 / 540k / 9 ms | 360 / 677k / 17 ms | 472 / 738k / 14 ms | 536 / 766k / 25 ms | 565 / 916k / 21 ms |
+| Tannenwald | 248 / 515k / 7 ms | 438 / 659k / 13 ms | 534 / 746k / 13 ms | 634 / 839k / 24 ms | 702 / 988k / 29 ms |
+
+Handy (Pixel-7-Nachbildung, Touch), „Sehr niedrig“ / „Niedrig“, Draw Calls (Dreiecke):
+
+| Ort | Sehr niedrig | Niedrig |
+|---|---|---|
+| Dorfplatz | 270 (975k) | 527 (1534k) |
+| Bergviertel | 127 | 209 |
+| Wald Start | 195 | 311 |
+| Wald tief | 237 | 427 |
+| Wüste Start | 181 | 324 |
+| Oase | 136 | 269 |
+| Alm | 144 | 281 |
+| Tannenwald | 163 | 340 |
+
+Keine Fehler.
+
+Vergleich zur ersten Runde:
+- Dorfplatz Handy: 287 → 270 („Sehr niedrig“), 536 → 527 („Niedrig“). Die neue Viertel-Deko kostet also nichts zusätzlich: Bäume sind Instanzen, Kleinteile werden zusammengefasst.
+- Die Dreiecke auf dem Dorfplatz sind gestiegen (feinere Figuren, Brunnen, Linde).
+
+**Einschätzung 30 FPS auf dem Handy (Niedrig):**
+- In den Gebieten liegt „Niedrig“ bei 270–430 Draw Calls; das sollte auf Mittelklasse-Handys für 30 FPS reichen.
+- Der Dorfplatz bleibt mit 527 Draw Calls und 1,5 Mio. Dreiecken der schwerste Ort. Auf schwachen Handys schaltet die Auto-Grafik dort auf „Sehr niedrig“ (270).
+- Das muss noch auf einem echten Handy bestätigt werden.
+
+**Selbstkritik**
+- Das Dorf ist bei den Dreiecken der teuerste Ort; wenn es auf echten Handys ruckelt, wären der nächste Schritt eine eigene LOD-Stufe für Bewohner und Linde und weniger Gras auf „Niedrig“.
+- Im Software-Renderer kann der erste Sprung in einen neuen Dorfteil einen leeren Screenshot liefern (Shader werden übersetzt). Im Spiel selbst fällt das nur als kurzes Stocken auf, wenn überhaupt.
+- Die Waffen-Verfeinerung ist bewusst dezent: Formen und Farben waren freigegeben, nur Lesbarkeit und Kanten wurden verbessert.
+- Die Pfützen sind in voller Sonne noch etwas hellblau.
+
 ## Schritt 8 – Regionswaffen verfeinert ⏸
 
 - `blender/build_region_weapons.py`:
