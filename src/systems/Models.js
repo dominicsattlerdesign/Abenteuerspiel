@@ -30,6 +30,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODELS, MODEL_SETTINGS } from '../data/models.js';
 import { applyHeroDetail, FaceRig, matType } from './HeroDetail.js';
+import { applyAnimalDetail, furType } from './AnimalDetail.js';
 import { HERO_LOD_LEVELS, IDLE_VARIANTS, HEAD_LOOK, CLOTH_SWAY } from '../data/heroDetail.js';
 import { Quality } from './Quality.js';
 
@@ -436,12 +437,13 @@ export const Models = {
 
     let face = null;
     if (L.cfg.merge) {
-      face = mergeSkinned(inner, mats);
+      face = mergeSkinned(inner, mats, !!L.cfg.fur);
       // Waffen und Zubehör an den Knochen: je Teil ein Mesh
       const gear = [];
       inner.traverse((o) => { if (/^(weapon_|quiver_|scabbard_)/.test(o.name || '') && !o.isMesh) gear.push(o); });
       for (const o of gear) mergeStatic(o, /(?!)/, mats);
     }
+    if (L.cfg.fur) applyAnimalDetail(inner);   // Tiere: Fellstriche, Geweih-Rinde, glänzende Nase (AnimalDetail.js)
     if (!opts.detail) stripCards(inner);   // Strähnenebenen brauchen den Detail-Shader (Schnitt in Strähnen)
     const anim = L.clips.length ? new Animator(inner, L.clips, opts.anims || L.cfg.anims) : null;
     if (anim) {
@@ -561,7 +563,7 @@ export function mergePrimitiveGroups(root, mats = null) {
  * Teile einer Skelett-Figur (ein Teil pro Farbe) zu EINEM SkinnedMesh mit Vertex-Farben verbinden.
  * Teile mit Formzielen (Kopf mit „blink“) werden getrennt davon zu einem zweiten Mesh verbunden.
  */
-function mergeSkinned(inner, mats) {
+function mergeSkinned(inner, mats, animal = false) {
   const all = [];
   inner.traverse((o) => {
     if (o.isSkinnedMesh && !Array.isArray(o.material) && !o.material.transparent && !/^(glow|orb)/i.test(o.material.name || '')) all.push(o);
@@ -582,7 +584,7 @@ function mergeSkinned(inner, mats) {
     groups.get(k).push(o);
   }
   for (const [k, parts] of groups) {
-    const mesh = mergeGroup(parts, mats);
+    const mesh = mergeGroup(parts, mats, animal);
     if (mesh && k.startsWith('face')) { mesh.userData.noOutline = true; mesh.castShadow = false; }
   }
   return face;
@@ -650,7 +652,7 @@ function stripCards(root) {
   });
 }
 
-function mergeGroup(parts, mats) {
+function mergeGroup(parts, mats, animal = false) {
   const first = parts[0];
   if (parts.length < 2) return;
   if (parts.some((p) => p.skeleton.bones[0] !== first.skeleton.bones[0] || !p.bindMatrix.equals(first.bindMatrix))) return;
@@ -664,13 +666,17 @@ function mergeGroup(parts, mats) {
     const clothSway = g.attributes._sway;
     const cardU = g.attributes._card, cardT = g.attributes._cardt;   // Strähnenebenen (build_heroes.py hair_cards)
     const trimV = g.attributes._trim, trimU = g.attributes._trimu;   // Saumbänder (build_villagers.py trim)
+    const vcol = g.attributes.color;   // eigene Vertex-Farben (Tierfell mit weichen Zonen): × Materialfarbe
     for (const k of Object.keys(g.attributes)) if (!keepAttr.includes(k)) g.deleteAttribute(k);
     for (const k of Object.keys(g.morphAttributes)) if (!morph || k !== 'position') delete g.morphAttributes[k];
     const n = g.attributes.position.count, col = new Float32Array(n * 3), c = o.material.color;
     for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    if (vcol) for (let i = 0; i < n; i++) { col[i * 3] *= vcol.getX(i); col[i * 3 + 1] *= vcol.getY(i); col[i * 3 + 2] *= vcol.getZ(i); }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     // Materialart (Haut, Stoff, Leder, Metall, Haar, Lippen) für das Figuren-Detail (HeroDetail.js)
     g.setAttribute('mtype', new THREE.BufferAttribute(new Float32Array(n).fill(matType(o.material.name)), 1));
+    // Tiere: Materialart für das Fell-Detail (AnimalDetail.js): Fell, Geweih, Nase, Huf, sonst
+    if (animal) g.setAttribute('atype', new THREE.BufferAttribute(new Float32Array(n).fill(furType(o.material.name)), 1));
     if (cards) {   // (quer 1..2 auf Strähnenebenen, sonst 0; längs 0..1)
       const cd = new Float32Array(n * 2);
       if (cardU) for (let i = 0; i < n; i++) { cd[i * 2] = cardU.getX(i); cd[i * 2 + 1] = cardT ? cardT.getX(i) : 0; }

@@ -247,6 +247,21 @@ Regionen von Kaladronien.
 - Fehler behoben: nach dem Löschen von Punkten legt Blender neue Punkte in frei gewordene Plätze – Gewichte für
   später angefügte Teile (Knöpfe, Band) wurden dadurch falschen Punkten zugeordnet (`add_weights_new`).
 
+## Schritt 6 – Tiere (Teil 3: Reh + Hirsch verfeinert) ⏸
+- **Fellfarben weich:** Zonen (dunkler Rücken, heller Bauch/Kehle/Kinn, Spiegel, dunkle Schnauze, Augenring,
+  Beine unten) als Vertex-Farben mit weichen Übergängen statt harter Materialgrenzen je Fläche
+  (`paint_body` in blender/build_animals.py; Models.js mergeGroup multipliziert Vertex- × Materialfarbe).
+- **Kopf:** runderer Schädel mit Stirn, Kinn, tieferer Kiefer; größere Augen mit Oberlid und kleinem Glanzpunkt;
+  glänzender Nasenspiegel mit Nasenlöchern; tiefere, löffelförmige Ohren mit dunkler Spitze.
+- **Geweih:** knotige Rose am Ansatz, dunklere Stange unten, runder (8 statt 6 Seiten).
+- **Fell-Shader (neu, src/systems/AnimalDetail.js):** feine Fellstriche in Wuchsrichtung (Kopf → Schwanz, an den
+  Flanken nach unten), ab Grafikstufe „Mittel“ mit Lichtbrechung; Fellwirbel, Bauch dunkler, weicher Glanz quer
+  zum Strich, helle Fellkante im Gegenlicht, feucht glänzende Nase, Rillen/Perlung am Geweih.
+  Werte: `FUR` und `FUR_TYPES` in src/data/animals.js; eingeschaltet je Modell mit `fur: true` (models.js).
+  „Sehr niedrig“: nur Farben.
+- **Handy (LOD):** Reh 3 674, Hirsch 4 976 Dreiecke (Ohren/Augen in der schlanken Fassung vereinfacht).
+- Galerie: neue Ansicht `kopf` (Nahaufnahme des Kopfes) in `?galerie=tiere`.
+
 ## Schritt 6 – Tiere (Teil 1: Reh + Hirsch)
 
 - **`blender/build_animals.py`** (neu): Tiere aus Metaball-Formen statt Kisten, also Brustkorb, Bauch,

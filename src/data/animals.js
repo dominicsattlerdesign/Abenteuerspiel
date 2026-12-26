@@ -19,6 +19,25 @@ export const ANIMAL_ANIMS = {
 /** Kontur (m, wie bei den Figuren, etwas dünner wegen der schlanken Beine) */
 export const ANIMAL_LOOK = { outline: 0.03 };
 
+/**
+ * Fell-Detail der Tiere im Spiel (src/systems/AnimalDetail.js), nur für Modelle mit `fur: true` in models.js.
+ * Fellstriche laufen vom Kopf zum Schwanz und an den Flanken nach unten (Richtung flow im Modellraum).
+ *  across/along  Strichdichte quer/längs (je Meter), tone  Helligkeitsschwankung der Striche,
+ *  bump  wie stark die Striche das Licht brechen, patch  großflächige Farbschwankung (Fellwirbel),
+ *  occ  Bauch und Beine innen dunkler (Umgebungsverdeckung), sheen  weicher Glanz quer zum Strich,
+ *  rim  helle Fellkante im Gegenlicht, nose  Glanz der feuchten Nase, antler  Rillen/Perlung des Geweihs
+ *  levels  Grafikstufen mit Fellstrichen (sonst nur Farben); bumpLevels  zusätzlich mit Lichtbrechung
+ */
+export const FUR = {
+  flow: [0, -0.55, -1], across: 520, along: 70, tone: 0.07, bump: 0.22, patch: 0.06,
+  occ: 0.28, sheen: 0.1, rim: 0.32, rimColor: 0xf4e6cc, nose: 0.55, antler: 0.5,
+  levels: ['low', 'medium', 'high', 'ultra'], bumpLevels: ['medium', 'high', 'ultra'],
+};
+/** Materialart je Teil (Materialname aus Blender): 0 Fell, 1 Geweih/Horn, 2 feuchte Nase, 3 Huf/Kralle, 4 sonst */
+export const FUR_TYPES = [
+  [/^(fur|earInner|earRim|muzzle)/, 0], [/^(antler|horn)/, 1], [/^nose/, 2], [/^(hoof|claw)/, 3], [/.*/, 4],
+];
+
 const Q = ['idle', 'look', 'shift', 'graze', 'alert', 'walk', 'trot', 'run', 'jump'];
 const HARE = ['idle', 'look', 'shift', 'graze', 'alert', 'sit', 'hop', 'walk', 'run', 'jump'];
 const RODENT = ['idle', 'look', 'shift', 'graze', 'alert', 'sit', 'call', 'walk', 'run', 'climb'];

@@ -36,7 +36,9 @@ COLORS = {
     # Hirsch
     'furStag': 0x80593b, 'furStagBack': 0x664530, 'furStagLight': 0xc9b392, 'furStagRump': 0xe2d3b6, 'furStagInner': 0x9c7c5c,
     'furStagMane': 0x4d3828,
-    'antler': 0xb59a74, 'antlerTip': 0xece2cc,
+    'antler': 0xb59a74, 'antlerTip': 0xece2cc, 'antlerBase': 0x5e4632,
+    # Fell mit weich verlaufenden Zonen (Vertex-Farben × weißes Material; Spiel: AnimalDetail.js)
+    'furPaint': 0xffffff, 'earRim': 0x3a2a20, 'earInnerDeer': 0x9a735e, 'muzzleDark': 0x3c2c24,
     # gemeinsam
     'nose': 0x2a2220, 'hoof': 0x34291f, 'earInner': 0xc79a84, 'pupil': 0x17110e, 'eye_glint': 0xffffff,
 }
@@ -75,7 +77,7 @@ def deer_spec(stag=False):
         'hip': (0.36, 0.84), 'stifle': (0.27, 0.56), 'hock': (0.43, 0.35), 'hfet': (0.41, 0.09), 'htoe': (0.385, 0.0),
         'shoulder': (-0.36, 0.76), 'elbow': (-0.30, 0.56), 'carpus': (-0.335, 0.31), 'ffet': (-0.345, 0.09), 'ftoe': (-0.37, 0.0),
         'withers': (-0.28, 1.0), 'neck0': (-0.40, 0.93), 'neck1': (-0.50, 1.08), 'head': (-0.585, 1.24),
-        'skull': (-0.635, 1.30), 'snout': (-0.83, 1.22), 'tail0': (0.5, 0.93), 'tail1': (0.56, 0.86), 'tail2': (0.6, 0.78),
+        'skull': (-0.635, 1.30), 'snout': (-0.81, 1.215), 'tail0': (0.5, 0.93), 'tail1': (0.56, 0.86), 'tail2': (0.6, 0.78),
     }
     lx = 0.095
     return dict(name='hirsch' if stag else 'reh', J=J, leg_x=lx, t=t, scale=1.16 if stag else 1.0, stag=stag,
@@ -121,10 +123,12 @@ def deer_shapes(S):
     cap(n0 + Vector((0, 0.02, -0.03)), n1, 0.09 * t)
     cap(n1, hd, 0.068 * t ** 0.7)
     sk = V3(J, 'skull')
-    ell(sk, (0.063, 0.085, 0.068), (0.35, 0, 0))
-    ell(sk + Vector((0, -0.08, -0.05)), (0.05, 0.07, 0.048), (0.35, 0, 0))   # Wangen/Kiefer
-    cap(sk + Vector((0, -0.09, -0.06)), V3(J, 'snout'), 0.037)
-    ell(V3(J, 'snout') + Vector((0, 0.012, 0.004)), (0.028, 0.022, 0.026))       # Nase
+    ell(sk, (0.068, 0.088, 0.074), (0.35, 0, 0))                                 # Schädel, runder
+    ell(sk + Vector((0, -0.035, 0.035)), (0.056, 0.06, 0.04), (0.3, 0, 0))       # Stirn über den Augen
+    ell(sk + Vector((0, -0.075, -0.055)), (0.054, 0.075, 0.055), (0.35, 0, 0))   # Wangen/Kiefer, tiefer
+    cap(sk + Vector((0, -0.09, -0.06)), V3(J, 'snout'), 0.04)
+    ell(V3(J, 'snout') + Vector((0, 0.012, 0.004)), (0.031, 0.024, 0.03))        # Nase
+    ell(V3(J, 'snout') + Vector((0, 0.05, -0.036)), (0.025, 0.032, 0.018))       # Kinn
     # Schwanz
     cap(V3(J, 'tail0'), V3(J, 'tail1'), 0.04)
     cap(V3(J, 'tail1'), V3(J, 'tail2'), 0.032)
@@ -200,35 +204,51 @@ def body_mesh(S):
     return body
 
 
+def _ss(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a))) if b != a else float(x >= a)
+    return t * t * (3 - 2 * t)
+
+
 def paint_body(ob, S):
-    """Materialien nach Region: Fell, dunkler Rücken, heller Bauch/Kehle/Kinn/Beine innen, Spiegel, Nase, Hufe"""
+    """Fellfarben als weich verlaufende Vertex-Farben (statt harter Materialgrenzen je Fläche):
+    Grundfell, dunkler Rücken, heller Bauch/Kehle/Kinn, weißer Spiegel, dunkle Schnauze, dunkler Augenring,
+    Beine unten etwas grauer. Material: weiß (furPaint) × Vertex-Farbe; Hufe eigenes Material."""
     f0 = S['fur']
-    names = [f0, f0 + 'Back', f0 + 'Light', f0 + 'Rump', f0 + 'Inner', 'nose', 'hoof']
-    for n in names:
+    for n in ('furPaint', 'hoof'):
         ob.data.materials.append(mat(n))
-    idx = {n: i for i, n in enumerate(names)}
+    me = ob.data
     J = S['J']
     sy, sz = J['snout']
-    for f in ob.data.polygons:
-        c, n = f.center, f.normal
-        m = f0
-        if c.z < 0.052:
-            m = 'hoof'
-        elif c.y < sy - 0.012 and n.y < -0.45 and c.z > sz - 0.012 and c.z > 1.0:
-            m = 'nose'                                       # nur die Nasenspitze (Nasenspiegel)
-        elif c.y > 0.43 and n.y > 0.3 and c.z > 0.6:
-            m = f0 + 'Rump'                                  # Spiegel am Hinterteil
-        elif c.y > 0.5 and c.z < 0.9 and n.y > -0.2:
-            m = f0 + 'Rump'                                  # Schwanz unten hell
-        elif abs(c.y) < 0.36 and n.z < -0.5 and c.z < 0.72:
-            m = f0 + 'Light'                                 # Bauch
-        elif c.y < -0.68 and n.z < -0.35 and c.z > 1.1:
-            m = f0 + 'Light'                                 # Kinn
-        elif c.z > 0.9 and n.z > 0.75 and -0.38 < c.y < 0.5:
-            m = f0 + 'Back'                                  # dunkler Rückenstreifen
-        elif c.z < 0.55 and abs(c.x) < S['leg_x'] - 0.012 and abs(c.x) > 0.03:
-            m = f0 + 'Inner'                                 # Beine innen (etwas heller)
-        f.material_index = idx[m]
+    eyes_c = [Vector((sd * 0.056, J['skull'][0] - 0.045, J['skull'][1] + 0.012)) for sd in (1, -1)]
+    C = {k: Vector(srgb(COLORS[k])[:3]) for k in (f0, f0 + 'Back', f0 + 'Light', f0 + 'Rump', f0 + 'Inner',
+                                                       'muzzleDark', 'hoof')}
+    cols = []
+    for v in me.vertices:
+        c, n = v.co, v.normal
+        col = C[f0].copy()
+        mix = lambda k, w: col.__setitem__(slice(0, 3), col.lerp(C[k], max(0.0, min(1.0, w))))
+        # dunkler Rückenstreifen
+        mix(f0 + 'Back', _ss(0.55, 0.92, n.z) * _ss(0.86, 0.95, c.z) * _ss(-0.45, -0.3, c.y) * (1 - _ss(0.45, 0.55, c.y)))
+        # Beine innen und unten
+        mix(f0 + 'Inner', (1 - _ss(0.4, 0.6, c.z)) * 0.6)
+        # heller Bauch
+        mix(f0 + 'Light', _ss(-0.3, -0.75, n.z) * (1 - _ss(0.3, 0.42, abs(c.y))) * (1 - _ss(0.7, 0.8, c.z)))
+        # Kehle und Kinn hell
+        mix(f0 + 'Light', _ss(-0.15, -0.6, n.z) * _ss(-0.62, -0.7, c.y) * _ss(1.06, 1.14, c.z) * 0.9)
+        # Spiegel am Hinterteil, Schwanzunterseite
+        mix(f0 + 'Rump', _ss(0.15, 0.5, n.y) * _ss(0.38, 0.46, c.y) * _ss(0.6, 0.7, c.z))
+        # dunkle Schnauze vor den Augen (zur Nase hin) und Augenring
+        mix('muzzleDark', _ss(sy + 0.1, sy + 0.02, c.y) * _ss(1.12, 1.17, c.z) * 0.55)
+        for e in eyes_c:
+            mix('muzzleDark', (1 - _ss(0.018, 0.036, (c - e).length)) * 0.75)
+        cols.append(col)
+    att = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+    for i, col in enumerate(cols):
+        att.data[i].color = (col.x, col.y, col.z, 1.0)
+    me.color_attributes.active_color = att
+    me.color_attributes.render_color_index = me.color_attributes.active_color_index
+    for f in me.polygons:
+        f.material_index = 1 if f.center.z < 0.052 else 0
 
 
 # ---------------------------------------------------------------------------
@@ -265,41 +285,56 @@ def ear_base(S, side):
 def ear(S, side):
     """Löffelförmiges Ohr: außen Fell, innen heller; Drehpunkt an der Ohrwurzel"""
     bm = bmesh.new()
-    L = 0.17 if not S['stag'] else 0.15
-    rows, cols = 7, 7
+    L = 0.185 if not S['stag'] else 0.16
+    rows, cols = (9, 9) if not LOD else (6, 6)
     grid = []
     for i in range(rows + 1):
         t = i / rows
-        w = 0.062 * math.sin(min(1, t * 1.1) * math.pi) ** 0.7 + 0.008
+        w = 0.07 * math.sin(min(1, t * 1.08) * math.pi) ** 0.62 + 0.01
         row = []
         for j in range(cols + 1):
             u = j / cols * 2 - 1
             x = u * w
-            cup = 0.024 * (1 - u * u) * math.sin(t * math.pi)       # Schale nach vorne
+            cup = 0.036 * (1 - u * u) * math.sin(min(1.0, t * 1.15) * math.pi) ** 0.8   # tiefe Schale nach vorne
             row.append(bm.verts.new((x, -cup, t * L)))
         grid.append(row)
+    rim = set()
     for i in range(rows):
         for j in range(cols):
-            bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
+            f = bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
+            if i == rows - 1:
+                rim.add(f)                                    # nur die Ohrspitze dunkel
     # Dicke (Rückseite)
-    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.008)
+    edge_c = [f.calc_center_median() for f in rim]
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.012)
     for f in bm.faces:
-        f.material_index = 1 if f.normal.y < -0.3 else 0
+        c = f.calc_center_median()
+        near_rim = any((c - e).length < 0.012 for e in edge_c)
+        f.material_index = 2 if near_rim else (1 if f.normal.y < -0.3 else 0)
     base = ear_base(S, side)
     rot = Euler((D(-5), D(side * 62), D(side * -30))).to_matrix()   # schräg nach außen, Schale nach vorne
     for v in bm.verts:
         v.co = base + rot @ v.co
-    return new_obj(f'ear_{"L" if side > 0 else "R"}', bm, [S['fur'], 'earInner']), base
+    return new_obj(f'ear_{"L" if side > 0 else "R"}', bm, [S['fur'], 'earInnerDeer', 'earRim']), base
 
 
 def eyes(S):
+    """Große dunkle Augen mit Glanzpunkt und Oberlid (Fell), dazu der glänzende Nasenspiegel"""
     bm = bmesh.new()
     for side in (1, -1):
-        c = V3(S['J'], 'skull') + Vector((side * 0.052, -0.045, 0.012))
+        c = V3(S['J'], 'skull') + Vector((side * 0.056, -0.045, 0.012))
         rot = Euler((0, 0, D(side * -25))).to_matrix()
-        ellipsoid(bm, c, (0.013, 0.019, 0.016), rot, seg=(10, 7), mi=0)
-        ellipsoid(bm, c + Vector((side * 0.011, -0.008, 0.007)), (0.0045, 0.0045, 0.0045), seg=(6, 4), mi=1)
-    return new_obj('eyes', bm, ['pupil', 'eye_glint'])
+        es = (12, 8) if not LOD else (8, 6)
+        ellipsoid(bm, c, (0.016, 0.024, 0.021), rot, seg=es, mi=0)
+        ellipsoid(bm, c + Vector((side * 0.0135, -0.011, 0.009)), (0.0035, 0.0035, 0.0035), seg=(6, 4), mi=1)
+        # Oberlid: obere Hälfte einer etwas größeren Schale, leicht über das Auge gezogen
+        vs = ellipsoid(bm, c + Vector((side * 0.002, 0.0, 0.004)), (0.0182, 0.027, 0.0185), rot, seg=es, mi=2)
+        bmesh.ops.delete(bm, geom=[v for v in vs if v.co.z < c.z + 0.011], context='VERTS')
+    sn = V3(S['J'], 'snout')
+    vs = ellipsoid(bm, sn + Vector((0, -0.021, 0.008)), (0.028, 0.017, 0.023), seg=(10, 6), mi=3)   # Nasenspiegel
+    for sd in (1, -1):                                                                          # Nasenlöcher
+        ellipsoid(bm, sn + Vector((sd * 0.013, -0.036, 0.003)), (0.006, 0.004, 0.009), seg=(6, 4), mi=0)
+    return new_obj('eyes', bm, ['pupil', 'eye_glint', S['fur'], 'nose'])
 
 
 def tube(bm, pts, radii, mi=0, ring=6):
@@ -329,7 +364,7 @@ def curve(p0, p1, bend, n=6):
 def antlers(S):
     """Rothirsch-Geweih: Stange nach hinten-oben-außen, Augsprosse, Mittelsprosse, Krone mit 3 Enden"""
     bm = bmesh.new()
-    ring = 6 if not LOD else 5
+    ring = 8 if not LOD else 5
     for s in (1, -1):
         base = V3(S['J'], 'skull') + Vector((s * 0.035, 0.01, 0.06))
         beam = [base, base + Vector((s * 0.09, 0.04, 0.08)), base + Vector((s * 0.2, 0.1, 0.17)),
@@ -337,8 +372,11 @@ def antlers(S):
                 base + Vector((s * 0.31, 0.1, 0.5))]
         r = [0.03, 0.026, 0.023, 0.02, 0.018, 0.016]
         tube(bm, beam, r, 0, ring)
-        # Rosenstock-Wulst
-        ellipsoid(bm, base + Vector((0, 0, 0.012)), (0.032, 0.032, 0.014), seg=(8, 4), mi=0)
+        # Rose: knotiger Kranz am Ansatz
+        for k in range(9):
+            a = 2 * math.pi * k / 9
+            ellipsoid(bm, base + Vector((math.cos(a) * 0.03, math.sin(a) * 0.03, 0.014)), (0.011, 0.011, 0.009),
+                      seg=(6, 4), mi=2)
         # Augsprosse (nach vorne), Mittelsprosse, Kronenenden
         for root, tip, rr in ((beam[1], beam[1] + Vector((s * 0.02, -0.17, 0.06)), 0.018),
                               (beam[2], beam[2] + Vector((s * 0.03, -0.14, 0.07)), 0.016),
@@ -348,15 +386,19 @@ def antlers(S):
             pts = curve(root, tip, Vector((0, 0, 0.03)), 5)
             tube(bm, pts, [rr * (1 - 0.6 * i / 4) for i in range(5)], 0, ring)
     # Helle Spitzen: Flächen oberhalb/außen der Enden
-    ob = new_obj('antlers', bm, ['antler', 'antlerTip'])
+    ob = new_obj('antlers', bm, ['antler', 'antlerTip', 'antlerBase'])
     tips = []
     for v in ob.data.vertices:
         pass
     # Spitzen erkennen: Abstand zur Stange groß → hell (einfach: oberes Drittel jeder Sprosse über Höhe/Front)
     for p in ob.data.polygons:
         c = p.center
+        if p.material_index == 2:
+            continue
         if c.z > 1.98 or c.y < -0.84 or (c.y < -0.78 and c.z > 1.62) or abs(c.x) > 0.43:
             p.material_index = 1
+        elif c.z < 1.5:
+            p.material_index = 2                             # Stange unten dunkler (Perlung)
     return ob
 
 
@@ -688,7 +730,7 @@ def export(rig, path):
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True,
                               export_animations=True, export_animation_mode='NLA_TRACKS',
                               export_force_sampling=True, export_def_bones=False, export_skins=True,
-                              export_morph=False, export_apply=False)
+                              export_morph=False, export_apply=False, export_vertex_color='ACTIVE')
 
 
 def render_preview(rig, folder, name):

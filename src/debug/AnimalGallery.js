@@ -18,7 +18,7 @@ import galerie from '../areas/galerie/index.js';
  * Steuerung: ←/→ Tier · ↑/↓ Animation · Q/E (LB/RB) Ansicht · A/Enter Pause · Esc (B) zurück ins Spiel
  * In der Browser-Konsole: __tiere.show('hirsch', 'run', 'seite'), __tiere.freeze(0.3) (Bild bei 30 % der Animation)
  */
-export const TIER_ANSICHTEN = ['reihe', 'nah', 'seite'];
+export const TIER_ANSICHTEN = ['reihe', 'nah', 'seite', 'kopf'];
 const ANSICHT_NAME = { reihe: 'Alle Tiere des Gebiets', nah: 'Nahaufnahme ¾', seite: 'Seite' };
 const AIR = ['fly', 'glide', 'takeoff'];   // in der Luft zeigen
 const AIR_Y = 1.3;
@@ -111,6 +111,16 @@ export class AnimalGallery {
       const d = it.len * 1.5 + 1.4;
       cam.position.set(-d * 0.7, it.h * 0.75 + yo, d * 0.75);
       cam.lookAt(-it.len * 0.12, it.h * 0.52 + yo, 0);
+    } else if (view === 'kopf') {
+      // Kopf-Nahaufnahme: schräg von vorne auf den Kopfknochen
+      let head = null;
+      it.c.object.updateMatrixWorld(true);
+      it.c.object.traverse((o) => { if (!head && o.isBone && /head/i.test(o.name)) head = o; });
+      const h = head ? head.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, it.h * 0.8, 0);
+      const r = Math.max(0.35, it.h * 0.42);
+      cam.fov = 30; cam.updateProjectionMatrix();
+      cam.position.set(h.x - r * 1.5, h.y + r * 0.35, h.z + r * 2.2);
+      cam.lookAt(h.x - r * 0.1, h.y, h.z);
     } else {
       cam.fov = 35; cam.updateProjectionMatrix();
       const d = Math.max(4.2, it.len * 3.4);

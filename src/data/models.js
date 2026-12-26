@@ -133,8 +133,8 @@ export const MODELS = {
   forestlife:   { file: 'forestlife.glb', scale: 1, lazy: true },
   // Umgebungstiere, organisch mit Skelett (blender/build_animals.py, src/data/animals.js)
   // Größe zur Spielfigur: Reh bis zur Hüfte, Hirsch deutlich größer (Rothirsch)
-  tier_reh:     { file: 'tier_reh.glb', lodFile: 'tier_reh_lod.glb', scale: 1, merge: true, lazy: true, anims: ANIMAL_ANIMS },
-  tier_hirsch:  { file: 'tier_hirsch.glb', lodFile: 'tier_hirsch_lod.glb', scale: 1.15, merge: true, lazy: true, anims: ANIMAL_ANIMS },
+  tier_reh:     { file: 'tier_reh.glb', lodFile: 'tier_reh_lod.glb', fur: true, scale: 1, merge: true, lazy: true, anims: ANIMAL_ANIMS },
+  tier_hirsch:  { file: 'tier_hirsch.glb', lodFile: 'tier_hirsch_lod.glb', fur: true, scale: 1.15, merge: true, lazy: true, anims: ANIMAL_ANIMS },
   tier_fuchs:         { file: 'tier_fuchs.glb', lodFile: 'tier_fuchs_lod.glb', scale: 1, merge: true, lazy: true, anims: ANIMAL_ANIMS },
   tier_wolf:          { file: 'tier_wolf.glb', lodFile: 'tier_wolf_lod.glb', scale: 1.75, merge: true, lazy: true, anims: ANIMAL_ANIMS },
   tier_katze:         { file: 'tier_katze.glb', lodFile: 'tier_katze_lod.glb', scale: 1.05, merge: true, lazy: true, anims: ANIMAL_ANIMS },
