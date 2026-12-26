@@ -10,6 +10,12 @@ export const DECOR = [
   // Marktstände am Nordrand des Platzes (Vorderseite zur Platzmitte)
   { part: 'stall_a', ...ring(-112, 7.2), rot: 'center' },
   { part: 'stall_b', ...ring(-68, 7.2), rot: 'center' },
+  { part: 'stall_c', ...ring(-28, 7.3), rot: 'center' },                 // Bäcker und Käse
+  { part: 'market_sacks', ...ring(-130, 7.9), rot: 'center' },           // Warenlager neben dem Obststand
+  { part: 'handcart', x: -3.8, z: 10.2, rot: 0.5 },
+  { part: 'planter', ...ring(58, 8.1), rot: 'center' },
+  { part: 'planter', ...ring(-88, 9.2), rot: 'center' },
+  { part: 'planter', ...ring(-176, 8.3), rot: 'center' },
   // Laternenpfähle rund um den Platz (tragen die Wimpelketten)
   { part: 'lantern_post', ...ring(-152, 9.3), rot: 'center', id: 'L0' },
   { part: 'lantern_post', ...ring(-24, 9.3), rot: 'center', id: 'L1' },
@@ -60,12 +66,22 @@ export const VILLAGERS = [
     route: [{ x: 3.5, z: -3 }, { x: 8.6, z: -9.6 }, { x: 3.5, z: -3 }, { x: 7.5, z: 3.6 }, { x: 12.4, z: 7.2 }, { x: 7.5, z: 3.6 }] },
   { id: 'lotte', name: 'Lotte', look: { hat: null, weapon: null, longHair: true }, colors: { skin: 0xe0a47a, hair: 0xd4553f, cloth: P.roofOrange },
     work: 'sweep', at: { x: -8.4, z: -10.6 } },
+  // Händler hinter den Marktständen: stehen, schauen zum Platz und rufen ab und zu (winken)
+  { id: 'guest1', name: 'Obsthändlerin', look: { hat: null, weapon: null }, colors: { skin: 0xe8b48a, hair: 0x5a3a24, cloth: P.cream }, work: 'sell', at: ring(-112, 8.35) },
+  { id: 'guest2', name: 'Tuchhändler', look: { hat: null, weapon: null }, colors: { skin: 0xe8b48a, hair: 0x5a3a24, cloth: P.cream }, work: 'sell', at: ring(-68, 8.35) },
+  { id: 'guest3', name: 'Bäckerin', look: { hat: null, weapon: null }, colors: { skin: 0xe8b48a, hair: 0x5a3a24, cloth: P.cream }, work: 'sell', at: ring(-28, 8.45) },
 ];
 
 /** Tiere */
 export const ANIMALS = {
   chickens: { count: 5, area: { x0: 8.5, x1: 12.5, z0: 11.5, z1: 15 } },
-  birds: [{ x: -9, z: 12.5 }, { x: -4, z: -13.5 }],      // kleine Vogelschwärme, fliegen weg, wenn man kommt
+  birds: [{ x: -9, z: 12.5 }, { x: -4, z: -13.5 }, { x: 5.6, z: 5.2 }, { x: -4.6, z: -2.2 }],   // kleine Vogelschwärme (zwei picken auf dem Platz), fliegen weg, wenn man kommt
   butterflies: 10,
   cat: { x: 10.0, y: 0.52, z: -12.75, rot: 0.3 },     // schläft auf Oma Lindes Bank
 };
+
+/** Brunnen: Wasserspeier (Strahlen je Sekunde und Speier), Überlauf-Tropfen und Spritzer im Becken */
+/** Händler: Abstand zwischen zwei Rufen (Sekunden) */
+export const SELLER_CALL = [5, 11];
+
+export const FOUNTAIN_FX = { spoutRate: 22, spoutSpeed: [1.25, 1.45], dripRate: 14, splashRate: 10 };

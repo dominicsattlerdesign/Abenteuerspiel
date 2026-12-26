@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ToonMaterial } from './Materials.js';
+import { ToonMaterial, puddleMaterial } from './Materials.js';
 import { PATH_LOOK, PLAZA_LOOK } from '../data/village.js';
 import { VILLAGE } from '../data/areas.js';
 import { Quality } from './Quality.js';
@@ -77,8 +77,7 @@ export function buildVillagePaths(terrain) {
   // --- Pfützen in den Wagenspuren der Erdwege ---
   const dirt = terrain.segments.filter((s) => !s.paved && s.w >= L.rutMinWidth);
   const total = dirt.reduce((a, s) => a + Math.hypot(s.b.x - s.a.x, s.b.z - s.a.z), 0);
-  const puddleMat = new ToonMaterial({ color: PLAZA_LOOK.puddle, emissive: PLAZA_LOOK.puddleSky, emissiveIntensity: PLAZA_LOOK.puddleGlow,
-    transparent: true, opacity: PLAZA_LOOK.puddleOpacity, depthWrite: false });
+  const puddleMat = puddleMaterial(PLAZA_LOOK);
   const shapes = [];
   for (let n = 0; n < L.puddles && total > 0; n++) {
     let r = rnd() * total, s = dirt[0];

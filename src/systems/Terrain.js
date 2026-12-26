@@ -1,6 +1,6 @@
 import { ravineZ } from '../data/forestDetail.js';
 import * as THREE from 'three';
-import { ToonMaterial, toon } from './Materials.js';
+import { ToonMaterial, toon, puddleMaterial, PUDDLE_TIME } from './Materials.js';
 import { PALETTE as P } from '../data/palette.js';
 import { VILLAGE, doorOf, streamZ } from '../data/areas.js';
 import { forestPathX } from '../data/forest.js';
@@ -322,8 +322,7 @@ export class Terrain {
       o.castShadow = false;
       if (/puddle/.test(o.material.name)) {
         // Pfütze: spiegelt den hellen Himmel, leicht durchscheinend
-        o.material = new ToonMaterial({ color: PLAZA_LOOK.puddle, emissive: PLAZA_LOOK.puddleSky, emissiveIntensity: PLAZA_LOOK.puddleGlow,
-          transparent: true, opacity: PLAZA_LOOK.puddleOpacity, depthWrite: false });
+        o.material = puddleMaterial(PLAZA_LOOK);
         o.renderOrder = 1;
       }
     });
@@ -433,7 +432,7 @@ export class Terrain {
     }
   }
 
-  update(t) { if (this.waterMat) this.waterMat.uniforms.uTime.value = t; }
+  update(t) { PUDDLE_TIME.value = t; if (this.waterMat) this.waterMat.uniforms.uTime.value = t; }
 }
 
 // -----------------------------------------------------------------------------

@@ -247,6 +247,23 @@ Regionen von Kaladronien.
 - Fehler behoben: nach dem Löschen von Punkten legt Blender neue Punkte in frei gewordene Plätze – Gewichte für
   später angefügte Teile (Knöpfe, Band) wurden dadurch falschen Punkten zugeordnet (`add_weights_new`).
 
+## Schritt 7 – Dorf (Teil 3: Dorfplatz verfeinert) ⏸
+Weiterer Durchgang über den Dorfplatz (Aufbau, Händler und Quests unverändert):
+- **Brunnen neu** (`build_village.py → fountain`, einzeln bauen mit `ONLY=fountain`): zweistufiger Sockel aus Platten,
+  Beckenwand aus behauenen Quadern in zwei versetzten Lagen, überstehende Decksteine mit Tropfkante, Moos in den Fugen und
+  am Fuß, Blüten in Ritzen; Säule mit Ringen und vier Wasserspeiern (Masken mit Bronzerohr), Muschelschale mit gewelltem
+  Rand, Seerosenblätter mit Blüte, Holzeimer auf dem Rand. Gleiche Grundfläche und Wasserhöhen wie vorher.
+- **Wasser:** Strahlen im Bogen aus den Speiern ins Becken, Tropfen vom Schalenrand, Spritzer, wo die Strahlen auftreffen
+  (`villageLife.js → FOUNTAIN_FX`). Kein Brunnengeräusch.
+- **Pfützen** (Platz und Wagenspuren, `Materials.js → puddleMaterial`, Werte `village.js → PLAZA_LOOK`): spiegeln Himmel
+  und ziehende Wolkenschlieren, kleine Wellenringe von Tropfen, Glitzern; Schatten fallen weiter darauf.
+- **Markt:** dritter Stand (Bäcker und Käse: Brotkörbe, Hefezöpfe, Käseräder, Honiggläser, Brezelstange, Mehlsäcke),
+  Warenlager mit Säcken, Apfelkörben und Kiste, Handkarren mit Heu und Kohl, drei Blumenkästen (`build_props.py`).
+- **Händler** hinter den drei Ständen schauen zum Platz und rufen/winken ab und zu (`VILLAGERS work: 'sell'`, `SELLER_CALL`).
+- **Tauben** picken an zwei Stellen auf dem Platz und fliegen auf, wenn man kommt.
+- **Dorflinde:** Krone aus 54 kleineren Laubbüscheln in vier Grüntönen (oben sonnig, unten schattig) statt weniger großer Klumpen.
+- Getestet: „Hoch“ und „Sehr niedrig“ ohne Fehler. Vorher/Nachher: Dorfplatz gesamt, nah, Ost- und Westseite.
+
 ## Schritt 6 – Tiere (Teil 4: alle anderen Tiere verfeinert)
 - **Alle 21 Baukasten-Tiere** (blender/animal_kit.py) neu gebaut, volle und schlanke Fassung.
 - **Weiche Fellfarben:** `paint()` setzt Fell, Gefieder und Haut als Vertex-Farbe (je Punkt Mittelwert der

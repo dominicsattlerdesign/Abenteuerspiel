@@ -316,23 +316,93 @@ def home(name, wall, roof, shutter, W=5.5, D=5.0):
 
 
 def fountain():
-    """Brunnen für den Dorfplatz: Steinbecken, Säule, Schale, Wasser"""
+    """Brunnen für den Dorfplatz: zweistufiger Sockel aus Platten, Beckenwand aus behauenen Quadern in
+    zwei versetzten Lagen mit überstehenden Decksteinen, Moos in Fugen und am Fuß, Säule mit Ringen und
+    vier Wasserspeiern, Muschelschale mit gewelltem Rand, Seerosenblätter, Eimer auf dem Rand"""
     b = Builder('fountain')
-    n = 10
-    b.cyl('stoneDark', 2.55, 2.6, 0.2, n, 0, 0, 0.1, bev=0.04)
-    # Beckenrand aus einzelnen Steinen
+    rnd = random.Random(17)
+    n = 12
+    seg = math.pi * 2 / n
+    # Sockel: zwei Stufen aus einzelnen Platten
+    for k, (r, h, z) in enumerate(((2.62, 0.12, 0.06), (2.42, 0.1, 0.16))):
+        for i in range(n):
+            a = (i + 0.5 + k * 0.5) * seg
+            b.push(math.cos(a) * (r - 0.3), math.sin(a) * (r - 0.3), 0, rz=a)
+            b.box('stoneDark' if (i + k) % 3 == 0 else 'stoneMid', 0.62, 2 * r * math.sin(seg / 2) - 0.03, h,
+                  0, 0, z + rnd.uniform(-0.01, 0.01), rz=rnd.uniform(-0.03, 0.03), bev=0.03)
+            b.pop()
+    b.cyl('dirtDark', 2.2, 2.2, 0.1, n, 0, 0, 0.15)
+    # Beckenwand: zwei Lagen Quader, versetzt
+    R = 2.14
+    for lay, (z, h) in enumerate(((0.36, 0.24), (0.6, 0.22))):
+        for i in range(n):
+            a = (i + 0.5 * lay) * seg
+            w = 2 * R * math.sin(seg / 2) - 0.035
+            b.push(math.cos(a) * R, math.sin(a) * R, 0, rz=a)
+            col = ('stone', 'stoneMid', 'stone', 'sandstoneLight')[rnd.randrange(4)]
+            b.box(col, 0.4, w, h - 0.025, rnd.uniform(-0.015, 0.015), 0, z, rx=rnd.uniform(-0.02, 0.02), bev=0.045)
+            if rnd.random() < 0.45:      # Moos in der Fuge / am Fuß
+                b.box('moss' if rnd.random() < 0.6 else 'mossDark', 0.06, rnd.uniform(0.2, 0.5), 0.05,
+                      0.21, rnd.uniform(-0.2, 0.2), z - h / 2 + 0.02, bev=0.02)
+            b.pop()
+    # Decksteine: breiter, mit Tropfkante
     for i in range(n):
-        a = (i + 0.5) / n * math.pi * 2
-        b.push(math.cos(a) * 2.2, math.sin(a) * 2.2, 0, rz=a)
-        b.box('stone' if i % 3 else 'stoneDark', 0.55, 2 * 2.2 * math.sin(math.pi / n) + 0.08, 0.72, 0, 0, 0.36, bev=0.08)
+        a = (i + 0.5) * seg
+        b.push(math.cos(a) * (R + 0.02), math.sin(a) * (R + 0.02), 0, rz=a)
+        b.box('stone' if i % 4 else 'stoneMid', 0.56, 2 * (R + 0.02) * math.sin(seg / 2) - 0.02, 0.12, 0, 0, 0.78, bev=0.04)
+        b.box('stoneDark', 0.5, 2 * R * math.sin(seg / 2) - 0.05, 0.03, 0.02, 0, 0.71, bev=0.01)
         b.pop()
-    b.cyl('waterDeep', 1.95, 1.95, 0.1, 20, 0, 0, 0.55)
-    b.cyl('stone', 0.4, 0.5, 1.4, 8, 0, 0, 1.0, bev=0.05)
-    b.cyl('stoneDark', 0.55, 0.55, 0.15, 8, 0, 0, 0.35)
-    b.cyl('stone', 1.05, 0.45, 0.35, 10, 0, 0, 1.75, bev=0.05)
-    b.cyl('water', 0.92, 0.92, 0.05, 16, 0, 0, 1.9)
-    b.cyl('stone', 0.18, 0.25, 0.6, 8, 0, 0, 2.2)
-    b.ico('gold', 0.22, 0, 0, 2.6, sub=2)
+    # Moospolster am Fuß außen + kleine Blüten in Ritzen
+    for i in range(18):
+        a = rnd.uniform(0, 6.28)
+        b.ico('moss' if i % 3 else 'grassDark', rnd.uniform(0.08, 0.15), math.cos(a) * 2.42, math.sin(a) * 2.42, 0.22, sz=0.45, sub=1)
+        if i % 3 == 0:
+            b.ico(('cream', 'gold', 'pink')[i % 3 if i % 3 else rnd.randrange(3)], 0.035, math.cos(a) * 2.45, math.sin(a) * 2.45, 0.3)
+    b.cyl('waterDeep', 1.95, 1.95, 0.1, 24, 0, 0, 0.5)
+    # Säule: Fuß, Schaft mit Ringen, vier Wasserspeier
+    b.cyl('stoneDark', 0.62, 0.66, 0.16, 8, 0, 0, 0.58, bev=0.03)
+    b.cyl('stone', 0.5, 0.56, 0.18, 8, 0, 0, 0.74, bev=0.03)
+    b.cyl('stone', 0.36, 0.44, 1.0, 8, 0, 0, 1.3, bev=0.04)
+    for z in (0.95, 1.62):
+        b.cyl('stoneMid', 0.46, 0.46, 0.08, 8, 0, 0, z, bev=0.02)
+    for i in range(4):
+        a = i * math.pi / 2 + math.pi / 4
+        b.push(0, 0, 0, rz=a)
+        b.ico('stoneMid', 0.15, 0.4, 0, 1.28, sx=0.7, sz=1.1, sub=1)          # Maske
+        b.ico('stoneDark', 0.035, 0.49, -0.06, 1.34, sub=1)
+        b.ico('stoneDark', 0.035, 0.49, 0.06, 1.34, sub=1)
+        b.cyl('bronze', 0.035, 0.04, 0.22, 8, 0.56, 0, 1.22, ry=math.pi / 2 + 0.25)
+        b.empty('fx_spout_%d' % i, 0.68, 0, 1.19, (0.05, 0.05, 0.05))
+        b.pop()
+    # Schale: Muschel mit gewelltem Rand
+    b.cyl('stone', 1.02, 0.42, 0.32, 12, 0, 0, 1.74, bev=0.04)
+    for i in range(12):
+        a = (i + 0.5) / 12 * math.pi * 2
+        b.ico('stone' if i % 2 else 'stoneMid', 0.17, math.cos(a) * 0.95, math.sin(a) * 0.95, 1.9, sz=0.55, sub=1)
+        b.box('stoneDark', 0.4, 0.03, 0.2, math.cos(a) * 0.72, math.sin(a) * 0.72, 1.7, rz=a, rx=0, bev=0)
+    b.cyl('water', 0.9, 0.9, 0.05, 16, 0, 0, 1.88)
+    for i in range(6):
+        a = i / 6 * 6.28 + 0.3
+        b.ico('mossDark', 0.06, math.cos(a) * 0.62, math.sin(a) * 0.62, 1.58, sz=0.6)
+    # Aufsatz: Säulchen, Knospe, goldene Kugel
+    b.cyl('stone', 0.17, 0.24, 0.5, 8, 0, 0, 2.15, bev=0.02)
+    b.cyl('stoneMid', 0.26, 0.26, 0.06, 8, 0, 0, 2.38, bev=0.01)
+    for i in range(6):
+        a = i / 6 * 6.28
+        b.ico('stone', 0.08, math.cos(a) * 0.11, math.sin(a) * 0.11, 2.47, sz=1.4, sub=1)
+    b.ico('gold', 0.2, 0, 0, 2.62, sub=2)
+    # Seerosenblätter im Becken, eine Blüte
+    for i, (rr, a) in enumerate(((1.35, 0.4), (1.5, 0.75), (1.2, 2.6), (1.45, 4.1), (1.6, 4.4))):
+        b.cyl('leaf' if i % 2 else 'grass', 0.16 + (i % 2) * 0.04, 0.16 + (i % 2) * 0.04, 0.015, 9, math.cos(a) * rr, math.sin(a) * rr, 0.57)
+    b.ico('pink', 0.06, math.cos(0.75) * 1.5, math.sin(0.75) * 1.5, 0.61, sz=0.6)
+    b.ico('cream', 0.03, math.cos(0.75) * 1.5, math.sin(0.75) * 1.5, 0.64)
+    # Holzeimer auf dem Rand
+    b.push(math.cos(2.2) * R, math.sin(2.2) * R, 0.84, rz=2.2)
+    b.cyl('wood', 0.15, 0.12, 0.26, 10, 0, 0, 0.13, bev=0.01)
+    for z in (0.05, 0.21):
+        b.cyl('iron', 0.155 - (0.26 - z) * 0.1, 0.155 - (0.26 - z) * 0.1, 0.025, 10, 0, 0, z)
+    b.box('iron', 0.015, 0.3, 0.015, 0, 0, 0.36, rx=0, bev=0)
+    b.pop()
     b.empty('fx_water', 0, 0, 2.6, (0.3, 0.3, 0.3))
     b.empty('fx_pool', 0, 0, 0.6, (1.9, 1.9, 0.1))
     collider(b, 'col_main', 0, 0, 5.0, 5.0)
@@ -415,7 +485,10 @@ def preview(path):
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
+    only = [x for x in os.environ.get('ONLY', '').split(',') if x]
     for name, fn in BUILDINGS.items():
+        if only and name not in only:
+            continue
         clear()
         root = fn().finish()
         export(root, os.path.join(OUT, name + '.glb'))

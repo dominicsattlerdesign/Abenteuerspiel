@@ -263,3 +263,52 @@ export function addMergedOutline(parent, meshes, o = {}) {
   return hull;
 }
 
+
+/**
+ * Pfütze: spiegelt den Himmel (hell zur Kamera-abgewandten Seite), Wolkenschlieren ziehen langsam darüber,
+ * ab und zu laufen kleine Wellenringe auseinander (Tropfen), Sonne blitzt. Schatten fallen weiter darauf.
+ * Werte: PLAZA_LOOK (data/village.js). Zeit: PUDDLE_TIME (World/Terrain setzt sie jedes Bild).
+ */
+export const PUDDLE_TIME = { value: 0 };
+export function puddleMaterial(L) {
+  const m = new ToonMaterial({ color: L.puddle, emissive: L.puddleSky, emissiveIntensity: L.puddleGlow,
+    transparent: true, opacity: L.puddleOpacity, depthWrite: false });
+  const sky = new THREE.Color(L.puddleSky), cloud = new THREE.Color(L.puddleCloud ?? 0xf4efe4);
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uPudTime = PUDDLE_TIME;
+    sh.uniforms.uPudSky = { value: sky };
+    sh.uniforms.uPudCloud = { value: cloud };
+    sh.uniforms.uPudRipple = { value: L.puddleRipple ?? 0.5 };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPudW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPudW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vPudW;
+        uniform float uPudTime, uPudRipple;
+        uniform vec3 uPudSky, uPudCloud;
+        float pudH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float pudN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(pudH(i), pudH(i + vec2(1, 0)), f.x), mix(pudH(i + vec2(0, 1)), pudH(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          vec2 w = vPudW.xz;
+          // Wellenringe: je Zelle ein Tropfen, der zu zufälliger Zeit fällt
+          float rip = 0.0;
+          for (int k = 0; k < 2; k++) {
+            vec2 q = w * 1.6 + float(k) * 3.7;
+            vec2 c = floor(q);
+            vec2 ctr = c + 0.2 + 0.6 * vec2(pudH(c), pudH(c + 5.3));
+            float t = fract(uPudTime * 0.35 + pudH(c + 9.1));
+            float d = length(q - ctr);
+            rip += smoothstep(0.05, 0.0, abs(d - t * 0.55)) * (1.0 - t) * step(0.45, pudH(c + floor(uPudTime * 0.35 + pudH(c + 9.1))));
+          }
+          // Wolkenschlieren (gespiegelter Himmel), leicht verzerrt durch die Ringe
+          float cl = pudN(vec2(w.x * 0.45 + uPudTime * 0.05, w.y * 0.9) + rip * 0.3);
+          vec3 refl = mix(uPudSky, uPudCloud, smoothstep(0.45, 0.8, cl));
+          float glint = step(0.93, pudN(w * 3.0 + vec2(uPudTime * 0.4, 0.0))) * 0.6;
+          totalEmissiveRadiance = mix(totalEmissiveRadiance, refl * 0.4, 0.7) + uPudCloud * (rip * uPudRipple + glint * 0.6);
+        }`);
+  };
+  return m;
+}

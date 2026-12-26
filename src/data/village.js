@@ -138,7 +138,7 @@ export const PATH_LOOK = {
 };
 
 /** Dorfplatz (blender/build_dorfplatz.py): Aussehen der Pfützen */
-export const PLAZA_LOOK = { puddle: 0x7f939a, puddleSky: 0x9fb8c4, puddleGlow: 0.22, puddleOpacity: 0.72 };
+export const PLAZA_LOOK = { puddle: 0x4f5e62, puddleSky: 0x8ea4ad, puddleCloud: 0xf2e8d6, puddleGlow: 0.22, puddleOpacity: 0.78, puddleRipple: 0.55 };
 
 /** Auftragstafel am Dorfplatz (rot = Drehung, Vorderseite zur Kamera) */
 export const JOB_BOARD = { x: -6.4, z: 7.4, rot: 0.55 };

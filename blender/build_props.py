@@ -194,22 +194,23 @@ def linde():
     for i in range(5):                                    # Hauptäste
         a = i / 5 * 6.28 + 0.5
         b.cyl('wood', 0.09, 0.18, 2.0, 6, math.cos(a) * 0.65, math.sin(a) * 0.65, 3.55, ry=math.cos(a) * 0.75, rx=-math.sin(a) * 0.75)
-    # Krone: Laubwolken, oben sonniger, unten dunkler
-    blobs = [(0, 0, 5.6, 1.7, 'grass')]
-    for i in range(9):
-        a = i / 9 * 6.28 + rnd.uniform(-0.2, 0.2)
-        rr = rnd.uniform(2.0, 2.6)
-        blobs.append((math.cos(a) * rr, math.sin(a) * rr, rnd.uniform(4.3, 4.9), rnd.uniform(1.15, 1.45), 'leaf' if i % 3 else 'grassDark'))
-    for i in range(6):
-        a = i / 6 * 6.28 + 0.4
-        rr = rnd.uniform(1.0, 1.5)
-        blobs.append((math.cos(a) * rr, math.sin(a) * rr, rnd.uniform(5.8, 6.4), rnd.uniform(1.0, 1.3), 'grassLight' if i % 2 else 'grass'))
-    for (x, y, z, r, col) in blobs:
-        b.ico(col, r, x, y, z, sz=0.78, sub=1, rz=rnd.uniform(0, 6))
-    for i in range(14):                                   # kleine Büschel am Kronenrand (lockere Silhouette)
+    # Krone: viele kleinere Laubbüschel auf einer Halbkugel-Hülle, oben sonnig, unten schattig, außen locker
+    for i in range(54):
+        u = (i + 0.5) / 54
+        a = i * 2.39996 + rnd.uniform(-0.15, 0.15)          # goldener Winkel: gleichmäßig verteilt
+        el = math.asin(u * 1.15 - 0.15)                   # Höhe auf der Hülle (unten etwas abgeflacht)
+        rr = 2.9 * math.cos(el) + rnd.uniform(-0.25, 0.2)
+        z = 4.55 + 1.75 * math.sin(el) + rnd.uniform(-0.15, 0.15)
+        r = rnd.uniform(0.62, 0.95) * (1.0 - 0.25 * u)
+        col = 'grassLight' if u > 0.7 and i % 3 else ('grass' if u > 0.4 else ('leaf' if i % 2 else 'grassDark'))
+        b.ico(col, r, math.cos(a) * rr, math.sin(a) * rr, z, sz=0.72, sub=1, rz=rnd.uniform(0, 6))
+    for i in range(12):                                   # Füllung innen (keine Löcher von oben)
+        a, rr = rnd.uniform(0, 6.28), rnd.uniform(0, 1.6)
+        b.ico('leaf' if i % 2 else 'grassDark', rnd.uniform(1.0, 1.3), math.cos(a) * rr, math.sin(a) * rr, rnd.uniform(4.6, 5.6), sz=0.75, sub=1)
+    for i in range(22):                                   # kleine Zweigspitzen am Rand (lockere Silhouette)
         a = rnd.uniform(0, 6.28)
-        rr = rnd.uniform(2.8, 3.4)
-        b.ico('leaf' if i % 2 else 'grass', rnd.uniform(0.45, 0.65), math.cos(a) * rr, math.sin(a) * rr, rnd.uniform(4.0, 5.2), sz=0.8, sub=1)
+        rr = rnd.uniform(3.1, 3.6)
+        b.ico('leaf' if i % 3 else 'grass', rnd.uniform(0.28, 0.42), math.cos(a) * rr, math.sin(a) * rr, rnd.uniform(3.9, 5.0), sz=0.8, sub=1)
     # Rundbank (achteckig) mit Beinen
     n = 8
     for i in range(n):
@@ -352,8 +353,112 @@ def bush():
     return b
 
 
+def bakery_goods(b, W, D):
+    """Bäcker- und Käsestand: Brotlaibe und Zöpfe in Körben, Käseräder (eins angeschnitten), Honiggläser,
+    Brezeln an einer Stange, Mehlsäcke davor"""
+    rnd = random.Random(12)
+    for k, x in enumerate((-0.85, -0.2)):                         # flache Brotkörbe
+        b.push(x, -0.15, 0.98, rx=0.2)
+        b.cyl('wood', 0.3, 0.26, 0.1, 12, 0, 0, 0.05, bev=0.01)
+        for i in range(5):
+            a = i * 1.26 + k
+            b.ico('leafWarm' if i % 2 else 'grain', 0.1, math.cos(a) * 0.14, math.sin(a) * 0.14, 0.13, sx=1.5, sz=0.7, sub=1, rz=a)
+        b.pop()
+    for i in range(3):                                            # Hefezöpfe
+        b.ico('leafWarm', 0.07, 0.35 + i * 0.07, 0.28, 1.0, sx=3.0, sz=0.8, sub=1, rz=0.3)
+    for (x, y, z, r) in ((0.65, -0.2, 0.98, 0.2), (1.05, -0.15, 0.98, 0.17), (0.85, -0.18, 1.12, 0.15)):   # Käseräder
+        b.cyl('gold', r, r, 0.12, 14, x, y, z + 0.06, bev=0.02)
+        b.cyl('amber', r + 0.005, r + 0.005, 0.02, 14, x, y, z + 0.12)
+    b.box('cream', 0.12, 0.1, 0.1, 1.15, -0.42, 1.04, rz=0.5, bev=0.01)
+    for i in range(4):                                            # Honiggläser
+        x = -1.15 + i * 0.14
+        b.cyl('amber', 0.05, 0.05, 0.11, 8, x, 0.42, 1.03)
+        b.cyl('linen', 0.06, 0.06, 0.02, 8, x, 0.42, 1.1)
+    b.box('woodDark', 2.2, 0.03, 0.03, 0, -D / 2 + 0.05, 1.95, bev=0)   # Brezelstange
+    for i in range(6):
+        x = -0.95 + i * 0.38
+        b.cyl('leafWarm', 0.09, 0.09, 0.035, 10, x, -D / 2 + 0.05, 1.83, rx=math.pi / 2)
+        b.cyl('grain', 0.05, 0.05, 0.04, 8, x, -D / 2 + 0.05, 1.83, rx=math.pi / 2)
+    b.box('cream', 0.7, 0.04, 0.3, 0, -D / 2 - 0.03, 1.55, bev=0.01)       # Schild mit Brezel
+    b.cyl('leafWarm', 0.09, 0.09, 0.03, 10, 0, -D / 2 - 0.06, 1.55, rx=math.pi / 2)
+    for (x, y, rz) in ((-0.9, -1.05, 0.3), (-0.45, -1.1, -0.2), (1.0, -1.0, 0.1)):   # Mehlsäcke
+        b.ico('linen', 0.24, x, y, 0.25, sx=0.85, sz=1.15, sub=2, rz=rz)
+        b.cyl('hemp', 0.09, 0.07, 0.08, 8, x, y, 0.5)
+    b.cyl('wood', 0.22, 0.18, 0.22, 10, 0.4, -1.05, 0.11, bev=0.02)
+    for i in range(5):
+        a = i * 1.26
+        b.ico('grain', 0.08, 0.4 + math.cos(a) * 0.1, -1.05 + math.sin(a) * 0.1, 0.25, sx=1.4, sz=0.7, rz=a)
+
+
+def handcart():
+    """Handkarren mit Heu, Kohl und einer Gießkanne, Deichsel auf dem Boden"""
+    b = Builder('handcart')
+    b.box('wood', 1.3, 0.85, 0.08, 0, 0, 0.55, bev=0.02)
+    for sx in (-1, 1):
+        b.box('woodDark', 1.3, 0.05, 0.28, 0, sx * 0.43, 0.72, bev=0.01)
+    b.box('woodDark', 0.05, 0.85, 0.28, -0.63, 0, 0.72, bev=0.01)
+    for sy in (-1, 1):
+        b.cyl('woodDark', 0.34, 0.34, 0.07, 12, 0.15, sy * 0.5, 0.34, rx=math.pi / 2, bev=0.01)
+        b.cyl('iron', 0.35, 0.35, 0.04, 12, 0.15, sy * 0.53, 0.34, rx=math.pi / 2)
+        for k in range(4):
+            b.box('wood', 0.04, 0.03, 0.6, 0.15, sy * 0.5, 0.34, ry=k * math.pi / 4, bev=0)
+    for sy in (-1, 1):
+        b.box('woodDark', 1.1, 0.06, 0.06, 1.1, sy * 0.3, 0.32, ry=0.35, bev=0)
+    b.box('woodDark', 0.06, 0.66, 0.06, 1.6, 0, 0.13, bev=0)
+    for i in range(7):
+        b.ico('hay', 0.28, -0.4 + (i % 4) * 0.25, -0.2 + (i // 4) * 0.35, 0.78 + (i % 2) * 0.05, sz=0.6, sub=1)
+    for (x, y) in ((0.35, -0.15), (0.45, 0.18)):
+        b.ico('grassLight', 0.16, x, y, 0.8, sub=1)
+    b.cyl('iron', 0.1, 0.12, 0.22, 10, 0.95, -0.75, 0.11)
+    b.cyl('iron', 0.02, 0.02, 0.3, 6, 1.1, -0.75, 0.24, ry=0.9)
+    collider(b, 'col_main', 0.3, 0, 1.6, 1.2)
+    return b
+
+
+def market_sacks():
+    """Säcke, Körbe und eine Kiste mit Äpfeln: Warenlager neben den Ständen"""
+    b = Builder('market_sacks')
+    rnd = random.Random(31)
+    for (x, y, rz, col) in ((0, 0, 0.2, 'linen'), (0.45, 0.1, -0.3, 'hemp'), (0.2, 0.42, 0.6, 'linen')):
+        b.ico(col, 0.26, x, y, 0.27, sx=0.85, sz=1.15, sub=2, rz=rz)
+        b.cyl('hemp', 0.1, 0.07, 0.09, 8, x, y, 0.54)
+    b.ico('hemp', 0.26, 0.25, 0.2, 0.62, sx=1.25, sy=0.8, sz=0.55, sub=2, rz=0.3)
+    for (x, y, col) in ((-0.55, -0.1, 'roofRed'), (-0.5, 0.45, 'roofOrange')):
+        b.cyl('wood', 0.22, 0.17, 0.24, 10, x, y, 0.12, bev=0.02)
+        b.cyl('woodDark', 0.23, 0.23, 0.04, 10, x, y, 0.23)
+        for i in range(7):
+            a = i * 0.9
+            b.ico(col, 0.07, x + math.cos(a) * 0.11 * (i % 2 + 0.3), y + math.sin(a) * 0.11 * (i % 2 + 0.3), 0.27, sub=1)
+    crate(b, 0.95, 0.15, s=0.5, rz=0.15)
+    for i in range(6):
+        b.ico('cactusLight', 0.07, 0.85 + (i % 3) * 0.1, 0.07 + (i // 3) * 0.15, 0.55, sub=1)
+    collider(b, 'col_main', 0.2, 0.15, 1.8, 1.0)
+    return b
+
+
+def planter():
+    """Langer Blumenkasten aus Brettern mit hängendem Grün"""
+    b = Builder('planter')
+    rnd = random.Random(44)
+    b.box('wood', 1.6, 0.45, 0.4, 0, 0, 0.2, bev=0.02)
+    for x in (-0.78, 0.78):
+        b.box('woodDark', 0.06, 0.5, 0.44, x, 0, 0.22, bev=0.01)
+    b.box('dirtDark', 1.5, 0.37, 0.04, 0, 0, 0.4)
+    for i in range(22):
+        x, y = rnd.uniform(-0.7, 0.7), rnd.uniform(-0.14, 0.14)
+        b.ico('leaf' if i % 3 else 'grass', rnd.uniform(0.08, 0.12), x, y, 0.47 + rnd.uniform(0, 0.12), sz=0.8)
+        if i % 2 == 0:
+            b.ico(('pink', 'gold', 'cream', 'roofPurple', 'clothRed')[i % 5], 0.055, x, y, 0.6 + rnd.uniform(0, 0.08))
+    for i in range(6):
+        x = -0.65 + i * 0.26
+        b.ico('ivy', 0.06, x, -0.24, 0.3, sz=2.2)
+    collider(b, 'col_main', 0, 0, 1.6, 0.45)
+    return b
+
+
 PROPS = [lambda: stall('stall_a', 'roofRed', 'cream', fruit_goods),
          lambda: stall('stall_b', 'roofBlue', 'gold', craft_goods),
+         lambda: stall('stall_c', 'roofGreen', 'linen', bakery_goods), handcart, market_sacks, planter,
          lantern_post, bench, flower_tub, linde, wheelbarrow, signpost, fence, laundry_post, crates, barrels, flower_bed,
          tree_round, tree_fruit, tree_tall, tree_pine, bush]
 

@@ -9,7 +9,7 @@ import { waterMaterial } from './Terrain.js';
 import { glowTexture } from './World.js';
 import { buildCharacter, attachTool } from '../entities/PlayerModel.js';
 import { PALETTE as P } from '../data/palette.js';
-import { DECOR, BUNTING, BUNTING_COLORS, LAUNDRY, VILLAGERS, ANIMALS } from '../data/villageLife.js';
+import { DECOR, BUNTING, BUNTING_COLORS, LAUNDRY, VILLAGERS, ANIMALS, FOUNTAIN_FX, SELLER_CALL } from '../data/villageLife.js';
 import { Quality } from './Quality.js';
 import { Settings } from './Settings.js';
 import { BergWeather } from './BergWeather.js';
@@ -80,6 +80,12 @@ export class VillageLife {
     const fm = this.village.fountainMarks || {};
     this.fountainTop = fm.fx_water?.[0]?.getWorldPosition(new THREE.Vector3()) || new THREE.Vector3(0, 2.6, 0);
     this.fountainPool = fm.fx_pool?.[0]?.getWorldPosition(new THREE.Vector3()) || new THREE.Vector3(0, 0.6, 0);
+    // Wasserspeier an der Säule: Position + Richtung nach außen
+    this.fountainSpouts = (fm.fx_spout || []).map((n) => {
+      const p = n.getWorldPosition(new THREE.Vector3());
+      const d = new THREE.Vector3(p.x - this.fountainPool.x, 0, p.z - this.fountainPool.z).normalize();
+      return { p, d };
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -516,10 +522,24 @@ export class VillageLife {
         S.emit(f.x, f.y + 0.1, f.z, { vx: Math.cos(a) * sp, vy: rnd(1.6, 2.1), vz: Math.sin(a) * sp, grav: -6, life: 0.75,
           size: rnd(0.22, 0.32), grow: 0.2, color: Math.random() < 0.6 ? 0xbfeeff : P.cream, alpha: 0.9, drag: 0.2 });
       }
-      // Kleine Wellenringe-Spritzer im Becken
-      if (Math.random() < dt * 6) {
-        const a = rnd(0, Math.PI * 2), r = rnd(0.95, 1.4), p = this.fountainPool;
-        S.emit(p.x + Math.cos(a) * r, p.y + 0.05, p.z + Math.sin(a) * r, { vx: 0, vy: 0.6, vz: 0, grav: -4, life: 0.35, size: 0.25, grow: 0.5, color: P.cream, alpha: 0.9 });
+      // Wasserspeier: Bogen ins Becken
+      const F = FOUNTAIN_FX;
+      for (const sp of this.fountainSpouts) if (Math.random() < dt * F.spoutRate) {
+        const v = rnd(F.spoutSpeed[0], F.spoutSpeed[1]);
+        S.emit(sp.p.x, sp.p.y, sp.p.z, { vx: sp.d.x * v + rnd(-0.05, 0.05), vy: rnd(0.1, 0.35), vz: sp.d.z * v + rnd(-0.05, 0.05), grav: -7, life: 0.42,
+          size: rnd(0.12, 0.18), grow: 0.1, color: Math.random() < 0.7 ? 0xbfeeff : P.cream, alpha: 0.85, drag: 0.1 });
+      }
+      // Überlauf: Tropfen fallen vom Muschelrand
+      if (Math.random() < dt * F.dripRate) {
+        const a = rnd(0, Math.PI * 2), f = this.fountainTop;
+        S.emit(f.x + Math.cos(a) * 1.02, 1.85, f.z + Math.sin(a) * 1.02, { vx: Math.cos(a) * 0.15, vy: -0.2, vz: Math.sin(a) * 0.15, grav: -9, life: 0.5,
+          size: rnd(0.07, 0.11), color: 0xd6f4ff, alpha: 0.8 });
+      }
+      // Kleine Wellenringe-Spritzer im Becken (dort, wo die Strahlen auftreffen)
+      if (Math.random() < dt * F.splashRate) {
+        const sp = this.fountainSpouts.length ? this.fountainSpouts[Math.floor(Math.random() * this.fountainSpouts.length)] : null;
+        const a = sp ? Math.atan2(sp.d.z, sp.d.x) + rnd(-0.15, 0.15) : rnd(0, Math.PI * 2), r = sp ? rnd(1.05, 1.3) : rnd(0.95, 1.4), p = this.fountainPool;
+        S.emit(p.x + Math.cos(a) * r, p.y + 0.05, p.z + Math.sin(a) * r, { vx: 0, vy: 0.6, vz: 0, grav: -4, life: 0.35, size: 0.22, grow: 0.5, color: P.cream, alpha: 0.85 });
       }
     }
   }
@@ -711,6 +731,13 @@ export class VillageLife {
         v.wave -= dt;
         v.yaw = lerpAngle(v.yaw, Math.atan2(pp.x - v.pos.x, pp.z - v.pos.z), Math.min(1, dt * 6));
         P.arm.rotation.set(0, 0, 2.5 + Math.sin(v.t * 12) * 0.35);
+      } else if (d.work === 'sell') {
+        // Händler: zum Platz schauen, ab und zu rufen/winken (v.call)
+        v.yaw = lerpAngle(v.yaw, Math.atan2(-d.at.x, -d.at.z), Math.min(1, dt * 3));
+        v.call = (v.call ?? rnd(0, SELLER_CALL[1])) - dt;
+        if (v.call < 0) { v.call = rnd(SELLER_CALL[0], SELLER_CALL[1]); v.calling = 1.4; }
+        v.calling = Math.max(0, (v.calling || 0) - dt);
+        P.arm.rotation.set(0, 0, v.calling > 0 ? 2.3 + Math.sin(v.t * 10) * 0.3 : 0);
       } else if (d.work === 'sweep') {
         P.arm.rotation.set(Math.sin(v.t * 3) * 0.35, Math.sin(v.t * 3) * 0.4, 0.15);
         P.body.rotation.y = Math.sin(v.t * 3) * 0.12;
@@ -733,7 +760,7 @@ export class VillageLife {
       if (P.anim) {
         if (!P.group.visible) { P.group.rotation.y = v.yaw; continue; }
         // Blender-Figur: Animation passend zum Tun
-        P.anim.play(v.wave > 0 ? 'wave' : d.work === 'sweep' ? 'work' : moving ? 'walk' : 'idle');
+        P.anim.play(v.wave > 0 || v.calling > 0 ? 'wave' : d.work === 'sweep' ? 'work' : moving ? 'walk' : 'idle');
         if (P.anim.current) P.anim.current.timeScale = moving ? (d.speed || 1.4) / 1.4 : 1;
         P.anim.update(dt);
         P.group.rotation.y = v.yaw;
