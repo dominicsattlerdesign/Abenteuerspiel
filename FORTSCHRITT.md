@@ -247,6 +247,16 @@ Regionen von Kaladronien.
 - Fehler behoben: nach dem Löschen von Punkten legt Blender neue Punkte in frei gewordene Plätze – Gewichte für
   später angefügte Teile (Knöpfe, Band) wurden dadurch falschen Punkten zugeordnet (`add_weights_new`).
 
+## Schritt 6 – Tiere (Teil 4: alle anderen Tiere verfeinert)
+- **Alle 21 Baukasten-Tiere** (blender/animal_kit.py) neu gebaut, volle und schlanke Fassung.
+- **Weiche Fellfarben:** `paint()` setzt Fell, Gefieder und Haut als Vertex-Farbe (je Punkt Mittelwert der
+  anliegenden Flächen, nach Fläche gewichtet): Kanten laufen weich aus, schmale Abzeichen (Blesse, Katzenstreifen,
+  Kuhflecken) bleiben erhalten. Nase, Hufe, Krallen, Euter, Hörner bleiben eigene Materialien.
+- **Greifvögel und Eule:** Tropfenflecken auf der Brust statt feiner Streifen, die beim Weichzeichnen verschwanden.
+- **Augen:** kleinerer Glanzpunkt. **Ohren:** innen weniger blass (`earInner`).
+- **Fell-Shader** (AnimalDetail.js) für alle Tiere eingeschaltet (`fur: true` in models.js). Gefieder bekommt
+  feine Federstriche, die Eidechse nur weiche Farben (Haut ohne Fellstriche, `FUR_TYPES`).
+
 ## Schritt 6 – Tiere (Teil 3: Reh + Hirsch verfeinert) ⏸
 - **Fellfarben weich:** Zonen (dunkler Rücken, heller Bauch/Kehle/Kinn, Spiegel, dunkle Schnauze, Augenring,
   Beine unten) als Vertex-Farben mit weichen Übergängen statt harter Materialgrenzen je Fläche

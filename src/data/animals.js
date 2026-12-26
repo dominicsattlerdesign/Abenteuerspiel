@@ -35,7 +35,8 @@ export const FUR = {
 };
 /** Materialart je Teil (Materialname aus Blender): 0 Fell, 1 Geweih/Horn, 2 feuchte Nase, 3 Huf/Kralle, 4 sonst */
 export const FUR_TYPES = [
-  [/^(fur|earInner|earRim|muzzle)/, 0], [/^(antler|horn)/, 1], [/^nose/, 2], [/^(hoof|claw)/, 3], [/.*/, 4],
+  [/^(fur|feather|mane|earInner|earRim|muzzle)/, 0], [/^(antler|horn)/, 1], [/^(nose|cowNose)/, 2],
+  [/^(hoof|claw|talon|beak|cere)/, 3], [/.*/, 4],   // Haut der Eidechse (skin…): nur weiche Farben, keine Fellstriche
 ];
 
 const Q = ['idle', 'look', 'shift', 'graze', 'alert', 'walk', 'trot', 'run', 'jump'];

@@ -55,7 +55,7 @@ BA.COLORS.update({
     'featherGoose': 0xece9e1, 'featherGooseBack': 0xdcd8cf, 'featherGooseLight': 0xf6f4ef, 'featherGooseDark': 0xb9b4aa,
     'featherGooseWing': 0xd6d1c6, 'featherGooseTail': 0xcfc9bd, 'beakGoose': 0xe39a3c, 'legGoose': 0xe39a3c,
     # gemeinsam
-    'claw': 0x2c2420, 'pawPad': 0x3a2e2a, 'teeth': 0xe8e0cc, 'tongue': 0xb76c66,
+    'earInner': 0xa8826e, 'claw': 0x2c2420, 'pawPad': 0x3a2e2a, 'teeth': 0xe8e0cc, 'tongue': 0xb76c66,
     'irisAmber': 0xc9902e, 'irisGreen': 0x9aa648, 'irisYellow': 0xe0b836, 'irisOrange': 0xe08a2a, 'irisBrown': 0x6b4426,
     'irisRed': 0xb8452e,
     # Vögel
@@ -175,20 +175,54 @@ def meta_mesh(name, shapes, res, tris, smooth=2):
     return body
 
 
-def paint(ob, base, rules):
-    names = [base] + [m for m, _ in rules if m != base]
-    names = list(dict.fromkeys(names))
+SOFT = ('fur', 'feather', 'skin', 'mane')   # Fell/Gefieder/Haut: weiche Vertex-Farben; alles andere (Nase, Huf …) bleibt Material
+
+
+def paint(ob, base, rules, blur=0):
+    """Farbzonen nach Regeln. Fell, Gefieder, Haut: je Punkt bewertet, als Vertex-Farbe auf weißem Material
+    (furPaint) und über Nachbarn weich verwischt – keine treppigen Grenzen entlang der Dreiecke mehr.
+    Andere Materialien (Nase, Hufe, Krallen, Euter …) bleiben harte Flächen-Materialien."""
+    soft = lambda m: m.startswith(SOFT)
+    pick = lambda c, n: next((mm for mm, pred in rules if pred(c, n)), base)
+    me = ob.data
+    hard = list(dict.fromkeys(m for m, _ in rules if not soft(m)))
+    names = ['furPaint'] + hard + ([base] if not soft(base) else [])
     for n in names:
-        ob.data.materials.append(mat(n))
+        me.materials.append(mat(n))
     idx = {n: i for i, n in enumerate(names)}
-    for f in ob.data.polygons:
-        c, n = f.center, f.normal
-        m = base
-        for mm, pred in rules:
-            if pred(c, n):
-                m = mm
-                break
-        f.material_index = idx[m]
+    for f in me.polygons:
+        m = pick(f.center, f.normal)
+        f.material_index = 0 if soft(m) else idx[m]
+    col = lambda m: Vector(BA.srgb(BA.COLORS.get(m, 0xff00ff))[:3])
+    cache = {}
+    def fc(m):
+        if not soft(m):
+            m = base
+        if m not in cache:
+            cache[m] = col(m)
+        return cache[m]
+    # Farbe je Fläche (wie bisher nach Flächenmitte), je Punkt der Mittelwert der anliegenden Flächen
+    # (nach Fläche gewichtet): schmale Abzeichen (Blesse, Streifen) bleiben, Kanten laufen weich aus
+    acc = [Vector() for _ in me.vertices]
+    wsum = [0.0] * len(me.vertices)
+    for f in me.polygons:
+        c = fc(pick(f.center, f.normal))
+        for i in f.vertices:
+            acc[i] += c * f.area
+            wsum[i] += f.area
+    cols = [a / w if w > 0 else fc(base).copy() for a, w in zip(acc, wsum)]
+    nb = [[] for _ in me.vertices]
+    for e in me.edges:
+        i, j = e.vertices
+        nb[i].append(j); nb[j].append(i)
+    for _ in range(blur):
+        cols = [c.lerp(sum((cols[j] for j in nb[i]), Vector()) / len(nb[i]), 0.5) if nb[i] else c
+                for i, c in enumerate(cols)]
+    att = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+    for i, c in enumerate(cols):
+        att.data[i].color = (c.x, c.y, c.z, 1.0)
+    me.color_attributes.active_color = att
+    me.color_attributes.render_color_index = me.color_attributes.active_color_index
 
 
 def bm_obj(name, bm, mats, smooth=True):
@@ -283,7 +317,7 @@ def eyes(S):
             ell_dir(bm, c, (r, r, r * E.get('flat', 0.85)), d, seg, mi=0)
         up = Vector((0, 0, 1))
         g = c + d * r * 0.82 + (up - d * d.dot(up)).normalized() * r * 0.38 + Vector((0, -r * 0.15, 0))
-        BA.ellipsoid(bm, g, (r * 0.2, r * 0.2, r * 0.2), seg=(6, 4), mi=1)
+        BA.ellipsoid(bm, g, (r * 0.13, r * 0.13, r * 0.13), seg=(6, 4), mi=1)
         if E.get('lid'):
             # Lid (Fellfarbe) oben: halbe Schale über dem Auge
             ell_dir(bm, c + up * r * 0.25 + d * r * 0.05, (r * 1.08, r * 1.08, r * 0.55), up, seg=(10, 4), mi=0)
@@ -2237,7 +2271,10 @@ def bird_spec(name, kind):
         if kind == 'ptarmigan':
             R += [(f0 + 'Dark', lambda c, n: abs(c.z - (sk.z + 0.004)) < 0.006 and abs(c.x) > hr * 0.5 and c.y < sk.y)]
         if raptor or owl:
-            R += [(f0 + 'Light', lambda c, n: n.y < -0.4 and c.z < sk.z - 0.04 and c.z > 0.08 and math.sin(c.z * 900) > -0.2)]
+            # Brust: Tropfenflecken (Grundfarbe) in Reihen, dazwischen hell
+            drop = lambda c: math.sin(c.z * 300) > 0.45 and math.sin(c.x * 260 + math.floor(c.z * 300 / 6.283) * 1.7) > 0.1
+            R += [(f0, lambda c, n: n.y < -0.4 and c.z < sk.z - 0.05 and c.z > 0.09 and drop(c)),
+                  (f0 + 'Light', lambda c, n: n.y < -0.4 and c.z < sk.z - 0.04 and c.z > 0.08)]
         R += [(f0 + 'Light', lambda c, n: n.z < -0.4 and c.z < 0.16),
               (f0 + 'Back', lambda c, n: n.z > 0.5 and c.z > 0.16)]
         return R
