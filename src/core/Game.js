@@ -387,7 +387,7 @@ export class Game {
     this.music.setDuck(['inventory', 'skills', 'shop', 'menu', 'map', 'dialog'].includes(this.state) && this.state !== 'title');
     this.music.update(dt);
     this._updateSeeThrough(dt);
-    (this.detailBudget ||= new DetailBudget(this.scene)).update(dt);
+    (this.detailBudget ||= new DetailBudget(this.scene)).update(dt, this.player?.position);
     this.renderer.info.reset();
     this.postfx.render();
     this._watchPerformance(dt);

@@ -236,6 +236,28 @@ export function addOutline(obj, o = {}) {
  * statt einer Hülle je Mesh nur eine Hülle für alle – ein Zeichenaufruf statt vieler.
  * Die Meshes müssen unbewegt sein; ihre Lage wird in die Hülle eingerechnet (relativ zu `parent`).
  */
+/** Schlüssel für das Aussehen eines Materials: gleicher Schlüssel = darf gemeinsam gezeichnet werden */
+export function matLook(m) {
+  if (m.map || m.emissiveMap || m.userData?.isOutline) return m.uuid;
+  const hex = (c) => (c ? c.getHexString() : '-');
+  return [m.type, (m.name || '').replace(/[._]\d+$/, ''), hex(m.color), hex(m.emissive), m.emissiveIntensity ?? '',
+    m.transparent ? m.opacity : 1, m.side, !!m.vertexColors].join('/');
+}
+
+/** Schlüssel für das Format einer Geometrie: nur gleiche Formate lassen sich zusammenfügen */
+export function geoLook(g) {
+  return Object.keys(g.attributes).sort().map((k) => {
+    const a = g.attributes[k];
+    return `${k}:${a.itemSize}:${a.normalized ? 1 : 0}:${a.array.constructor.name}`;
+  }).join(',') + (g.morphAttributes.position ? '|morph' : '');
+}
+
+/** Geometrien zusammenfügen; klappt das nicht, bleibt jede einzeln (nichts verschwindet) */
+export function mergeOrKeep(geos) {
+  const geo = geos.length > 1 ? mergeGeometries(geos) : geos[0];
+  return geo ? [geo] : geos;
+}
+
 export function addMergedOutline(parent, meshes, o = {}) {
   parent.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(parent.matrixWorld).invert();

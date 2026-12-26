@@ -195,6 +195,7 @@ export function buildCharacter(look, colors, equip = {}, modelKey = null) {
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
   swoosh.rotation.x = -Math.PI / 2; swoosh.rotation.z = Math.PI / 2;
   swoosh.position.y = 0.7;
+  swoosh.visible = false;   // nur während eines Angriffs sichtbar (Player.js)
 
   g.add(body, footL, footR, swoosh);
   g.traverse((o) => { if (o.isMesh && o !== swoosh) o.castShadow = true; });
@@ -209,6 +210,7 @@ export function buildCharacter(look, colors, equip = {}, modelKey = null) {
   const aura = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 28),
     new THREE.MeshBasicMaterial({ color: 0xffd04a, transparent: true, opacity: 0, depthWrite: false }));
   aura.rotation.x = -Math.PI / 2; aura.position.y = 0.06;
+  aura.visible = false;   // erst bei einer Stärkung sichtbar (Player.js); Bewohner brauchen sie nie
   g.add(aura);
 
   const parts = { group: g, body, arm, tip, footL, footR, swoosh, ring, aura, custom: null, anim: null };

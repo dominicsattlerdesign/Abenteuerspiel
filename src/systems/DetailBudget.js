@@ -8,12 +8,15 @@ import { FACE_PARTS } from './Materials.js';
  *    (Im Dorf warfen vorher ~660 Teile Schatten – Hühner-Augen, Tassen, Laternenbügel … – das war
  *    auf „Niedrig“ fast die Hälfte aller Zeichenaufrufe.)
  *  - outlineMinSize: Konturhüllen nur um Teile ab diesem Radius (Kontur kostet je Teil einen Aufruf mehr).
+ *  - outlineDistance: Konturhüllen kleiner Teile (Figuren, Tiere) weiter weg vom Helden ausblenden.
  *  - eyeGlints: die kleinen Lichtpunkte in den Augen auf schwachen Stufen weglassen.
  * Läuft alle paar Zehntelsekunden über die Szene (neue Figuren, Tiere, Beute werden so mit erfasst).
  * Der ursprüngliche Schatten-Wunsch jedes Teils bleibt gemerkt, beim Hochschalten kommt alles zurück.
  */
 const EVERY = 0.4;          // Sekunden zwischen zwei Durchläufen
 const _s = new THREE.Sphere();
+const _p = new THREE.Vector3();
+const OUTLINE_FAR_MAX = 2.5;   // nur Teile bis zu diesem Radius (m) verlieren in der Ferne die Kontur (Häuser nie)
 
 /** Weltradius eines Teils (einmal gemessen und gemerkt) */
 function radius(o) {
@@ -36,17 +39,20 @@ export class DetailBudget {
     this.t = 0;
   }
 
-  update(dt) {
+  update(dt, focus = null) {
     this.t -= dt;
     if (this.t > 0) return;
     this.t = EVERY;
     const g = Quality.g, min = g.shadowMinSize ?? 0, omin = g.outlineMinSize ?? 0, glints = g.eyeGlints !== false;
+    const odist = focus ? (g.outlineDistance ?? Infinity) : Infinity;
     this.scene.traverse((o) => {
       if (!o.isMesh) return;
       const u = o.userData;
       if (u.noOutline && o.material?.userData?.isOutline) {   // Konturhülle: wirft nie Schatten
         const r = radius(o.parent);
-        const off = r < omin;
+        let off = r < omin;
+        // kleine Dinge (Figuren, Tiere, Werkzeug) weit weg vom Helden: ohne Kontur – auf dem Handy kaum zu sehen
+        if (!off && odist < Infinity && r < OUTLINE_FAR_MAX) off = o.getWorldPosition(_p).distanceTo(focus) > odist;
         if (off !== !!u.olOff) { u.olOff = off; o.visible = !off; }
         return;
       }

@@ -586,3 +586,37 @@ Keine Fehler in allen Läufen.
 Offen: Häuser behalten je eine eigene Kontur (Türen und Baustufen bewegen sich), der Boden des Dorfs hat 172 000 Dreiecke
 (ein Zeichenaufruf, für Handys unkritisch). Echte FPS auf einem Handy bitte weiter gegenprüfen.
 
+
+## 9c. Dorf fürs Handy optimiert ✅
+Ziel: weniger Zeichenaufrufe im Dorf auf „Niedrig“ / „Sehr niedrig“, ohne dass sich das Aussehen ändert.
+- **Material-Kopien zusammengefasst:** Die Deko-Teile aus Blender bringen gleich aussehende Material-Kopien mit
+  (`woodDark`, `woodDark.001` …). Bisher wurde je Kopie ein eigenes Mesh gezeichnet (z. B. 14× dunkles Holz).
+  Neu fassen `VillageLife` und `VillageCountry` nach Aussehen zusammen (`matLook` + `geoLook` in `Materials.js`). Gelingt
+  das Zusammenfügen nicht, bleibt jede Geometrie einzeln (`mergeOrKeep`), damit nie etwas verschwindet. Geprüft:
+  Vorher und nachher hat die Deko genau dieselbe Geometrie (263 674 Eckpunkte, je Material gleich). Das ist der größte
+  Hebel und wirkt auf allen Stufen.
+- **Unsichtbares nicht mehr zeichnen:** Stärkungs-Aura (Ring unter der Figur) und alter Schwung-Bogen hatten nur
+  Deckkraft 0, wurden aber bei jeder Figur und jedem Bewohner gezeichnet. Jetzt `visible = false`, bis sie gebraucht werden
+  (`PlayerModel.js`, `Player.js`).
+- **Konturen in der Ferne:** neue Einstellung `outlineDistance` (graphics.js: 12 / 16 m auf „Sehr niedrig“ / „Niedrig“,
+  sonst nie). Kleine Teile (Figuren, Tiere, Werkzeug, Radius bis 2,5 m) weiter weg vom Helden zeichnen ohne Kontur.
+  Auf dem Handy-Bildschirm sieht man den Rand dort ohnehin kaum. Häuser behalten ihre Kontur (`DetailBudget.js`).
+
+Draw Calls Dorfplatz:
+
+| | vorher | jetzt |
+|---|---|---|
+| Handy (Pixel-7-Nachbildung) „Sehr niedrig“ | 270 | **191** |
+| Handy „Niedrig“ | 527 | **388** |
+| PC 1280 × 720 „Sehr niedrig“ | 414 | **267** |
+| PC „Niedrig“ | 673 | **491** |
+| PC „Mittel“ | ~860 | **696** |
+| PC „Hoch“ | ~1010 | **788** |
+
+Handy „Sehr niedrig“ / „Niedrig“ in den anderen Orten: Bergviertel 118 / 204, Wald Start 187 / 312, Wald tief 187 / 367,
+Wüste Start 152 / 279, Oase 121 / 268, Alm 132 / 245, Tannenwald 160 / 362. Damit ist das Dorf auf dem Handy nicht mehr
+deutlich schwerer als die Gebiete. Regressionstest mit altem Spielstand: keine Fehler, keine fehlenden Icons.
+
+Offen: Die Dreiecke bleiben gleich (Handy „Niedrig“ ~1,5 Mio. inkl. Schatten). Der Dorfboden (172 000 Dreiecke) und die
+Pflastersteine ließen sich auf den niedrigen Stufen noch gröber bauen, das würde aber die Fugen und Wegränder sichtbar
+vergröbern. Echte FPS auf einem Handy bitte weiter gegenprüfen.

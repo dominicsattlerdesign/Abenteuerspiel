@@ -735,6 +735,7 @@ export class Player {
     P.body.rotation.y = 0;
     P.arm.rotation.set(0, 0, 0);
     P.swoosh.material.opacity = 0;
+    P.swoosh.visible = false;   // unsichtbar = nicht zeichnen
     if (!a) return;
     const t0 = a.timer;
     a.timer += dt;
@@ -775,12 +776,14 @@ export class Player {
         P.arm.rotation.y = 0.9 - wave * 2.4;
         P.swoosh.rotation.z = Math.PI / 2; P.swoosh.scale.setScalar(1);
         P.swoosh.material.opacity = oldFx ? wave * 0.45 : 0;
+        P.swoosh.visible = oldFx;
         break;
       case 'spin':
         P.body.rotation.y = k * Math.PI * 2;
         P.arm.rotation.y = -1.2;
         P.swoosh.rotation.z = k * Math.PI * 2; P.swoosh.scale.setScalar(a.def.range / 2);
         P.swoosh.material.opacity = oldFx ? wave * 0.6 : 0;
+        P.swoosh.visible = oldFx;
         break;
       case 'cast': // Stab nach vorn strecken
         P.arm.rotation.x = wave * 1.2;
@@ -950,6 +953,7 @@ export class Player {
       aura.material.opacity = 0.5 + Math.sin(performance.now() / 150) * 0.2;
       aura.rotation.z += dt * 2;
     } else aura.material.opacity = 0;
+    aura.visible = color !== null;   // unsichtbar = nicht zeichnen (spart einen Zeichenaufruf je Figur)
   }
 
   _drink(kind) {

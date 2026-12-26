@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { addOutline, addMergedOutline } from './Materials.js';
+import { addOutline, addMergedOutline, matLook, geoLook, mergeOrKeep } from './Materials.js';
 import { tooFar } from './DetailBudget.js';
 import { Models } from './Models.js';
 import { animalPart, driveAnimal } from './Animals.js';
@@ -77,14 +77,15 @@ export class VillageCountry {
       const byMat = new Map();
       for (const h of holders) h.traverse((o) => {
         if (!o.isMesh) return;
-        const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
-        if (!byMat.has(o.material)) byMat.set(o.material, []);
-        byMat.get(o.material).push(g.index ? g.toNonIndexed() : g);
+        let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+        if (g.index) g = g.toNonIndexed();
+        // gleich aussehende Material-Kopien aus Blender gemeinsam zeichnen (matLook)
+        const key = `${matLook(o.material)}|${geoLook(g)}`;
+        if (!byMat.has(key)) byMat.set(key, { mat: o.material, geos: [] });
+        byMat.get(key).geos.push(g);
       });
       const outlined = [];
-      for (const [mat, geos] of byMat) {
-        const geo = mergeGeometries(geos);
-        if (!geo) continue;
+      for (const { mat, geos } of byMat.values()) for (const geo of mergeOrKeep(geos)) {
         const mesh = new THREE.Mesh(geo, mat);
         mesh.castShadow = mesh.receiveShadow = true;
         this.root.add(mesh);
