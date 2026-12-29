@@ -10,8 +10,8 @@ import { Trees } from './Trees.js';
 import { PALETTE } from '../data/palette.js';
 import { reserveAreaHouses } from './AreaHouses.js';
 import { Quality } from './Quality.js';
-import { GRAPHICS, LOD_BUFFER, SHADOW_AHEAD } from '../data/graphics.js';
-import { chunkInstances } from './Chunks.js';
+import { GRAPHICS, LOD_BUFFER, SHADOW_AHEAD, CULLING, TREE_HEIGHT } from '../data/graphics.js';
+import { InstanceCuller } from './InstanceCuller.js';
 import { Atmosphere, clearAtmosphere } from './Atmosphere.js';
 import { ravineZ } from '../data/forestDetail.js';
 import { BACKLIGHT_SUN, WINTER_SUN } from '../data/lighting.js';
@@ -84,7 +84,6 @@ export class World {
     // wird nur ausgedünnt. Auf Handys (Stufe Niedrig) spart das Bauzeit und Speicher.
     this.grassBuilt = Math.min(GRASS_BUILD, Math.max(1, Quality.g.grass));
     this.vegetation = new Vegetation(this, this.terrain, this.grassBuilt);
-    chunkInstances(this.root);   // Gras/Blumen/Steine in Kacheln (Abschnitte): nur Sichtbares wird gezeichnet
     this._buildFireflies();
     this._collectCullables();
     this.applyQuality();
@@ -97,14 +96,18 @@ export class World {
    */
   _collectCullables() {
     this.cullables = [];
+    this.culler ||= new InstanceCuller();
     this.root.traverse((o) => {
-      if (!o.isInstancedMesh || !o.userData.cull) return;
+      if (!o.isInstancedMesh || !o.userData.cull || o.userData.cull === 'none') return;
       if (!o.boundingSphere) o.computeBoundingSphere();
       o.userData.full ??= o.count;     // volle Anzahl (wird je Stufe ausgedünnt, wenn userData.thin)
       o.userData.shown = true;
+      // Unbewegliches: pro Stück nach Bild + Sichtweite (InstanceCuller); Bewegliches (Bäume …): ganze Sammlung nach Entfernung
+      o.userData.perInstance = this.culler.track(o);
       this.cullables.push(o);
     });
     this._cullT = 0;
+    this.culler.force();
   }
 
   /** Grafikstufe anwenden, soweit ohne Neubau möglich (Grasdichte, Glühwürmchen, Schatten) */
@@ -112,7 +115,11 @@ export class World {
     const G = Quality.g;
     this.atmosphere?.applyQuality();
     const k = Math.min(1, G.grass / this.grassBuilt);
-    for (const o of this.cullables) if (o.userData.thin) o.count = Math.round(o.userData.full * k);
+    for (const o of this.cullables) {
+      if (!o.userData.thin) continue;
+      const n = Math.round(o.userData.full * k);
+      if (!this.culler.setUse(o, n)) o.count = n;
+    }
     if (this.fireflies) this.fireflies.geometry.setDrawRange(0, Quality.count(this.cfg.fireflies || 0));
     this.sun.castShadow = G.shadows > 0;
     const sh = G.shadows || 512;
@@ -131,18 +138,43 @@ export class World {
 
   /** Entfernte Abschnitte ausblenden, ferne Bäume als Tafel (alle 0,25 s, mit Pufferzone gegen Flackern) */
   _updateDetail(focus) {
-    const now = performance.now();
+    const now = performance.now(), G0 = Quality.g;
+    if (this._cam && this.culler?.items.length) {
+      this.culler.update(focus, this._cam, { now, grass: G0.grassDistance, view: G0.viewDistance, shadows: this.sun.castShadow,
+        shadowSpan: this.shadowSpan, shadowFocus: this.sun.target.position });
+    }
     if (now < this._cullT) return;
     this._cullT = now + 250;
     const G = Quality.g;
     for (const o of this.cullables) {
+      if (o.userData.perInstance) { o.userData.hidden = (o.userData.tier || 0) > (G.detailTier ?? 3); continue; }
       const s = o.boundingSphere;
       const d = Math.max(0, Math.hypot(s.center.x - focus.x, s.center.z - focus.z) - s.radius);
       const limit = o.userData.cull === 'grass' ? G.grassDistance : G.viewDistance;
       const show = (o.userData.tier || 0) <= (G.detailTier ?? 3) && (o.userData.shown ? d <= limit + LOD_BUFFER : d <= limit);
       if (show !== o.userData.shown) { o.userData.shown = show; o.visible = show; }
     }
-    for (const T of this.treeSets) T.updateLod(focus, G.impostorDistance);
+    const vis = this._treeVis(focus);
+    for (const T of this.treeSets) T.updateLod(focus, G.impostorDistance, vis);
+  }
+
+  /** Baum im Bild (mit Rand) oder Schattenwerfer im Schattenbereich? (null = keine Kamera: alles zeigen) */
+  _treeVis(focus) {
+    const cam = this._cam;
+    if (!cam || this.culler?.off) return null;
+    cam.updateMatrixWorld();
+    const F = (this._treeFrustum ||= new THREE.Frustum());
+    F.setFromProjectionMatrix((this._treePm ||= new THREE.Matrix4()).multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const sph = (this._treeSph ||= new THREE.Sphere()), sf = this.sun.target.position;
+    const span = this.shadowSpan * CULLING.shadowReach, shadows = this.sun.castShadow, far = Quality.g.viewDistance;
+    return (it) => {
+      const h = TREE_HEIGHT * (it.s || 1);
+      const dx = it.x - focus.x, dz = it.z - focus.z;
+      if (dx * dx + dz * dz > (far + h) * (far + h)) return false;
+      sph.center.set(it.x, it.y + h * 0.5, it.z); sph.radius = h * 0.6 + CULLING.margin;
+      if (F.intersectsSphere(sph)) return true;
+      return shadows && Math.abs(it.x - sf.x) < span + h && Math.abs(it.z - sf.z) < span + h;
+    };
   }
 
   /** Weitere Baum-Sammlung anmelden (z. B. Kakteen und Palmen der Glutsand-Weiten): Sichtweite + Tafeln */
@@ -156,7 +188,8 @@ export class World {
   detailStats() {
     const shown = this.cullables.filter((o) => o.visible).length, t = { full: 0, far: 0 };
     for (const T of this.treeSets) { const s = T.lodStats(); t.full += s.full; t.far += s.far; }
-    return { chunks: `${shown}/${this.cullables.length}`, ...t };
+    const c = this.culler?.stats;
+    return { chunks: `${shown}/${this.cullables.length}`, pieces: c ? `${c.drawn}/${c.total}` : '', ...t };
   }
 
   _buildLights() {

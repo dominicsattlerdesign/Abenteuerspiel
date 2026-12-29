@@ -12,7 +12,6 @@ import {
 import { DesertFx } from './fx.js';
 import { DesertDetail, planDesertLife } from '../../systems/DesertDetail.js';
 import { DesertLife } from '../../systems/DesertLife.js';
-import { chunkInstances } from '../../systems/Chunks.js';
 import { DESERT_DETAIL, riverbedZ } from '../../data/desertDetail.js';
 import { SANDBOSS } from '../../data/sandboss.js';
 
@@ -177,7 +176,6 @@ export default function glutsand(gebiet) {
       flora = world.flora = buildFlora(world);
       // Lebendige Wüste: Pflanzen, Gras, Riffel, Wagenspuren, Canyon, Flussbett, Oase, Spuren von Leben
       const detail = new DesertDetail(world, plan);
-      chunkInstances(detail.root, 56);
       world._collectCullables(); world.applyQuality();
       // 3. Truhen, Gegner, Portal zurück ins Dorf
       game.loot.placeForestChests(world, GLUTSAND_CHESTS);

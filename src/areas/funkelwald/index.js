@@ -5,7 +5,6 @@ import { Models } from '../../systems/Models.js';
 import { placeLandmarks } from '../../systems/Landmarks.js';
 import { ForestDetail } from '../../systems/ForestDetail.js';
 import { ForestLife } from '../../systems/ForestLife.js';
-import { chunkInstances } from '../../systems/Chunks.js';
 
 /**
  * Szenen-Modul des Funkelwalds: wird erst beim Betreten geladen.
@@ -23,7 +22,6 @@ export default function funkelwald() {
       game.forest = buildForest(world);
       // Lebendiger Wald: Pflanzen, Wegränder, Schlucht mit Brücke (ForestDetail), Tiere, Wind, Geräusche (ForestLife)
       const detail = new ForestDetail(world);
-      chunkInstances(detail.root, 56);   // größere Abschnitte: weniger Draw Calls bei vielen kleinen Pflanzen
       world._collectCullables(); world.applyQuality();
       const life = game.forestLife = new ForestLife(game, world, detail);
       world.tickers.push((dt) => life.update(dt));

@@ -8,7 +8,6 @@ import { IceGate } from '../../systems/IceGate.js';
 import { buildArena } from '../_vorlage/index.js';
 import { Models } from '../../systems/Models.js';
 import { placeLandmarks } from '../../systems/Landmarks.js';
-import { chunkInstances } from '../../systems/Chunks.js';
 import { FrostDetail } from '../../systems/FrostDetail.js';
 import { FrostLife, stormAt } from '../../systems/FrostLife.js';
 import { Cold } from '../../systems/Cold.js';
@@ -235,7 +234,6 @@ export default function frostzinnen(gebiet) {
       const done = !!game.quest?.frostBossDefeated;
       if (iceWall && done) iceWall.visible = false;
       const detail = new FrostDetail(world);
-      chunkInstances(detail.root, 56);
       world._collectCullables(); world.applyQuality();
       game.loot.placeForestChests(world, FROST_CHESTS);
       game.enemies.spawnCamps(world, CAMPS);

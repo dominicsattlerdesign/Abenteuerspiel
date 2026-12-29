@@ -177,7 +177,7 @@ export class VillageCountry {
     bm.count = bushes.length;
     bm.castShadow = true;
     tm.receiveShadow = true;
-    for (const mesh of [tm, ...fm, bm]) { mesh.userData.edgeGreen = true; this.root.add(mesh); }
+    for (const mesh of [tm, ...fm, bm]) { mesh.userData.edgeGreen = true; mesh.userData.cull = mesh === bm ? 'view' : 'grass'; this.root.add(mesh); }
   }
 
   /** Flügelkreuz an die Nabe der Mühle setzen (dreht sich in update) */

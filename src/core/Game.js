@@ -1092,8 +1092,12 @@ export class Game {
     this.zone = null;
     this._placePlayer(arrive);
     this.quests.spawnPickups();
-    // Karte: Gebiet einmal von oben abfotografieren (passiert hinter der Überblendung)
+    // Alles, was nach der Welt gebaut wurde (Dorfrand, Häuser …), ins Ausdünnen pro Stück aufnehmen
+    this.world._collectCullables(); this.world.applyQuality();
+    // Karte: Gebiet einmal von oben abfotografieren (passiert hinter der Überblendung) – mit allen Stücken
+    this.world.culler?.showAll();
     this.mapData.capture(areaId, this.world, this.renderer, this.scene);
+    this.world.culler?.force();
     if (areaId === 'village') this.mapData.revealAll('village');
     this.hud.setArea(A.name);
     this.postfx.setMood({ heat: A.heatHaze || 0 });   // Hitzeflimmern (nur Wüste)
@@ -2670,7 +2674,7 @@ export class Game {
       const lights = this.lightBudget.list.filter((l) => l.visible).length;
       this.hud.setDebug(`${Math.round(pf.fps || 0)} FPS (längstes Bild ${Math.round((pf.worst || 0) * 1000)} ms) · ${ri.calls} Draw Calls · ${(ri.triangles / 1000).toFixed(0)}k Dreiecke · `
         + `${GRAPHICS[this.postfx.level].name} · ${Math.round(this.postfx.scale * 100)} % Auflösung · `
-        + `Abschnitte ${ws.chunks ?? '–'} · Bäume ${ws.full ?? 0} echt / ${ws.far ?? 0} Tafel · Lichter ${lights}/${this.lightBudget.list.length}`
+        + `Abschnitte ${ws.chunks ?? '–'} · Stücke ${ws.pieces || '–'} · Bäume ${ws.full ?? 0} echt / ${ws.far ?? 0} Tafel · Lichter ${lights}/${this.lightBudget.list.length}`
         + (Settings.get('autoGraphics') ? ' · Auto' : ' · Auto aus')
         + (this.bench ? ' · Leistungstest läuft' : ''));
     } else this.hud.setDebug(null);

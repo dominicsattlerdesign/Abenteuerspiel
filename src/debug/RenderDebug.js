@@ -17,7 +17,7 @@ export const TOGGLES = [
   ['outline', 'Konturen'],
   ['outlineMin', 'Konturen-Mindestbreite (1,3 px)'],
   ['aa', 'Kantenglättung'],
-  ['chunks', 'Kachel-Ausblendung (statt LOD)'],
+  ['chunks', 'Ausdünnen pro Stück (nur Sichtbares zeichnen)'],
   ['fog', 'Nebel'],
   ['snap', 'Schatten einrasten'],
 ];
@@ -43,7 +43,7 @@ export class RenderDebug {
         break;
       case 'outline': setOutlinesVisible(v); break;
       case 'outlineMin': setOutlineFix(v); break;
-      case 'chunks': g.scene.traverse((o) => { if (o.userData.chunk) o.frustumCulled = v; }); break;
+      case 'chunks': { const c = g.world.culler; if (c) { c.off = !v; if (!v) c.showAll(); c.force(); } break; }
       case 'fog': {
         const f = g.scene.fog; if (!f) break;
         if (!v) { f.userData = { near: f.near, far: f.far }; f.near = 1e5; f.far = 2e5; }

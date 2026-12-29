@@ -210,13 +210,15 @@ export class Trees {
    * Nah = echter Baum, fern = Tafel. Mit Pufferzone: umgeschaltet wird erst LOD_BUFFER Meter hinter der Grenze.
    * Nur wenn sich etwas ändert, werden die Instanz-Listen neu geschrieben.
    */
-  updateLod(focus, dist) {
+  updateLod(focus, dist, vis = null) {
     this.lodDist = dist;
     if (!this.impostors.length) dist = Infinity;
     let changed = false;
     for (const it of this.items) {
       const d = Math.hypot(it.x - focus.x, it.z - focus.z);
-      const want = it.lod === 'full' ? (d > dist + LOD_BUFFER ? 'far' : 'full') : (d < dist ? 'full' : 'far');
+      // nicht im Bild und wirft keinen Schatten ins Bild → gar nicht zeichnen (vis: World, Ausdünnen pro Stück)
+      const want = vis && !vis(it) ? 'off'
+        : (it.lod === 'full' ? (d > dist + LOD_BUFFER ? 'far' : 'full') : (d < dist ? 'full' : 'far'));
       if (want !== it.lod) { it.lod = want; changed = true; }
     }
     if (!changed) return false;
@@ -248,7 +250,7 @@ export class Trees {
   /** Wie viele Bäume gerade echt bzw. als Tafel gezeichnet werden (Debug-Anzeige) */
   lodStats() {
     let full = 0, far = 0;
-    for (const it of this.items) it.lod === 'far' ? far++ : full++;
+    for (const it of this.items) if (it.lod === 'far') far++; else if (it.lod === 'full') full++;
     return { full, far };
   }
 

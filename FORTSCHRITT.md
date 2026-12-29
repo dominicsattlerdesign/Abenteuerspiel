@@ -733,3 +733,38 @@ Handy-Emulation (Pixel 7): Sehr niedrig 4–10 ms, Niedrig 7–14 ms je Bild (un
   - Karte: Haus-Symbol, „(leer)“, sobald es geräumt und die Truhe offen ist.
 - **Leistung:** Die Außenmodelle sind zusammengeführt (wenige Draw-Calls) und werden nur im jeweiligen Gebiet
   geladen. Der Innenraum lädt erst an der Tür. Drinnen ist die Welt ausgeblendet.
+
+## 9j. Nur zeichnen, was man sieht (Ausdünnen pro Stück) ✅
+
+- **Ursache:**
+  - Viele Pflanzen- und Deko-Sorten (Kakteen, Agaven, Schneewehen, Mauern, Klee, Laub, Beerensträucher, Pflasterwege,
+    Dorfrand) waren je ein InstancedMesh über das ganze Gebiet, mit einer Hülle von 100–240 m.
+  - Diese Hülle enthält immer die Kamera. three.js hat sie deshalb nie weggeschnitten, und die Grafikkarte zeichnete
+    jedes Stück, auch hinter der Kamera und am anderen Ende des Gebiets, und das zweimal (Bild + Schatten).
+  - Die Kacheln aus `Chunks.js` griffen erst ab 250 Stück.
+- **Lösung:** `src/systems/InstanceCuller.js`.
+  - Alle Stücke bleiben im Speicher.
+  - Alle 0,3 s, oder sobald Figur oder Kamera 2 m gerückt sind, gehen nur die Stücke an die Grafikkarte, die innerhalb
+    der Sichtweite UND im Kamerabild liegen (5 m Rand gegen Aufploppen) oder als Schattenwerfer Schatten ins Bild werfen.
+  - Ein Draw Call je Sorte bleibt (keine Kacheln mehr: `Chunks.js` entfällt).
+  - Das Ausdünnen von Gras je Grafikstufe läuft jetzt darüber.
+  - Werte stehen in `CULLING` in `src/data/graphics.js`.
+- **Bäume:** Echte Bäume und Bildtafeln außerhalb des Bildes, die keinen Schatten ins Bild werfen, fallen ebenfalls weg
+  (`Trees.updateLod(…, vis)`, `TREE_HEIGHT`).
+- **Karte:** Das Kartenfoto von oben zeigt weiter alle Stücke (`culler.showAll()`).
+- **Debug:**
+  - Die F3-Zeile zeigt „Stücke gezeichnet/gesamt“.
+  - Der Schalter „Ausdünnen pro Stück“ im Render-Debug schaltet zum Vergleichen ab.
+- **Messung** (Handy-Emulation; „Stücke“ ist an einer Stelle gemessen, Draw Calls und Dreiecke sind pro Bild):
+
+  | Gebiet | Stufe | Stücke gezeichnet | Draw Calls | Dreiecke |
+  |---|---|---|---|---|
+  | Wald | Sehr niedrig | 2.700 von 19.000 | 204 → 143 | 247k → 87k |
+  | Wald | Niedrig | | 323 → 273 | 492k → 186k |
+  | Wald tief | Niedrig | | 422 → 327 | 387k → 177k |
+  | Wüste | | 1.250 von 17.400 | | |
+  | Frost | | 340 von 2.800 | | |
+  | Dorf | | 3.000 von 15.700 | | |
+
+  - Im Dorf bleibt vor allem echter, sichtbarer Inhalt (Häuser, Bewohner).
+  - Im Pop-in-Test (Sprung um 9 m, Bild nach 2 Bildern) fehlt am Bildrand nichts.

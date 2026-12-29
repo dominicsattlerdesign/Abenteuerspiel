@@ -95,6 +95,18 @@ export const GRAPHICS_ORDER = ['veryLow', 'low', 'medium', 'high', 'ultra'];
 export const LOD_BUFFER = 4;
 
 /**
+ * Ausdünnen pro Einzelstück (src/systems/InstanceCuller.js): gezeichnet wird nur, was im Bild liegt oder Schatten ins
+ * Bild wirft – der Rest bleibt im Speicher und kommt zurück, sobald man hinschaut.
+ *   interval     spätestens so oft (s) neu sortieren
+ *   move         sofort neu sortieren, wenn Figur oder Kamera so weit (m) gerückt sind
+ *   margin       Rand (m) um das Kamerabild: so weit „voraus“ ist schon alles da (kein Aufploppen am Bildrand)
+ *   shadowReach  Schattenwerfer bis shadowSpan × shadowReach um den Schattenmittelpunkt bleiben (Schatten fallen ins Bild)
+ */
+export const CULLING = { interval: 0.3, move: 2, margin: 5, shadowReach: 1.1 };
+/** Ungefähre Baumhöhe (m) bei Größe 1 – für die Bildausschnitt-Prüfung der Bäume (Krone ragt ins Bild) */
+export const TREE_HEIGHT = 7;
+
+/**
  * Automatische Anpassung (abschaltbar in den Optionen):
  *   target          Ziel-FPS: darunter wird die Renderauflösung schrittweise bis minScale gesenkt (dynamische Auflösung)
  *   fps, seconds    reicht das nicht – länger als `seconds` unter `fps` → eine Grafikstufe tiefer
