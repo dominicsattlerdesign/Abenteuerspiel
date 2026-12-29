@@ -2640,7 +2640,7 @@ export class Game {
     if ((severe && pf.slow > A.dropSeconds) || (atMin && pf.slow > A.seconds)) {
       pf.slow = 0; pf.avg = undefined; pf.win = 0; pf.frames = 0; pf.cool = A.cooldown;
       this._setGraphics(GRAPHICS_ORDER[i - 1]);
-      this.postfx.setScale(atMin ? 0.8 : this.postfx.scale);
+      this.postfx.setScale(1);   // neue Stufe in voller Auflösung (weniger Effekte statt unscharfem Bild)
       this.hud.toast(`Grafik auf ${GRAPHICS[GRAPHICS_ORDER[i - 1]].name} gestellt, damit es flüssig läuft`);
     }
   }

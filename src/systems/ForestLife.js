@@ -231,15 +231,11 @@ export class ForestLife {
   }
 
   _startSounds() {
-    if (this.T.ravine) this.stream = this.game.audio?.loopNoise({ type: 'lowpass', freq: 950, q: 0.6, gain: 0 }) || null;
+    // kein Bachrauschen (Dauer-Rauschen störte)
   }
 
   _updateSounds(dt, p, moving) {
     const S = this.D.sounds;
-    if (this.stream) {
-      const d = this.T.ravineDist(p.x, p.z);
-      this.stream.setGain(S.stream.vol * (1 - THREE.MathUtils.smoothstep(d, S.stream.near, S.stream.far)));
-    }
     // Vögel: zwitschern aus den Bäumen und von den Schwärmen am Boden
     this.birdT -= dt;
     if (this.birdT <= 0) {
@@ -600,7 +596,6 @@ export class ForestLife {
   }
 
   dispose() {
-    this.stream?.stop(); this.stream = null;
     resetWind();
   }
 }

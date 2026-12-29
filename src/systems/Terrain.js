@@ -544,7 +544,7 @@ function cobbleTexture() {
   }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  // Texturfilter: Grafikstufe (THREE.Texture.DEFAULT_ANISOTROPY, gesetzt in PostFX.setLevel)
   return tex;
 }
 function roundRect(g, x, y, w, h, r) {

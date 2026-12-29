@@ -134,7 +134,7 @@ export function detailAtlas(size) {
   const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true; tex.anisotropy = 4;
+  tex.generateMipmaps = true;   // Texturfilter: Grafikstufe (PostFX.setLevel)
   tex.needsUpdate = true;
   ATLAS.set(size, tex);
   return tex;

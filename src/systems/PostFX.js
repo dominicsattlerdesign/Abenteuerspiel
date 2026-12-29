@@ -82,6 +82,29 @@ const GradeShader = {
     }`,
 };
 
+/**
+ * Nachschärfen (letzter Schritt): hebt Kanten und Muster leicht an, ohne helle/dunkle Säume –
+ * das Ergebnis bleibt zwischen dem hellsten und dunkelsten Nachbarpunkt (gleicht das Weichzeichnen der
+ * Kantenglättung und der leicht gesenkten Auflösung aus). Stärke je Grafikstufe: GRAPHICS[].sharpen.
+ */
+const SharpenShader = {
+  uniforms: { tDiffuse: { value: null }, texel: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, amount: { value: 0.3 } },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse; uniform vec2 texel; uniform float amount;
+    varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      vec3 n = texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb, s = texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
+      vec3 e = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb, w = texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb;
+      vec3 lo = min(c.rgb, min(min(n, s), min(e, w))), hi = max(c.rgb, max(max(n, s), max(e, w)));
+      vec3 sharp = c.rgb + (c.rgb - (n + s + e + w) * 0.25) * amount * 4.0;
+      gl_FragColor = vec4(clamp(sharp, lo, hi), c.a);
+    }`,
+};
+
 export class PostFX {
   constructor(renderer, scene, camera) {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
@@ -118,6 +141,7 @@ export class PostFX {
     r.shadowMap.enabled = G.shadows > 0;
     r.shadowMap.type = G.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.shadowSize = G.shadows;
+    this._setAnisotropy(G.anisotropy || 1);
     this.composer?.dispose();
     this.composer = null;
     this.passes = {};
@@ -161,6 +185,35 @@ export class PostFX {
       fx.material.uniforms.resolution.value.set(1 / (w * r.getPixelRatio()), 1 / (h * r.getPixelRatio()));
       c.addPass(fx); this.passes.fxaa = fx;
     }
+    if (G.sharpen > 0) {
+      const sh = new ShaderPass(SharpenShader);
+      sh.uniforms.amount.value = G.sharpen;
+      c.addPass(sh); this.passes.sharpen = sh;
+      this._sharpenTexel();
+    }
+  }
+
+  /** Nachschärfen: Abstand eines Bildpunkts (nach Auflösungsänderung neu) */
+  _sharpenTexel() {
+    const sh = this.passes?.sharpen, r = this.renderer;
+    if (sh) sh.uniforms.texel.value.set(1 / (innerWidth * r.getPixelRatio()), 1 / (innerHeight * r.getPixelRatio()));
+  }
+
+  /**
+   * Texturfilter für schräg gesehene Flächen: gilt für neue Texturen (Standardwert) und alle schon geladenen.
+   * Höher = Boden, Wege und Wände in der Ferne schärfer statt verwaschen.
+   */
+  _setAnisotropy(a) {
+    a = Math.max(1, Math.min(a, this.renderer.capabilities.getMaxAnisotropy?.() || 1));
+    THREE.Texture.DEFAULT_ANISOTROPY = a;
+    const keys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'bumpMap', 'alphaMap'];
+    this.scene.traverse((o) => {
+      const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      for (const m of ms) for (const k of keys) {
+        const t = m[k];
+        if (t && t.isTexture && !t.isRenderTargetTexture && t.anisotropy !== a) { t.anisotropy = a; t.needsUpdate = true; }
+      }
+    });
   }
 
   /**
@@ -229,6 +282,7 @@ export class PostFX {
     this.composer.setSize(w, h);
     this.passes.ao?.setSize?.(w, h);
     this.passes.fxaa?.material.uniforms.resolution.value.set(1 / (w * r.getPixelRatio()), 1 / (h * r.getPixelRatio()));
+    this._sharpenTexel();
   }
 
   render() {

@@ -29,7 +29,7 @@ export function buildTravelStation(parent, x, z, areas, rotY = 0) {
   const art = drawBase(areas, WORLD_HOME, 0.7).canvas;
   const tex = new THREE.CanvasTexture(art);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  // Texturfilter: Grafikstufe (THREE.Texture.DEFAULT_ANISOTROPY, gesetzt in PostFX.setLevel)
   const board = add(new THREE.BoxGeometry(2.1, 1.5, 0.08), woodDark, 0, 1.55, 0.04, -0.12);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(1.94, 1.36), new ToonMaterial({ map: tex }));
   face.position.set(0, 0, 0.045);

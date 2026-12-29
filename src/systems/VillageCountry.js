@@ -305,7 +305,7 @@ export class VillageCountry {
   // ---------------------------------------------------------------------------
   _startSounds() {
     const A = this.game.audio;
-    this.wind = A?.loopNoise?.({ type: 'lowpass', freq: 520, q: 0.5, gain: 0 }) || null;
+    // kein Dauer-Rauschen mehr (klang wie ein Fluss und störte) – nur noch einzelne Böen
     this.chatterT = 1;
     this.bellT = SOUNDSCAPE.bell.every * 0.4;
     this.gustT = rnd(...SOUNDSCAPE.wind.gust);
@@ -313,7 +313,6 @@ export class VillageCountry {
 
   dispose() {
     this.disposed = true;
-    this.wind?.stop();
     for (const p of this.people) p.parts.group.parent?.remove(p.parts.group);
   }
 
@@ -572,7 +571,6 @@ export class VillageCountry {
       if (db < S.bell.hear) for (let i = 0; i < 3; i++) setTimeout(() => !this.disposed && this.game.audio?.play('bell', Math.max(0.2, 1 - db / S.bell.hear)), i * 1400);
     }
     // Wind: leises Rauschen, ab und zu eine Böe
-    this.wind?.setGain(this.game.interior ? 0 : S.wind.gain);
     this.gustT -= dt;
     if (this.gustT <= 0) { this.gustT = rnd(...S.wind.gust); this.game.audio?.play('gust', 0.5); }
   }

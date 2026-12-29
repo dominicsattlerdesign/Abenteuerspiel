@@ -657,3 +657,19 @@ Bild vorher/nachher: gleich (Unterschiede nur durch zufällig verteilte Büsche 
 Regression mit altem Spielstand: errors [] count 0.
 
 Offen: Konturhüllen der Deko (~70k Dreiecke auf Sehr niedrig) und instanzierte Pflanzen auf „Niedrig“ wären die nächsten Posten.
+
+## 9f. Schärferes Bild, kein Flussrauschen ✅
+
+Rückmeldung: „alles sehr verschwommen“, Flussgeräusch stört. Ursache der Unschärfe: bei Ruckeln senkte das Spiel die Auflösung bis **60 %**
+(F3-Zeile beim Spieler: „Hoch · 60 % Auflösung · Auto aus“), dazu weichzeichnende Kantenglättung (FXAA) und „Sehr niedrig“ mit 0,75-facher Auflösung.
+
+| Änderung | Datei |
+|---|---|
+| Auflösung sinkt höchstens auf **85 %** (`AUTO_GRAPHICS.minScale`); reicht das nicht, eine Stufe tiefer – die neue Stufe startet wieder mit 100 % | graphics.js, Game.js |
+| Sehr niedrig 0,75 → 1, Niedrig 1 → 1,25 (Bildpunkte je Bildschirmpunkt) | graphics.js |
+| Mittel: SMAA statt FXAA (schärfere Kanten) | graphics.js |
+| Neues **Nachschärfen** am Ende (`sharpen` je Stufe, ohne helle Säume – bleibt im Bereich der Nachbarpunkte) | PostFX.js |
+| Texturfilter je Stufe (`anisotropy` 4/8/16) für alle Texturen, auch schon geladene → Pflaster/Boden in der Ferne nicht verwaschen | PostFX.js |
+| Dauer-Rauschen im Dorf („Wind“, klang wie ein Fluss) und Bachrauschen im Wald entfernt; einzelne Böen bleiben | VillageCountry.js, ForestLife.js |
+
+Handy-Emulation (Pixel 7) Dorfplatz: Sehr niedrig 6,5 ms, Niedrig 12 ms, Mittel 16,5 ms je Bild. Regression: errors [] count 0.

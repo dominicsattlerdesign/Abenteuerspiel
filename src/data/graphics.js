@@ -9,6 +9,8 @@
  *   shadows         Schattenauflösung der Sonne (0 = keine Schatten)   softShadows  weicher Schattenrand (PCFSoft)
  *   post            Nachbearbeitung an (Farbkorrektur, Vignette)    bloom  Leuchten   ao  Kontaktschatten ('full'|'half'|false)
  *   distortion      Hitzeflimmern u. ä. Verzerrungen               msaa / aa  Kantenglättung
+ *   sharpen         Nachschärfen am Ende (0 = aus; nur Stufen mit Nachbearbeitung), gleicht Weichzeichnen der Kantenglättung aus
+ *   anisotropy      Texturfilter für schräg gesehene Flächen (Boden): höher = Boden in der Ferne schärfer
  *   grass           Menge Gras/Blumen/Bodendecker (1 = volle Dichte)
  *   grassDistance   bis zu dieser Entfernung (m) von der Figur werden Gras-Abschnitte gezeichnet
  *   viewDistance    Sichtweite (m): weiter entfernte Abschnitte (Bäume, Deko) werden nicht gezeichnet
@@ -39,31 +41,31 @@
  */
 export const GRAPHICS = {
   veryLow: {
-    name: ':slow: Sehr niedrig', pixelRatio: 0.75, shadows: 0, softShadows: false,
+    name: ':slow: Sehr niedrig', pixelRatio: 1, shadows: 0, softShadows: false,
     post: false, bloom: false, ao: false, distortion: false, msaa: 0, aa: null,
     grass: 0.25, grassDistance: 18, viewDistance: 42, impostorDistance: 22, lights: 0,
     particles: 0.35, animals: 0.4, fog: 'simple', godRays: false, water: 'simple',
     rim: false, cookies: false, foreground: false, detailTier: 1,
     snow: 350, trails: 'decal', trailRes: 0, ice: 'simple', aurora: false,
-    shadowMinSize: 0.6, outlineMinSize: 0.45, detailDistance: 36, shadowSpan: 18, outlineDistance: 12, eyeGlints: false,
+    shadowMinSize: 0.6, outlineMinSize: 0.45, detailDistance: 36, shadowSpan: 18, outlineDistance: 12, eyeGlints: false, sharpen: 0, anisotropy: 4,
   },
   low: {
-    name: ':slow: Niedrig', pixelRatio: 1, shadows: 1024, softShadows: false,
+    name: ':slow: Niedrig', pixelRatio: 1.25, shadows: 1024, softShadows: false,
     post: false, bloom: false, ao: false, distortion: false, msaa: 0, aa: null,
     grass: 0.5, grassDistance: 24, viewDistance: 55, impostorDistance: 28, lights: 2,
     particles: 0.6, animals: 0.7, fog: 'simple', godRays: false, water: 'simple',
     rim: true, cookies: false, foreground: true, detailTier: 1,
     snow: 800, trails: 'map', trailRes: 384, ice: 'simple', aurora: false,
-    shadowMinSize: 0.6, outlineMinSize: 0.3, detailDistance: 36, shadowSpan: 18, outlineDistance: 16, eyeGlints: false,
+    shadowMinSize: 0.6, outlineMinSize: 0.3, detailDistance: 36, shadowSpan: 18, outlineDistance: 16, eyeGlints: false, sharpen: 0, anisotropy: 4,
   },
   medium: {
     name: ':face: Mittel', pixelRatio: 1.25, shadows: 2048, softShadows: true,
-    post: true, bloom: true, ao: false, distortion: true, msaa: 0, aa: 'fxaa',
+    post: true, bloom: true, ao: false, distortion: true, msaa: 0, aa: 'smaa',
     grass: 0.8, grassDistance: 32, viewDistance: 75, impostorDistance: 36, lights: 4,
     particles: 0.85, animals: 1, fog: 'height', godRays: false, water: 'full',
     rim: true, cookies: true, foreground: true, detailTier: 2,
     snow: 1600, trails: 'map', trailRes: 512, ice: 'full', aurora: true,
-    shadowMinSize: 0.3, outlineMinSize: 0, detailDistance: 50, shadowSpan: 19, outlineDistance: Infinity, eyeGlints: true,
+    shadowMinSize: 0.3, outlineMinSize: 0, detailDistance: 50, shadowSpan: 19, outlineDistance: Infinity, eyeGlints: true, sharpen: 0.35, anisotropy: 8,
   },
   high: {
     name: ':sparkle: Hoch', pixelRatio: 1.5, shadows: 2048, softShadows: true,
@@ -72,7 +74,7 @@ export const GRAPHICS = {
     particles: 1, animals: 1, fog: 'height', godRays: true, water: 'full',
     rim: true, cookies: true, foreground: true, detailTier: 3,
     snow: 2600, trails: 'map', trailRes: 768, ice: 'full', aurora: true,
-    shadowMinSize: 0.15, outlineMinSize: 0, detailDistance: 80, shadowSpan: 19, outlineDistance: Infinity, eyeGlints: true,
+    shadowMinSize: 0.15, outlineMinSize: 0, detailDistance: 80, shadowSpan: 19, outlineDistance: Infinity, eyeGlints: true, sharpen: 0.3, anisotropy: 8,
   },
   ultra: {
     name: ':el_frost: Ultra', pixelRatio: 2, shadows: 4096, softShadows: true,
@@ -81,7 +83,7 @@ export const GRAPHICS = {
     particles: 1.25, animals: 1.2, fog: 'height', godRays: true, water: 'full',
     rim: true, cookies: true, foreground: true, detailTier: 3,
     snow: 4000, trails: 'map', trailRes: 1024, ice: 'full', aurora: true,
-    shadowMinSize: 0, outlineMinSize: 0, detailDistance: Infinity, shadowSpan: 19, outlineDistance: Infinity, eyeGlints: true,
+    shadowMinSize: 0, outlineMinSize: 0, detailDistance: Infinity, shadowSpan: 19, outlineDistance: Infinity, eyeGlints: true, sharpen: 0.25, anisotropy: 16,
   },
 };
 /** Der Schattenbereich liegt so viele Meter in Blickrichtung vor der Figur: Die Kamera sieht hinter der Figur nur
@@ -104,7 +106,7 @@ export const LOD_BUFFER = 4;
  *   maxDt           längster Spielschritt je Bild (s); längere Pausen (Tab-Wechsel) werden gekappt. Nicht zu klein:
  *                   bei 50 ms (früher) verlor das Spiel unter ~25 FPS Zeit und lief ruckartig
  */
-export const AUTO_GRAPHICS = { target: 60, fps: 42, seconds: 5, minScale: 0.6, battery: 30,
+export const AUTO_GRAPHICS = { target: 60, fps: 42, seconds: 5, minScale: 0.85, battery: 30,
   dropFps: 36, dropSeconds: 3, cooldown: 3, hintSeconds: 8, maxDt: 0.075 };
 
 /**

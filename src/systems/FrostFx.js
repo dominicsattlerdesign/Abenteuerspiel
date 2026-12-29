@@ -202,7 +202,7 @@ function iceTexture(full) {
   g.fillStyle = grd; g.fillRect(0, 0, S, S);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  // Texturfilter: Grafikstufe (THREE.Texture.DEFAULT_ANISOTROPY, gesetzt in PostFX.setLevel)
   return tex;
 }
 
