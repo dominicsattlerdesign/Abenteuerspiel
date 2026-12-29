@@ -6,6 +6,7 @@ import { tuftGeometry, windMaterial, swayMaterial } from './Vegetation.js';
 import { FOREST_DETAIL } from '../data/forestDetail.js';
 import { PALETTE as P } from '../data/palette.js';
 import { smooth } from './Terrain.js';
+import { PLACEMENT } from '../data/areas.js';
 
 /**
  * Lebendiger Funkelwald – Pflanzen, Wegränder, Schlucht (großes Update A3/A4, Werte in src/data/forestDetail.js).
@@ -70,13 +71,14 @@ export class ForestDetail {
   _rand(a, b) { return a + Math.random() * (b - a); }
 
   /** Zufälliger Punkt im Testbereich (abseits Weg, Schlucht, Lichtungen, Stimmungsorte) */
-  _spot(pathPad = 0.6, reserved = true, edgeOnly = false) {
+  _spot(pathPad = 0.6, reserved = true, edgeOnly = false, clearR = 0, gap = PLACEMENT.gap) {
     const B = this.box;
     for (let i = 0; i < 25; i++) {
       const x = this._rand(B.minX - (edgeOnly ? 8 : 1), B.maxX + (edgeOnly ? 8 : 1)), z = this._rand(B.minZ, B.maxZ);
       if (edgeOnly && this.world._insideDist(x, z) > 2) continue;
       if (this.T.pathDist(x, z) < pathPad || this.T.isWet(x, z, 0.3)) continue;
       if (reserved && this.world._nearReserved(x, z)) continue;
+      if (clearR > 0 && !this.world.isClear(x, z, clearR, gap)) continue;   // Abstand zu Bäumen, Felsen, Stämmen …
       return { x, z, y: this.T.heightAt(x, z) };
     }
     return null;
@@ -123,9 +125,9 @@ export class ForestDetail {
     for (const [part, [s0, s1, r]] of Object.entries(big)) {
       const mats = [];
       for (let i = 0; i < n(part); i++) {
-        const p = this._spot(1.4, true);
-        if (!p) continue;
         const s = this._rand(s0, s1), ry = Math.random() * 6.28;
+        const p = this._spot(1.4, true, false, part === 'log_moss' ? 2.2 * s : Math.max(r, 0.5) * s);
+        if (!p) continue;
         mats.push(this._matrix(p.x, p.y - 0.05, p.z, s, ry));
         if (part === 'log_moss') {   // liegender Stamm: Kette aus Kreisen
           for (let k = -2; k <= 2; k++) this._obstacle(p.x + Math.cos(ry) * k * 0.85 * s, p.z - Math.sin(ry) * k * 0.85 * s, 0.45 * s);
@@ -143,10 +145,11 @@ export class ForestDetail {
     const crowns = (z) => W.zoneAt(z).crowns;
     const place = (v, count, s0, s1, r, opts = {}) => {
       for (let i = 0; i < count; i++) {
-        const p = this._spot(opts.edge ? 2 : 2.2, true, !!opts.edge);
+        const s = this._rand(s0, s1);
+        const p = this._spot(opts.edge ? 2 : 2.2, true, !!opts.edge, (opts.trunk || 0.4) * s, PLACEMENT.treeGap);
         if (!p) continue;
         const inside = W._insideDist(p.x, p.z) > 0.5;
-        const s = this._rand(s0, s1), cols = crowns(p.z);
+        const cols = crowns(p.z);
         T.add(v, p.x, p.y - 0.05, p.z, s, Math.random() * 6.28, cols[i % cols.length], inside, r * s);
         if (inside) { W.obstacles.push({ x: p.x, z: p.z, r: (opts.trunk || 0.4) * s }); this.treeSpots.push({ x: p.x, z: p.z, s, v }); }
       }

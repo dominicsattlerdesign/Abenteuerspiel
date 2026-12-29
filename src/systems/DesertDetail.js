@@ -133,7 +133,7 @@ export class DesertDetail {
         for (let i = 0, n = Math.round(dens * area100); i < n; i++) {
           const p = this._spot(zn, C.r ? 2.2 : 0.7);
           if (!p) continue;
-          if (C.r && this.world.obstacles.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + C.r + 0.5)) continue;
+          if (C.r && !this.world.isClear(p.x, p.z, C.r)) continue;   // Abstand: src/data/areas.js → PLACEMENT
           const s = rand(...C.scale);
           per[kind].push(this._matrix(p.x, p.y - 0.03, p.z, s));
           if (C.r) this._obstacle(p.x, p.z, C.r * s);

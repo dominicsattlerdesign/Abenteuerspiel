@@ -8,6 +8,14 @@ import { VILLAGE_BOUNDS, villageDecorAllowed, inPlot, desertAmount, snowAmount, 
  * Licht, Größe, Deko-Mengen und wichtige Orte lassen sich hier anpassen.
  */
 let SAND = null, SNOW = null;   // wiederverwendete Farben fürs Einfärben
+/**
+ * Abstand beim Verteilen von Objekten (Bäume, Felsen, Büsche, Stämme, Kisten, Fässer …) in allen Gebieten:
+ *   gap    so viel Luft (m) bleibt mindestens zwischen den Hindernis-Kreisen zweier Objekte
+ *   treeGap  Bäume untereinander (Kronen dürfen sich berühren, Stämme nicht zu dicht)
+ *   tries  so oft wird ein neuer Platz gesucht, bevor ein Objekt wegfällt
+ */
+export const PLACEMENT = { gap: 0.7, treeGap: 0.9, tries: 6 };
+
 export const AREAS = {
   village: {
     name: 'Dorf Sonnental',

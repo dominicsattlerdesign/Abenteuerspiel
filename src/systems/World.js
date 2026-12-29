@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ToonMaterial } from './Materials.js';
-import { AREAS, VILLAGE } from '../data/areas.js';
+import { AREAS, VILLAGE, PLACEMENT } from '../data/areas.js';
 import { FOREST, forestPathX, forestClearings, zoneAt } from '../data/forest.js';
 import { forestCamps } from '../data/spawns.js';
 import { Sky } from './Sky.js';
@@ -206,7 +206,7 @@ export class World {
   }
 
   /** Zufallsposition abseits der Wege und des Startpunkts */
-  _randomSpot(margin = 2, ring = false, kind = 'tree') {
+  _randomSpot(margin = 2, ring = false, kind = 'tree', r = 0.5) {
     for (let i = 0; i < 60; i++) {
       const [x, z] = this._randXZ(ring ? 6 : -margin);
       const d = this._insideDist(x, z);
@@ -215,9 +215,39 @@ export class World {
       if (this.cfg.edgeOnly && !ring && d > 6) continue;
       if (!ring && this.area.decorAllowed && !this.area.decorAllowed(x, z, kind)) continue;   // z. B. Dorf: Bauplätze frei
       const sp = this.area.spawn;
+      if (ring && i < 40 && !this.isClear(x, z, r, PLACEMENT.treeGap)) continue;   // auch am Rand nicht ineinander
+      if (!ring && !this.isClear(x, z, r, PLACEMENT.treeGap)) continue;            // Abstand zu Bäumen, Felsen …
       if (!this._isOnPath(x, z) && Math.hypot(x - sp.x, z - sp.z) > 6 && !this._nearReserved(x, z)) return { x, z };
     }
     return { x: this.bounds.maxX - 3, z: this.bounds.maxZ - 3 };
+  }
+
+  /**
+   * Ist hier Platz für ein Objekt mit Radius r? Nein, wenn ein Hindernis (Baum, Fels, Stamm, Fass …) näher als
+   * r + dessen Radius + gap liegt (src/data/areas.js → PLACEMENT). Raster mit 4-m-Zellen, wird beim Abfragen
+   * um neu hinzugekommene Hindernisse ergänzt.
+   */
+  isClear(x, z, r = 0.5, gap = PLACEMENT.gap) {
+    const G = this._occGrid(), C = 4, reach = r + gap + G.max;
+    const x0 = Math.floor((x - reach) / C), x1 = Math.floor((x + reach) / C), z0 = Math.floor((z - reach) / C), z1 = Math.floor((z + reach) / C);
+    for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+      const list = G.cells.get(cx * 100003 + cz);
+      if (list) for (const o of list) if (Math.hypot(o.x - x, o.z - z) < o.r + r + gap) return false;
+    }
+    return true;
+  }
+  _occGrid() {
+    const obs = this.obstacles;
+    let G = this._occ;
+    if (!G || G.src !== obs || G.n > obs.length) G = this._occ = { src: obs, n: 0, cells: new Map(), max: 0 };
+    for (; G.n < obs.length; G.n++) {
+      const o = obs[G.n], k = Math.floor(o.x / 4) * 100003 + Math.floor(o.z / 4);
+      let l = G.cells.get(k);
+      if (!l) G.cells.set(k, l = []);
+      l.push(o);
+      if (o.r > G.max) G.max = o.r;
+    }
+    return G;
   }
 
   /** Plätze, an denen nichts wachsen soll (Portal, Häuser …) */

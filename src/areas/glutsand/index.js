@@ -263,7 +263,7 @@ function buildFlora(world) {
         const z = zn.from - r() * (zn.from - zn.to);
         const inside = world._insideDist(x, z) > 0.5;
         if (terr.pathDist(x, z) < (F.r ? 2.2 : 0.8) || near(x, z)) continue;
-        if (F.r && inside && world.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + F.r + 0.6)) continue;
+        if (F.r && !world.isClear(x, z, F.r)) continue;   // Abstand: src/data/areas.js → PLACEMENT
         const s = F.scale[0] + r() * (F.scale[1] - F.scale[0]);
         const v = F.parts[Math.floor(r() * F.parts.length)];
         T.add(v, x, world.heightAt(x, z) - 0.04, z, s, r() * Math.PI * 2, 0xffffff, !!F.fade && inside, 1.2 * s);

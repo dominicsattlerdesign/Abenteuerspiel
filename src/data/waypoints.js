@@ -7,9 +7,11 @@ import { FROST_WAYPOINTS } from './frostzinnen.js';
  *   area   'village' | 'forest' | weitere Gebiete (aus ihrem Szenen-Modul, siehe registerWaypoints)
  *   x, z   Mitte des Steinkreises (Modell: assets/models/wegstein.glb, blender/build_waypoint.py)
  * Aktiviert wird ein Wegstein, wenn man daran vorbeiläuft. Der Dorf-Wegstein ist von Anfang an aktiv.
+ *   hidden  kein Steinbogen und kein Kartensymbol – nur Reiseziel und Aufwachpunkt (Dorf: dort reist man über die
+ *           Reisestation, ein Wegstein wäre überflüssig)
  */
 export const WAYPOINT_LIST = [
-  { id: 'dorf', area: 'village', name: 'Dorf Sonnental', icon: ':home:', x: -6.5, z: 9.5 },
+  { id: 'dorf', area: 'village', name: 'Dorf Sonnental', icon: ':home:', x: -6.5, z: 9.5, hidden: true },
   ...WAYPOINTS.map((w) => ({ ...w, area: 'forest' })),
   { ...ARENA_WAYPOINT, area: 'forest', boss: true },
 ];

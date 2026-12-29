@@ -40,12 +40,12 @@ const webMat = () => new THREE.MeshBasicMaterial({ map: webTexture(), transparen
  */
 export function buildForest(world) {
   const root = world.root;
-  const spotIn = (zone, minPathDist = 4) => {
+  const spotIn = (zone, minPathDist = 4, clearR = 1.2) => {
     for (let i = 0; i < 40; i++) {
       const b = world.bounds;
       const x = b.minX + 2 + Math.random() * (world.w - 4);
       const z = zone.to + Math.random() * (zone.from - zone.to);
-      if (world._pathDist(x, z) > minPathDist && !world._nearReserved(x, z)) return { x, z };
+      if (world._pathDist(x, z) > minPathDist && !world._nearReserved(x, z) && world.isClear(x, z, clearR)) return { x, z };
     }
     return null;
   };

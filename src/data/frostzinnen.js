@@ -92,7 +92,7 @@ export const gorgeZ = (g, x) => g.z + Math.sin(x * 0.11 + g.seed) * g.wave * Mat
 
 /** Gletscherspalten (abseits des Wegs): Strecke a→b, halbe Breite w, Tiefe depth */
 export const CREVASSES = [
-  { a: { x: px(-210) - 9, z: -206 }, b: { x: px(-210) - 26, z: -214 }, w: 1.1, depth: 3.5 },
+  { a: { x: px(-210) - 9, z: -206 }, b: { x: px(-210) - 21, z: -212 }, w: 1.1, depth: 3.5 },   // endet vor der Westlichen Eishöhle
   { a: { x: px(-228) + 9, z: -226 }, b: { x: px(-228) + 30, z: -231 }, w: 1.3, depth: 4 },
   { a: { x: px(-248) - 8, z: -250 }, b: { x: px(-248) - 15, z: -262 }, w: 1.0, depth: 3 },
   { a: { x: px(-264) + 8, z: -262 }, b: { x: px(-264) + 22, z: -268 }, w: 1.2, depth: 3.5 },
@@ -139,7 +139,7 @@ export function frostDip(x, z, smooth) {
 
 /** Eishöhlen am Gletscher: je ein Runenstein für das Tempeltor (Hauptquest „Das Tor im Eis“) */
 export const ICE_CAVES = [
-  { id: 'hoehle_west', name: 'Westliche Eishöhle', x: px(-212) - 20, z: -212, rot: 0.6 },
+  { id: 'hoehle_west', name: 'Westliche Eishöhle', x: px(-212) - 32, z: -213, rot: 0.6 },   // mit Abstand zur Gletscherspalte
   { id: 'hoehle_ost', name: 'Östliche Eishöhle', x: px(-238) + 21, z: -238, rot: -0.7 },
   { id: 'hoehle_spalte', name: 'Höhle an der Spalte', x: px(-262) - 19, z: -262, rot: 0.4 },
 ];

@@ -1070,7 +1070,7 @@ export class Game {
     this.encounters.build(this.world, areaId);
     // Wegsteine: vorbeilaufen aktiviert, RT/F (A) öffnet die Karte zum Reisen
     this.waypointStones = [];
-    for (const def of WAYPOINT_LIST.filter((w) => w.area === areaId)) {
+    for (const def of WAYPOINT_LIST.filter((w) => w.area === areaId && !w.hidden)) {
       const w = buildWaypointStone(this.world, def);
       setWaypointLit(w, this.waypoints.includes(w.id), true);
       this.waypointStones.push(w);
@@ -1429,7 +1429,7 @@ export class Game {
   _mapSymbols(areaId, mini) {
     const out = [];
     for (const w of WAYPOINT_LIST) {
-      if (w.area !== areaId) continue;
+      if (w.area !== areaId || w.hidden) continue;
       const on = this.waypoints.includes(w.id);
       out.push({ x: w.x, z: w.z, icon: ':waypoint:', wpId: w.id, dim: !on, ring: on ? 'rgba(255,200,110,.95)' : null,
         label: on ? w.name : 'Wegstein' });

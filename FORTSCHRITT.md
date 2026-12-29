@@ -688,3 +688,22 @@ Vergleich aller Stufen zeigte: die Unschärfe kam nicht mehr von der Auflösung,
 | **Sehr niedrig / Niedrig**: Vignette als Bild-Ebene (kostet die Grafikkarte nichts, `CSS_VIGNETTE`) – gleicher Look wie die hohen Stufen | PostFX.js |
 
 Handy-Emulation (Pixel 7): Sehr niedrig 4–10 ms, Niedrig 7–14 ms je Bild (unverändert). Regression: errors [] count 0.
+
+## 9h. Kein Wegstein im Dorf, Abstand zwischen Objekten ✅
+
+- **Dorf ohne Wegstein:** `dorf` in `src/data/waypoints.js` hat jetzt `hidden: true`. Es gibt keinen Steinbogen
+  und kein Kartensymbol mehr. Der Punkt bleibt aber Reiseziel und Aufwachpunkt, alte Spielstände
+  (`lastWaypoint: 'dorf'`) laufen also weiter. Ins Dorf reist man über die Reisestation.
+- **Abstand beim Verteilen:** neue Werte `PLACEMENT` in `src/data/areas.js`:
+  - `gap` 0,7 m Luft zwischen Hindernissen,
+  - `treeGap` 0,9 m zwischen Bäumen.
+- **`World.isClear(x, z, r, gap)`** prüft gegen alle Hindernisse. Es nutzt ein 4-m-Raster, das sich selbst
+  nachführt, und kostet deshalb fast nichts. Diese Stellen fragen es jetzt ab:
+  - Baumverteilung (`_randomSpot`),
+  - Funkelwald-Bäume und Unterholz (ForestDetail),
+  - Wüstenpflanzen (DesertDetail, Glutsand-Flora),
+  - Frostzinnen-Flora,
+  - Waldbauten (ForestBuilder).
+- **Prüfung:** Messung aller Überschneidungen verschiedener Objekte. Gewollte Ketten wie Wände, Schluchtränder
+  und liegende Stämme zählen nicht mit. Gefunden wurde unter anderem eine Gletscherspalte, die mitten durch
+  die Westliche Eishöhle lief. Die Spalte endet jetzt früher, und die Höhle steht 12 m weiter westlich.

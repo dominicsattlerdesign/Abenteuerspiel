@@ -84,7 +84,7 @@ export class FrostDetail {
           const p = this._spot(zn, F.r ? 2.4 : 0.6, true, F.tall ? 9 : 5);
           if (!p) continue;
           const inside = this.world._insideDist(p.x, p.z) > 0.5;
-          if (F.r && inside && this.world.obstacles.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + F.r + 0.7)) continue;
+          if (F.r && !this.world.isClear(p.x, p.z, F.r * (F.tall ? 1 : 1.2))) continue;   // Abstand: src/data/areas.js → PLACEMENT
           const s = rand(...F.scale), ry = Math.random() * 6.28, v = F.parts[Math.floor(Math.random() * F.parts.length)];
           if (F.tall) {
             T.add(v, p.x, p.y - 0.05, p.z, s, ry, 0xffffff, !!F.fade && inside, 1.6 * s);
