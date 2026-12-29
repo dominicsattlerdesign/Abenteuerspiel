@@ -19,6 +19,12 @@ from kit import *
 from build_village import clear, export, OUT
 
 H = 3.0   # Wandhöhe
+# Farben der Bodenplatten (floor=…): Stein, Sandstein (Wüste), kalter Fels (Frostzinnen)
+STONES = {'rockCold': ('rockColdLight', 'rockColdDark', 'rockCold'), 'sandstone': ('sandstoneLight', 'sandstoneDark', 'adobe'),
+          'adobe': ('adobeDark', 'sandstone', 'adobeDark')}
+FLOORS = {'stone': ('stone', 'stone', 'stoneMid', 'stoneDark', 'stoneMid'),
+          'sand': ('sandstone', 'sandstoneLight', 'sandstone', 'sandstoneDark', 'adobe'),
+          'cold': ('rockCold', 'rockColdLight', 'rockCold', 'rockColdDark', 'stoneMid')}
 
 
 # ---------------------------------------------------------------------------
@@ -51,13 +57,13 @@ def room(b, W, D, floor='planks', wall='plaster', beams=True, door_w=1.6):
             x = -W / 2
             while x < W / 2 - 0.05:
                 w = min(rnd.uniform(0.5, 1.0), W / 2 - x)
-                col = rnd.choice(('stone', 'stone', 'stoneMid', 'stoneDark', 'stoneMid'))
+                col = rnd.choice(FLOORS.get(floor, FLOORS['stone']))
                 b.box(col, w - 0.06, h - 0.06, 0.1, x + w / 2, y + h / 2, -0.05 + rnd.uniform(-0.01, 0.01), rz=rnd.uniform(-0.02, 0.02), bev=0.03)
                 if DETAIL and rnd.random() < 0.12:
                     b.box('mossDark', 0.12, h - 0.1, 0.02, x + 0.03, y + h / 2, -0.0, bev=0)
                 x += w
             y += h
-        b.box('soot', W, D, 0.06, 0, 0, -0.09, bev=0)            # Fugen
+        b.box('sandDark' if floor == 'sand' else 'soot', W, D, 0.06, 0, 0, -0.09, bev=0)            # Fugen
     # Sockel unter dem Raum (verdeckt Ränder)
     b.box('stoneDark', W + 0.8, D + 0.8, 0.3, 0, 0, -0.26, bev=0.04)
     t = 0.3
@@ -97,8 +103,8 @@ def room(b, W, D, floor='planks', wall='plaster', beams=True, door_w=1.6):
 
 def wall_detail(b, W, D, wall, rnd):
     """Wände: Holzvertäfelung unten, Fußleiste, Putzflecken, Fachwerk an den Seitenwänden"""
-    wood_wall = wall in ('roofRed', 'wood', 'woodDark')
-    stone_wall = wall in ('stone', 'stoneDark')
+    wood_wall = wall in ('roofRed', 'wood', 'woodDark', 'woodAlpine', 'woodAlpineDark')
+    stone_wall = wall in ('stone', 'stoneDark', 'rockCold', 'sandstone', 'adobe')
     # Rückwand innen bei y = D/2, Seitenwände bei x = ±W/2
     if not wood_wall and not stone_wall:
         # Vertäfelung (senkrechte Bretter) bis 0.95 m mit Abschlussleiste
@@ -133,7 +139,7 @@ def wall_detail(b, W, D, wall, rnd):
             x = rnd.uniform(-W / 2 + 0.2, W / 2 - 0.2)
             z = rnd.uniform(0.2, H - 0.3)
             if stone_wall:
-                b.box(rnd.choice(('stoneMid', 'stoneDark', 'stone')), rnd.uniform(0.3, 0.55), 0.05, rnd.uniform(0.18, 0.3), x, D / 2 - 0.02, z, bev=0.02)
+                b.box(rnd.choice(STONES.get(wall, ('stoneMid', 'stoneDark', 'stone'))), rnd.uniform(0.3, 0.55), 0.05, rnd.uniform(0.18, 0.3), x, D / 2 - 0.02, z, bev=0.02)
         if wood_wall:
             for i in range(int(W / 0.35)):
                 b.box('woodDark', 0.03, 0.02, H, -W / 2 + i * 0.35, D / 2 - 0.01, H / 2, bev=0)

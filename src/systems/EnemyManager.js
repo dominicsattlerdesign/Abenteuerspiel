@@ -13,6 +13,7 @@ const BOSS_EVENTS = new Set(['phase', 'roar', 'telegraph', 'sweep', 'rain', 'sum
 import { ENEMIES, ACTIVE_RANGE } from '../data/enemies.js';
 import { IceBoss } from '../entities/IceBoss.js';
 import { SPAWNS, forestCamps } from '../data/spawns.js';
+import { housesIn } from '../data/areaHouses.js';
 import { GROUPS } from '../data/groups.js';
 import { ELEMENTS, ELEMENT_ORDER, ELEMENT_RULES, elementOf } from '../data/elements.js';
 import { FEEL } from '../data/attacks.js';
@@ -113,6 +114,7 @@ export class EnemyManager {
       // nach jedem Besuch im Dorf wieder voll, und Erfahrung/Beute verdoppeln sich
       if (cleared[campId] && now - cleared[campId] < keep) return;
       const cfg = SPAWNS.zones[c.zone.id];
+      this._awayFromHouses(world, c);
       this._spawnGroup({ zone: c.zone, cfg, x: c.x, z: c.z, count: c.size, guardian: c.guardian,
         elite: c.guardian || Math.random() < cfg.elite, campId });
     });
@@ -126,9 +128,58 @@ export class EnemyManager {
     this.clear();
     this.world = world;
     for (const c of camps) {
+      this._awayFromHouses(world, c);
       this._spawnGroup({ zone: c.zone, cfg: { strong: c.strong ?? 0.1 }, x: c.x, z: c.z, count: c.size,
         guardian: !!c.guardian, elite: !!c.elite, eliteType: c.eliteType });
     }
+  }
+
+  /** Lager nicht in ein begehbares Haus stellen: zu nah → vom Haus weg an dessen Rand schieben */
+  _awayFromHouses(world, c) {
+    for (const h of housesIn(world?.areaId)) {
+      const dx = c.x - h.x, dz = c.z - h.z, d = Math.hypot(dx, dz), min = h.r + 9;   // auch vor der Tür Platz
+      if (d >= min) continue;
+      const k = d > 0.01 ? min / d : 1;
+      c.x = h.x + (d > 0.01 ? dx : 0) * k; c.z = h.z + (d > 0.01 ? dz : min) * k;
+    }
+  }
+
+  /**
+   * Bewohner eines Hauses (src/data/areaHouses.js) auf ihre Plätze im Innenraum stellen.
+   * @param spots [{ pos, yaw }] aus dem Innenraum (spot_foe…), zone { mix, level, cap }
+   */
+  spawnAtSpots(world, spots, zone, { elite = false, strong = 0.2, campId } = {}) {
+    this.world = world;
+    const g = { zone, cfg: { strong }, alive: [], campId };
+    spots.forEach((s, i) => {
+      const type = pickWeighted(zone.mix);
+      const tier = elite && i === 0 ? 'elite' : Math.random() < strong ? 'strong' : 'normal';
+      const level = Math.min(zone.cap ?? Infinity, randInt(...zone.level));
+      const e = new Enemy(this.scene, ENEMIES[type], s.pos.x, s.pos.z, { level, tier });
+      e.group = g; e.manager = this;
+      if (e.mesh) e.mesh.rotation.y = s.yaw ?? 0;
+      g.alive.push(e);
+      this.enemies.push(e);
+    });
+    this.groups.push(g);
+    return g;
+  }
+
+  /** Gegner draußen beiseitelegen (beim Betreten eines Hauses) – unsichtbar, ohne Update */
+  stash() {
+    const s = { enemies: this.enemies, groups: this.groups, world: this.world };
+    for (const e of s.enemies) if (e.mesh) e.mesh.visible = false;
+    this.enemies = []; this.groups = [];
+    return s;
+  }
+
+  /** Gegner im Haus entfernen, die von draußen zurückholen */
+  restore(s) {
+    for (const e of this.enemies) { this._dropStatus(e); e.dispose(); }
+    for (const e of this.dissolving) e.dispose();
+    this.dissolving = [];
+    this.enemies = s.enemies; this.groups = s.groups; this.world = s.world;
+    for (const e of this.enemies) if (e.mesh && !e.dead) e.mesh.visible = true;
   }
 
   /** Alle Gegner entfernen (Gebietswechsel, z. B. ins Dorf) */

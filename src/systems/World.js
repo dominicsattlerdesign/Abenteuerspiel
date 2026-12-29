@@ -8,6 +8,7 @@ import { Terrain } from './Terrain.js';
 import { Vegetation, WIND } from './Vegetation.js';
 import { Trees } from './Trees.js';
 import { PALETTE } from '../data/palette.js';
+import { reserveAreaHouses } from './AreaHouses.js';
 import { Quality } from './Quality.js';
 import { GRAPHICS, LOD_BUFFER, SHADOW_AHEAD } from '../data/graphics.js';
 import { chunkInstances } from './Chunks.js';
@@ -65,6 +66,7 @@ export class World {
     this.reserve(this.area.portal.x, this.area.portal.z, 4);
     this.reserve(this.area.spawn.x, this.area.spawn.z, 4);
     for (const q of this.area.reserved || []) this.reserve(q.x, q.z, q.r);   // Gebiets-Orte (z. B. Handelsposten)
+    reserveAreaHouses(this, areaId);   // begehbare Häuser (src/data/areaHouses.js)
     const R = this.area.ravine;   // Schlucht: dort wachsen keine Bäume
     if (R) for (let x = b.minX - 30; x <= b.maxX + 30; x += 1.5) this.reserve(x, ravineZ(R, x), R.top + 1.2);
     if (areaId === 'village') {

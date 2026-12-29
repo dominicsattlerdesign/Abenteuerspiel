@@ -707,3 +707,29 @@ Handy-Emulation (Pixel 7): Sehr niedrig 4–10 ms, Niedrig 7–14 ms je Bild (un
 - **Prüfung:** Messung aller Überschneidungen verschiedener Objekte. Gewollte Ketten wie Wände, Schluchtränder
   und liegende Stämme zählen nicht mit. Gefunden wurde unter anderem eine Gletscherspalte, die mitten durch
   die Westliche Eishöhle lief. Die Spalte endet jetzt früher, und die Höhle steht 12 m weiter westlich.
+
+## 9i. Begehbare Häuser in den Gebieten ✅
+
+- **Blender** (`blender/build_gebietshaeuser.py`): sechs verlassene Häuser, außen und innen.
+  - Außen eine Datei je Gebiet: `gebietshaeuser_wald|wueste|frost.glb`.
+  - Innen je Haus `interior_gh_<name>.glb`.
+  - Funkelwald: Verlassene Jägerhütte (Pilze, Geweih, Holzstapel) und Alter Vorratsspeicher (Stein, Spinnweben, Kokons).
+  - Glutsand: Verlassenes Lehmhaus (Sonnensegel, Krüge, Sand) und Verfallene Karawanserei (Kuppel, Säulenhalle, Ladung).
+  - Frostzinnen: Verschneite Berghütte (Ski, Kachelofen, Schnee durchs Fenster) und Vereistes Steinhaus (Eis, Kristalle).
+  - Markierungen im Innenraum: `spot_foe_…` für Gegnerplätze, `spot_chest`, `door_exit`.
+- **Daten** (`src/data/areaHouses.js`):
+  - Lage am Weg, Freiraum, Anzahl Gegner, Elite, eigene Gegnermischung (Vorratsspeicher: Spinnchen),
+    Truhenart sowie `HOUSE_RULES` (Respawn 20 min, Anteil starker Gegner, Türabstand).
+  - Gegnerlevel und -mischung kommen aus der Zone, in der das Haus steht.
+- **Spiel:**
+  - `AreaHouses.js` stellt die Häuser auf und hält ihnen den Platz frei: kein Bewuchs, keine Kisten.
+    Gegnerlager werden aus dem Haus und von der Tür weggeschoben.
+  - Die Tür funktioniert wie bei den Dorfhäusern (Überblendung, `Interior`).
+  - Drinnen stehen die Gegner draußen, ihre Truhen und Beute beiseite (`EnemyManager.stash/restore`). Die Bewohner
+    sitzen auf ihren Plätzen, hinten steht die Truhe.
+  - Besiegte Bewohner zählen wie Lager (`quest.clearedCamps["house:<id>"]`). Die Truhe ist eine feste Truhe
+    (`quest.openedChests "house_<id>"`).
+  - Beim Hinausgehen wird liegengebliebene Beute und Gold eingesammelt.
+  - Karte: Haus-Symbol, „(leer)“, sobald es geräumt und die Truhe offen ist.
+- **Leistung:** Die Außenmodelle sind zusammengeführt (wenige Draw-Calls) und werden nur im jeweiligen Gebiet
+  geladen. Der Innenraum lädt erst an der Tür. Drinnen ist die Welt ausgeblendet.

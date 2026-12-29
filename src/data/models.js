@@ -128,6 +128,16 @@ export const MODELS = {
   interior_berghuette:  { file: 'interior_berghuette.glb', scale: 1, lazy: true },
   interior_kristall:    { file: 'interior_kristall.glb', scale: 1, lazy: true },
   interior_fischer:     { file: 'interior_fischer.glb', scale: 1, lazy: true },
+  // Begehbare Häuser in den Gebieten (blender/build_gebietshaeuser.py, src/data/areaHouses.js)
+  gebietshaeuser_wald:   { file: 'gebietshaeuser_wald.glb', scale: 1, lazy: true },
+  gebietshaeuser_wueste: { file: 'gebietshaeuser_wueste.glb', scale: 1, lazy: true },
+  gebietshaeuser_frost:  { file: 'gebietshaeuser_frost.glb', scale: 1, lazy: true },
+  interior_gh_jaegerhuette:  { file: 'interior_gh_jaegerhuette.glb', scale: 1, lazy: true },
+  interior_gh_steinkeller:   { file: 'interior_gh_steinkeller.glb', scale: 1, lazy: true },
+  interior_gh_lehmhaus:      { file: 'interior_gh_lehmhaus.glb', scale: 1, lazy: true },
+  interior_gh_karawanserei:  { file: 'interior_gh_karawanserei.glb', scale: 1, lazy: true },
+  interior_gh_berghuette:    { file: 'interior_gh_berghuette.glb', scale: 1, lazy: true },
+  interior_gh_eishaus:       { file: 'interior_gh_eishaus.glb', scale: 1, lazy: true },
 
   // Stimmungsorte im Funkelwald (blender/build_landmarks.py): Hütte, Mühle, Turm, Ruine, Steinkreis
   landmarks:    { file: 'landmarks.glb', scale: 1, lazy: true },

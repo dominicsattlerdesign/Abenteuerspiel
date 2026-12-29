@@ -25,8 +25,11 @@ export class Interior {
     this.scene = scene;
     this.game = game;
     this.building = building;
-    this.kind = building.def.model.replace('house_', '');   // smithy, witch, tavern, elder, barn, home_a, home_b
-    this.areaId = 'village';                                 // man ist noch im Dorf (Verkaufen, Speichern …)
+    // smithy, witch, tavern, elder, barn, home_a, home_b … oder ein Haus in einem Gebiet (gh_…, src/data/areaHouses.js)
+    this.kind = building.def.interior || building.def.model.replace('house_', '');
+    this.areaId = building.areaId || 'village';              // man ist noch im Dorf bzw. Gebiet (Verkaufen, Speichern …)
+    this.house = building.house || null;                     // Haus in einem Gebiet: drinnen wird gekämpft
+    this.foeSpots = [];
     this.isInterior = true;
     this.root = new THREE.Group();
     this.root.position.copy(OFFSET);
@@ -157,6 +160,7 @@ export class Interior {
     for (const [key, list] of Object.entries(this._allSpots())) for (const o of list) {
       // Name exakt (spot_guest2) oder ohne Nummer (spot_cat001 → cat)
       const exact = o.name.replace('spot_', '');
+      if (exact.startsWith('foe')) { this.foeSpots.push({ name: o.name, pos: o.getWorldPosition(new THREE.Vector3()), yaw: this._yawOf(o) }); continue; }
       const id = INTERIOR_NPCS[exact] ? exact : key.replace('spot_', '');
       const def = INTERIOR_NPCS[id];
       const pos = o.getWorldPosition(new THREE.Vector3());
@@ -182,6 +186,7 @@ export class Interior {
         this.chestSpot = { pos, yaw };
       }
     }
+    this.foeSpots.sort((a, b) => a.name.localeCompare(b.name));
   }
 
   _allSpots() {
@@ -202,6 +207,7 @@ export class Interior {
 
   get exit() { return this.mark('door_exit') || OFFSET.clone(); }
   heightAt() { return 0; }
+  standHeight() { return 0; }
   /** Grafikstufe: Schatten an/aus und Auflösung (Lichter regelt das Lichtbudget) */
   applyQuality() {
     const sh = Quality.g.shadows || 512;

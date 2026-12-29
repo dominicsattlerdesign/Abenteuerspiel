@@ -82,6 +82,8 @@ const DOOR_SIGNS = {
 };
 import { Portal } from '../entities/Portal.js';
 import { Chest } from '../entities/Chest.js';
+import { placeAreaHouses, houseCleared } from '../systems/AreaHouses.js';
+import { HOUSE_RULES, houseZone, housesIn } from '../data/areaHouses.js';
 import { shopStock as makeShopStock, furify } from '../systems/Items.js';
 import { BRAND, TITLE_SCREEN } from '../data/brand.js';
 import { SeeThrough } from '../systems/SeeThrough.js';
@@ -377,7 +379,7 @@ export class Game {
     if (this.state === 'play' || this.state === 'touchedit') this.touchUi.update(this.player);
     // Ausrüstungs-Manager: Waffen in der Hand / weggesteckt, Treffer-Blinken (in allen Zuständen)
     this.player.gearManager?.update(dt, { player: this.player, playing: this.state === 'play',
-      peaceful: this.world.areaId === 'village' || !!this.interior });
+      peaceful: this.world.areaId === 'village' || (!!this.interior && !this.interior.house) });
     this.quests.updateArrow(dt);
     this.world.update(dt, this.time, this.rig.camera);
     this.lightBudget.update(dt, this.player.position);
@@ -533,7 +535,8 @@ export class Game {
     if (this.enemies.hits > 0) this._hitFeedback();
 
     if (this.enemies.landed) { this.enemies.landed = false; this.rig.shake(0.21); this.input.rumble(0.3, 120); }
-    if (this.forest) this._updateForest();
+    if (this.interior) { /* im Haus: keine Zonen, kein Fortschritt, kein Boss */ }
+    else if (this.forest) this._updateForest();
     else if (this.world.areaId !== 'village') {
       loadedArea(this.world.areaId)?.update?.(this, dt);   // Gebiets-Modul (Zonen, Effekte)
       if (this.bossFight?.cfg) this._updateBossFight();     // Boss eines Gebiets-Moduls (z. B. Sandtyrann)
@@ -1007,8 +1010,8 @@ export class Game {
 
   _buildArea(areaId, arrive) {
     this.companions.clear(); this.skillObjects.clear(); this.projectiles.clear(); this.classFx.clear(); this.spellFx.clear(); this.breakables.clear();
-    this.loot.clear(); this.enemies.clear(); this.quests.clearPickups(); this.rescue?.clear();
-    if (this.interior) this._closeInterior();
+    if (this.interior) this._closeInterior();   // zuerst: holt im Gebiets-Haus Gegner/Beute von draußen zurück …
+    this.loot.clear(); this.enemies.clear(); this.quests.clearPickups(); this.rescue?.clear();   // … die hier mit weg sollen
     this.villageLife?.dispose(); this.villageLife = null;
     this.world.dispose();
     this.world = new World(this.scene, areaId);
@@ -1064,6 +1067,15 @@ export class Game {
     } else {
       // Jedes andere Gebiet baut sein eigenes Szenen-Modul (src/areas/<gebiet>/, vorher geladen)
       loadedArea(areaId).build(this, this.world);
+    }
+    // Begehbare Häuser im Gebiet (src/data/areaHouses.js): Tür mit RT/F (A) – drinnen Gegner und eine Truhe
+    this.areaHouses = areaId === 'village' ? [] : placeAreaHouses(this.world, areaId);
+    for (const b of this.areaHouses) {
+      const spot = b.marks.door_spot?.[0];
+      if (!spot) continue;
+      const pos = spot.getWorldPosition(new THREE.Vector3());
+      this.interactables.push({ pos, range: HOUSE_RULES.enterRange, label: `Betreten: ${b.def.name}`, door: b,
+        action: () => this._enterHouse(b) });
     }
     this.rescue.build(this.world, areaId);   // Gefangene + Wachen (nur Gebiete mit Leuten zum Retten)
     this.board.spawn(this.world, areaId);    // angenommene Kopfgelder
@@ -1454,6 +1466,12 @@ export class Game {
       const a = FOREST.arena;
       out.push({ x: forestPathX(a.z), z: a.z, icon: ':boss:', label: 'Kribbelbeins Reich' });
     } else if (areaId !== 'village') out.push(...(loadedArea(areaId)?.mapSymbols?.(mini) || []));
+    if (areaId !== 'village') {
+      for (const h of housesIn(areaId)) {
+        const done = houseCleared(this.quest, h.id) && (this.quest.openedChests || []).includes(`house_${h.id}`);
+        out.push({ x: h.x, z: h.z, icon: h.icon, dim: done, label: done ? `${h.name} (leer)` : h.name });
+      }
+    }
     if (areaId !== 'village') out.push(...this.rescue.mapSymbols(areaId, mini), ...this.services.chestSymbols(areaId), ...this.services.mapSymbols(areaId), ...this.encounters.mapSymbols(areaId));
     out.push(...this._questSymbols(areaId, mini));
     // Minikarte: Gegner in der Nähe als rote Punkte
@@ -2234,7 +2252,7 @@ export class Game {
     this.state = 'door';
     this.hud.setPrompt(null);
     this.audio.play('door');
-    const kind = b.def.model.replace('house_', '');
+    const kind = b.def.interior || b.def.model.replace('house_', '');
     this.doorInfo = { b, t: 0, enter: true, ready: false, built: false };
     Interior.prepare(kind).then(() => { this.doorInfo.ready = true; }, () => { this.doorInfo.ready = true; });
   }
@@ -2299,9 +2317,10 @@ export class Game {
     }
     const exit = interior.exit;
     this.interactables.push({ pos: exit, range: 1.1, label: 'Hinausgehen', exit: true, action: () => this._exitHouse() });
-    // Lagertruhe im Lagerhaus, versteckte Schatztruhe in einem Wohnhaus
+    // Lagertruhe im Lagerhaus, versteckte Schatztruhe in einem Wohnhaus, Gegner und Truhe in einem Gebiets-Haus
     const cs = interior.chestSpot;
-    if (cs && interior.kind === 'barn') {
+    if (interior.house) this._fillHouse(interior);
+    else if (cs && interior.kind === 'barn') {
       const stash = new Chest(interior.root, 'silver', 0, 0);
       stash.position.copy(cs.pos); stash.mesh.position.copy(interior.root.worldToLocal(cs.pos.clone()));
       stash.mesh.rotation.y = cs.yaw;
@@ -2330,15 +2349,49 @@ export class Game {
     this._refreshLabels();
   }
 
+  /**
+   * Haus in einem Gebiet: Gegner draußen und Truhen/Beute draußen beiseitelegen, drinnen die Bewohner
+   * (Gegner der Gegend) auf ihre Plätze und hinten die Truhe stellen (src/data/areaHouses.js).
+   */
+  _fillHouse(interior) {
+    const h = interior.house;
+    this._outside = { enemies: this.enemies.stash(), chests: this.loot.chests, drops: this.loot.drops, focus: this.loot.focus };
+    this.loot.chests = []; this.loot.drops = []; this.loot.focus = null;
+    const zone = houseZone(h);
+    if (!houseCleared(this.quest, h.id)) {
+      this.enemies.spawnAtSpots(interior, interior.foeSpots.slice(0, h.foes), zone,
+        { elite: h.elite, strong: HOUSE_RULES.strong, campId: `house:${h.id}` });
+    }
+    const cs = interior.chestSpot;
+    if (cs) {
+      const chest = new Chest(interior.root, h.chest, 0, 0);
+      chest.position.copy(cs.pos); chest.mesh.position.copy(interior.root.worldToLocal(cs.pos.clone()));
+      chest.mesh.rotation.y = cs.yaw;
+      chest.id = `house_${h.id}`;
+      chest.level = Math.min(zone.cap ?? 99, zone.level[1] + (h.chest === 'gold' ? 1 : 0));
+      chest.where = h.name;
+      if ((this.quest.openedChests || []).includes(chest.id)) { chest.opened = true; chest.openTime = 0.999; }
+      interior.obstacles.push({ x: cs.pos.x, z: cs.pos.z, r: 0.6, chest });
+      this.loot.chests = [chest];
+    }
+  }
+
   /** Innenraum abbauen (ohne Überblendung, z. B. beim Reisen) */
   _closeInterior() {
     const it = this.interior;
     if (!it) return;
-    // Liegengebliebene Beute aus der Schatztruhe einsammeln
+    // Liegengebliebene Beute aus der Schatztruhe einsammeln (im Gebiets-Haus auch Gold der Gegner)
     for (const d of [...this.loot.drops]) {
       if (d.kind === 'item' && this.player.inventory.add(d.item)) this.loot._remove(d);
+      else if (it.house && d.kind === 'gold') { this.player.inventory.gold += d.amount || 0; this.loot._remove(d); }
     }
     this.loot.clear();
+    if (it.house && this._outside) {   // Gegner, Truhen und Beute draußen zurückholen
+      const o = this._outside;
+      this.enemies.restore(o.enemies);
+      this.loot.chests = o.chests; this.loot.drops = o.drops; this.loot.focus = null;
+      this._outside = null;
+    }
     this.hiddenChest = null;
     this.stashChest = null;
     it.dispose();
@@ -2368,8 +2421,11 @@ export class Game {
     }
     this.rig.zoomTarget = 1; this.rig.zoom = 1;
     this.rig.snapTo(p.position);
-    this.music.setBirds('village');
-    this.hud.setArea(AREAS.village.name);
+    const A = AREAS[this.world.areaId] || AREAS.village;
+    this.music.setBirds(A.music || this.world.areaId);
+    this.hud.setArea(A.name);
+    this.zone = null;                                          // Zonenanzeige ohne Banner neu setzen
+    const mod = loadedArea(this.world.areaId); if (mod) mod.zone = null;
     this._save(false);
   }
 

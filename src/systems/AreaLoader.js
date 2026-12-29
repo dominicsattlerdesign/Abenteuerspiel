@@ -1,5 +1,7 @@
 import { AREAS, gebietById } from '../data/areas.js';
 import { registerWaypoints } from '../data/waypoints.js';
+import { housesIn } from '../data/areaHouses.js';
+import { Models } from './Models.js';
 
 /**
  * Lädt die Szenen-Module der Gebiete erst, wenn man sie betritt (oder vorab im Hintergrund).
@@ -23,6 +25,8 @@ export function loadArea(id) {
   const job = g.szene().then(async (mod) => {
     const area = mod.default(g);
     if (area.prepare) await area.prepare().catch((err) => console.warn(err));   // z. B. Modelle nachladen
+    // begehbare Häuser (Außenansicht; der Innenraum lädt erst an der Tür)
+    await Promise.all([...new Set(housesIn(id).map((h) => h.file))].map((f) => Models.load(f).catch((err) => console.warn(err))));
     AREAS[id] = { ...area.scene, id };
     registerWaypoints(id, area.waypoints || []);
     cache.set(id, area);
