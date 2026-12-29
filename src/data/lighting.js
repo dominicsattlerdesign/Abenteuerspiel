@@ -13,6 +13,14 @@
  *   motes, moteCount    schwebender Staub/Pollen im Licht: Farbe und Anzahl
  *   grade               Farbkorrektur: saturation (1 = unverändert), warmth, vignette, bloom, glow (Gegenlicht-Schein, 1 = normal)
  */
+
+/**
+ * Klarheit: dämpft alle Stimmungen gemeinsam, damit das Bild klar statt verschwommen wirkt (Rückmeldung „verschwommen“).
+ *   fog   Dunst beginnt und endet so viele Meter später
+ *   mist  Bodennebel ×   rays  Lichtstrahlen ×   glow  Gegenlicht-Schein ×
+ */
+export const CLARITY = { fog: 10, mist: 0.6, rays: 0.6, glow: 0.55 };
+
 export const LIGHT_MOODS = {
   // Kühler, nebliger Morgen: weißlich-grüner Dunst, zartes warm-weißes Gegenlicht
   morgen: {

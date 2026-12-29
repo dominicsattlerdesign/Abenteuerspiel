@@ -7,7 +7,7 @@ import { forestPathX } from '../data/forest.js';
 import { VILLAGE_PATHS, PLAZA_LOOK, PATH_LOOK } from '../data/village.js';
 import { buildVillagePaths } from './VillagePaths.js';
 import { Models } from './Models.js';
-import { GROUND_TILE } from '../data/graphics.js';
+import { GROUND_TILE, GROUND_PATH_EDGE } from '../data/graphics.js';
 
 /**
  * Boden eines Gebiets:
@@ -217,7 +217,9 @@ export class Terrain {
     geo.rotateX(-Math.PI / 2);
     geo.translate(w.cx, 0, w.cz);
     const pos = geo.attributes.position;
-    const colors = new Float32Array(pos.count * 3);
+    // Zwei Farben je Bodenpunkt (Gras-Seite und Weg-Seite) + ein Weg-Anteil, der linear über mehrere Punkte läuft.
+    // Der Shader setzt den Wegrand daraus pro Bildpunkt (scharf statt über 1,5 m verwaschen), siehe pathEdgeShader.
+    const colors = new Float32Array(pos.count * 3), pathColors = new Float32Array(pos.count * 3), pathMask = new Float32Array(pos.count);
     const C = (hex) => new THREE.Color(hex);
     // Bodenfarben: Gebiete können eigene mitbringen (area.ground, z. B. Schnee oder Sand)
     const G = w.area.ground || {};
@@ -225,28 +227,11 @@ export class Terrain {
     const dirt = C(G.path ?? P.dirt), dirtDark = C(G.pathDark ?? P.dirtDark), mud = G.mud != null ? C(G.mud) : C(P.dirtDark).lerp(C(P.stoneDark), 0.4);
     const joint = C(PATH_LOOK.joint);
     const furrowA = C(P.dirtDark), furrowB = C(P.dirt).lerp(C(P.dirtDark), 0.4);
-    const c = new THREE.Color(), t = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
-      // Gras: große sonnige/schattige Flecken + feine Sprenkel
-      const n1 = fbm(x * 0.07, z * 0.07), n2 = fbm(x * 0.35 + 9, z * 0.35);
-      c.copy(gMid).lerp(gLight, smooth(0.45, 0.75, n1) * 0.85);
-      c.lerp(gDark, smooth(0.55, 0.85, 1 - n1) * 0.55);
-      c.lerp(n2 > 0.5 ? gLight : gDark, Math.abs(n2 - 0.5) * 0.35);
-      // Erdwege mit weichem, leicht ausgefranstem Rand
-      const pd = this.pathDist(x, z) + (n2 - 0.5) * 0.7;
-      const soft = w.area.pathSoft || 0;          // breiterer, weicher Wegrand (z. B. Wüste ohne Gras am Rand)
-      const p = 1 - smooth(-0.2 - soft, 0.6 + soft, pd);
-      if (p > 0) {
-        t.copy(dirt).lerp(dirtDark, smooth(0.3, 0.8, fbm(x * 0.5, z * 0.5)) * 0.45);
-        if (this.village) {
-          // Wagenspuren in Erdwegen, dunkle Fugen-Erde unter Pflaster
-          const W = this._wayInfo(x, z);
-          if (W.paved) t.lerp(joint, 0.75);
-          else t.lerp(dirtDark, W.rut * 0.6);
-        }
-        c.lerp(t, p);
-      }
+    const soft = w.area.pathSoft || 0;          // breiterer, weicher Wegrand (z. B. Wüste ohne Gras am Rand)
+    const E = GROUND_PATH_EDGE;
+    const c = new THREE.Color(), t = new THREE.Color(), base = new THREE.Color();
+    // alles, was nach dem Weg kommt (Ufer, Feld, Schlucht, Gebietsfarbe, Rand) – für Gras- und Weg-Seite gleich
+    const finish = (c, x, z, n2, p) => {
       if (this.village) {
         // Ufer: feuchte Erde
         const sd = this.streamDist(x, z), hw = VILLAGE.stream.width / 2;
@@ -268,15 +253,44 @@ export class Terrain {
       // Rand des Spielfelds etwas dunkler/kühler (Hügel im Abendlicht)
       const out = -w._insideDist(x, z);
       c.lerp(gDark, smooth(0, 14, out) * 0.45);
+    };
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      // Gras: große sonnige/schattige Flecken + feine Sprenkel
+      const n1 = fbm(x * 0.07, z * 0.07), n2 = fbm(x * 0.35 + 9, z * 0.35);
+      base.copy(gMid).lerp(gLight, smooth(0.45, 0.75, n1) * 0.85);
+      base.lerp(gDark, smooth(0.55, 0.85, 1 - n1) * 0.55);
+      base.lerp(n2 > 0.5 ? gLight : gDark, Math.abs(n2 - 0.5) * 0.35);
+      // Erdwege mit leicht ausgefranstem Rand: Mitte des Rands bei pd = E.center, Anteil linear über E.ramp Meter
+      const pd = this.pathDist(x, z) + (n2 - 0.5) * 0.7;
+      const m = THREE.MathUtils.clamp(0.5 - (pd - E.center) / (E.ramp + soft * 2), 0, 1);
+      pathMask[i] = m;
+      c.copy(base); finish(c, x, z, n2, 0);
       colors.set([c.r, c.g, c.b], i * 3);
+      if (m > 0) {
+        t.copy(dirt).lerp(dirtDark, smooth(0.3, 0.8, fbm(x * 0.5, z * 0.5)) * 0.45);
+        if (this.village) {
+          // Wagenspuren in Erdwegen, dunkle Fugen-Erde unter Pflaster
+          const W = this._wayInfo(x, z);
+          if (W.paved) t.lerp(joint, 0.75);
+          else t.lerp(dirtDark, W.rut * 0.6);
+        }
+        finish(t, x, z, n2, 1);
+      } else t.copy(c);
+      pathColors.set([t.r, t.g, t.b], i * 3);
       pos.setY(i, this.heightAt(x, z));
     }
+    geo.setAttribute('pathColor', new THREE.BufferAttribute(pathColors, 3));
+    geo.setAttribute('pathMask', new THREE.BufferAttribute(pathMask, 1));
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     // In Kacheln schneiden (Normalen/Farben vorher auf der ganzen Fläche → keine Nähte): Die Kamera sieht nur einen
     // kleinen Ausschnitt, und unsichtbare Kacheln fallen beim Zeichnen weg. Als eine Fläche liefen im Dorf jedes Bild
     // ~170 000 Dreiecke durch die Grafikkarte – auf Handys der größte Einzelposten.
     const mat = new ToonMaterial({ vertexColors: true });
+    const edge = E.width + soft * 0.3;
+    mat.onBeforeCompile = (sh) => pathEdgeShader(sh, edge);
+    mat.customProgramCacheKey = () => `ground|${edge}`;
     const step = Math.max(4, Math.round(GROUND_TILE / res));
     for (const tile of splitGrid(geo, nx, nz, step)) {
       const ground = new THREE.Mesh(tile, mat);
@@ -577,6 +591,19 @@ export function fbm(x, z) { return vnoise(x, z) * 0.65 + vnoise(x * 2.1 + 5.2, z
  * Ein Gitter aus THREE.PlaneGeometry ((nx+1)×(nz+1) Punkte, zeilenweise) in Kacheln zu je `step` Feldern schneiden.
  * Alle Attribute (Lage, Normale, Farbe, UV) werden übernommen; Randpunkte gehören beiden Nachbarkacheln.
  */
+/**
+ * Boden-Shader: mischt Gras- und Wegfarbe pro Bildpunkt. Der Weg-Anteil kommt linear interpoliert an und wird hier
+ * auf `edge` (Anteil um 0,5) zusammengezogen → scharfer, trotzdem weicher Toon-Rand (wie ein Distanzfeld).
+ */
+function pathEdgeShader(sh, edge) {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec3 pathColor; attribute float pathMask; varying vec3 vPathColor; varying float vPathMask;')
+    .replace('#include <color_vertex>', '#include <color_vertex>\nvPathColor = pathColor; vPathMask = pathMask;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vPathColor; varying float vPathMask;')
+    .replace('#include <color_fragment>', `diffuseColor.rgb *= mix(vColor, vPathColor, smoothstep(${(0.5 - edge).toFixed(3)}, ${(0.5 + edge).toFixed(3)}, vPathMask));`);
+}
+
 function splitGrid(geo, nx, nz, step) {
   const out = [], attrs = Object.entries(geo.attributes);
   for (let z0 = 0; z0 < nz; z0 += step) for (let x0 = 0; x0 < nx; x0 += step) {

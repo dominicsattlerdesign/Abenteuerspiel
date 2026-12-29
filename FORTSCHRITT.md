@@ -673,3 +673,18 @@ Rückmeldung: „alles sehr verschwommen“, Flussgeräusch stört. Ursache der 
 | Dauer-Rauschen im Dorf („Wind“, klang wie ein Fluss) und Bachrauschen im Wald entfernt; einzelne Böen bleiben | VillageCountry.js, ForestLife.js |
 
 Handy-Emulation (Pixel 7) Dorfplatz: Sehr niedrig 6,5 ms, Niedrig 12 ms, Mittel 16,5 ms je Bild. Regression: errors [] count 0.
+
+## 9g. Klareres Bild und Charme auf schwachen Rechnern ✅
+
+Rückmeldung: „schärfer und flüssig, könnte noch schärfer sein; Grafik für schlechtere Rechner optimieren, ohne Charme zu verlieren“.
+Vergleich aller Stufen zeigte: die Unschärfe kam nicht mehr von der Auflösung, sondern von **weichen Effekten über dem ganzen Bild**.
+
+| Änderung | Datei |
+|---|---|
+| **Wegränder pro Bildpunkt**: Boden speichert Gras- und Wegfarbe + linearen Weg-Anteil, der Shader zieht den Rand auf ~0,4 m zusammen (vorher ~1,5–2 m verwaschen, weil die Farbe nur alle 0,7 m gespeichert war). Werte: `GROUND_PATH_EDGE` | Terrain.js, graphics.js |
+| **Wolkenschatten** innen gleichmäßig, nur der Rand weich (vorher ein großer verlaufender Fleck), etwas heller (0,2 → 0,17) | Sky.js |
+| **Klarheit** (`CLARITY` in lighting.js): Dunst beginnt 10 m später, Bodennebel ×0,6, Lichtstrahlen ×0,6, Gegenlicht-Schein ×0,55 – goldene Stimmung bleibt | lighting.js, Atmosphere.js |
+| **Sehr niedrig**: runde Schatten unter Held, Gegnern und Dorfbewohnern (ein Zeichenaufruf, `BLOB_SHADOWS`) – Figuren schweben nicht mehr | BlobShadows.js, Game.js |
+| **Sehr niedrig / Niedrig**: Vignette als Bild-Ebene (kostet die Grafikkarte nichts, `CSS_VIGNETTE`) – gleicher Look wie die hohen Stufen | PostFX.js |
+
+Handy-Emulation (Pixel 7): Sehr niedrig 4–10 ms, Niedrig 7–14 ms je Bild (unverändert). Regression: errors [] count 0.

@@ -65,7 +65,7 @@ export class Sky {
     const tex = shadowTexture();
     // Farbe/Stärke je Gebiet (area.cloudShadow, z. B. kühles Blau auf Schnee statt Violett)
     const CS = area?.cloudShadow || {};
-    const shMat = new THREE.MeshBasicMaterial({ color: CS.color ?? 0x2a2668, alphaMap: tex, transparent: true, opacity: CS.opacity ?? 0.2,
+    const shMat = new THREE.MeshBasicMaterial({ color: CS.color ?? 0x2a2668, alphaMap: tex, transparent: true, opacity: CS.opacity ?? 0.17,
       depthWrite: false, fog: false });
     this.shadows = [];
     for (let i = 0; i < shadows; i++) {
@@ -106,10 +106,11 @@ function shadowTexture() {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const g = cv.getContext('2d');
   g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); // Graustufen-Maske: schwarz = durchsichtig
-  // Mehrere weiche Kreise = wolkenförmiger Fleck
+  // Mehrere Kreise = wolkenförmiger Fleck; innen gleichmäßig, nur der äußere Rand weich
+  // (früher von der Mitte an verlaufend → wirkte wie ein verschwommener Fleck im Bild)
   for (const [x, y, r] of [[64, 64, 44], [40, 58, 30], [88, 70, 32], [62, 44, 28], [70, 84, 26]]) {
     const grd = g.createRadialGradient(x, y, 0, x, y, r);
-    grd.addColorStop(0, 'rgba(255,255,255,0.9)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    grd.addColorStop(0, 'rgba(255,255,255,0.9)'); grd.addColorStop(0.62, 'rgba(255,255,255,0.85)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
   }
   return new THREE.CanvasTexture(cv);

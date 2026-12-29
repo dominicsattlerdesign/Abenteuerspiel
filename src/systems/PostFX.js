@@ -9,7 +9,7 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { N8AOPass } from 'n8ao';
-import { GRAPHICS, AUTO_GRAPHICS } from '../data/graphics.js';
+import { GRAPHICS, AUTO_GRAPHICS, CSS_VIGNETTE } from '../data/graphics.js';
 import { Quality } from './Quality.js';
 import { setOutlineViewport } from './Materials.js';
 import { DISTORTION } from '../data/vfx.js';
@@ -145,6 +145,7 @@ export class PostFX {
     this.composer?.dispose();
     this.composer = null;
     this.passes = {};
+    this._cssVignette(!G.post);
     if (!G.post) { r.toneMapping = THREE.ACESFilmicToneMapping; return; }
 
     const w = innerWidth, h = innerHeight;
@@ -191,6 +192,21 @@ export class PostFX {
       c.addPass(sh); this.passes.sharpen = sh;
       this._sharpenTexel();
     }
+  }
+
+  /**
+   * Stufen ohne Nachbearbeitung: Vignette als Bild-Ebene über dem Spiel (kostet die Grafikkarte nichts),
+   * damit der Bildrand wie auf den höheren Stufen weich abdunkelt (Teil des Looks).
+   */
+  _cssVignette(on) {
+    let el = this.vignetteEl;
+    if (on && !el) {
+      el = this.vignetteEl = document.createElement('div');
+      el.style.cssText = 'position:fixed;inset:0;pointer-events:none;'
+        + `background:radial-gradient(ellipse 80% 78% at 50% 50%, rgba(0,0,0,0) 58%, ${CSS_VIGNETTE.color} 100%);`;
+      this.renderer.domElement.insertAdjacentElement('afterend', el);
+    }
+    if (el) el.style.display = on ? '' : 'none';
   }
 
   /** Nachschärfen: Abstand eines Bildpunkts (nach Auflösungsänderung neu) */

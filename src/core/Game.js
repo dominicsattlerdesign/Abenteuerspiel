@@ -38,7 +38,8 @@ import { INPUT_MODES, INPUT_MODE_ORDER } from '../data/input.js';
 import { attackPower } from '../data/scaling.js';
 import { FocusNav } from '../ui/FocusNav.js';
 import { PostFX } from '../systems/PostFX.js';
-import { GRAPHICS, GRAPHICS_ORDER, AUTO_GRAPHICS, BENCHMARK } from '../data/graphics.js';
+import { GRAPHICS, GRAPHICS_ORDER, AUTO_GRAPHICS, BENCHMARK, BLOB_SHADOWS } from '../data/graphics.js';
+import { BlobShadows } from '../systems/BlobShadows.js';
 import { Quality } from '../systems/Quality.js';
 import { DetailBudget } from '../systems/DetailBudget.js';
 import { LightBudget } from '../systems/LightBudget.js';
@@ -387,6 +388,7 @@ export class Game {
     this.music.setDuck(['inventory', 'skills', 'shop', 'menu', 'map', 'dialog'].includes(this.state) && this.state !== 'title');
     this.music.update(dt);
     this._updateSeeThrough(dt);
+    this._updateBlobShadows();
     (this.detailBudget ||= new DetailBudget(this.scene)).update(dt, this.player?.position);
     this.renderer.info.reset();
     this.postfx.render();
@@ -2586,6 +2588,20 @@ export class Game {
    *   3. reicht das nicht und „automatisch“ ist an: eine Grafikstufe tiefer
    * Im Debug-Modus (?debug oder F3) zeigt das HUD FPS, Draw Calls, Abschnitte, Bäume und Lichter.
    */
+  /** Runde Schatten unter Figuren (nur Stufen ohne echte Schatten, src/systems/BlobShadows.js) */
+  _updateBlobShadows() {
+    const blobs = (this.blobShadows ||= new BlobShadows(this.scene));
+    if (Quality.g.shadows !== 0 || !this.player) { blobs.update([], null); return; }
+    const pp = this.player.position, R2 = BLOB_SHADOWS.range ** 2, list = [{ x: pp.x, z: pp.z, r: this.player.radius }];
+    const near = (p) => (p.x - pp.x) ** 2 + (p.z - pp.z) ** 2 < R2;
+    for (const e of this.enemies?.enemies || []) if (!e.dead && e.mesh?.visible !== false && near(e.position)) list.push({ x: e.position.x, z: e.position.z, r: e.radius });
+    const people = this.interior ? this.interior.npcs : this.village ? this.village.npcs : this.areaNpcs;
+    for (const n of people || []) if (n.position && n.visible !== false && near(n.position)) list.push({ x: n.position.x, z: n.position.z, r: 0.42 });
+    for (const p of this.villageLife?.country?.people || []) if (p.parts.group.visible && p.parts.group.parent && near(p.pos)) list.push({ x: p.pos.x, z: p.pos.z, r: 0.42 });
+    const h = this.interior ? () => this.player.position.y : (x, z) => this.world.standHeight(x, z);
+    blobs.update(list, h);
+  }
+
   _watchPerformance() {
     const now = performance.now(), real = (now - (this.perf.last || now)) / 1000;
     this.perf.last = now;

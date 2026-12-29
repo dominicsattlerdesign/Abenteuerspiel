@@ -123,8 +123,23 @@ export const BENCHMARK = {
   warmup: 3, measure: 4, up: 58, down: 34, maxAuto: 'high', rounds: 3,
 };
 
+/**
+ * Runde Schatten unter Figuren, nur auf Stufen ohne echte Schatten (src/systems/BlobShadows.js):
+ * max Figuren, range m um den Helden, scale Durchmesser je m Figurenradius, squash Tiefe/Breite, lift m über dem Boden
+ */
+export const BLOB_SHADOWS = { max: 48, range: 30, scale: 3.2, squash: 0.85, lift: 0.12, color: 0x1c1218, opacity: 0.5 };
+
+/** Vignette (dunkler Bildrand) auf Stufen ohne Nachbearbeitung, als Bild-Ebene (src/systems/PostFX.js) */
+export const CSS_VIGNETTE = { color: 'rgba(38,28,58,0.34)' };
+
 /** Boden in Kacheln dieser Größe (m): nur sichtbare Kacheln werden gezeichnet (src/systems/Terrain.js) */
 export const GROUND_TILE = 16;
+/**
+ * Wegrand im Boden (src/systems/Terrain.js): center = Abstand (m) zur Wegkante, an dem Gras in Erde übergeht;
+ * ramp = über so viele Meter läuft der Weg-Anteil zwischen den Bodenpunkten; width = Weichheit des Rands im Shader
+ * (Anteil um 0,5; 0.12 bei ramp 1.6 ≈ 0,4 m Übergang statt früher ~1,5 m)
+ */
+export const GROUND_PATH_EDGE = { center: 0.2, ramp: 1.6, width: 0.12 };
 /** Dorf-Deko wird je Feld dieser Größe (m) zusammengefügt – genug Felder fürs Wegfallen außerhalb des Bildes,
  *  aber nicht so viele, dass die Zahl der Zeichenaufrufe stark steigt (src/systems/VillageLife.js, VillageCountry.js) */
 export const DECOR_CELL = 24;

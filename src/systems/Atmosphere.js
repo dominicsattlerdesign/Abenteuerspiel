@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LIGHT_MOODS, NO_ATMOSPHERE, RAYS, FOREGROUND } from '../data/lighting.js';
+import { LIGHT_MOODS, NO_ATMOSPHERE, RAYS, FOREGROUND, CLARITY } from '../data/lighting.js';
 import { ATMOS } from './Materials.js';
 import { Quality } from './Quality.js';
 
@@ -265,15 +265,15 @@ export class Atmosphere {
     // Dunst: ab kurz vor der Figur bis weit hinter ihr (unabhängig vom Zoom) → Luftperspektive
     const camDist = camera ? camera.position.distanceTo(this.focus) : 19.2;
     W.scene.fog.color.copy(s.fog); W.scene.background.copy(s.fog);
-    W.scene.fog.near = camDist + s.fogNear; W.scene.fog.far = camDist + s.fogFar;
+    W.scene.fog.near = camDist + s.fogNear + CLARITY.fog; W.scene.fog.far = camDist + s.fogFar + CLARITY.fog;
     W.sky?.setColors?.(s.fog, s.skyTop, s.sun);
     // Material-Atmosphäre je Grafikstufe
     ATMOS.uRim.value = G.rim ? s.rimPower : 0; ATMOS.uRimColor.value.copy(s.rim);
     ATMOS.uCookie.value = G.cookies ? s.cookies : 0;
-    ATMOS.uMist.value = G.fog === 'height' ? s.mistPower : G.fog ? s.mistPower * 0.5 : 0;
+    ATMOS.uMist.value = (G.fog === 'height' ? s.mistPower : G.fog ? s.mistPower * 0.5 : 0) * CLARITY.mist;
     ATMOS.uMistColor.value.copy(s.mist); ATMOS.uMistHeight.value = s.mistHeight;
     // Effekte
-    this.rayMat.uniforms.uColor.value.copy(s.rays); this.rayMat.uniforms.uPower.value = s.rayPower;
+    this.rayMat.uniforms.uColor.value.copy(s.rays); this.rayMat.uniforms.uPower.value = s.rayPower * CLARITY.rays;
     const motes = Math.round(Math.min(120, s.moteCount * G.particles));
     this.motes.geometry.setDrawRange(0, motes);
     this.motes.visible = motes > 0;
@@ -282,7 +282,7 @@ export class Atmosphere {
     this.foreground.visible = !!G.foreground && this.world.area.foreground !== false;   // Wüste: keine Äste
     this.rays.visible = !!G.godRays;
     // Farbkorrektur + warmer Gegenlicht-Schein oben in der Bildmitte (nur mit Nachbearbeitung)
-    Object.assign(MOOD_GRADE, s.grade, { active: true, glow: (G.godRays ? 0.32 : 0.24) * s.grade.glow });
+    Object.assign(MOOD_GRADE, s.grade, { active: true, glow: (G.godRays ? 0.32 : 0.24) * (s.grade.glow || 0) * CLARITY.glow });
     MOOD_GRADE.glowColor.copy(s.rays);
     void force;
   }
