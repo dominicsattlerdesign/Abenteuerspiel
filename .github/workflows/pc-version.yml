@@ -1,0 +1,23 @@
+# PC-Version (Windows) automatisch bauen. Ergebnis: im Tab „Actions“ → Lauf anklicken → unten „Kaladronien-Windows“ herunterladen.
+name: PC-Version bauen
+on:
+  push:
+    branches: [claude/awesome-faraday-sc6nz2, main]
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: true }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run desktop:web
+      - run: npx electron-builder --win portable --x64 --publish never -c.win.signAndEditExecutable=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kaladronien-Windows
+          path: release/*.exe
+          compression-level: 0
+          retention-days: 30
