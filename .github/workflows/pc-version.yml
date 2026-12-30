@@ -5,8 +5,8 @@ on:
     branches: [claude/awesome-faraday-sc6nz2, main]
   workflow_dispatch:
 jobs:
-  windows:
-    runs-on: windows-latest
+  windows-exe:
+    runs-on: ubuntu-latest   # baut die Windows-.exe auch unter Linux (schneller verfügbar)
     steps:
       - uses: actions/checkout@v4
         with: { lfs: true }
@@ -14,7 +14,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run desktop:web
-      - run: npx electron-builder --win portable --x64 --publish never -c.win.signAndEditExecutable=true
+      - run: npx electron-builder --win portable --x64 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: Kaladronien-Windows
