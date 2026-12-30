@@ -33,7 +33,7 @@ import { Music } from '../systems/Music.js';
 import { MUSIC } from '../data/music.js';
 import { DIFFICULTY, DIFFICULTY_ORDER, UI_SCALE } from '../data/settings.js';
 import { UiScale } from '../systems/UiScale.js';
-import { Mobile } from '../systems/Mobile.js';
+import { Mobile, DESKTOP } from '../systems/Mobile.js';
 import { INPUT_MODES, INPUT_MODE_ORDER } from '../data/input.js';
 import { attackPower } from '../data/scaling.js';
 import { FocusNav } from '../ui/FocusNav.js';
@@ -2564,6 +2564,8 @@ export class Game {
         { label: ':settings: Optionen', note: DIFFICULTY[Settings.get('difficulty')].name, action: () => this._showOptions() },
         { label: ':gamepad: Steuerung', action: () => this._showControls() },
         { label: ':home: Hauptmenü', note: 'speichert', action: () => { this._save(false); location.reload(); } },
+        // PC-Version: Programm schließen (speichert vorher)
+        ...(DESKTOP ? [{ label: ':back: Spiel beenden', note: 'speichert', action: () => { this._save(false); window.kaladronienDesktop.quit(); } }] : []),
       ],
     });
   }
@@ -2615,7 +2617,7 @@ export class Game {
           const steps = UI_SCALE.steps, cur = S.get('uiScale');
           S.set('uiScale', steps[(steps.indexOf(cur) + 1) % steps.length]);
           UiScale.apply(); this._showOptions(11); } },
-        { label: ':graphics: Vollbild', note: Mobile.isFullscreen ? 'an' : 'aus', disabled: !document.fullscreenEnabled, action: () => {
+        { label: ':graphics: Vollbild', note: Mobile.isFullscreen ? 'an' : 'aus', disabled: !DESKTOP && !document.fullscreenEnabled, action: () => {
           Mobile.toggleFullscreen(); setTimeout(() => this.state === 'menu' && this._showOptions(12), 300); } },
         { label: ':back: Zurück', action: () => this._openPause(7) },
       ],

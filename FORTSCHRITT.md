@@ -768,3 +768,15 @@ Handy-Emulation (Pixel 7): Sehr niedrig 4–10 ms, Niedrig 7–14 ms je Bild (un
 
   - Im Dorf bleibt vor allem echter, sichtbarer Inhalt (Häuser, Bewohner).
   - Im Pop-in-Test (Sprung um 9 m, Bild nach 2 Bildern) fehlt am Bildrand nichts.
+
+## 9k. PC-Version mit Electron ✅
+
+- Kaladronien als eigenes PC-Programm: Windows als portable .exe oder Installer, Linux als AppImage. Details in `PC_VERSION.md`.
+- Funktionen:
+  - startet im Vollbild, mit F11 oder Alt+Enter umschaltbar, und merkt sich die Fenstergröße
+  - nutzt die starke Grafikkarte
+  - „Spiel beenden“ im Pause-Menü
+  - Spielstände im Benutzerordner
+- Die Browser-Version bleibt unverändert spielbar (Link).
+- Getestet hier in der Cloud: das verpackte Programm startet, das Spiel startet, das Pause-Menü funktioniert, Speichern übersteht
+  einen Neustart, keine Fehler.

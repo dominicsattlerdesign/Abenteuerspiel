@@ -1,0 +1,37 @@
+# PC-Version bauen: npm run desktop:build  (Ergebnis in release/)
+appId: de.kaladronien.abenteuer
+productName: Abenteuer in Kaladronien
+copyright: Abenteuer in Kaladronien
+directories:
+  output: release
+files:
+  - electron/**
+  - dist-desktop/**
+  - package.json
+  - "!node_modules/**"
+asar: true
+win:
+  signAndEditExecutable: false   # Icon/Infos in der .exe setzen braucht unter Linux „wine“; das Fenster-Icon kommt aus electron/icon.png
+  icon: electron/icon.png
+  target:
+    - target: portable
+      arch: [x64]
+    - target: nsis
+      arch: [x64]
+portable:
+  artifactName: Kaladronien-${version}-Windows-portable.exe
+nsis:
+  artifactName: Kaladronien-${version}-Windows-Setup.exe
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: Abenteuer in Kaladronien
+linux:
+  icon: electron/icon.png
+  category: Game
+  target: [AppImage]
+  artifactName: Kaladronien-${version}-Linux.AppImage
+mac:
+  icon: electron/icon.png
+  category: public.app-category.role-playing-games
+  target: [dmg]

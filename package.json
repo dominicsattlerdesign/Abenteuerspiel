@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "icons": "${BLENDER_PY:-blender -b --python} blender/render_icons.py"
+    "icons": "${BLENDER_PY:-blender -b --python} blender/render_icons.py",
+    "desktop:web": "vite build --base ./ --outDir dist-desktop --emptyOutDir",
+    "desktop": "npm run desktop:web && electron . --dev",
+    "desktop:build": "npm run desktop:web && electron-builder --win --linux",
+    "desktop:win": "npm run desktop:web && electron-builder --win"
   },
   "dependencies": {
     "n8ao": "^1.10.3",
@@ -16,7 +20,12 @@
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
+    "electron": "^39.8.10",
+    "electron-builder": "^26.18.0",
     "meshoptimizer": "^1.3.0",
     "vite": "^6.0.0"
-  }
+  },
+  "main": "electron/main.cjs",
+  "description": "Abenteuer in Kaladronien – isometrisches Action-Rollenspiel",
+  "author": "Kaladronien"
 }

@@ -10,6 +10,12 @@ import { BRAND } from '../data/brand.js';
  *  - als App installierbar (PWA): Manifest + Service Worker (nur im fertigen Build)
  * Schalter in src/data/touch.js → MOBILE.
  */
+/** PC-Version (Electron, electron/preload.cjs): eigenes Fenster, Beenden, Vollbild über das Programm */
+export const DESKTOP = typeof window !== 'undefined' && !!window.kaladronienDesktop?.desktop;
+const DESKTOP_FS = { on: true };
+if (DESKTOP) window.kaladronienDesktop.fullscreen().then((v) => { DESKTOP_FS.on = v; });
+addEventListener?.('resize', () => { if (DESKTOP) window.kaladronienDesktop.fullscreen().then((v) => { DESKTOP_FS.on = v; }); });
+
 export const isTouchDevice = () => matchMedia?.('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 
 export const Mobile = {
@@ -78,9 +84,16 @@ export const Mobile = {
     if (MOBILE.lockLandscape) screen.orientation?.lock?.('landscape').catch(() => {});
   },
 
-  get isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+  get isFullscreen() {
+    if (DESKTOP) return DESKTOP_FS.on;
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  },
 
   toggleFullscreen() {
+    if (DESKTOP) {   // PC-Version (Electron): ganzes Fenster in den Vollbildmodus
+      window.kaladronienDesktop.fullscreen(!DESKTOP_FS.on).then((v) => { DESKTOP_FS.on = v; });
+      return;
+    }
     if (this.isFullscreen) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
     else this.enterFullscreen();
   },
